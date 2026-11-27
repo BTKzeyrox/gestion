@@ -13,6 +13,7 @@ import { formatCurrencyAr } from '../../utils/formatUtils';
 import { todayMada } from '../../utils/stats';
 import { applyReceiptPrices, canCloseShort, isLate, lineTotal, planReceipt, poAbandonedQty, poHasReceipt, poReceivedValue, poTotal, remainingQty } from '../../utils/purchasing';
 import type { PurchaseOrder, PurchaseStatus } from '../../types';
+import { fb } from '../../utils/actionFeedback';
 
 // Section « Bons de commande » de la page Achats (responsable seulement).
 // Brouillon (modifiable) → Commandé (figé) → Reçu (total ou partiel : les entrées de stock et la dépense « Achats » se créent à la réception, après confirmation).
@@ -170,7 +171,7 @@ export const PurchaseOrdersSection: React.FC<{ ver: number }> = ({ ver }) => {
                         {(o.status === 'draft' || (o.status === 'ordered' && !poHasReceipt(o))) && <button type="button" onClick={() => act(() => db.setPurchaseStatus(o.id, 'cancelled'))} className={btn}>{t('Annuler le bon', 'Cancel order')}</button>}
                         {(o.status === 'draft' || o.status === 'cancelled') && (confirmId === o.id ? (
                           <>
-                            <button type="button" onClick={() => act(() => db.deletePurchase(o.id))} className="min-h-[44px] px-3 rounded-lg bg-rose-700 text-white text-sm font-semibold">{t('Supprimer le bon', 'Delete the order')}</button>
+                            <button type="button" onClick={fb('delete', () => act(() => db.deletePurchase(o.id)))} className="min-h-[44px] px-3 rounded-lg bg-rose-700 text-white text-sm font-semibold">{t('Supprimer le bon', 'Delete the order')}</button>
                             <button type="button" onClick={() => setConfirmId(null)} className="min-h-[44px] px-3 rounded-lg border border-slate-700 text-slate-200 text-sm">{t('Non', 'No')}</button>
                           </>
                         ) : <button type="button" aria-label={t('Supprimer', 'Delete')} onClick={() => setConfirmId(o.id)} className="min-h-[44px] min-w-[44px] rounded-lg border border-slate-700 text-slate-300 hover:text-rose-300 flex items-center justify-center"><Trash2 className="w-4 h-4" /></button>)}
@@ -224,7 +225,7 @@ export const PurchaseOrdersSection: React.FC<{ ver: number }> = ({ ver }) => {
             <p className="text-[11px] text-slate-500">{t('Un bon commandé ne change plus (seule la quantité reçue avance). Un prix vide pourra être complété plus tard : sans prix, aucune dépense n\'est calculée pour la ligne.', 'An ordered order no longer changes (only the received quantity moves). An empty price can be filled in later: without a price, no expense is calculated for the line.')}</p>
             {error && <div role="alert" className="text-sm text-rose-300">{error}</div>}
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => save(false)} className="min-h-[44px] rounded-lg border border-slate-700 text-slate-200 text-sm font-semibold">{t('Enregistrer le brouillon', 'Save draft')}</button>
+              <button type="button" onClick={fb('save', () => save(false))} className="min-h-[44px] rounded-lg border border-slate-700 text-slate-200 text-sm font-semibold">{t('Enregistrer le brouillon', 'Save draft')}</button>
               <button type="button" onClick={() => save(true)} className="min-h-[44px] rounded-lg bg-sky-700 hover:bg-sky-600 text-white text-sm font-semibold">{t('Commander', 'Place order')}</button>
             </div>
           </div>

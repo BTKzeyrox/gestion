@@ -11,6 +11,7 @@ import { teamPendingPosts } from '../utils/teamLead';
 import { isWorkLine } from '../utils/postPay';
 import { workLineDetail, workLineBy } from '../utils/workLineText';
 import { SafeImage } from '../components/SafeImage';
+import { fb } from '../utils/actionFeedback';
 
 type Lightbox = (p: { imageUrl: string; gallery?: string[]; title: string; subtitle?: string; score?: number; clientTag?: string; operatorName?: string; timestamp?: string }) => void;
 
@@ -45,7 +46,7 @@ export const TeamValidations: React.FC<{ currentUser: User; onOpenProofLightbox:
   const proofs = (p: PostSession) => (p.status === 'pending_end' ? (p.end_proof_urls?.length ? p.end_proof_urls : p.end_proof_url ? [p.end_proof_url] : []) : (p.start_proof_urls?.length ? p.start_proof_urls : p.start_proof_url ? [p.start_proof_url] : []));
 
   return (
-    <section className="space-y-3 max-w-3xl mx-auto">
+    <section className="space-y-3 max-w-3xl lg:max-w-none lg:px-4 mx-auto">
       <h2 className="font-tactical font-bold text-white text-lg flex items-center gap-2"><Clock className="w-5 h-5 text-emerald-400" /> Validations de mon équipe</h2>
       <WorksheetShortcut />
       {!team && <div className="text-sm text-amber-300 bg-amber-950/40 border border-amber-800 rounded-xl p-3">Tu n'as pas encore d'équipe. Demande au responsable de t'en attribuer une : tu verras alors les sessions des opérateurs de la même équipe.</div>}
@@ -89,7 +90,7 @@ export const TeamValidations: React.FC<{ currentUser: User; onOpenProofLightbox:
                 </div>
               ) : (
                 <div className="flex gap-2">
-                  <button type="button" disabled={busy === p.id} onClick={() => void decide(p, true)} className="flex-1 min-h-[44px] rounded-lg bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white text-sm font-bold flex items-center justify-center gap-2"><CheckCircle2 className="w-4 h-4" /> Valider</button>
+                  <button type="button" disabled={busy === p.id} onClick={fb('validate', () => void decide(p, true))} className="flex-1 min-h-[44px] rounded-lg bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white text-sm font-bold flex items-center justify-center gap-2"><CheckCircle2 className="w-4 h-4" /> Valider</button>
                   <button type="button" disabled={busy === p.id} onClick={() => { setRefusing(p.id); setReason(''); setError(''); }} className="flex-1 min-h-[44px] rounded-lg bg-red-950/80 hover:bg-red-900 border border-red-800 text-red-200 text-sm font-bold flex items-center justify-center gap-2"><XCircle className="w-4 h-4" /> Refuser</button>
                 </div>
               )}

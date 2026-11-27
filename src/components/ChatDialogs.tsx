@@ -12,6 +12,7 @@ import { useLockBodyScroll } from '../utils/useLockBodyScroll';
 import { useApp } from '../context/AppContext';
 import { compressImageToDataUrl } from '../utils/imageUtils';
 import { SafeImage } from './SafeImage';
+import { fb } from '../utils/actionFeedback';
 
 const useL = () => useApp().theme === 'light';
 
@@ -105,7 +106,7 @@ export const NewChatModal: React.FC<{
       {tab === 'group' && (
         <>
           {error && <p className="text-sm text-red-500">{error}</p>}
-          <button type="button" disabled={!name.trim() || picked.length === 0} onClick={create} className={`${btnCls} bg-blue-600 hover:bg-blue-500 text-white`}>
+          <button type="button" disabled={!name.trim() || picked.length === 0} onClick={fb('create', create)} className={`${btnCls} bg-blue-600 hover:bg-blue-500 text-white`}>
             Créer le groupe ({picked.length + 1} membres)
           </button>
         </>
@@ -218,12 +219,12 @@ export const GroupInfoModal: React.FC<{
           )}
         </div>
         {canManage && group.avatar_url && (
-          <button type="button" onClick={removePhoto} className="text-xs font-semibold text-red-500 cursor-pointer">Retirer la photo</button>
+          <button type="button" onClick={fb('remove', removePhoto)} className="text-xs font-semibold text-red-500 cursor-pointer">Retirer la photo</button>
         )}
         {editing && canManage ? (
           <div className="flex gap-2 w-full">
             <input autoFocus value={name} onChange={e => setName(e.target.value)} maxLength={40} className={fieldCls(L)} />
-            <button type="button" onClick={saveName} disabled={!name.trim() || name.trim() === group.name} className="w-11 h-11 shrink-0 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center disabled:opacity-50 cursor-pointer" title="Enregistrer"><Check className="w-5 h-5" /></button>
+            <button type="button" onClick={fb('save', saveName)} disabled={!name.trim() || name.trim() === group.name} className="w-11 h-11 shrink-0 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center disabled:opacity-50 cursor-pointer" title="Enregistrer"><Check className="w-5 h-5" /></button>
           </div>
         ) : (
           <div className="flex items-center gap-2 max-w-full">
@@ -250,7 +251,7 @@ export const GroupInfoModal: React.FC<{
               <textarea autoFocus value={desc} onChange={e => setDesc(e.target.value)} maxLength={200} rows={3} placeholder="À quoi sert ce groupe ?" className={`w-full rounded-2xl border px-3 py-2 text-sm resize-none focus:outline-none focus:border-blue-500 ${L ? 'bg-white border-slate-300' : 'bg-[#0a1424] border-slate-600'}`} />
               <div className="flex gap-2">
                 <button type="button" onClick={() => setEditDesc(false)} className={`flex-1 py-2 rounded-lg text-xs font-bold cursor-pointer ${L ? 'bg-slate-200 text-slate-700' : 'bg-white/10 text-slate-200'}`}>Annuler</button>
-                <button type="button" onClick={saveDesc} className="flex-1 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white cursor-pointer">Enregistrer</button>
+                <button type="button" onClick={fb('save', saveDesc)} className="flex-1 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white cursor-pointer">Enregistrer</button>
               </div>
             </div>
           ) : (
@@ -313,7 +314,7 @@ export const GroupInfoModal: React.FC<{
         </button>
       )}
       {isOwnerLike && (
-        <button type="button" onClick={remove} className={`${btnCls} border ${L ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100' : 'border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20'}`}>
+        <button type="button" onClick={fb('delete', remove)} className={`${btnCls} border ${L ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100' : 'border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20'}`}>
           <Trash2 className="w-4 h-4" /> Supprimer le groupe
         </button>
       )}

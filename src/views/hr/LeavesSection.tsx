@@ -9,6 +9,7 @@ import { todayMada } from '../../utils/stats';
 import { readCompany } from '../../utils/companyRules';
 import { LEAVE_STATUS_LABELS, LEAVE_TYPE_LABELS, LEAVE_TYPES, leaveBalance, leaveReasonText, workingDays, type Leave, type LeaveType } from '../../utils/leaves';
 import { field, card, btn } from './DossiersSection';
+import { fb } from '../../utils/actionFeedback';
 
 // Congés (M5.2). Salarié : solde, demande, annulation. Responsable : décider, enregistrer un congé, annuler, supprimer.
 const lbl = 'block text-[11px] font-semibold text-slate-400 mb-1';
@@ -85,7 +86,7 @@ export const LeavesSection: React.FC<{ ver: number; isAdmin: boolean; myId: stri
         {isAdmin && <label className="flex items-center gap-2 text-sm text-slate-200 min-h-[44px]"><input type="checkbox" checked={form.approved} onChange={e => setForm({ ...form, approved: e.target.checked })} className="w-5 h-5" />{t('Déjà accepté', 'Already approved')}</label>}
         {error && <p className="text-sm text-red-400" role="alert">{error}</p>}
         {notice && <p className="text-sm text-emerald-400" role="status">{notice}</p>}
-        <button type="button" className={`${btn} bg-emerald-700 border-emerald-500 text-white justify-center`} onClick={submit}><Plus className="w-4 h-4" />{isAdmin ? t('Enregistrer', 'Record') : t('Envoyer la demande', 'Send the request')}</button>
+        <button type="button" className={`${btn} bg-emerald-700 border-emerald-500 text-white justify-center`} onClick={fb('save', submit)}><Plus className="w-4 h-4" />{isAdmin ? t('Enregistrer', 'Record') : t('Envoyer la demande', 'Send the request')}</button>
       </div>
       {isAdmin && (
         <div className="flex gap-1.5" role="tablist">
@@ -93,6 +94,7 @@ export const LeavesSection: React.FC<{ ver: number; isAdmin: boolean; myId: stri
         </div>
       )}
       {list.length === 0 && <div className={card}><p className="text-sm text-slate-400">{t('Aucune demande.', 'No request.')}</p></div>}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 items-start">
       {list.map(x => {
         const started = x.start_date <= today;
         return (
@@ -109,7 +111,7 @@ export const LeavesSection: React.FC<{ ver: number; isAdmin: boolean; myId: stri
               <div className="space-y-2">
                 <input className={field} autoFocus placeholder={t('Motif (3 caractères au moins)', 'Reason (at least 3 characters)')} maxLength={300} value={ask.text} onChange={e => setAsk({ ...ask, text: e.target.value })} aria-label={t('Motif', 'Reason')} />
                 <div className="flex gap-2">
-                  <button type="button" className={`${btn} flex-1 justify-center bg-red-800 border-red-600 text-white`} onClick={() => decide(x.id, ask.status, ask.text)}>{ask.status === 'rejected' ? t('Refuser', 'Refuse') : t('Annuler le congé', 'Cancel the leave')}</button>
+                  <button type="button" className={`${btn} flex-1 justify-center bg-red-800 border-red-600 text-white`} onClick={fb('refuse', () => decide(x.id, ask.status, ask.text))}>{ask.status === 'rejected' ? t('Refuser', 'Refuse') : t('Annuler le congé', 'Cancel the leave')}</button>
                   <button type="button" className={`${btn} flex-1 justify-center`} onClick={() => setAsk(null)}>{t('Retour', 'Back')}</button>
                 </div>
               </div>
@@ -119,12 +121,13 @@ export const LeavesSection: React.FC<{ ver: number; isAdmin: boolean; myId: stri
                 {isAdmin && x.status === 'pending' && <button type="button" className={btn} onClick={() => setAsk({ id: x.id, status: 'rejected', text: '' })}><X className="w-4 h-4" />{t('Refuser', 'Refuse')}</button>}
                 {isAdmin && x.status === 'approved' && <button type="button" className={btn} onClick={() => setAsk({ id: x.id, status: 'cancelled', text: '' })}>{t('Annuler', 'Cancel')}</button>}
                 {!isAdmin && (x.status === 'pending' || (x.status === 'approved' && !started)) && <button type="button" className={btn} onClick={() => decide(x.id, 'cancelled')}>{t('Annuler ma demande', 'Cancel my request')}</button>}
-                {isAdmin && (x.status === 'cancelled' || x.status === 'rejected') && <button type="button" className={btn} onClick={() => remove(x.id)} aria-label={t('Supprimer', 'Delete')}><Trash2 className="w-4 h-4" /></button>}
+                {isAdmin && (x.status === 'cancelled' || x.status === 'rejected') && <button type="button" className={btn} onClick={fb('delete', () => remove(x.id))} aria-label={t('Supprimer', 'Delete')}><Trash2 className="w-4 h-4" /></button>}
               </div>
             )}
           </div>
         );
       })}
+      </div>
     </div>
   );
 };

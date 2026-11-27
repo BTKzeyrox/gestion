@@ -30,6 +30,7 @@ import { SignupSettings } from '../../components/SignupSettings';
 import { AiSettingsSection } from '../../components/AiSettingsSection';
 import { WatchSettingsSection } from '../../components/WatchSettingsSection';
 import { cleanLevels } from '../../utils/monthLevel';
+import { fb } from '../../utils/actionFeedback';
 
 const inputCls = 'w-full bg-[#141e2a] border border-slate-600 p-2.5 text-white font-mono text-sm focus:border-emerald-500 focus:outline-none';
 const labelCls = 'block text-slate-300 uppercase text-xs font-mono mb-1';
@@ -133,7 +134,7 @@ export const SettingsView: React.FC<{ personalOnly?: boolean }> = ({ personalOnl
 
   if (personalOnly) {
     return (
-      <div className="max-w-3xl mx-auto px-1.5 sm:px-3 py-3 space-y-4">
+      <div className="max-w-3xl lg:max-w-none lg:px-4 mx-auto px-1.5 sm:px-3 py-3 space-y-4">
         <div className="flex items-center gap-2.5">
           <Settings className="w-6 h-6 text-emerald-500 shrink-0" />
           <h2 className="font-tactical font-black text-lg text-white">Réglages</h2>
@@ -180,7 +181,7 @@ export const SettingsView: React.FC<{ personalOnly?: boolean }> = ({ personalOnl
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-1.5 sm:px-3 py-3 space-y-4">
+    <div className="max-w-3xl lg:max-w-none lg:px-4 mx-auto px-1.5 sm:px-3 py-3 space-y-4">
       <div className="flex items-center gap-2.5">
         <Settings className="w-6 h-6 text-emerald-500 shrink-0" />
         <div>
@@ -488,7 +489,7 @@ export const SettingsView: React.FC<{ personalOnly?: boolean }> = ({ personalOnl
           {s.post_types.map(t => (
             <span key={t} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900 border border-emerald-500/40 text-emerald-300 text-xs font-mono font-bold">
               {t}
-              <button type="button" onClick={() => set('post_types', s.post_types.filter(x => x !== t))} className="text-slate-400 hover:text-red-400 cursor-pointer" title="Retirer">
+              <button type="button" onClick={fb('remove', () => set('post_types', s.post_types.filter(x => x !== t)))} className="text-slate-400 hover:text-red-400 cursor-pointer" title="Retirer">
                 <X className="w-3.5 h-3.5" />
               </button>
             </span>
@@ -501,7 +502,7 @@ export const SettingsView: React.FC<{ personalOnly?: boolean }> = ({ personalOnl
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addType(); } }}
             placeholder="Nouveau type, ex: NO READ" className={inputCls}
           />
-          <button type="button" onClick={addType} className="px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer shrink-0" title="Ajouter">
+          <button type="button" onClick={fb('add', addType)} className="px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer shrink-0" title="Ajouter">
             <Plus className="w-5 h-5" />
           </button>
         </div>
@@ -560,9 +561,12 @@ export const SettingsView: React.FC<{ personalOnly?: boolean }> = ({ personalOnl
 
       {tab === 'data' && <RestoreSection />}
 
-      <button type="button" onClick={save} className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm cursor-pointer">
+      {/* L'onglet Performance a déjà son propre « Enregistrer » : un seul bouton à l'écran */}
+      {tab !== 'performance' && (
+      <button type="button" onClick={fb('save', save)} className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm cursor-pointer">
         <Save className="w-4 h-4" /> Enregistrer
       </button>
+      )}
     </div>
   );
 };

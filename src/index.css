@@ -365,7 +365,7 @@ html.theme-light header.df-topbar {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
   select,
   textarea {
-    font-size: 16px !important;
+    font-size: calc(16px * var(--fs, 1)) !important; /* suit la taille du texte choisie */
   }
 }
 .fixed.inset-0,
@@ -378,8 +378,8 @@ html.theme-light header.df-topbar {
 /* Fondu à chaque changement de page (opacité seulement : ne gêne pas les fenêtres plein écran) */
 @keyframes df-fade-a { from { opacity: 0; } to { opacity: 1; } }
 @keyframes df-fade-b { from { opacity: 0; } to { opacity: 1; } }
-.df-fade-a { animation: df-fade-a 0.18s ease-out both; }
-.df-fade-b { animation: df-fade-b 0.18s ease-out both; }
+.df-fade-a { animation: df-fade-a 0.3s ease-out both; }
+.df-fade-b { animation: df-fade-b 0.3s ease-out both; }
 
 /* Barre de chargement sous l'en-tête */
 @keyframes df-loadbar-run { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
@@ -751,9 +751,26 @@ html.theme-dark body { background-color: #0b1626; }
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
   textarea,
   select {
-    font-size: 16px !important;
+    font-size: calc(16px * var(--fs, 1)) !important; /* suit la taille du texte choisie */
   }
 }
+/* iPhone : un champ sous 16 px fait zoomer la page à la saisie, donc 16 px minimum seulement là */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+  textarea,
+  select {
+    font-size: max(16px, calc(16px * var(--fs, 1))) !important;
+  }
+}
+/* Textes en pixels fixes (text-[11px]…) : ils suivent aussi la taille du texte choisie */
+.text-\[10px\] { font-size: calc(10px * var(--fs, 1)) !important; }
+.text-\[11px\] { font-size: calc(11px * var(--fs, 1)) !important; }
+.text-\[12px\] { font-size: calc(12px * var(--fs, 1)) !important; }
+.text-\[13px\] { font-size: calc(13px * var(--fs, 1)) !important; }
+.text-\[14px\] { font-size: calc(14px * var(--fs, 1)) !important; }
+.text-\[15px\] { font-size: calc(15px * var(--fs, 1)) !important; }
+.text-\[22px\] { font-size: calc(22px * var(--fs, 1)) !important; }
+@media (min-width: 640px) { .text-\[11px\].sm\:text-xs { font-size: .75rem !important; } } /* texte en 11 px sur téléphone, « xs » (en rem, suit déjà la taille choisie) dès 640 px */
 
 
 /* ===== Menu de gauche : couleurs propres (clair et sombre), plus fortes que les anciennes règles globales ===== */
@@ -1217,3 +1234,52 @@ html.theme-light [class*="rounded-2xl"][class*="border"], html.theme-light [clas
   border-color: var(--gp-line);
   box-shadow: 0 1px 2px rgba(11, 42, 74, 0.10), 0 8px 20px -14px rgba(11, 42, 74, 0.30);
 }
+
+/* Retour visible après un bouton d'action (voir utils/actionFeedback.ts) : en cours, fait ✓, échec */
+[data-fb="busy"] { pointer-events: none; opacity: .7; }
+[data-fb="ok"] { box-shadow: 0 0 0 2px #10b981 !important; }
+[data-fb="err"] { box-shadow: 0 0 0 2px #ef4444 !important; }
+[data-fb][data-fb-label] { position: relative; color: transparent !important; box-shadow: none !important; min-width: 8.5em; }
+[data-fb][data-fb-label] > * { visibility: hidden; }
+[data-fb][data-fb-label]::after { content: attr(data-fb-text); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; white-space: nowrap; color: #fff; background: #059669; border-radius: inherit; }
+[data-fb="busy"][data-fb-label]::after { background: #475569; }
+[data-fb="err"][data-fb-label]::after { background: #dc2626; }
+
+/* Clavier ouvert (téléphone) : la barre du bas ne compte plus dans la mise en page (voir App.tsx, data-kb) */
+html[data-kb="1"] { --bnh: 0px !important; }
+
+/* Chargement doux des images (voir utils/softImage.ts) : fond qui respire pendant le téléchargement, puis fondu à l'arrivée */
+@keyframes df-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes df-img-in { from { opacity: 0; } to { opacity: 1; } }
+.df-img-loading { background: rgba(148, 163, 184, 0.22); color: transparent; animation: df-breathe 1.4s ease-in-out infinite; }
+.df-img-in { animation: df-img-in 0.2s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .df-img-loading { animation: none; } .df-img-in { animation: none; } }
+
+/* Bulle de « Retour » par glissement (voir utils/backBubble.ts) : la page ne bouge pas, seule la bulle sort du bord gauche */
+.df-back-bubble { position: fixed; left: 0; top: 0; width: 44px; height: 44px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; background: rgba(15, 23, 42, 0.9); color: #fff; opacity: 0; pointer-events: none; z-index: 2147483000; transform: translate3d(-44px, 0, 0); will-change: transform, opacity; }
+.df-back-bubble[data-shown] { opacity: 1; }
+.df-back-bubble[data-armed] { background: #059669; }
+.df-back-bubble[data-anim] { transition: transform 0.18s ease-out, opacity 0.18s ease-out; }
+@media (prefers-reduced-motion: reduce) { .df-back-bubble[data-anim] { transition: none; } }
+
+/* Formulaires en fenêtre : sur grand écran, deux colonnes (ou sections) au lieu d'une longue colonne étroite. Le dernier bloc (boutons) et les blocs [data-span-all] prennent toute la largeur. */
+@media (min-width: 1024px) {
+  .df-form-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 2rem; align-items: start; }
+  .df-form-cols > *:not([class*="mb-"]):not([class*="mt-"]) { margin-block: 0; }
+  .df-form-cols > :last-child, .df-form-cols > [data-span-all] { grid-column: 1 / -1; }
+}
+
+/* Formulaire = contenu de page sur grand écran : plus de fenêtre par-dessus, il prend la place de la liste (téléphone : fenêtre comme avant) */
+@media (min-width: 1024px) {
+  [data-form-open] > :not(.df-page-form):not(.fixed) { display: none !important; }
+  .df-page-form { position: static !important; display: block !important; background: transparent !important; backdrop-filter: none !important; padding: 0 !important; overflow: visible !important; z-index: auto !important; }
+}
+
+/* Cartes côte à côte sur très grand écran (au lieu d'une seule colonne étroite) */
+@media (min-width: 1280px) {
+  .df-cards-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; align-items: start; }
+  .df-cards-2 > * { margin-block: 0; }
+}
+
+/* Stories : barre de progression de la story en cours (5 s). Le minuteur réel est en JavaScript ; ceci n'est que le dessin. */
+@keyframes df-story-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }

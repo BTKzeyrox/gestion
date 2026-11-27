@@ -6,7 +6,9 @@ import { readResume, noteResume, clearResume, setBootChat } from './utils/resume
 import { saveFeedScroll } from './utils/feedScroll';
 import { clearImageCache } from './utils/imageCache';
 import { preloadView } from './utils/pagePreload';
-import { backTarget, swipeAxis, dragOffset, isBackSwipe, swipeBlocked, SWIPE_MS, SWIPE_SETTLE_MS, SWIPE_PREPARE_MAX_MS, type SwipeBack } from './utils/pageSwipe';
+import { chatCanBack, chatBack } from './utils/chatBack';
+import { bubbleMove, bubbleConfirm, bubbleCancel, bubbleHide } from './utils/backBubble';
+import { backTarget, stepOf, parseStep, swipeAxis, dragOffset, isBackSwipe, swipeBlocked, SWIPE_MS, SWIPE_SETTLE_MS, SWIPE_PREPARE_MAX_MS, type SwipeBack } from './utils/pageSwipe';
 import { isKnownView } from './utils/health/menu';
 import { useViewportWidth } from './utils/viewportWidth';
 import { closeDigestNotifications } from './utils/pushDigest';
@@ -20,6 +22,7 @@ import { User, PostSession, AttendanceRow } from './types';
 import { db } from './db/store';
 import { Sidebar } from './components/Sidebar';
 import { BottomNav } from './components/BottomNav';
+import { useNavMode } from './utils/navMode';
 import { TopBar } from './components/TopBar';
 import { isKeyboardOpen } from './utils/keyboard';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -31,7 +34,7 @@ import { MenuTabs, MENU_TABS_H } from './components/MenuTabs';
 import { menuFor, locate } from './utils/menuGroups';
 import { mergedFor, useMenuMode, rememberTab } from './utils/menuMode';
 import { goToTab } from './utils/menuNav';
-import { getStatsTab } from './utils/statsNav';
+import { getStatsTab, setStatsTab } from './utils/statsNav';
 import { OfflineCenter } from './components/OfflineCenter';
 import { OfflineUnlockView } from './components/OfflineUnlockView';
 import { ReportProblemModal } from './components/ReportProblemModal';
@@ -122,76 +125,56 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(db.getCurrentUser());
   const resumeRef = useRef(readResume(db.getCurrentUser()?.id)); // reprise après rechargement (moins de 30 min) : même page, même position
   const [activeView, setActiveView] = useState<string>(() => { const r = resumeRef.current; setBootChat(r && r.view === 'chat' ? r.chat : ''); return r && (isKnownView(r.view) || r.view === 'feed' || r.view === 'grid' || r.view === 'chat') ? r.view : 'feed'; });
-  const [mobileSwipeX, setMobileSwipeX] = useState(0);
-  const [swipeAnim, setSwipeAnim] = useState(false); // vrai pendant l'animation seulement (jamais quand la page suit le doigt)
-  const mobileSwipeXRef = useRef(0);
   const mobileSwipe = useRef<{ x: number; y: number; axis: 'x' | 'y' | null; prepared?: boolean } | null>(null);
   const mobileSwipeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const swipeBusy = useRef(false);
-  const swipeSettling = useRef(false); // vrai de la sortie de la page jusqu'à la fin de l'entrée de la nouvelle (le nettoyage de l'effet ne le touche pas)
   const swipeBackFn = useRef<() => SwipeBack>(() => ({ kind: 'none' })); // remplie à chaque affichage (voir plus bas) : où mène « Retour »
   const swipeDo = useRef<(t: SwipeBack) => void>(() => {});
   const swipePreload = useRef<(t: SwipeBack) => Promise<void>>(() => Promise.resolve()); // prépare la page d'arrivée (voir utils/pagePreload.ts)
   const swipePrepared = useRef<Promise<void>>(Promise.resolve());
-  const [swipeOpacity, setSwipeOpacity] = useState(1); // la page d'arrivée entre en fondu
   const viewHistory = useRef<string[]>([]);
   const previousView = useRef(activeView);
   const skipViewHistory = useRef(false);
   useEffect(() => {
     if (previousView.current !== activeView) {
-      if (!skipViewHistory.current) viewHistory.current = [...viewHistory.current.slice(-19), previousView.current];
+      if (!skipViewHistory.current) viewHistory.current = [...viewHistory.current.slice(-19), stepOf(previousView.current, getStatsTab())];
       skipViewHistory.current = false;
       previousView.current = activeView;
     }
   }, [activeView]);
-  // Glissement « Retour » (téléphone) : droite = onglet d'avant, sinon page d'avant (règles dans utils/pageSwipe.ts)
+  // Glissement « Retour » (téléphone) : la page ne bouge pas, une bulle à flèche sort du bord gauche (utils/backBubble.ts) ; règles dans utils/pageSwipe.ts
   useEffect(() => {
-    const settle = () => { mobileSwipeXRef.current = 0; setMobileSwipeX(0); };
     const onStart = (e: TouchEvent) => {
-      if (swipeBusy.current || swipeSettling.current || window.innerWidth >= 768 || activeView === 'chat' || e.touches.length !== 1) return;
+      if (swipeBusy.current || window.innerWidth >= 768 || e.touches.length !== 1) return;
       if (e.target instanceof Element && swipeBlocked(e.target)) return;
       const t = e.touches[0];
-      setSwipeAnim(false);
       mobileSwipe.current = { x: t.clientX, y: t.clientY, axis: null };
     };
     const onMove = (e: TouchEvent) => {
       const s = mobileSwipe.current; if (!s) return;
-      if (e.touches.length !== 1) { mobileSwipe.current = null; settle(); return; }
+      if (e.touches.length !== 1) { mobileSwipe.current = null; bubbleHide(); return; }
       const t = e.touches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
       if (!s.axis) s.axis = swipeAxis(dx, dy);
-      if (s.axis === 'y') { mobileSwipe.current = null; settle(); return; }
+      if (s.axis === 'y') { mobileSwipe.current = null; bubbleHide(); return; }
       if (s.axis !== 'x') return;
-      if (!s.prepared) { s.prepared = true; const tg = swipeBackFn.current(); if (tg.kind !== 'none') swipePrepared.current = swipePreload.current(tg); } // dès que le doigt glisse : la page d'arrivée se prépare en secret
-      const x = dragOffset(dx, swipeBackFn.current().kind !== 'none', window.innerWidth);
-      mobileSwipeXRef.current = x; setMobileSwipeX(x);
+      const tg = swipeBackFn.current();
+      if (!s.prepared) { s.prepared = true; if (tg.kind !== 'none') swipePrepared.current = swipePreload.current(tg); } // dès que le doigt glisse : la page d'arrivée se prépare en secret
+      bubbleMove(dx, tg.kind !== 'none', t.clientY);
     };
     const onEnd = (e: TouchEvent) => {
       const s = mobileSwipe.current; mobileSwipe.current = null;
-      if (!s || s.axis !== 'x') return;
+      if (!s || s.axis !== 'x') { bubbleHide(); return; }
       const target = swipeBackFn.current();
       const t = e.changedTouches[0];
-      const dx = t ? t.clientX - s.x : mobileSwipeXRef.current;
-      if (!isBackSwipe(dx, target.kind !== 'none')) { setSwipeAnim(true); settle(); return; }
+      const dx = t ? t.clientX - s.x : 0;
+      if (e.type === 'touchcancel' || !isBackSwipe(dx, target.kind !== 'none')) { bubbleCancel(); return; }
       swipeBusy.current = true;
-      const leave = () => {
-        swipeSettling.current = true;
-        setSwipeAnim(true);
-        mobileSwipeXRef.current = window.innerWidth; setMobileSwipeX(window.innerWidth); // la page sort à droite
-        mobileSwipeTimer.current = setTimeout(() => {
-          setSwipeAnim(false);
-          setSwipeOpacity(0);
-          mobileSwipeXRef.current = -window.innerWidth * 0.3; setMobileSwipeX(-window.innerWidth * 0.3); // la page d'avant se monte hors de vue, invisible
-          swipeDo.current(target);
-          // on laisse la page d'arrivée se dessiner (2 images + un court instant), PUIS elle entre en glissant et en fondu : rien n'apparaît d'un coup
-          // (minuteries simples : l'effet se relance quand la page change et ne doit pas les couper en route)
-          requestAnimationFrame(() => requestAnimationFrame(() => { setTimeout(() => {
-            setSwipeAnim(true); setSwipeOpacity(1); settle();
-            setTimeout(() => { swipeBusy.current = false; swipeSettling.current = false; setSwipeAnim(false); }, SWIPE_MS + 20);
-          }, SWIPE_SETTLE_MS); }));
-        }, SWIPE_MS);
-      };
-      // la page d'arrivée est préparée AVANT que l'actuelle ne sorte (au plus 1,5 s : si c'est lent, on y va quand même)
-      void Promise.race([swipePrepared.current, new Promise<void>(r => setTimeout(r, SWIPE_PREPARE_MAX_MS))]).then(leave);
+      bubbleConfirm();
+      // la page d'arrivée est préparée AVANT d'y aller (au plus 1,5 s : si c'est lent, on y va quand même) ; elle entre avec le fondu habituel des pages
+      void Promise.race([swipePrepared.current, new Promise<void>(r => setTimeout(r, SWIPE_PREPARE_MAX_MS))]).then(() => {
+        swipeDo.current(target);
+        mobileSwipeTimer.current = setTimeout(() => { swipeBusy.current = false; }, SWIPE_SETTLE_MS + SWIPE_MS);
+      });
     };
     window.addEventListener('touchstart', onStart, { passive: true });
     window.addEventListener('touchmove', onMove, { passive: true });
@@ -199,8 +182,7 @@ export default function App() {
     window.addEventListener('touchcancel', onEnd);
     return () => {
       window.removeEventListener('touchstart', onStart); window.removeEventListener('touchmove', onMove); window.removeEventListener('touchend', onEnd); window.removeEventListener('touchcancel', onEnd);
-      if (mobileSwipeTimer.current) clearTimeout(mobileSwipeTimer.current);
-      swipeBusy.current = false;
+      bubbleHide();
     };
   }, [activeView]);
   const [focusOperatorId, setFocusOperatorId] = useState<string | null>(null); // opérateur ouvert depuis la recherche
@@ -329,6 +311,8 @@ export default function App() {
       // On suit la vue visible seulement si le clavier est ouvert (la vue rétrécit de plus de 100 px).
       // Sans clavier (ou en zoom), la barre reste fixe en haut : l'effet élastique de l'iPhone ne la déplace plus.
       const keyboardOpen = isKeyboardOpen(vv);
+      // Clavier ouvert : la barre du bas est cachée tout de suite pour la mise en page (--bnh = 0), sans attendre sa propre détection : la page ne saute pas sous le doigt
+      if (keyboardOpen) root.setAttribute('data-kb', '1'); else root.removeAttribute('data-kb');
       if (vv.scale > 1.01 || !keyboardOpen) {
         root.style.removeProperty('--vvh');
         root.style.removeProperty('--vvt');
@@ -351,6 +335,7 @@ export default function App() {
       document.removeEventListener('focusout', onFocus);
       root.style.removeProperty('--vvh');
       root.style.removeProperty('--vvt');
+      root.removeAttribute('data-kb');
     };
   }, []);
   // Recherche ou notification : défiler jusqu'à l'élément exact et le faire clignoter
@@ -363,6 +348,7 @@ export default function App() {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   // Menu de gauche : téléphone = tiroir ; tablette = bande d'icônes qui s'ouvre au clic ; grand écran = menu complet ou bande d'icônes (choix gardé)
   const wide = useViewportWidth(); // fiable après une rotation (voir viewportWidth.ts)
+  const navMode = useNavMode();
   const [sbCollapsed, setSbCollapsed] = useState(() => { try { return localStorage.getItem('df_sb_collapsed') === '1'; } catch { return false; } });
   const toggleSbCollapsed = () => setSbCollapsed(v => { const n = !v; try { localStorage.setItem('df_sb_collapsed', n ? '1' : '0'); } catch { /* ignore */ } return n; });
   const sbPhone = wide < 768;
@@ -583,12 +569,12 @@ export default function App() {
   const tabBadges: Record<string, number> = viewUser.role === 'admin' ? { validations: countPending().total } : {};
   const tabsRow = showTabs && grp && loc ? <MenuTabs group={grp} activeTab={loc.tab} badges={tabBadges} fixed={activeView === 'chat'} onPick={id => { const tb = grp.tabs.find(x => x.id === id); if (tb) { setFocusOperatorId(null); goToTab(tb, view => setActiveView(view)); } }} /> : null;
   // « Retour » par glissement : où il mène depuis la page ouverte (onglet d'avant, sinon page d'avant), et comment y aller
-  swipeBackFn.current = () => backTarget(showTabs && grp ? grp.tabs.map(x => x.id) : [], loc?.tab, viewHistory.current);
-  swipePreload.current = t => preloadView(t.kind === 'tab' ? (grp?.tabs.find(x => x.id === t.tabId)?.view || '') : t.kind === 'page' ? t.view : '', viewUser.role);
+  swipeBackFn.current = () => backTarget(viewHistory.current, activeView === 'chat' && chatCanBack());
+  swipePreload.current = t => preloadView(t.kind === 'page' ? t.view : '', viewUser.role);
   swipeDo.current = t => {
     // un retour ne s'ajoute jamais à la mémoire des pages (sinon le prochain retour reviendrait ici) ; seulement si la page change vraiment
-    if (t.kind === 'tab') { const tb = grp?.tabs.find(x => x.id === t.tabId); if (tb) { if (tb.view !== previousView.current) skipViewHistory.current = true; setFocusOperatorId(null); goToTab(tb, view => setActiveView(view)); } }
-    else if (t.kind === 'page') { if (t.view !== previousView.current) skipViewHistory.current = true; viewHistory.current.pop(); setActiveView(t.view); }
+    if (t.kind === 'chat') chatBack();
+    else if (t.kind === 'page') { if (t.view !== previousView.current) skipViewHistory.current = true; viewHistory.current.pop(); if (t.statsTab) setStatsTab(t.statsTab); setFocusOperatorId(null); setActiveView(t.view); }
   };
   // 3. LOGGED IN -> MODERN SIDEBAR LAYOUT
   return (
@@ -625,7 +611,7 @@ export default function App() {
       {/* Main Container with Sidebar offset */}
       <div style={{ paddingLeft: 'var(--sbw, 0px)' }} className="flex-1 flex flex-col min-h-screen">
         
-        <LoadingBar />
+        <LoadingBar pageKey={activeView} />
         <ConnectionBanner />
         {currentUser && <UnsentRecovery uid={currentUser.id} />}
         <OfflineCenter />
@@ -634,6 +620,7 @@ export default function App() {
         <ScrollButtons hidden={activeView === 'chat'} />
         {/* Barre du haut fixe : recherche globale + cloche */}
         <TopBar
+          onOpenMenu={() => setIsMobileSidebarOpen(true)}
           currentUser={viewUser}
           onOpenProfile={() => setCvModalUser(currentUser)}
           operatorMode={operatorMode}
@@ -643,13 +630,13 @@ export default function App() {
         />
 
         {/* Barre du bas (téléphone seulement) : Accueil, Tableau de bord, Messages, Calendrier, Menu */}
-        <BottomNav currentUser={viewUser} activeView={activeView} onNavigate={view => { setFocusOperatorId(null); setActiveView(view); }} onOpenMenu={() => setIsMobileSidebarOpen(true)} />
+        {navMode === 'bottom' && <BottomNav currentUser={viewUser} activeView={activeView} onNavigate={view => { setFocusOperatorId(null); setActiveView(view); }} onOpenMenu={() => setIsMobileSidebarOpen(true)} />}
 
         {currentUser && currentUser.role !== 'admin' && <AccessBanner user={currentUser} />}
 
         {/* Dynamic Page Content Based on activeView */}
         {showTabs && activeView === 'chat' && tabsRow}
-        <main style={{ ...(activeView === 'chat' ? { top: `calc(var(--hdr, 65px) + ${showTabs ? MENU_TABS_H : 0}px + var(--vvt, 0px))`, height: `calc(var(--vvh, 100dvh) - var(--hdr, 65px) - ${showTabs ? MENU_TABS_H : 0}px - var(--bnh, 0px))`, left: 'var(--sbw, 0px)' } : {}), ...(mobileSwipeX ? { transform: `translate3d(${mobileSwipeX}px, 0, 0)`, opacity: swipeOpacity < 1 ? swipeOpacity : undefined, transition: swipeAnim ? `transform ${SWIPE_MS}ms cubic-bezier(.22,.8,.3,1), opacity ${SWIPE_MS}ms ease-out` : 'none' } : {}) }} className={activeView === 'chat' ? 'fixed left-0 right-0 z-20 min-h-0 overflow-hidden p-0 sm:p-2' : 'flex-1 p-2 pt-3 sm:p-3 sm:pt-4 lg:p-4 lg:pt-5 max-w-none w-full mx-auto'}>
+        <main style={{ ...(activeView === 'chat' ? { top: `calc(var(--hdr, 65px) + ${showTabs ? MENU_TABS_H : 0}px + var(--vvt, 0px))`, height: `calc(var(--vvh, 100dvh) - var(--hdr, 65px) - ${showTabs ? MENU_TABS_H : 0}px - var(--bnh, 0px))`, left: 'var(--sbw, 0px)' } : {}) }} className={activeView === 'chat' ? 'fixed left-0 right-0 z-20 min-h-0 overflow-hidden p-0 sm:p-2' : 'flex-1 p-2 pt-3 sm:p-3 sm:pt-4 lg:p-4 lg:pt-5 max-w-none w-full mx-auto'}>
           {showTabs && activeView !== 'chat' && tabsRow}
           <Suspense fallback={<PageSkeleton />}>
           <ErrorBoundary scope="page" key={activeView + (activeView === 'stats' ? getStatsTab() : '')}>

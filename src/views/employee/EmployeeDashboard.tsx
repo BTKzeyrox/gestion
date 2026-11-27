@@ -60,6 +60,7 @@ import { todayMada } from '../../utils/stats';
 import { composerEnter, isDesktopPointer, useAutoGrow } from '../../utils/composerKeys';
 import { levelNow, levelLine } from '../../utils/monthLevel';
 import { SafeImage } from '../../components/SafeImage';
+import { fb } from '../../utils/actionFeedback';
 
 interface EmployeeDashboardProps {
   currentUser: User;
@@ -341,6 +342,7 @@ export const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
   };
 
   usePasteImages(files => { void addStartPhotos(files); }, showStartModal && startProofPhotos.length < 5);
+  useEffect(() => { if ((showStartModal || showEndModal) && window.matchMedia?.('(min-width: 1024px)').matches) window.scrollTo({ top: 0 }); }, [showStartModal, showEndModal]); // grand écran : le formulaire remplace la page, on remonte en haut
   const handleRemoveStartPhoto = (index: number) => {
     setStartProofPhotos(prev => prev.filter((_, i) => i !== index));
   };
@@ -556,7 +558,7 @@ export const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
   const userAdvances = db.getAdvanceRequests().filter(a => a.employee_id === currentUser.id);
 
   return (
-    <div className="space-y-4 sm:space-y-3 max-w-none mx-auto px-1.5 sm:px-3 lg:px-4 py-4 sm:py-6">
+    <div className="space-y-4 sm:space-y-3 max-w-none mx-auto px-1.5 sm:px-3 lg:px-4 py-4 sm:py-6" {...((showStartModal || showEndModal) ? { 'data-form-open': '' } : {})}>
       {uploadingCount > 0 && (
         <div role="status" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[90] flex items-center gap-2 px-4 py-2.5 bg-[#0f1722] border rounded-xl border-emerald-500 text-emerald-300 text-xs font-mono shadow-xl">
           <span className="w-3.5 h-3.5 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
@@ -882,10 +884,10 @@ export const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
                         />
                         <button
                           type="button"
-                          onClick={() => {
+                          onClick={fb('update', () => {
                             if (progressInput !== null) db.updateCurrentScore(activePost.id, progressInput);
                             setProgressInput(null);
-                          }}
+                          })}
                           className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 rounded font-bold transition-colors cursor-pointer"
                         >
                           Mettre à jour
@@ -1143,7 +1145,7 @@ export const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
 
           {/* Send Input */}
           <form
-            onSubmit={handleSendMessage}
+            onSubmit={fb('send', handleSendMessage)}
             className="p-3 bg-[#131d2a] border-t border-slate-800 flex items-end gap-2"
           >
             <textarea
@@ -1255,9 +1257,9 @@ export const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowStartModal(false);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto overscroll-contain"
+          className="df-page-form fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto overscroll-contain"
         >
-          <div className="bg-[#0f1722] border border-slate-700 w-full max-w-xl rounded-xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-65px-2.5rem-env(safe-area-inset-bottom))] flex flex-col animate-in fade-in zoom-in-95">
+          <div className="bg-[#0f1722] border border-slate-700 w-full max-w-xl lg:max-w-none rounded-xl shadow-2xl overflow-hidden my-auto lg:my-0 max-h-[calc(100dvh-65px-2.5rem-env(safe-area-inset-bottom))] lg:max-h-none flex flex-col animate-in fade-in zoom-in-95">
             <div className="rounded-xl bg-[#141f2d] px-4 sm:px-6 py-3.5 border-b border-slate-700 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
                 <button
@@ -1295,7 +1297,7 @@ export const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
               </div>
             )}
 
-            <form onSubmit={handleSubmitStartForm} className="p-4 sm:p-6 space-y-4 text-xs font-mono overflow-y-auto flex-1">
+            <form onSubmit={fb('send', handleSubmitStartForm)} className="p-4 sm:p-6 space-y-4 df-form-cols text-xs font-mono overflow-y-auto flex-1">
               {/* READ-ONLY ACCOUNT INFORMATION (Managed exclusively by Admin) */}
               <div className="bg-[#141e2a] border border-slate-700/80 rounded-xl p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">
@@ -1461,7 +1463,7 @@ export const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
                         {/* Delete Button */}
                         <button
                           type="button"
-                          onClick={() => handleRemoveStartPhoto(idx)}
+                          onClick={fb('delete', () => handleRemoveStartPhoto(idx))}
                           className="absolute top-1 right-1 w-5 h-5 rounded-full bg-red-600 hover:bg-red-500 text-white flex items-center justify-center text-xs font-bold shadow transition-colors cursor-pointer"
                           title="Supprimer cette photo"
                         >
@@ -1644,7 +1646,7 @@ export const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
               </button>
               <button
                 type="button"
-                onClick={handleSaveEditPending}
+                onClick={fb('save', handleSaveEditPending)}
                 className="px-4 py-1.5 bg-emerald-600 text-white font-bold rounded"
               >
                 Enregistrer Modifications
@@ -1660,9 +1662,9 @@ export const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowEndModal(false);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto overscroll-contain"
+          className="df-page-form fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto overscroll-contain"
         >
-          <div className="bg-[#0f1722] border border-slate-700 w-full max-w-xl rounded-xl shadow-2xl overflow-hidden my-auto max-h-[calc(100dvh-65px-2.5rem-env(safe-area-inset-bottom))] flex flex-col animate-in fade-in zoom-in-95">
+          <div className="bg-[#0f1722] border border-slate-700 w-full max-w-xl lg:max-w-none rounded-xl shadow-2xl overflow-hidden my-auto lg:my-0 max-h-[calc(100dvh-65px-2.5rem-env(safe-area-inset-bottom))] lg:max-h-none flex flex-col animate-in fade-in zoom-in-95">
             <div className="rounded-xl bg-[#141f2d] px-4 sm:px-6 py-3.5 border-b border-slate-700 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
                 <button
@@ -1708,7 +1710,7 @@ export const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
               </div>
             )}
 
-            <form onSubmit={handleSubmitEndForm} className="p-4 sm:p-6 space-y-4 text-xs font-mono overflow-y-auto flex-1">
+            <form onSubmit={fb('send', handleSubmitEndForm)} className="p-4 sm:p-6 space-y-4 df-form-cols text-xs font-mono overflow-y-auto flex-1">
               <div className="bg-[#121922] p-3 rounded-lg border border-slate-800 flex items-center justify-between">
                 <div>
                   <span className="text-[11px] text-slate-500 uppercase block">Quantité de départ</span>

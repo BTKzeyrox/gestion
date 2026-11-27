@@ -20,6 +20,7 @@ import { MissionsToLink } from './MissionsToLink';
 import { ImportDialog } from '../../components/ImportDialog';
 import { computeClientBadges } from '../../utils/clientBadges';
 import { ClientBadgeChips, ClientRelationCard } from '../../components/ClientBadges';
+import { fb } from '../../utils/actionFeedback';
 
 // Page « Clients » (responsable seulement) : liste, fiche, création, modification, archivage.
 // Le statut (Nouveau, Régulier, Stratégique, Inactif…) n'est JAMAIS saisi : il se calcule avec les missions validées (src/utils/clients.ts)
@@ -117,7 +118,7 @@ export const ClientsPage: React.FC<{ initialOpen?: string }> = ({ initialOpen })
   const termsOf = (c: Client) => (c.payment_terms_days !== undefined ? { v: c.payment_terms_days, own: true } : { v: company.billing.payment_days, own: false });
 
   return (
-    <div className="space-y-3 max-w-3xl mx-auto" {...(lang === 'en' ? { 'data-notranslate': '' } : {})}>
+    <div className="space-y-3 max-w-3xl lg:max-w-none lg:px-4 mx-auto" {...(lang === 'en' ? { 'data-notranslate': '' } : {})}>
       <div className={card}>
         <div>
           <h1 className="text-base sm:text-lg font-bold text-white">{t('Clients', 'Clients')}</h1>
@@ -230,10 +231,10 @@ export const ClientsPage: React.FC<{ initialOpen?: string }> = ({ initialOpen })
                         <button type="button" onClick={() => editClient(c)} className="min-h-[44px] px-3 rounded-lg border border-slate-700 text-slate-200 text-sm font-semibold flex items-center gap-1.5"><Pencil className="w-4 h-4" />{t('Modifier', 'Edit')}</button>
                         {c.active === false
                           ? <button type="button" onClick={() => archive(c, true)} className="min-h-[44px] px-3 rounded-lg border border-slate-700 text-slate-200 text-sm font-semibold flex items-center gap-1.5"><ArchiveRestore className="w-4 h-4" />{t('Réactiver', 'Reactivate')}</button>
-                          : <button type="button" onClick={() => archive(c, false)} className="min-h-[44px] px-3 rounded-lg border border-slate-700 text-slate-200 text-sm font-semibold flex items-center gap-1.5"><Archive className="w-4 h-4" />{t('Archiver', 'Archive')}</button>}
+                          : <button type="button" onClick={fb('archive', () => archive(c, false))} className="min-h-[44px] px-3 rounded-lg border border-slate-700 text-slate-200 text-sm font-semibold flex items-center gap-1.5"><Archive className="w-4 h-4" />{t('Archiver', 'Archive')}</button>}
                         {confirmId === c.id ? (
                           <>
-                            <button type="button" onClick={() => remove(c.id)} className="min-h-[44px] px-3 rounded-lg bg-rose-700 text-white text-sm font-semibold">{t('Supprimer la fiche', 'Delete the record')}</button>
+                            <button type="button" onClick={fb('delete', () => remove(c.id))} className="min-h-[44px] px-3 rounded-lg bg-rose-700 text-white text-sm font-semibold">{t('Supprimer la fiche', 'Delete the record')}</button>
                             <button type="button" onClick={() => setConfirmId(null)} className="min-h-[44px] px-3 rounded-lg border border-slate-700 text-slate-200 text-sm">{t('Non', 'No')}</button>
                           </>
                         ) : (
@@ -308,7 +309,7 @@ export const ClientsPage: React.FC<{ initialOpen?: string }> = ({ initialOpen })
             {error && <div role="alert" className="text-sm text-rose-300">{error}</div>}
             <div className="grid grid-cols-2 gap-2">
               <button type="button" onClick={() => setEditor(null)} className="min-h-[44px] rounded-lg border border-slate-700 text-slate-200 text-sm font-semibold">{t('Annuler', 'Cancel')}</button>
-              <button type="button" onClick={save} className="min-h-[44px] rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-semibold">{t('Enregistrer', 'Save')}</button>
+              <button type="button" onClick={fb('save', save)} className="min-h-[44px] rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-semibold">{t('Enregistrer', 'Save')}</button>
             </div>
           </div>
         </div>,

@@ -16,6 +16,7 @@ import { matrixFromFile, FILE_PROBLEM_TEXT, downloadCsv } from '../../utils/impo
 import { matrixToCsv } from '../../utils/importRules';
 import { balanceRows, exportFileName, infoRows, journalRows, ledgerRows } from '../../utils/accountingExport';
 import { readCompany } from '../../utils/companyRules';
+import { fb } from '../../utils/actionFeedback';
 
 // Comptabilité (M14.4). Responsable et Comptable : journal, grand livre, balance, résultat, bilan, saisie d'une écriture. Annuler une écriture : responsable seulement.
 // Le site LIT les écritures ; elles s'écrivent par les routes accounting-* (le serveur revérifie, numérote et note tout dans le journal d'audit).
@@ -181,7 +182,7 @@ export const AccountingPage: React.FC<{ initialTab?: Tab }> = ({ initialTab }) =
   const vat = useMemo(() => vatByMonth(entries, range.from, range.to), [entries, range]);
 
   return (
-    <div className="space-y-3 max-w-5xl mx-auto" {...(lang === 'en' ? { 'data-notranslate': '' } : {})}>
+    <div className="space-y-3 max-w-5xl lg:max-w-none lg:px-4 mx-auto" {...(lang === 'en' ? { 'data-notranslate': '' } : {})}>
       <div className={card}>
         <h1 className="text-base sm:text-lg font-bold text-white">{t('Comptabilité', 'Accounting')}</h1>
         <p className="text-[11px] text-amber-300">{t('Plan comptable minimal de départ : à faire valider par un expert-comptable avant tout usage officiel.', 'Minimal starting chart of accounts: have an accountant validate it before any official use.')}</p>
@@ -340,7 +341,7 @@ export const AccountingPage: React.FC<{ initialTab?: Tab }> = ({ initialTab }) =
                 <tr className="border-t-2 border-slate-600 font-bold"><td className={tdl}>{t('Total', 'Total')}</td><td className={td}>{num(vat.total.collected)}</td><td className={td}>{num(vat.total.deductible)}</td><td className={td}>{num(vat.total.due)}</td></tr></tbody></table></div>
           )}
           <p className={`text-base font-bold ${vat.total.due < 0 ? 'text-sky-300' : 'text-white'}`}>{vat.total.due < 0 ? t('Crédit de TVA', 'VAT credit') : t('TVA à payer', 'VAT to pay')} : {num(Math.abs(vat.total.due))} Ar</p>
-          <button type="button" className={btn} onClick={() => downloadVatExcel(vat, `${range.from || ''} → ${range.to || ''}`.trim(), lang === 'en' ? 'en' : 'fr')} disabled={vat.months.length === 0}>{t('Télécharger le brouillon (Excel)', 'Download the draft (Excel)')}</button>
+          <button type="button" className={btn} onClick={fb('download', () => downloadVatExcel(vat, `${range.from || ''} → ${range.to || ''}`.trim(), lang === 'en' ? 'en' : 'fr'))} disabled={vat.months.length === 0}>{t('Télécharger le brouillon (Excel)', 'Download the draft (Excel)')}</button>
           <p className="text-[11px] text-slate-500">{t('La TVA collectée vient des factures et des avoirs. La TVA déductible n\'est PAS générée toute seule (les dépenses n\'ont pas de champ TVA) : saisis tes achats avec TVA par « Saisir une écriture » (modèle « Achat avec TVA »). Brouillon à valider par un expert-comptable avant toute déclaration.', 'Collected VAT comes from invoices and credit notes. Deductible VAT is NOT generated automatically (expenses have no VAT field): enter your purchases with VAT via "Enter an entry" (template "Purchase with VAT"). Draft to be validated by an accountant before any return.')}</p>
         </div>
       )}
@@ -460,7 +461,7 @@ export const AccountingPage: React.FC<{ initialTab?: Tab }> = ({ initialTab }) =
             <p className={`text-sm font-semibold ${dTot.debit === dTot.credit && dTot.debit > 0 ? 'text-emerald-400' : 'text-amber-300'}`}>{t('Débits', 'Debits')} {num(dTot.debit)} · {t('Crédits', 'Credits')} {num(dTot.credit)} {dTot.debit === dTot.credit && dTot.debit > 0 ? '✓' : `· ${t('écart', 'gap')} ${num(Math.abs(dTot.debit - dTot.credit))}`}</p>
             {closeSt.through && draft.date && draft.date <= closeSt.through && <p className="text-sm text-amber-300" role="alert">{t(`Cette date est dans une période close (jusqu'au ${fmtDate(closeSt.through)}) : l'écriture sera refusée.`, `This date is in a closed period (up to ${fmtDate(closeSt.through)}): the entry will be refused.`)}</p>}
             {formErr && <p className="text-sm text-red-400" role="alert">{(() => { const m = /\(([a-z_]+)\)/.exec(formErr); return m ? entryReasonText(m[1], lang === 'en' ? 'en' : 'fr') : formErr; })()}</p>}
-            <div className="flex gap-2"><button type="button" className={`${btn} flex-1 bg-emerald-700 border-emerald-500 text-white`} onClick={save}>{t('Enregistrer', 'Save')}</button><button type="button" className={`${btn} flex-1`} onClick={() => setDraft(null)}>{t('Annuler', 'Cancel')}</button></div>
+            <div className="flex gap-2"><button type="button" className={`${btn} flex-1 bg-emerald-700 border-emerald-500 text-white`} onClick={fb('save', save)}>{t('Enregistrer', 'Save')}</button><button type="button" className={`${btn} flex-1`} onClick={() => setDraft(null)}>{t('Annuler', 'Cancel')}</button></div>
             <p className="text-[11px] text-slate-500">{t('Une écriture enregistrée ne se modifie jamais : pour corriger, on l\'annule par une écriture inverse puis on en saisit une nouvelle.', 'A saved entry is never edited: to correct it, reverse it with an opposite entry and enter a new one.')}</p>
           </div>
         </div>, document.body)}

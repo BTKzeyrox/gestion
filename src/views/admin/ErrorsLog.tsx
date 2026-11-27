@@ -8,6 +8,7 @@ import { db } from '../../db/store';
 import { askConfirm } from '../../components/ConfirmModal';
 import { copyText } from '../../utils/errorReport';
 import { useApp } from '../../context/AppContext';
+import { fb } from '../../utils/actionFeedback';
 
 interface Row {
   id: string;
@@ -99,7 +100,7 @@ export const ErrorsLog: React.FC = () => {
   const kindCls = KIND_CLS(L);
 
   return (
-    <div className="max-w-4xl mx-auto px-1.5 sm:px-3 py-3 space-y-3">
+    <div className="max-w-4xl lg:max-w-none lg:px-4 mx-auto px-1.5 sm:px-3 py-3 space-y-3">
       <div className={`${card} flex items-center gap-3 flex-wrap`}>
         <span className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${L ? 'bg-blue-50 text-blue-600' : 'bg-blue-500/15 text-blue-400'}`}><Bug className="w-5 h-5" /></span>
         <div className="min-w-0 flex-1">
@@ -172,7 +173,7 @@ export const ErrorsLog: React.FC = () => {
               </details>
             )}
             <div className="flex flex-wrap gap-2 pt-1">
-              <button type="button" onClick={() => copy(r.id, forClaude(r))} className={`${btn} bg-blue-600 hover:bg-blue-500 text-white`}>
+              <button type="button" onClick={fb('copy', () => copy(r.id, forClaude(r)))} className={`${btn} bg-blue-600 hover:bg-blue-500 text-white`}>
                 <Copy className="w-3.5 h-3.5" /> {copied === r.id ? 'Copié ✓' : 'Copier pour Claude'}
               </button>
               {r.status === 'open' ? (
@@ -184,7 +185,7 @@ export const ErrorsLog: React.FC = () => {
                   <RotateCcw className="w-3.5 h-3.5" /> Rouvrir
                 </button>
               )}
-              <button type="button" onClick={() => remove(r)} className={`${btn} ml-auto border ${L ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100' : 'border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20'}`}>
+              <button type="button" onClick={fb('delete', () => remove(r))} className={`${btn} ml-auto border ${L ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100' : 'border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20'}`}>
                 <Trash2 className="w-3.5 h-3.5" /> Supprimer
               </button>
             </div>

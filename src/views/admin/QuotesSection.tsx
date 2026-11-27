@@ -12,6 +12,7 @@ import { todayMada } from '../../utils/stats';
 import { readCompany } from '../../utils/companyRules';
 import { QUOTE_NAMES, canDeleteQuote, canInvoiceQuote, canQuoteTransition, checkQuoteDraft, quoteLabel } from '../../utils/quotes';
 import type { Quote } from '../../types';
+import { fb } from '../../utils/actionFeedback';
 
 // Onglet « Devis » de la page Facturation (facultatif : réglage « Devis activés »). Mêmes lignes qu'une facture ;
 // Brouillon (modifiable) → Envoyé (figé) → Accepté ou Refusé ; un devis accepté se transforme en facture brouillon en un clic.
@@ -100,13 +101,13 @@ export const QuotesSection: React.FC<{ ver: number; onOpenInvoice: (id: string) 
                       {error && openId === x.id && !editor && <div role="alert" className="text-sm text-rose-300">{error}</div>}
                       <div className="flex flex-wrap items-center gap-1.5">
                         {x.status === 'draft' && <button type="button" onClick={() => { setError(''); setEditor(toEditor(x)); }} className={`${btn} border-slate-600 text-slate-100`}><Pencil className="w-4 h-4" />{t('Modifier', 'Edit')}</button>}
-                        {canQuoteTransition(x, 'sent') && <button type="button" onClick={() => act(() => db.setQuoteStatus(x.id, 'sent'))} className={`${btn} bg-sky-700 border-sky-600 text-white`}><Send className="w-4 h-4" />{t('Marquer envoyé', 'Mark as sent')}</button>}
+                        {canQuoteTransition(x, 'sent') && <button type="button" onClick={fb('mark', () => act(() => db.setQuoteStatus(x.id, 'sent')))} className={`${btn} bg-sky-700 border-sky-600 text-white`}><Send className="w-4 h-4" />{t('Marquer envoyé', 'Mark as sent')}</button>}
                         {canQuoteTransition(x, 'accepted') && <button type="button" onClick={() => act(() => db.setQuoteStatus(x.id, 'accepted'))} className={`${btn} bg-emerald-700 border-emerald-600 text-white`}>{t('Accepté', 'Accepted')}</button>}
                         {canQuoteTransition(x, 'refused') && <button type="button" onClick={() => act(() => db.setQuoteStatus(x.id, 'refused'))} className={`${btn} border-slate-600 text-slate-100`}>{t('Refusé', 'Refused')}</button>}
                         {canInvoiceQuote(x) && <button type="button" onClick={() => toInvoice(x)} className={`${btn} bg-violet-700 border-violet-600 text-white`}><FilePlus2 className="w-4 h-4" />{t('Transformer en facture', 'Turn into invoice')}</button>}
                         {x.invoice_id && <button type="button" onClick={() => onOpenInvoice(x.invoice_id!)} className={`${btn} border-slate-600 text-slate-100`}>{t('Voir la facture', 'See the invoice')}</button>}
                         {canDeleteQuote(x) && (confirmId === x.id ? (
-                          <><button type="button" onClick={() => act(() => db.deleteQuote(x.id))} className={`${btn} bg-rose-700 border-rose-600 text-white`}>{t('Supprimer le devis', 'Delete the quote')}</button><button type="button" onClick={() => setConfirmId(null)} className={`${btn} border-slate-600 text-slate-200`}>{t('Non', 'No')}</button></>
+                          <><button type="button" onClick={fb('delete', () => act(() => db.deleteQuote(x.id)))} className={`${btn} bg-rose-700 border-rose-600 text-white`}>{t('Supprimer le devis', 'Delete the quote')}</button><button type="button" onClick={() => setConfirmId(null)} className={`${btn} border-slate-600 text-slate-200`}>{t('Non', 'No')}</button></>
                         ) : <button type="button" aria-label={t('Supprimer', 'Delete')} onClick={() => setConfirmId(x.id)} className="min-h-[44px] min-w-[44px] rounded-lg border border-slate-700 text-slate-300 hover:text-rose-300 flex items-center justify-center"><Trash2 className="w-4 h-4" /></button>)}
                       </div>
                     </div>
@@ -154,7 +155,7 @@ export const QuotesSection: React.FC<{ ver: number; onOpenInvoice: (id: string) 
             {error && <div role="alert" className="text-sm text-rose-300">{error}</div>}
             <div className="grid grid-cols-2 gap-2">
               <button type="button" onClick={() => setEditor(null)} className={`${btn} border-slate-600 text-slate-200`}>{t('Annuler', 'Cancel')}</button>
-              <button type="button" onClick={save} className={`${btn} bg-emerald-700 border-emerald-600 text-white`}>{t('Enregistrer le brouillon', 'Save draft')}</button>
+              <button type="button" onClick={fb('save', save)} className={`${btn} bg-emerald-700 border-emerald-600 text-white`}>{t('Enregistrer le brouillon', 'Save draft')}</button>
             </div>
           </div>
         </div>,

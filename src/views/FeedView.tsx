@@ -25,9 +25,12 @@ import { newsIdFromNav, newsNavId } from '../utils/newsLink';
 import { playUiSound } from '../utils/notifSound';
 import PollBlock from '../components/PollBlock';
 import { composerEnter, isDesktopPointer, useAutoGrow } from '../utils/composerKeys';
-import { AUDIENCE_ROLES, audienceLabel, canEditNews, canSeeNews, newsAudience, isRestricted, publishModeFor, roleLabel, type NewsRole } from '../utils/newsAccess';
+import { AUDIENCE_ROLES, audienceLabel, canEditNews, canSeeNews, newsAudience, publishModeFor, roleLabel, type NewsRole } from '../utils/newsAccess';
 import { markNewsSeen } from '../utils/notifications';
 import { SafeImage } from '../components/SafeImage';
+import { fb } from '../utils/actionFeedback';
+import { StoriesBar } from '../components/Stories';
+import { AudiencePicker, audOf, type Aud } from '../components/AudiencePicker';
 
 // Images d'une publication : une seule = grande image ; plusieurs = défilement de côté avec des points « • • • »
 const ImageCarousel: React.FC<{ images: { url: string; name: string }[]; onOpen: (url: string) => void; compact?: boolean }> = ({ images, onOpen, compact }) => {
@@ -77,51 +80,6 @@ const timeAgo = (iso: string) => {
 
 // Commentaires et réponses : TOUT est masqué par défaut (BTK 2026-11-05). Seule l'icône « Commenter » les ouvre et les ferme (BTK 2026-11-08 : plus de bouton « Afficher N commentaires ») ; les réponses restent repliées dans chaque commentaire.
 // « Visible par » : Tous (par défaut), des rôles entiers, et/ou des personnes choisies une à une (BTK 2026-11-09). Le responsable et l'auteur voient toujours la publication.
-interface Aud { roles: NewsRole[]; users: string[] }
-const audOf = (post: { audience?: unknown; audience_users?: unknown }): Aud => { const a = newsAudience(post); return { roles: a.roles, users: a.users }; };
-const AudiencePicker: React.FC<{ value: Aud; onChange: (v: Aud) => void; disabled?: boolean; light: boolean }> = ({ value, onChange, disabled, light }) => {
-  const [open, setOpen] = useState(value.users.length > 0);
-  const all = value.roles.length === 0 && value.users.length === 0;
-  const chip = (on: boolean) => `inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-full border text-xs font-semibold cursor-pointer disabled:opacity-50 ${on ? 'bg-emerald-600 text-white border-emerald-600' : light ? 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50' : 'bg-white/5 text-slate-200 border-white/20 hover:bg-white/10'}`;
-  const people = db.getUsers().filter(u => u.status === 'active' && (u.role === 'employee' || u.role === 'team_lead' || u.role === 'accountant')).sort((x, y) => x.name.localeCompare(y.name));
-  const nameOf = (id: string) => people.find(u => u.id === id)?.name;
-  const norm = (roles: NewsRole[], users: string[]): Aud => roles.length === AUDIENCE_ROLES.length ? { roles: [], users: [] } : { roles, users }; // les trois rôles = tous
-  const toggleRole = (r: NewsRole) => {
-    const roles = value.roles.includes(r) ? value.roles.filter(x => x !== r) : [...value.roles, r];
-    const users = value.users.filter(id => !roles.includes(people.find(u => u.id === id)?.role as NewsRole)); // une personne déjà couverte par son rôle n'est plus listée à part
-    onChange(norm(roles, users));
-  };
-  const toggleUser = (id: string) => onChange({ roles: value.roles, users: value.users.includes(id) ? value.users.filter(x => x !== id) : [...value.users, id] });
-  const textColor = light ? 'text-slate-500' : 'text-slate-400';
-  return (
-    <div data-audience-picker className="space-y-1.5">
-      <div className={`flex items-center gap-1.5 text-xs font-semibold ${light ? 'text-slate-600' : 'text-slate-300'}`}><Eye className="w-3.5 h-3.5" />Visible par</div>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Visible par">
-        <button type="button" disabled={disabled} aria-pressed={all} onClick={() => onChange({ roles: [], users: [] })} className={chip(all)} data-audience="all">Tous</button>
-        {AUDIENCE_ROLES.map(r => <button key={r} type="button" disabled={disabled} aria-pressed={value.roles.includes(r)} onClick={() => toggleRole(r)} className={chip(value.roles.includes(r))} data-audience={r}>{roleLabel(r, 'fr')}</button>)}
-        {people.length > 0 && <button type="button" disabled={disabled} aria-expanded={open} onClick={() => setOpen(o => !o)} className={chip(value.users.length > 0)} data-audience-people-toggle>{value.users.length ? `${value.users.length} personne${value.users.length > 1 ? 's' : ''} choisie${value.users.length > 1 ? 's' : ''}` : 'Choisir des personnes'}</button>}
-      </div>
-      {open && people.length > 0 && (
-        <div data-audience-people className={`rounded-lg border p-2 space-y-2 max-h-56 overflow-y-auto ${light ? 'border-slate-200 bg-slate-50' : 'border-white/15 bg-white/5'}`}>
-          {AUDIENCE_ROLES.map(r => {
-            const list = people.filter(u => u.role === r);
-            if (!list.length) return null;
-            const whole = value.roles.includes(r);
-            return (
-              <div key={r}>
-                <div className={`text-[11px] font-semibold mb-1 ${textColor}`}>{roleLabel(r, 'fr')}{whole ? ' (tout le groupe est choisi)' : ''}</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {list.map(u => { const on = whole || value.users.includes(u.id); return <button key={u.id} type="button" disabled={disabled || whole} aria-pressed={on} onClick={() => toggleUser(u.id)} className={chip(on)} data-audience-user={u.id}>{u.name}</button>; })}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-      <div className={`text-[11px] ${textColor}`}>{all ? 'Toute l’équipe la voit.' : `Seulement : ${audienceLabel(value.roles, 'fr', value.users, nameOf)}. Toi et le responsable la voyez toujours.`}</div>
-    </div>
-  );
-};
 
 // Modifier une publication déjà publiée (texte, titre, public) ; les fichiers, réactions et commentaires ne changent pas
 const PostEditor: React.FC<{ post: NewsPost; light: boolean; onDone: () => void }> = ({ post, light, onDone }) => {
@@ -187,7 +145,7 @@ const PostEditor: React.FC<{ post: NewsPost; light: boolean; onDone: () => void 
       )}
       <div>
         <input ref={fileRef} type="file" accept={ACCEPT_ATTR} multiple hidden onChange={e => void onPick(e)} />
-        <button type="button" disabled={busy || preparing} onClick={() => fileRef.current?.click()} data-add-file className={`flex items-center gap-1.5 px-3 py-2 text-sm font-semibold rounded-lg disabled:opacity-50 ${light ? 'hover:bg-slate-100 text-slate-700' : 'hover:bg-white/5 text-slate-200'}`}>
+        <button type="button" disabled={busy || preparing} onClick={fb('add', () => fileRef.current?.click())} data-add-file className={`flex items-center gap-1.5 px-3 py-2 text-sm font-semibold rounded-lg disabled:opacity-50 ${light ? 'hover:bg-slate-100 text-slate-700' : 'hover:bg-white/5 text-slate-200'}`}>
           {preparing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Paperclip className="w-4 h-4" />}{preparing ? 'Préparation…' : 'Ajouter une photo / un fichier'}
         </button>
         <PasteImageButton disabled={busy || preparing} onFiles={f => { void addFiles(f); }} className={`flex items-center gap-1.5 px-3 py-2 text-sm font-semibold rounded-lg disabled:opacity-50 ${light ? 'hover:bg-slate-100 text-slate-700' : 'hover:bg-white/5 text-slate-200'}`} />
@@ -195,7 +153,7 @@ const PostEditor: React.FC<{ post: NewsPost; light: boolean; onDone: () => void 
       <AudiencePicker value={aud} onChange={setAud} disabled={busy} light={light} />
       {err && <div className="text-xs text-red-500" role="alert">{err}</div>}
       <div className="flex gap-2">
-        <button type="button" disabled={busy || preparing || empty} onClick={() => void save()} className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold disabled:opacity-50 flex items-center gap-2">{busy && <Loader2 className="w-4 h-4 animate-spin" />}Enregistrer</button>
+        <button type="button" disabled={busy || preparing || empty} onClick={fb('save', () => void save())} className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold disabled:opacity-50 flex items-center gap-2">{busy && <Loader2 className="w-4 h-4 animate-spin" />}Enregistrer</button>
         <button type="button" disabled={busy} onClick={onDone} className={`px-4 py-2 rounded-lg text-sm font-semibold ${light ? 'bg-slate-200 text-slate-700' : 'bg-white/10 text-slate-200'}`}>Annuler</button>
       </div>
     </div>
@@ -252,7 +210,6 @@ const PostCard: React.FC<{ post: NewsPost; me: User; isAdmin: boolean; light: bo
   const mine = post.author_id === me.id;
   const canEdit = published && canEditNews(post, me, db.getNewsPolicy());
   const personAuthor = !!post.author_role && post.author_role !== 'admin'; // opérateur, chef d'équipe ou comptable : photo et nom de la personne
-  const restricted = isRestricted(post);
   const files = post.files || [];
   const images = files.filter(f => f.kind === 'image');
   const others = files.filter(f => f.kind !== 'image');
@@ -328,7 +285,7 @@ const PostCard: React.FC<{ post: NewsPost; me: User; isAdmin: boolean; light: bo
                     <button type="button" onClick={() => openProfile(c.user_id)} className="text-xs font-bold truncate cursor-pointer" title="Voir le profil">{c.role === 'admin' ? 'Responsable' : c.user_name}</button>
                     <span className={`text-[11px] ${muted}`}>{timeAgo(c.created_at)}</span>
                     {(isAdmin || mine) && (
-                      <button type="button" title="Supprimer" onClick={() => void run(() => db.deleteCommentNews(post.id, c.id))} className="ml-auto text-red-500 p-1"><Trash2 className="w-3.5 h-3.5" /></button>
+                      <button type="button" title="Supprimer" onClick={fb('delete', () => void run(() => db.deleteCommentNews(post.id, c.id)))} className="ml-auto text-red-500 p-1"><Trash2 className="w-3.5 h-3.5" /></button>
                     )}
                   </div>
                   <p className="text-sm whitespace-pre-wrap break-words">{c.reply_to_name && <span className="font-semibold text-emerald-600">@{c.reply_to_name} </span>}{c.text}</p>
@@ -366,7 +323,7 @@ const PostCard: React.FC<{ post: NewsPost; me: User; isAdmin: boolean; light: bo
           {personAuthor
             ? <button type="button" onClick={() => openProfile(post.author_id)} className="block max-w-full text-left font-bold text-sm truncate cursor-pointer" title="Voir le profil">{post.author_name || 'Opérateur'}</button>
             : <button type="button" onClick={() => openProfile(post.author_id)} className="block max-w-full text-left font-bold text-sm truncate cursor-pointer" title="Voir le profil">{post.author_name || 'Responsable'}</button>}
-          <div className={`text-xs ${muted}`}>{timeAgo(post.created_at)}{post.edited_at ? ' · modifiée' : ''}{restricted && (isAdmin || mine) ? <span data-audience-badge className="ml-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-sky-500/15 text-sky-600 font-semibold"><Eye className="w-3 h-3" />{audienceLabel(post.audience, 'fr', post.audience_users, id => db.getUsers().find(u => u.id === id)?.name)}</span> : null}</div>
+          <div className={`text-xs ${muted}`}>{timeAgo(post.created_at)}{post.edited_at ? ' · modifiée' : ''}</div>
         </div>
         {post.pinned && <span className="flex flex-col items-center text-amber-500 px-1"><Pin className="w-4 h-4" fill="currentColor" /><span className="text-[11px] leading-none font-bold">Épinglée</span></span>}
         <PostMenu light={light} busy={busy} items={[
@@ -390,7 +347,7 @@ const PostCard: React.FC<{ post: NewsPost; me: User; isAdmin: boolean; light: bo
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void run(() => db.decideNews(post.id, 'approve'))}
+                onClick={fb('validate', () => void run(() => db.decideNews(post.id, 'approve')))}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold disabled:opacity-50"
               >
                 <Check className="w-4 h-4" />Valider
@@ -398,11 +355,11 @@ const PostCard: React.FC<{ post: NewsPost; me: User; isAdmin: boolean; light: bo
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => askReason({
+                onClick={fb('refuse', () => askReason({
                   title: 'Refuser cette publication ?',
                   message: 'Les fichiers joints seront supprimés. L’auteur verra ton motif.',
                   onSubmit: reason => { void run(() => db.decideNews(post.id, 'reject', reason)); },
-                })}
+                }))}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-bold disabled:opacity-50"
               >
                 <X className="w-4 h-4" />Refuser
@@ -410,7 +367,7 @@ const PostCard: React.FC<{ post: NewsPost; me: User; isAdmin: boolean; light: bo
             </div>
           )}
           {mine && (
-            <button type="button" disabled={busy} onClick={() => void run(() => db.withdrawNews(post.id))} className="underline font-semibold disabled:opacity-50">
+            <button type="button" disabled={busy} onClick={fb('remove', () => void run(() => db.withdrawNews(post.id)))} className="underline font-semibold disabled:opacity-50">
               Retirer cette publication
             </button>
           )}
@@ -449,7 +406,7 @@ const PostCard: React.FC<{ post: NewsPost; me: User; isAdmin: boolean; light: bo
           <Heart className="w-3.5 h-3.5 shrink-0" fill={loved ? 'currentColor' : 'none'} />J’adore
         </button>
         <button type="button" data-comment-toggle aria-expanded={open} onClick={() => { if (open) setReply(null); setOpen(v => !v); }} className={btn}><MessageCircle className="w-3.5 h-3.5 shrink-0" />Commenter</button>
-        <button type="button" onClick={share} data-share-open className={btn}><Share2 className="w-3.5 h-3.5 shrink-0" />Partager</button>
+        <button type="button" onClick={fb('share', share)} data-share-open className={btn}><Share2 className="w-3.5 h-3.5 shrink-0" />Partager</button>
       </div>
       </>)}
 
@@ -514,7 +471,7 @@ const PostCard: React.FC<{ post: NewsPost; me: User; isAdmin: boolean; light: bo
               className={`flex-1 min-w-0 resize-none max-h-36 rounded-lg border px-3 py-2 text-sm leading-5 outline-none focus:border-emerald-500 ${light ? 'bg-white border-slate-300 text-slate-900' : 'bg-[#0b1118] border-slate-600 text-slate-100'}`}
               style={{ height: 38 }}
             />
-            <button type="button" disabled={busy || cPrep || (!text.trim() && cItems.length === 0)} onClick={() => void send()} className="px-3 rounded-lg bg-emerald-600 text-white disabled:opacity-50 flex items-center gap-1.5 text-xs font-bold" aria-label="Envoyer">
+            <button type="button" disabled={busy || cPrep || (!text.trim() && cItems.length === 0)} onClick={fb('send', () => void send())} className="px-3 rounded-lg bg-emerald-600 text-white disabled:opacity-50 flex items-center gap-1.5 text-xs font-bold" aria-label="Envoyer">
               {cProg ? `${cProg.d}/${cProg.t}` : <Send className="w-4 h-4" />}
             </button>
           </div>}
@@ -601,18 +558,20 @@ const Composer: React.FC<{ isAdmin: boolean; mode: 'direct' | 'review'; light: b
   }
 
   return (
-    <section data-composer-open-form className={`border rounded-xl p-4 space-y-3 ${light ? 'bg-white border-slate-200' : 'bg-[#0f1722] border-slate-700'}`}>
-      <div className="flex justify-end -mb-1">
+    <section data-composer-open-form className={`border rounded-xl p-4 lg:p-5 space-y-4 ${light ? 'bg-white border-slate-200' : 'bg-[#0f1722] border-slate-700'}`}>
+        <div className="flex items-center justify-between gap-2">
+          <h3 data-composer-title className="text-base font-bold">{direct ? 'Nouvelle publication' : 'Proposer une publication'}</h3>
         <button type="button" data-composer-minimize disabled={busy} onClick={() => setOpen(false)} className={`flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-lg disabled:opacity-40 cursor-pointer ${light ? 'text-slate-600 hover:bg-slate-100' : 'text-slate-300 hover:bg-white/10'}`} aria-label="Réduire le formulaire">
           <ChevronUp className="w-4 h-4" /> Réduire
         </button>
-      </div>
+        </div>
       {!direct && <div className={`text-xs ${muted}`}>Propose une publication à l’équipe. Le responsable doit la valider avant qu’elle soit visible.</div>}
+        <div data-composer-layout className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_20rem] gap-4 items-start">
+          <div className="space-y-3 min-w-0">
       <input className={field} value={title} maxLength={120} disabled={busy} onChange={e => setTitle(e.target.value)} placeholder="Titre (facultatif)" />
       <textarea className={`${field} min-h-[96px]`} value={text} maxLength={2000} disabled={busy} onChange={e => setText(e.target.value)} onPaste={e => { takePastedImages(e, f => { void addFiles(f); }); }} placeholder={direct ? 'Écris une publication pour l’équipe…' : 'Écris ta publication…'} />
+            <div className={`text-[11px] text-right ${muted}`} data-composer-count>{text.length} / 2000</div>
       {extra && isAdmin && <ExtraForm value={extra} onChange={setExtra} onRemove={() => setExtra(null)} disabled={busy} light={light} />}
-      <AudiencePicker value={aud} onChange={setAud} disabled={busy} light={light} />
-
       {items.length > 0 && (
         <ul className="space-y-1.5">
           {items.map(it => (
@@ -631,23 +590,28 @@ const Composer: React.FC<{ isAdmin: boolean; mode: 'direct' | 'review'; light: b
           ))}
         </ul>
       )}
-
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
+          </div>
+          <aside data-composer-options className={`rounded-xl border p-3 space-y-3 ${light ? 'border-slate-200 bg-slate-50' : 'border-white/10 bg-white/5'}`}>
+      <AudiencePicker value={aud} onChange={setAud} disabled={busy} light={light} />
+            <div className="flex items-center gap-3 flex-wrap pt-1 border-t border-slate-500/20">
           <input ref={fileRef} type="file" accept={ACCEPT_ATTR} multiple hidden onChange={e => void onPick(e)} />
           <PlusMenu isAdmin={isAdmin} disabled={busy} preparing={preparing} light={light} hasExtra={!!extra} onFile={() => fileRef.current?.click()} onExtra={k => { setExtra(newExtra(k)); setErr(''); }} />
           <PasteImageButton compact disabled={busy || preparing} onFiles={f => { void addFiles(f); }} className={`p-2 rounded-lg disabled:opacity-50 ${light ? 'hover:bg-slate-100 text-slate-700' : 'hover:bg-white/5 text-slate-200'}`} />
+              <span className={`text-xs ${muted}`}>Photo, fichier, sondage…</span>
+            </div>
           {isAdmin && (
             <label className={`flex items-center gap-2 text-sm ${light ? 'text-slate-700' : 'text-slate-300'}`}>
               <input type="checkbox" checked={pinned} disabled={busy} onChange={e => setPinned(e.target.checked)} />Épingler en haut
             </label>
           )}
+          </aside>
         </div>
-        <button type="button" onClick={() => void submit()} disabled={busy || preparing || (!text.trim() && items.length === 0 && !(extra && extra.kind !== 'ack' && extra.question.trim()))} className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold disabled:opacity-50 flex items-center gap-2">
+        <div className="flex justify-end">
+        <button type="button" onClick={fb('publish', () => void submit())} disabled={busy || preparing || (!text.trim() && items.length === 0 && !(extra && extra.kind !== 'ack' && extra.question.trim()))} className="w-full sm:w-auto sm:min-w-[220px] justify-center px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-base font-bold disabled:opacity-50 flex items-center gap-2">
           {busy && <Loader2 className="w-4 h-4 animate-spin" />}
           {busy ? (progress ? `Envoi ${progress.d}/${progress.t}…` : 'Envoi…') : direct ? 'Publier' : 'Envoyer pour validation'}
         </button>
-      </div>
+        </div>
       {err && <div className="text-xs text-red-500">{err}</div>}
       {info && <div className="text-xs text-emerald-600">{info}</div>}
     </section>
@@ -663,7 +627,7 @@ export const FeedView: React.FC<{ currentUser: User; onOpenProfile?: (u: User) =
   const knownRef = useRef<Set<string> | null>(null);
 
   const isAdmin = currentUser.role === 'admin';
-  const pubMode = publishModeFor(currentUser.role, db.getNewsPolicy()); // direct (responsable ou réglage), review (validation) ou off (ne peut pas publier)
+  const pubMode = publishModeFor(currentUser.role, db.getNewsPolicy(), currentUser.id); // direct (responsable ou réglage), review (validation) ou off (ne peut pas publier)
   const listOf = () => {
     const a = db.getNews();
     // Aperçu du responsable (bascule opérateur / chef d'équipe / comptable) : on simule ce rôle, avec un autre compte, pour ne voir que ce que ce rôle verrait vraiment
@@ -808,6 +772,7 @@ export const FeedView: React.FC<{ currentUser: User; onOpenProfile?: (u: User) =
         </div>
       )}
 
+      <StoriesBar me={currentUser} light={light} />
       {pubMode !== 'off' && <Composer isAdmin={isAdmin} mode={pubMode === 'direct' ? 'direct' : 'review'} light={light} />}
 
       {queue.length > 0 && (

@@ -17,9 +17,14 @@ const app = readFileSync('src/App.tsx', 'utf8');
 ok(/<BottomNav currentUser=\{viewUser\} activeView=\{activeView\}/.test(app) && /onOpenMenu=\{\(\) => setIsMobileSidebarOpen\(true\)\}/.test(app), 'application : la barre est affichée et ouvre le menu latéral');
 const top = readFileSync('src/components/TopBar.tsx', 'utf8');
 ok(/data-app-logo[^>]*md:hidden[^>]*>/.test(top) && /data-app-name[^>]*>Gestion Pro</.test(top), 'en-tête téléphone : logo avec son nom');
-ok(/hidden md:flex md:items-center md:gap-3 md:shrink-0" data-header-shortcuts/.test(top), 'dashboard et messages : plus dans l\'en-tête du téléphone (ils sont en bas)');
-ok(!/data-header-menu/.test(top), 'plus de bouton menu dans l\'en-tête (il est en bas)');
+ok(/\$\{topOnly \? 'contents' : 'hidden'\} md:flex md:items-center md:gap-3 md:shrink-0` \} data-header-shortcuts|\$\{topOnly \? 'contents' : 'hidden'\} md:flex md:items-center md:gap-3 md:shrink-0`\} data-header-shortcuts/.test(top), 'dashboard et messages : cachés dans l\'en-tête du téléphone (ils sont en bas), sauf si le choix est « seulement le haut »');
+ok(/topOnly && onOpenMenu && <button[^>]*data-header-menu/.test(top), 'bouton menu dans l\'en-tête seulement si le choix est « seulement le haut » (sinon il est en bas)');
 ok(/data-header-search/.test(top) && /data-header-bell/.test(top) && /data-profile-pill/.test(top) && !/hidden md:block relative shrink-0 rounded-full p-0\.5/.test(top), 'en-tête téléphone : recherche, notifications et profil (le profil est visible sur téléphone)');
 const css = readFileSync('src/index.css', 'utf8');
 ok(/@media \(max-width: 767px\) \{ main:not\(\.fixed\) \{ padding-bottom: calc\(var\(--bnh, 0px\)/.test(css), 'téléphone : la fin de la page n\'est pas cachée par la barre');
+// Clavier ouvert (2026-11-25) : le « + » du chat ne perd plus le focus, la mise en page ne saute plus
+const chat = readFileSync('src/components/ChatView.tsx', 'utf8');
+ok(/data-chat-plus [^>]*onClick=\{togglePlus\}/.test(chat) && !/data-chat-plus [^>]*onPointerDown/.test(chat), 'chat : le bouton « + » ferme le clavier avant d\'ouvrir son menu (le menu ne passe plus derrière l\'en-tête)');
+ok(/data-chat-plus-item=\{k\} onPointerDown=\{e => e\.preventDefault\(\)\} onMouseDown=\{e => e\.preventDefault\(\)\}/.test(chat), 'chat : les lignes du menu « + » ne font pas perdre le focus');
+ok(/setAttribute\('data-kb', '1'\)/.test(app) && /removeAttribute\('data-kb'\)/.test(app) && /html\[data-kb="1"\] \{ --bnh: 0px !important; \}/.test(css), 'clavier ouvert : la barre du bas ne compte plus dans la mise en page tout de suite (data-kb)');
 console.log(fails ? `\n${fails} échec(s)` : '\nTout est bon.'); process.exit(fails ? 1 : 0);

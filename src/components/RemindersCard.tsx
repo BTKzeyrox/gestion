@@ -9,6 +9,7 @@ import { db } from '../db/store';
 import { useLockBodyScroll } from '../utils/useLockBodyScroll';
 import { remCfg, remDelete, remItems, remLoaded, remReload, remSave, remSaveCfg, remSnooze, remSubscribe, type RemCfg } from '../utils/remindersState';
 import { REM_MAX_FIRES, REM_ROLE_TYPES, REM_TYPE_LABEL, remDateOf, remOccurrences, remSuggest, type RemFire, type RemItem, type RemType } from '../utils/reminderRules';
+import { fb } from '../utils/actionFeedback';
 
 const todayMada = () => remDateOf(Date.now());
 const PRIO_COLOR: Record<string, string> = { low: 'text-slate-400', normal: 'text-blue-500', high: 'text-amber-500', urgent: 'text-red-500' };
@@ -193,14 +194,14 @@ const ReminderForm: React.FC<FormProps> = ({ item, onClose, L, lang, role, cfg, 
             {addK === 'morning' && <><input type="number" min={0} className={`${fieldCls} !w-16`} value={addD} onChange={e => setAddD(Math.max(0, Number(e.target.value) || 0))} /><span className="text-xs pb-2">{t('jour(s) avant, à', 'day(s) before, at')}</span><input type="time" className={`${fieldCls} !w-auto`} value={addAt} onChange={e => setAddAt(e.target.value)} /></>}
             {addK === 'overdue' && <input type="time" className={`${fieldCls} !w-auto`} value={addAt} onChange={e => setAddAt(e.target.value)} />}
             {addK === 'exact' && <input type="datetime-local" className={`${fieldCls} !w-auto`} value={addIso} onChange={e => setAddIso(e.target.value)} />}
-            <button type="button" className={chip(false)} onClick={addFire}>{t('Ajouter', 'Add')}</button>
+            <button type="button" className={chip(false)} onClick={fb('add', addFire)}>{t('Ajouter', 'Add')}</button>
           </div>
         </div>
         <label className="flex items-center gap-2 text-sm cursor-pointer"><input type="checkbox" checked={shared} onChange={e => setShared(e.target.checked)} /><Users className="w-4 h-4 opacity-70" />{t('Partager avec mon équipe', 'Share with my team')}</label>
         {err && <div className="text-sm text-red-500" role="alert">{err}</div>}
         <div className="flex gap-2 pt-1">
           <button type="button" onClick={onClose} className={`flex-1 h-11 rounded-xl text-sm font-semibold cursor-pointer ${L ? 'bg-slate-100 text-slate-700' : 'bg-white/10 text-slate-200'}`}>{t('Annuler', 'Cancel')}</button>
-          <button type="button" disabled={busy} onClick={submit} className="flex-1 h-11 rounded-xl text-sm font-bold bg-blue-600 text-white cursor-pointer disabled:opacity-60">{busy ? '…' : t('Enregistrer', 'Save')}</button>
+          <button type="button" disabled={busy} onClick={fb('save', submit)} className="flex-1 h-11 rounded-xl text-sm font-bold bg-blue-600 text-white cursor-pointer disabled:opacity-60">{busy ? '…' : t('Enregistrer', 'Save')}</button>
         </div>
       </div>
     </div>,
@@ -241,12 +242,12 @@ const ReminderSettings: React.FC<{ L: boolean; lang: 'fr' | 'en'; cfg: RemCfg; o
           <div className="flex flex-wrap gap-2 pt-1">
             <input className={`${fieldCls} flex-1 min-w-[8rem]`} value={name} onChange={e => setName(e.target.value)} maxLength={40} placeholder={t('Ex. Contrôle de la caisse', 'e.g. Cash check')} />
             <select className={fieldCls} value={base} onChange={e => setBase(e.target.value as RemType)}>{allowed.map(ty => <option key={ty} value={ty}>{REM_TYPE_LABEL[ty][lang]}</option>)}</select>
-            <button type="button" className="px-3 rounded-xl bg-blue-600 text-white text-xs font-bold cursor-pointer" onClick={() => { if (name.trim() && tpls.length < 30) { setTpls([...tpls, { id: `m${Date.now() % 1e7}`, name: name.trim(), color: '', base, fires: remSuggest(base, { morning }), fields: [] }]); setName(''); } }}>{t('Créer', 'Create')}</button>
+            <button type="button" className="px-3 rounded-xl bg-blue-600 text-white text-xs font-bold cursor-pointer" onClick={fb('create', () => { if (name.trim() && tpls.length < 30) { setTpls([...tpls, { id: `m${Date.now() % 1e7}`, name: name.trim(), color: '', base, fires: remSuggest(base, { morning }), fields: [] }]); setName(''); } })}>{t('Créer', 'Create')}</button>
           </div>
           <div className="text-[11px] opacity-70">{t('La série de rappels du modèle est celle conseillée pour son type.', 'The template uses the suggested reminder series for its type.')}</div>
         </div>
         {msg && <div className="text-sm" role="status">{msg}</div>}
-        <button type="button" onClick={save} className="w-full h-11 rounded-xl text-sm font-bold bg-blue-600 text-white cursor-pointer">{t('Enregistrer', 'Save')}</button>
+        <button type="button" onClick={fb('save', save)} className="w-full h-11 rounded-xl text-sm font-bold bg-blue-600 text-white cursor-pointer">{t('Enregistrer', 'Save')}</button>
       </div>
     </div>,
     document.body
@@ -319,7 +320,7 @@ export const RemindersCard: React.FC<{ day?: string }> = ({ day }) => {
               <li key={i.id} data-nav={`rem-${i.id}`} className={`rounded-2xl border px-3 py-2 ${L ? 'border-slate-200 bg-slate-50' : 'border-slate-700 bg-white/[0.03]'}`} style={i.label ? { borderLeft: `4px solid ${i.label}` } : undefined}>
                 <div className="flex items-start gap-2">
                   {mine(i) ? (
-                    <button type="button" aria-label={i.status === 'done' ? t('Remettre à faire', 'Mark as to do') : t('Marquer comme fait', 'Mark as done')} onClick={() => void toggleDone(i)} className={`mt-0.5 w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 cursor-pointer ${i.status === 'done' ? 'bg-emerald-500 border-emerald-500 text-white' : L ? 'border-slate-300' : 'border-slate-500'}`}>{i.status === 'done' && <Check className="w-3.5 h-3.5" />}</button>
+                    <button type="button" aria-label={i.status === 'done' ? t('Remettre à faire', 'Mark as to do') : t('Marquer comme fait', 'Mark as done')} onClick={fb('mark', () => void toggleDone(i))} className={`mt-0.5 w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 cursor-pointer ${i.status === 'done' ? 'bg-emerald-500 border-emerald-500 text-white' : L ? 'border-slate-300' : 'border-slate-500'}`}>{i.status === 'done' && <Check className="w-3.5 h-3.5" />}</button>
                   ) : <Users className="w-5 h-5 mt-0.5 shrink-0 opacity-60" />}
                   <div className="min-w-0 flex-1">
                     <div className={`text-sm font-semibold break-words ${i.status === 'done' || i.status === 'canceled' ? 'line-through opacity-60' : ''}`}>{i.title}</div>

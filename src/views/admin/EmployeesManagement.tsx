@@ -52,6 +52,7 @@ import { OnlineOnlyNote, useOnlineOnly } from '../../components/PendingMark';
 import { effShift, showShift } from '../../utils/shiftMode';
 import { cleanLevels, levelNow, BADGE_BY_INDEX } from '../../utils/monthLevel';
 import { todayMada } from '../../utils/stats';
+import { fb } from '../../utils/actionFeedback';
 
 interface EmployeesManagementProps {
   onOpenEmployeeCV: (employee: User) => void;
@@ -146,6 +147,7 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
 
   // Lock background scroll during employee modals
   useLockBodyScroll(showAddModal || !!editingUser || !!reviewAdvanceModal);
+  useEffect(() => { if ((showAddModal || editingUser) && window.matchMedia?.('(min-width: 1024px)').matches) window.scrollTo({ top: 0 }); }, [showAddModal, editingUser]); // le formulaire remplace la liste : on remonte en haut
 
   useEffect(() => {
     const unsubscribe = db.subscribe(() => {
@@ -325,12 +327,13 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
   const sheetUser = sheetId ? users.find(u => u.id === sheetId) || null : null;
 
   const pendingAdvances = advances.filter(a => a.status === 'pending');
+  const formOpen = section === 'employees' && (showAddModal || !!editingUser); // grand écran : le formulaire prend la place de la liste (contenu de page, pas de fenêtre)
 
   return (
     <div className="space-y-4 sm:space-y-3 max-w-none mx-auto px-1.5 sm:px-3 lg:px-4 py-4 sm:py-6">
       
       {section === 'employees' && (
-        <>
+        <div className={formOpen ? 'lg:hidden' : ''}>
       {/* Top Header & Actions */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-[#0f1722] p-4 sm:p-6 rounded-xl border border-slate-800 shadow-xl">
         <div className="flex items-center gap-3">
@@ -502,7 +505,7 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
           onOpen={onOpenOperator && sheetUser.role === 'employee' ? view => { const id = sheetUser.id; setSheetId(null); onOpenOperator(id, view); } : undefined} />
       )}
 
-        </>
+        </div>
       )}
 
       {section === 'advances' && (
@@ -546,14 +549,14 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
 
                 <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
                   <button
-                    onClick={() => handleOpenReviewAdvance(adv, false)}
+                    onClick={fb('refuse', () => handleOpenReviewAdvance(adv, false))}
                     className="px-3 py-1.5 bg-red-950/80 hover:bg-red-900 text-red-300 border border-red-700 rounded text-xs transition-colors flex items-center gap-1 cursor-pointer"
                   >
                     <XCircle className="w-3.5 h-3.5" />
                     <span>Refuser</span>
                   </button>
                   <button
-                    onClick={() => handleOpenReviewAdvance(adv, true)}
+                    onClick={fb('validate', () => handleOpenReviewAdvance(adv, true))}
                     className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
@@ -578,13 +581,14 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
 
       {/* EDIT USER MODAL */}
       {editingUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-[#0f1722] border border-slate-700 w-full max-w-md rounded-xl p-5 sm:p-6 space-y-4 text-xs font-mono shadow-2xl my-6">
+        <div className="df-page-form fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-[#0f1722] border border-slate-700 w-full max-w-md lg:max-w-none rounded-xl p-5 sm:p-6 space-y-4 text-xs font-mono shadow-2xl my-6 lg:my-0">
+            <button type="button" onClick={() => setEditingUser(null)} className="hidden lg:inline-flex items-center gap-1.5 text-slate-300 hover:text-white text-xs font-bold min-h-[44px]" data-page-back>← Retour à la liste</button>
             <h3 className="font-tactical font-bold text-white text-base">
               Modifier Opérateur: {editingUser.name}
             </h3>
 
-            <form onSubmit={handleSaveEdit} className="space-y-4">
+            <form onSubmit={fb('save', handleSaveEdit)} className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-x-8 items-start" data-form-wide>
               <div>
                 <label className="block text-slate-300 uppercase mb-1">Nom Complet</label>
                 <input
@@ -610,7 +614,7 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
               </div>
 
               {editingUser && (editingUser as any).entry_only && (
-                <div data-give-account className="rounded-lg border border-emerald-700 p-2 space-y-2">
+                <div data-give-account className="lg:col-span-2 rounded-lg border border-emerald-700 p-2 space-y-2">
                   <p className="text-slate-300 uppercase">Donner un compte</p>
                   <p className="text-[11px] text-slate-400">Cet employé est suivi par saisie seulement. S'il a maintenant un téléphone, donne-lui un identifiant et un mot de passe : son historique et sa paie restent.</p>
                   <input data-give-username value={giveName} onChange={e => setGiveName(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="Identifiant" className="w-full bg-[#141e2a] border border-slate-700 rounded-lg p-2 text-white" />
@@ -635,7 +639,7 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
               </div>}
 
               {editingUser && editingUser.role === 'accountant' && (
-                <div className="rounded-lg border border-slate-700 p-2 space-y-1">
+                <div className="lg:col-span-2 rounded-lg border border-slate-700 p-2 space-y-1">
                   <p className="text-slate-300 uppercase">Sécurité en deux étapes</p>
                   <p className="text-[11px] text-slate-400">Téléphone perdu et plus de code de secours : remets la double étape à zéro. Il pourra la réactiver ensuite.</p>
                   <button type="button" className="min-h-[44px] px-3 rounded-lg border border-slate-600 text-slate-100 text-sm font-semibold cursor-pointer" onClick={async () => {
@@ -682,10 +686,10 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
               </div>
               )}
 
-              <div className="text-[11px] text-slate-400" data-level-auto>Niveau : calculé automatiquement sur les missions validées du mois (seuils dans Réglages).</div>
+              <div className="lg:col-span-2 text-[11px] text-slate-400" data-level-auto>Niveau : calculé automatiquement sur les missions validées du mois (seuils dans Réglages).</div>
 
-              <OnlineOnlyNote kind="account" />
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="lg:col-span-2"><OnlineOnlyNote kind="account" /></div>
+              <div className="lg:col-span-2 pt-2 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setEditingUser(null)}
@@ -709,8 +713,9 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
 
       {/* ADD USER MODAL */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-[#0f1722] border border-slate-700 w-full max-w-md rounded-xl p-5 sm:p-6 space-y-4 text-xs font-mono shadow-2xl my-6">
+        <div className="df-page-form fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-[#0f1722] border border-slate-700 w-full max-w-md lg:max-w-none rounded-xl p-5 sm:p-6 space-y-4 text-xs font-mono shadow-2xl my-6 lg:my-0">
+            <button type="button" onClick={() => setShowAddModal(false)} className="hidden lg:inline-flex items-center gap-1.5 text-slate-300 hover:text-white text-xs font-bold min-h-[44px]" data-page-back>← Retour à la liste</button>
             <h3 className="font-tactical font-bold text-white text-base">
               Enregistrer un Nouvel Opérateur
             </h3>
@@ -721,15 +726,17 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
               </div>
             )}
 
-            <form onSubmit={handleCreateUser} className="space-y-4">
+            <form onSubmit={fb('create', handleCreateUser)} className="space-y-4">
               {WORK_SETTINGS_LIVE && (
               <label data-entry-only-toggle className="flex items-start gap-3 min-h-[44px] text-slate-200 cursor-pointer rounded-lg border border-slate-700 p-3">
                 <input type="checkbox" checked={newEntryOnly} onChange={e => setNewEntryOnly(e.target.checked)} className="w-5 h-5 mt-0.5 accent-emerald-500" />
                 <span>{lang === 'en' ? 'Tracked by entry only' : 'Suivi par saisie seulement'}<span className="block text-[11px] text-slate-400 font-normal normal-case">{lang === 'en' ? 'No account, no password, no phone: never logs in. You or the team lead enter their work in the Daily sheet.' : "Sans compte, sans mot de passe, sans téléphone : il ne se connecte jamais. Toi ou le chef d'équipe saisissez son travail dans la Feuille du jour."}</span></span>
               </label>
               )}
-
-              {!newEntryOnly && (<>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-4 items-start">
+              {!newEntryOnly && (
+              <section className="space-y-4" data-form-section="compte">
+                <h4 className="hidden lg:block text-emerald-400 uppercase tracking-wide text-[11px] font-bold border-b border-slate-700 pb-1">Compte</h4>
               <div>
                 <label className="block text-slate-300 uppercase mb-1">Identifiant Unique (Username)</label>
                 <input
@@ -756,8 +763,20 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
                 />
               </div>}
 
-              </>)}
-
+              <div>
+                <label className="block text-slate-300 uppercase mb-1">Rôle</label>
+                <select
+                  value={newRole}
+                  onChange={e => setNewRole(e.target.value as (typeof CREATABLE_ROLES)[number])}
+                  className="w-full bg-[#141e2a] border border-slate-700 rounded-lg p-2 text-white"
+                >
+                  {CREATABLE_ROLES.map(r => <option key={r} value={r}>{ROLE_NAMES[r][0]}</option>)}
+                </select>
+              </div>
+              </section>
+              )}
+              <section className={`space-y-4 ${newEntryOnly ? 'lg:col-span-2' : ''}`} data-form-section="profil">
+                <h4 className="hidden lg:block text-emerald-400 uppercase tracking-wide text-[11px] font-bold border-b border-slate-700 pb-1">Profil</h4>
               <div>
                 <label className="block text-slate-300 uppercase mb-1">Nom Complet</label>
                 <input
@@ -783,18 +802,6 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
                   className="w-full bg-[#141e2a] border border-slate-700 rounded-lg p-2 text-white"
                 />
               </div>
-
-              <div>
-                <label className="block text-slate-300 uppercase mb-1">Rôle</label>
-                <select
-                  value={newRole}
-                  onChange={e => setNewRole(e.target.value as (typeof CREATABLE_ROLES)[number])}
-                  className="w-full bg-[#141e2a] border border-slate-700 rounded-lg p-2 text-white"
-                >
-                  {CREATABLE_ROLES.map(r => <option key={r} value={r}>{ROLE_NAMES[r][0]}</option>)}
-                </select>
-              </div>
-
               </>)}
 
               {(newRole === 'employee' || newRole === 'team_lead' || newEntryOnly) && (
@@ -819,6 +826,8 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
                 </select>
               </div>
               )}
+              </section>
+              </div>
 
               <OnlineOnlyNote kind="account" />
               <div className="pt-2 flex justify-end gap-2">
