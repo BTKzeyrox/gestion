@@ -97,3 +97,8 @@ Puis lire dans l'ordre : `LIRE_EN_PREMIER.md` → `GUIDE_SITE.md` → ce fichier
 - Sur grand écran (≥ 1024 px), la page « Feuille du jour » prend toute la largeur (plus de vide sur les côtés).
 - La liste des personnes passe en 2 colonnes (3 sur très grand écran) ; le bouton Enregistrer n'est plus étiré.
 - Téléphone : inchangé. Rien à coder ici sans demande de BTK.
+
+## Plan (sans code) — Page Notifications + sons au choix (Nprojet)
+- Page Notifications : les filtres passent à la ligne (plus de défilement de gauche à droite, seul le vertical reste) ; notifications groupées « Aujourd'hui / Hier / Avant » ; 2 colonnes sur très grand écran.
+- Sons : 4 au choix dans Réglages (Ding par défaut, Cloche, Goutte, Pop), avec écoute au toucher. Choix gardé sur chaque appareil. Aucun fichier audio.
+- Rien à coder ici sans demande de BTK.
