@@ -22,4 +22,6 @@ eq(filterNotifs(L, 'missions', []).map(n => n.id), ['post-1-x', 'adv-1'], 'missi
 const top = readFileSync('src/components/TopBar.tsx', 'utf8');
 eq(/data-notif-time/.test(top) && /notifWhen\(n\.at\)/.test(top), true, 'cloche : heure affichée sur chaque notification');
 eq(/data-notif-filters/.test(top) && /shown\.slice\(0, 30\)/.test(top), true, 'cloche : filtres branchés');
+const bellFilters = top.slice(top.indexOf('data-notif-filters') - 200, top.indexOf('data-notif-filters') + 700);
+eq(!/overflow-x/.test(bellFilters) && /grid grid-cols-3 sm:grid-cols-5/.test(bellFilters), true, 'cloche : filtres sans défilement de côté (grille, à la ligne)');
 console.log(f ? `${f} ÉCHEC(S) sur ${t}` : `${t}/${t} contrôles réussis`); process.exit(f ? 1 : 0);

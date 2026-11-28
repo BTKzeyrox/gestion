@@ -344,10 +344,10 @@ export const TopBar: React.FC<TopBarProps> = ({ currentUser, onOpenMenu, onNavig
                 </div>
               )}
               {notifs.length > 0 && (
-                <div className={`px-2 py-2 flex gap-1.5 overflow-x-auto ${L ? 'bg-white' : 'bg-transparent'}`} data-notif-filters>
+                <div className={`px-2 py-2 grid grid-cols-3 sm:grid-cols-5 gap-1.5 ${L ? 'bg-white' : 'bg-transparent'}`} data-notif-filters>
                   {NOTIF_FILTERS.map(f => (
                     <button key={f.id} type="button" onClick={() => setNFilter(f.id)} aria-pressed={nFilter === f.id} data-notif-filter={f.id}
-                      className={`shrink-0 min-h-[32px] px-3 rounded-lg text-xs font-semibold border cursor-pointer ${nFilter === f.id ? 'bg-[#1d4ed8] text-white border-[#1d4ed8]' : L ? 'bg-white text-slate-700 border-slate-300' : 'bg-white/5 text-slate-200 border-white/20'}`}>{f.label}</button>
+                      className={`min-w-0 min-h-[32px] px-1 rounded-lg text-xs font-semibold border cursor-pointer truncate ${nFilter === f.id ? 'bg-[#1d4ed8] text-white border-[#1d4ed8]' : L ? 'bg-white text-slate-700 border-slate-300' : 'bg-white/5 text-slate-200 border-white/20'}`}>{f.label}</button>
                   ))}
                 </div>
               )}
