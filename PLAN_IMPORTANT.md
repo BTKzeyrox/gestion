@@ -92,3 +92,8 @@ Puis lire dans l'ordre : `LIRE_EN_PREMIER.md` → `GUIDE_SITE.md` → ce fichier
   - Base de **gestion** : lancer `supabase/migrations/20261127_create_df_stories.sql` (table `df_stories`), puis déployer `df-api` avec le code du même commit (méthode B de `NOUVEAU_PROJET.md`).
   - Base de **Nprojet** : le serveur doit recevoir les routes d'E5a (envoi par l'employé), E7 (commission) et E8 (stock) ; vérifier s'il y a une migration à lancer avant, puis redéployer `df-api` avec le code du même commit. Sauvegarde (`df_take_backup`) avant.
   - Avant de pousser sur `main` : essayer sur téléphone (`ESSAI_BTK.md`).
+
+## Plan (sans code) — Feuille du jour en pleine largeur (Nprojet 2cb9ae9)
+- Sur grand écran (≥ 1024 px), la page « Feuille du jour » prend toute la largeur (plus de vide sur les côtés).
+- La liste des personnes passe en 2 colonnes (3 sur très grand écran) ; le bouton Enregistrer n'est plus étiré.
+- Téléphone : inchangé. Rien à coder ici sans demande de BTK.
