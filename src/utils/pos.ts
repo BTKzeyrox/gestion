@@ -1,0 +1,311 @@
+// Caisse (point de vente) : règles pures, sans écran, sans réseau et sans serveur. Plan : TODO_CAISSE.md (étape C1).
+// Utilisées par la page Caisse (étapes C2 à C5) et par le contrôle `npm run check:pos`.
+// Une vente n'ajoute AUCUN champ nouveau : elle s'écrit avec des mouvements de stock « sortie » et UNE entrée d'argent (catégorie « Ventes »),
+// reliés par un numéro `V-AAAAMMJJ-NNN` écrit dans la note. Le serveur garde déjà ces champs (voir TODO_CAISSE.md § 3).
+// La quantité en stock n'est jamais écrite par la caisse : seulement des mouvements. Rien n'est jamais supprimé : une correction est une nouvelle ligne.
+import type { CashEntry, Product, StockMove } from '../types';
+import { MAX_AMOUNT, parseAmount, type CashDraft } from './finance';
+import { MAX_QTY, round2, type MoveDraft } from './stock';
+
+export const SALES_CATEGORY = 'Ventes';
+export const RETURN_CATEGORY = 'Retour client';
+
+// ---------- 1) Recherche de produit ----------
+
+/** Minuscules, sans accents, espaces simples : « Lait  Concentré » → « lait concentre ». */
+export const normalize = (s: unknown): string =>
+  String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+export interface PosHit { product: Product; qty: number; empty: boolean; rank: number }
+
+/**
+ * Cherche dans le nom (et la catégorie, en dernier recours). Ignore majuscules et accents, ne dépend pas de l'ordre des mots.
+ * Rang 0 = le nom commence par la recherche ; 1 = chaque mot tapé commence un mot du nom ; 2 = le nom contient chaque mot tapé ; 3 = seulement la catégorie.
+ * Les produits épuisés sont gardés (marqués `empty`) mais passent après les autres du même rang. Recherche vide = tous les produits.
+ */
+export function searchProducts(products: Product[], qty: Map<string, number>, query: string, limit = 60): PosHit[] {
+  const q = normalize(query);
+  const tokens = q ? q.split(' ') : [];
+  const hits: PosHit[] = [];
+  for (const p of products) {
+    const have = qty.get(p.id) ?? 0;
+    const base = { product: p, qty: have, empty: have <= 0 };
+    if (!tokens.length) { hits.push({ ...base, rank: 0 }); continue; }
+    const name = normalize(p.name);
+    const words = name.split(' ');
+    let rank = -1;
+    if (name.startsWith(q)) rank = 0;
+    else if (tokens.every(t => words.some(w => w.startsWith(t)))) rank = 1;
+    else if (tokens.every(t => name.includes(t))) rank = 2;
+    else { const hay = `${name} ${normalize(p.category)}`; if (tokens.every(t => hay.includes(t))) rank = 3; }
+    if (rank >= 0) hits.push({ ...base, rank });
+  }
+  hits.sort((a, b) => a.rank - b.rank || Number(a.empty) - Number(b.empty) || a.product.name.localeCompare(b.product.name));
+  return hits.slice(0, limit);
+}
+
+// ---------- 2) Panier ----------
+
+export interface CartLine { product_id: string; qty: number }
+export type Cart = CartLine[];
+export type CartError = 'qty' | 'product';
+export type CartResult = { ok: true; cart: Cart } | { ok: false; error: CartError; cart: Cart };
+
+const DECIMAL_UNITS = new Set(['kg', 'g', 'l', 'litre', 'litres', 'liter', 'liters', 'ml', 'cl', 'm', 'metre', 'metres', 'meter', 'meters', 'cm']);
+/** Une quantité décimale (1,5 kg) n'a de sens que pour kg, litre, mètre… Une « unité », une boîte ou une pièce reste entière. */
+export const allowsDecimal = (unit: unknown): boolean => DECIMAL_UNITS.has(normalize(unit));
+
+/** Quantité valable pour ce produit : nombre fini, > 0, ≤ MAX_QTY, entier sauf kg / litre… ; arrondie à 2 décimales. null = refusée. */
+export function cleanQty(product: Pick<Product, 'unit'>, v: string | number): number | null {
+  const n = parseAmount(v);
+  if (!Number.isFinite(n) || n <= 0 || n > MAX_QTY) return null;
+  const r = round2(n);
+  if (r <= 0) return null;
+  if (!allowsDecimal(product.unit) && !Number.isInteger(r)) return null;
+  return r;
+}
+
+/** Ajoute un produit : le même produit s'additionne (jamais deux lignes pour un produit). */
+export function cartAdd(cart: Cart, product: Product, qty: string | number = 1): CartResult {
+  const q = cleanQty(product, qty);
+  if (q === null) return { ok: false, error: 'qty', cart };
+  const have = cart.find(l => l.product_id === product.id);
+  if (!have) return { ok: true, cart: [...cart, { product_id: product.id, qty: q }] };
+  const sum = round2(have.qty + q);
+  if (sum > MAX_QTY) return { ok: false, error: 'qty', cart };
+  return { ok: true, cart: cart.map(l => (l.product_id === product.id ? { ...l, qty: sum } : l)) };
+}
+
+/** Remplace la quantité d'une ligne (clavier numérique). Une quantité refusée ne change rien. */
+export function cartSetQty(cart: Cart, product: Product, qty: string | number): CartResult {
+  if (!cart.some(l => l.product_id === product.id)) return { ok: false, error: 'product', cart };
+  const q = cleanQty(product, qty);
+  if (q === null) return { ok: false, error: 'qty', cart };
+  return { ok: true, cart: cart.map(l => (l.product_id === product.id ? { ...l, qty: q } : l)) };
+}
+
+/** Bouton « − » : enlève 1 ; arrivé à 0 (ou moins), la ligne disparaît. */
+export function cartStep(cart: Cart, product: Product, delta: 1 | -1): CartResult {
+  const line = cart.find(l => l.product_id === product.id);
+  if (!line) return delta > 0 ? cartAdd(cart, product, 1) : { ok: false, error: 'product', cart };
+  const next = round2(line.qty + delta);
+  if (next <= 0) return cartRemove(cart, product.id);
+  return cartSetQty(cart, product, next);
+}
+
+export function cartRemove(cart: Cart, productId: string): CartResult {
+  if (!cart.some(l => l.product_id === productId)) return { ok: false, error: 'product', cart };
+  return { ok: true, cart: cart.filter(l => l.product_id !== productId) };
+}
+export const cartClear = (): Cart => [];
+
+/** Total d'une ligne en Ar entiers (arrondi comme `Math.round`, comme le serveur). */
+export const lineTotal = (qty: number, priceAr: number): number => Math.round(qty * priceAr);
+
+/** Total du panier : somme des lignes arrondies une par une (le ticket tombe toujours juste). Un produit inconnu compte 0. */
+export function cartTotal(cart: Cart, products: Product[]): number {
+  const byId = new Map(products.map(p => [p.id, p]));
+  return cart.reduce((t, l) => t + lineTotal(l.qty, byId.get(l.product_id)?.sell_price_ar ?? 0), 0);
+}
+/** Nombre d'articles (somme des quantités), pour « 3 articles ». */
+export const cartCount = (cart: Cart): number => round2(cart.reduce((t, l) => t + l.qty, 0));
+
+// ---------- 3) Espèces ----------
+
+export type CashError = 'received' | 'short';
+export type ChangeResult = { ok: true; change: number } | { ok: false; error: CashError };
+
+/** Monnaie à rendre = reçu − total. Refus si le montant reçu n'est pas un nombre, ou s'il est plus petit que le total. */
+export function changeDue(total: number, received: string | number): ChangeResult {
+  const r = parseAmount(received);
+  if (!Number.isFinite(r) || r < 0 || r > MAX_AMOUNT) return { ok: false, error: 'received' };
+  const rounded = Math.round(r);
+  if (rounded < total) return { ok: false, error: 'short' };
+  return { ok: true, change: rounded - total };
+}
+
+/** Boutons de montants ronds : le montant exact, puis les prochains paliers (1 000, 5 000, 10 000, 20 000, 50 000) au-dessus du total. Croissant, sans doublon. */
+export function quickAmounts(total: number): number[] {
+  if (!Number.isFinite(total) || total < 1) return [];
+  const out = new Set<number>([total]);
+  for (const step of [1000, 5000, 10000, 20000, 50000]) out.add(Math.ceil(total / step) * step);
+  for (const note of [1000, 2000, 5000, 10000, 20000]) if (note >= total) out.add(note);
+  return [...out].sort((a, b) => a - b).slice(0, 6);
+}
+
+// ---------- 4) Stock ----------
+
+export interface StockProblem { product_id: string; have: number; want: number }
+
+/** On ne vend pas plus que le stock. Renvoie les lignes qui feraient passer un produit sous zéro (liste vide = tout va bien). `allowBelowZero` : réglage plus tard (C6), éteint au départ. */
+export function stockProblems(cart: Cart, qty: Map<string, number>, allowBelowZero = false): StockProblem[] {
+  if (allowBelowZero) return [];
+  return cart.filter(l => round2((qty.get(l.product_id) ?? 0) - l.qty) < 0).map(l => ({ product_id: l.product_id, have: qty.get(l.product_id) ?? 0, want: l.qty }));
+}
+
+// ---------- 5) Numéro de vente et notes ----------
+
+const NO_RE = /^V-(\d{8})-(\d{3,})$/;
+const NOTE_RE = /^(Vente|Retour|Annulation) (V-\d{8}-\d{3,})(?: · prix (\d+))?/;
+export type SaleNoteKind = 'sale' | 'return' | 'cancel';
+export interface SaleNote { kind: SaleNoteKind; no: string; price?: number }
+
+/** « Vente V-20261129-004 · prix 1500 » → { kind, no, price }. Toute autre note (entrée normale, ajustement…) → null : la caisse ne touche jamais aux autres lignes. */
+export function parseSaleNote(note: unknown): SaleNote | null {
+  const m = NOTE_RE.exec(String(note ?? ''));
+  if (!m) return null;
+  return { kind: m[1] === 'Vente' ? 'sale' : m[1] === 'Retour' ? 'return' : 'cancel', no: m[2], ...(m[3] !== undefined ? { price: Number(m[3]) } : {}) };
+}
+const KIND_WORD: Record<SaleNoteKind, string> = { sale: 'Vente', return: 'Retour', cancel: 'Annulation' };
+const lineNote = (kind: SaleNoteKind, no: string, price: number): string => `${KIND_WORD[kind]} ${no} · prix ${Math.round(price)}`;
+const headNote = (kind: SaleNoteKind, no: string, extra: string): string => `${KIND_WORD[kind]} ${no}${extra ? ` · ${extra}` : ''}`;
+
+/** Prochain numéro du jour : le plus grand NNN déjà écrit ce jour-là + 1 (sur les mouvements ET l'argent), sur 3 chiffres. */
+export function nextSaleNumber(date: string, moves: Pick<StockMove, 'note'>[], cash: Pick<CashEntry, 'note'>[] = []): string {
+  const day = date.replace(/-/g, '');
+  let max = 0;
+  for (const x of [...moves, ...cash]) {
+    const p = parseSaleNote(x.note);
+    const m = p && NO_RE.exec(p.no);
+    if (m && m[1] === day) max = Math.max(max, Number(m[2]));
+  }
+  return `V-${day}-${String(max + 1).padStart(3, '0')}`;
+}
+
+// ---------- 6) Fabrication des écritures d'une vente ----------
+
+export type SaleError = 'empty' | 'price' | 'product' | 'stock' | 'received' | 'short' | 'date' | 'total';
+export interface SaleInput { cart: Cart; products: Product[]; qty: Map<string, number>; date: string; no: string; received: string | number; allowBelowZero?: boolean }
+export type SaleResult =
+  | { ok: true; no: string; total: number; received: number; change: number; count: number; moves: MoveDraft[]; cash: CashDraft }
+  | { ok: false; error: SaleError; ids?: string[] };
+
+const isRealDate = (d: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
+
+/**
+ * Fabrique TOUTES les écritures d'une vente, ou refuse (rien à moitié) :
+ * un mouvement `out` par ligne (note « Vente V-… · prix 1500 ») + une seule entrée d'argent « Ventes » du total (note « Vente V-… · 3 articles »).
+ * Refus : panier vide, produit inconnu, prix de vente à 0 (`ids` = les produits en cause), stock insuffisant, montant reçu trop petit.
+ */
+export function buildSale(i: SaleInput): SaleResult {
+  if (!i.cart.length) return { ok: false, error: 'empty' };
+  if (!isRealDate(i.date) || !NO_RE.test(i.no)) return { ok: false, error: 'date' };
+  const byId = new Map(i.products.map(p => [p.id, p]));
+  const unknown = i.cart.filter(l => !byId.has(l.product_id)).map(l => l.product_id);
+  if (unknown.length) return { ok: false, error: 'product', ids: unknown };
+  const free = i.cart.filter(l => !(byId.get(l.product_id)!.sell_price_ar > 0)).map(l => l.product_id);
+  if (free.length) return { ok: false, error: 'price', ids: free };
+  const short = stockProblems(i.cart, i.qty, i.allowBelowZero);
+  if (short.length) return { ok: false, error: 'stock', ids: short.map(s => s.product_id) };
+  const total = cartTotal(i.cart, i.products);
+  if (total < 1) return { ok: false, error: 'total' };
+  const c = changeDue(total, i.received);
+  if (!c.ok) return { ok: false, error: c.error };
+  const count = cartCount(i.cart);
+  const moves: MoveDraft[] = i.cart.map(l => ({ product_id: l.product_id, type: 'out', qty: l.qty, date: i.date, note: lineNote('sale', i.no, byId.get(l.product_id)!.sell_price_ar) }));
+  const cash: CashDraft = { kind: 'in', category: SALES_CATEGORY, amount: total, date: i.date, note: headNote('sale', i.no, `${count} article${count > 1 ? 's' : ''}`) };
+  return { ok: true, no: i.no, total, received: Math.round(parseAmount(i.received)), change: c.change, count, moves, cash };
+}
+
+// ---------- 7) Ventes reconstruites, retours, annulations ----------
+
+export interface SaleLineView { product_id: string; qty: number; returned: number; remaining: number; price: number }
+export interface SaleView {
+  no: string; date: string; lines: SaleLineView[];
+  total: number; // total des lignes vendues
+  returnedAmount: number; // argent rendu (retours + annulation)
+  state: 'ok' | 'partial' | 'returned' | 'cancelled';
+}
+
+/** Reconstruit les ventes à partir des mouvements qui portent un numéro (jamais d'autre ligne). Ordre : les plus récentes d'abord. */
+export function listSales(moves: StockMove[]): SaleView[] {
+  const sales = new Map<string, { date: string; lines: Map<string, { qty: number; returned: number; price: number }>; cancelled: boolean }>();
+  const ordered = moves.filter(m => parseSaleNote(m.note)).slice().sort((a, b) => a.date.localeCompare(b.date) || String(a.created_at || '').localeCompare(String(b.created_at || '')));
+  for (const m of ordered) { // d'abord les ventes, ensuite les retours (un retour sans vente connue est ignoré)
+    const n = parseSaleNote(m.note)!;
+    if (n.kind !== 'sale' || m.type !== 'out') continue;
+    const s = sales.get(n.no) ?? { date: m.date, lines: new Map(), cancelled: false };
+    const l = s.lines.get(m.product_id) ?? { qty: 0, returned: 0, price: n.price ?? 0 };
+    l.qty = round2(l.qty + Math.abs(m.qty));
+    s.lines.set(m.product_id, l); sales.set(n.no, s);
+  }
+  for (const m of ordered) {
+    const n = parseSaleNote(m.note)!;
+    if (n.kind === 'sale' || m.type !== 'in') continue;
+    const s = sales.get(n.no), l = s?.lines.get(m.product_id);
+    if (!s || !l) continue;
+    l.returned = round2(l.returned + Math.abs(m.qty));
+    if (n.kind === 'cancel') s.cancelled = true;
+  }
+  const out: SaleView[] = [];
+  for (const [no, s] of sales) {
+    const lines: SaleLineView[] = [...s.lines].map(([product_id, l]) => ({ product_id, qty: l.qty, returned: Math.min(l.qty, l.returned), remaining: round2(Math.max(0, l.qty - l.returned)), price: l.price }));
+    const total = lines.reduce((t, l) => t + lineTotal(l.qty, l.price), 0);
+    const returnedAmount = lines.reduce((t, l) => t + lineTotal(l.returned, l.price), 0);
+    const allBack = lines.every(l => l.remaining === 0);
+    out.push({ no, date: s.date, lines, total, returnedAmount, state: allBack ? (s.cancelled ? 'cancelled' : 'returned') : lines.some(l => l.returned > 0) ? 'partial' : 'ok' });
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date) || b.no.localeCompare(a.no));
+}
+
+export type ReturnError = 'empty' | 'sale' | 'qty' | 'date' | 'already';
+export interface ReturnInput { sale: SaleView; picks: CartLine[]; date: string; kind: 'return' | 'cancel' }
+export type ReturnResult =
+  | { ok: true; no: string; amount: number; moves: MoveDraft[]; cash: CashDraft }
+  | { ok: false; error: ReturnError };
+
+/**
+ * Retour de lignes choisies (`kind: 'return'`) ou annulation de TOUT ce qui reste (`kind: 'cancel'`, `picks` ignoré).
+ * Un retour ne dépasse jamais le « reste retournable » de la ligne : une ligne déjà retournée ne l'est pas deux fois.
+ * Écritures : un mouvement `in` par ligne + une sortie d'argent « Retour client » du montant rendu (prix du jour de la vente).
+ */
+export function buildReturn(i: ReturnInput): ReturnResult {
+  if (!isRealDate(i.date)) return { ok: false, error: 'date' };
+  const lines = i.sale.lines;
+  const picks: CartLine[] = i.kind === 'cancel' ? lines.filter(l => l.remaining > 0).map(l => ({ product_id: l.product_id, qty: l.remaining })) : i.picks.filter(p => p.qty > 0);
+  if (i.kind === 'cancel' && !picks.length) return { ok: false, error: 'already' };
+  if (!picks.length) return { ok: false, error: 'empty' };
+  const seen = new Set<string>();
+  let amount = 0;
+  const moves: MoveDraft[] = [];
+  for (const p of picks) {
+    const l = lines.find(x => x.product_id === p.product_id);
+    if (!l || seen.has(p.product_id)) return { ok: false, error: 'sale' };
+    seen.add(p.product_id);
+    const q = round2(Number(p.qty));
+    if (!Number.isFinite(q) || q <= 0) return { ok: false, error: 'qty' };
+    if (l.remaining <= 0) return { ok: false, error: 'already' };
+    if (q > l.remaining) return { ok: false, error: 'qty' };
+    amount += lineTotal(q, l.price);
+    moves.push({ product_id: p.product_id, type: 'in', qty: q, date: i.date, note: lineNote(i.kind, i.sale.no, l.price) });
+  }
+  if (amount < 1) return { ok: false, error: 'qty' };
+  const cash: CashDraft = { kind: 'out', category: RETURN_CATEGORY, amount, date: i.date, note: headNote(i.kind, i.sale.no, `${moves.length} ligne${moves.length > 1 ? 's' : ''}`) };
+  return { ok: true, no: i.sale.no, amount, moves, cash };
+}
+
+// ---------- 8) Clôture du jour ----------
+
+export interface DayClosing { date: string; sales: number; total: number; returns: number; net: number; expectedCash: number }
+
+/** Clôture d'un jour, à partir de l'argent : ventes (entrées « Ventes ») et retours (sorties « Retour client ») écrits CE jour-là. Les espèces attendues = le net. */
+export function dayClosing(cash: CashEntry[], date: string): DayClosing {
+  const nos = new Set<string>();
+  let total = 0, returns = 0;
+  for (const e of cash) {
+    if (e.date !== date) continue;
+    const n = parseSaleNote(e.note);
+    if (!n) continue;
+    if (e.kind === 'in' && e.category === SALES_CATEGORY && n.kind === 'sale') { total += e.amount_ar; nos.add(n.no); }
+    else if (e.kind === 'out' && e.category === RETURN_CATEGORY && n.kind !== 'sale') returns += e.amount_ar;
+  }
+  return { date, sales: nos.size, total, returns, net: total - returns, expectedCash: total - returns };
+}
+
+// ---------- 9) Protection contre le double toucher ----------
+
+/** Verrou : tant qu'une vente part, un deuxième toucher sur « Valider » ne fait rien. `take()` renvoie true une seule fois ; `release()` le rend. */
+export function createSaleLock(): { take: () => boolean; release: () => void; busy: () => boolean } {
+  let busy = false;
+  return { take: () => { if (busy) return false; busy = true; return true; }, release: () => { busy = false; }, busy: () => busy };
+}
