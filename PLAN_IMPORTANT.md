@@ -63,6 +63,7 @@ Puis lire dans l'ordre : `LIRE_EN_PREMIER.md` → `GUIDE_SITE.md` → ce fichier
 - Dire honnêtement ce qui est fait, testé ou non testé.
 - **Règle de BTK (24 nov.) : un plan poussé n'est pas un ordre de coder.** `Nprojet` et `gestion` ont chacun leurs changements ; on pousse seulement le plan (ce qui a changé, en mots), jamais le code de l'autre, sauf demande de BTK. Dernier commit de Nprojet repris dans cette copie (avant cette règle) : 5040b13.
 - **Mise à niveau sur Nprojet : GARDER `TODO_SUIVI_PAIE.md`** (le TODO du suivi des employés, propre à `gestion`). Il a déjà été effacé 3 fois par des mises à niveau « tout remplacer ». Fichiers à garder en plus des comptes : `TODO_SUIVI_PAIE.md` et les fichiers de ce plan.
+- **Mise à niveau sur Nprojet : GARDER aussi `TODO_CAISSE.md`** (le plan de la page Caisse, propre à `gestion`, écrit le 29/11) **et les 6 icônes du logo Équipe dans `public/`** (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`, `favicon-32.png`, `favicon.svg`) : la mise à niveau du 24/11 (`d5b2937`) les avait remplacées par celles de Nprojet et la webapp installée avait retrouvé l'ancien logo (corrigé le 29/11).
 
 ## 6. Limites connues (honnêteté)
 - La copie réelle sur un nouveau Supabase n'a **pas** été essayée : seuls les contrôles locaux existent (`check:copy-project`, `check:setup-sql`, `check:deploy-server`, `check:no-old-account`, `check:site-config`).

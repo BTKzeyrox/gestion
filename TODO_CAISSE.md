@@ -1,0 +1,137 @@
+# TODO : page Caisse (point de vente) et amélioration du stock
+
+Écrit le 29/11/2026 d'après la demande de BTK (comme les caisses de supermarché, mais sans scanner : on tape le nom).
+**PLAN SEULEMENT : aucun code n'est écrit. On attend le « GO » de BTK (voir §9).**
+Règle : pas de changement de la base Supabase ni du serveur sans décision de BTK, sauvegarde avant, et un déploiement traité à part. Chaque étape = un commit, avec ce fichier, `GUIDE_SITE.md` (via `src/utils/siteKnowledge.ts` puis `npm run guide`) et un contrôle `check:*` à jour.
+
+## 1. Ce que BTK veut (décidé)
+
+1. Une page **Caisse** dans le menu (Sidebar), faite pour **vendre vite**.
+2. La cible de départ : **le vendeur ou le responsable**. Il tape le nom du produit, la quantité, le client paie en **espèces**, la caisse **calcule toute seule le stock et les graphiques**. Il peut **annuler** une vente ou faire un **retour**.
+3. La recherche de produit et les boutons de vente doivent être **grands, faciles et professionnels**.
+4. Les fonctions en plus (**scanner, autres moyens de paiement…**) s'activent **plus tard dans Réglages** : elles sont éteintes au départ.
+
+## 2. Ce qui existe déjà (relu le 29/11, ne pas refaire)
+
+| Besoin | Déjà là | Où |
+|---|---|---|
+| Produits (nom, catégorie, unité, prix d'achat, prix de vente, seuil, photo, stockage) | oui | `Product` dans `src/types/index.ts` ; règles `src/utils/stock.ts` |
+| Mouvements de stock : entrée `in`, sortie `out`, ajustement `adjust` | oui | `StockMove` ; la quantité se **calcule** (entrées − sorties ± ajustements), jamais saisie |
+| Argent : entrées et sorties, catégorie libre (40 caractères) | oui | `CashEntry` ; Trésorerie |
+| Plusieurs stockages (Stockage 1, 2…) | oui | `df_settings.stock_spaces` |
+| Graphiques stock et argent | oui | `src/views/admin/graphs/GraphsStock.tsx`, `GraphsMoney.tsx` |
+| Fiches clients, factures, reçus numérotés | oui | `df_clients`, `df_invoices` (le serveur numérote) |
+| Modèle d'entreprise « Petite boutique » (« stock, clients et caisse ») | oui, mais **sans caisse** | `src/utils/workTypes.ts` (menu `boutique`) |
+| E8 : une ligne de travail validée crée un mouvement de stock | oui | `work_post_id` sur `StockMove` |
+
+**Ce qui manque : la vente.** Aujourd'hui une sortie de stock se fait à la main (−1 / Sortie) et n'enregistre aucun argent.
+
+## 3. Ce que le serveur accepte (relu dans `supabase/functions/df-api/index.ts`) : TRÈS IMPORTANT
+
+- `products`, `stock`, `cash` sont **réservés à l'admin** en lecture et en écriture (`ADMIN_ONLY_READ`, `ADMIN_ONLY_WRITE`). Un employé reçoit une liste vide et ses écritures sont refusées.
+- `cleanStockMove` ne garde que : `product_id`, `type`, `qty`, `date`, `note` (300 caractères), `unit_cost_ar`, `reason`, `counted_qty`, `expected_qty`, `supplier_id`, `po_id`. **Tout autre champ est jeté** (donc pas de `sale_id`).
+- `cleanCash` ne garde que : `kind`, `category`, `amount_ar`, `date`, `note` (300), `client_name`, `mission_id`, `supplier_id`, `po_id`. **`payment_method` n'y est pas** (il vient de la route des factures).
+- Les réglages passent par une **liste blanche** (`SETTINGS_ADMIN_KEYS`) : une clé inconnue comme `pos` est **jetée**. Il faut donc un petit changement du serveur pour garder les interrupteurs de Réglages.
+
+**Conséquence : on coupe en deux.**
+
+| | Étapes | Serveur |
+|---|---|---|
+| **Partie A : le responsable vend** | C1 à C5 | **Aucun changement, rien à redéployer.** On n'utilise que les champs que le serveur garde déjà. |
+| **Partie B : réglages, scanner, vendeur, autres paiements** | C6 à C9 | **Changement du serveur** (`index.ts` à redéployer) : un déploiement traité à part, sur décision de BTK. |
+
+## 4. Comment une vente est écrite (sans rien changer au serveur)
+
+Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les ventes du jour), écrit dans la **note** :
+- Pour chaque ligne du panier : un mouvement de stock **`out`**, note `Vente V-20261129-004`.
+- Pour la vente : **une** entrée d'argent `in`, catégorie `Ventes`, montant = total, note `Vente V-20261129-004 · 3 articles`.
+- **Retour** (un produit, ou plusieurs lignes) : mouvement **`in`**, note `Retour V-20261129-004` ; et une sortie d'argent `out`, catégorie `Retour client`, du montant rendu.
+- **Annuler une vente** = retour de toutes les lignes (même règle, note `Annulation V-…`).
+- **Rien n'est supprimé** : une correction s'écrit comme une nouvelle ligne (même principe que M23.3).
+- La liste « Ventes du jour » se **reconstruit** à partir des mouvements et de l'argent qui portent le même numéro. Une ligne déjà retournée ne peut plus l'être (on calcule le « reste retournable »).
+- Le stock est **toujours calculé** : la caisse n'écrit jamais une quantité, seulement des mouvements.
+
+## 5. Les étapes
+
+### Partie A : la caisse du responsable (sans serveur)
+
+- [ ] **C1. Règles pures** `src/utils/pos.ts` + contrôle `check:pos` (sans écran ni réseau, mêmes règles que le serveur) :
+  - **Recherche** : ignore les majuscules et les accents, trouve au début d'un mot et au milieu, classe « commence par » avant « contient », sans dépendre de l'ordre des mots (« lait conc » trouve « Lait concentré »). Produits épuisés gardés mais marqués.
+  - **Panier** : ajouter (même produit = +1), changer la quantité, retirer, vider ; quantité décimale seulement si l'unité s'y prête (kg, litre) ; jamais ≤ 0, jamais NaN, jamais au-delà de `MAX_QTY`.
+  - **Total** en Ar entier (arrondi comme `Math.round`, le serveur arrondit les montants).
+  - **Espèces** : montant reçu, **à rendre** = reçu − total ; refus si reçu < total.
+  - **Stock** : on ne vend pas plus que le stock (une vente qui ferait passer sous zéro est refusée, sauf réglage plus tard).
+  - **Numéro de vente** du jour.
+  - **Fabrication des écritures** (mouvements `out` + entrée d'argent) et des **retours** (reste retournable par ligne).
+  - **Clôture du jour** : nombre de ventes, total, retours, net, espèces attendues.
+  - **Protection** : un double toucher sur « Valider » ne vend qu'une fois.
+- [ ] **C2. La page `PosPage.tsx`** (`src/views/admin/PosPage.tsx`, composants dans `src/components/pos/`) :
+  - **Téléphone** : la recherche en haut (grande, focus automatique), les résultats en grosses cartes sous elle, le panier dans un tiroir du bas avec le total toujours visible et un grand bouton **« Encaisser »**.
+  - **Tablette / ordinateur** : deux colonnes : produits à gauche, **ticket** à droite (lignes, total en très gros, boutons).
+  - **Carte produit** : nom, photo, prix de vente, stock restant (rouge si bas, grisée si épuisé) ; un toucher l'ajoute.
+  - **Ticket** : chaque ligne a de gros **+ / −** (cibles d'au moins 44 px, déjà la règle du site), la quantité modifiable au clavier numérique, une croix pour retirer.
+  - **Paiement espèces** : un écran simple : total, « Reçu » (clavier numérique, avec boutons de montants ronds : exact, 1 000, 5 000, 10 000, 20 000…), **« À rendre » en gros**, un grand bouton vert **« Valider la vente »**.
+  - **Annuler la vente en cours** : grand bouton rouge avec confirmation.
+  - **Retour de confirmation** : « Vente V-… enregistrée · À rendre 3 000 Ar » puis la caisse se vide et revient à la recherche (pour enchaîner le client suivant).
+  - Touches : Entrée = ajouter le premier résultat, Échap = vider la recherche (ordinateur) ; retour tactile (`tap`) comme ailleurs.
+  - **Hors ligne** : les produits sont déjà dans le site ; une vente faite sans réseau part avec la file existante (comme les feuilles du jour). À vérifier en vrai.
+  - Thème clair et sombre, tout en **français et anglais** (règle du dépôt).
+- [ ] **C3. Menu** : une entrée **« Caisse »** (icône panier) dans la Sidebar du responsable (`src/components/Sidebar.tsx`), dans le groupe **Stock** de `menuGroups.ts` (juste avant Stockage), et **en premier** pour le modèle d'entreprise « boutique ». Barre du bas du téléphone : pas de nouvelle entrée (elle a déjà 5 places). Une fiche dans `siteKnowledge.ts` (« Caisse », qui, à quoi ça sert, règles). Recherche du menu et plan du site à jour (`check:site-map`, `check:menu-links` : **ces deux contrôles échouaient déjà sur `main` avant ce plan, à ne pas confondre**).
+- [ ] **C4. Ventes du jour, retour, annulation, clôture** (onglet « Ventes » de la page) : la liste des ventes du jour (heure, numéro, articles, total) ; toucher une vente = le détail avec **« Retour »** (choisir les lignes et les quantités) et **« Annuler la vente »**, avec confirmation et motif facultatif ; **« Clôture du jour »** : total des ventes, retours, espèces attendues, bouton « Imprimer / copier le récapitulatif ».
+- [ ] **C5. Graphiques et Trésorerie** : ajouter à `GraphsStock.tsx` (et le filtre « Stock ») : **ventes par jour** (7 et 30 jours), **produits les plus vendus**, **produits qui ne se vendent pas**, **marge** (vente − achat sur les produits vendus). La Trésorerie montre déjà les entrées « Ventes ». Contrôle : les totaux des graphiques = les écritures de la caisse.
+
+### Partie B : réglages, scanner, vendeur (avec le serveur)
+
+- [ ] **C6. Réglages > Caisse** (nouvelle section dans `SettingsView`) avec des **interrupteurs, tous éteints au départ**. Le serveur doit garder une nouvelle clé `pos` : ajouter `"pos"` à `SETTINGS_ADMIN_KEYS` et une fonction de nettoyage (booléens et listes courtes seulement). Interrupteurs prévus : **Code produit et scanner**, **Moyens de paiement** (mobile money, crédit, carte), **Remises**, **Vendre sous zéro**, **Ticket / reçu**, **Client lié à la vente**, **Arrondi à 50 Ar**, **Son de validation**. L'écran de la caisse n'affiche que ce qui est activé (les interrupteurs éteints = comme la version 1).
+- [ ] **C7. Code produit et scanner** : ajouter `code` à `Product` (le serveur doit le garder dans `cleanProduct` : **le serveur le jette aujourd'hui**) ; champ « Code » dans la fiche produit et l'import ; la recherche trouve par nom **ou** code exact. Un scanner USB ou Bluetooth « clavier » écrit le code dans la recherche puis envoie Entrée : la caisse ajoute le produit **sans rien d'autre à changer**. (Plus tard, éventuellement : lecture par la caméra du téléphone.)
+- [ ] **C8. Le vendeur** (accès à la caisse sans voir ta marge ni ta trésorerie). Le serveur doit :
+  - reconnaître un employé autorisé à vendre (un réglage par employé, par exemple `can_sell`, que l'admin coche dans la fiche employé) ;
+  - lui envoyer les produits **avec le prix de vente et le stock, sans prix d'achat, ni catégorie comptable, ni fournisseur** ;
+  - ajouter **une route `pos-sale`** (le vendeur envoie « ces produits, ces quantités » ; **le serveur** relit les prix, calcule le total, écrit **d'un coup** les mouvements et l'entrée d'argent, et refuse une vente sous le stock) : une vente complète ou pas du tout, jamais à moitié ;
+  - n'accepter du vendeur que cette route (jamais lire ou écrire `cash`, `products`, `stock` directement), et garder l'historique de qui a vendu ;
+  - garder la **règle d'or** : aucun employé ne modifie une vente déjà faite ; le retour et l'annulation restent au **responsable** (ou au chef de caisse, plus tard).
+  - Côté site : le vendeur n'a **que** « Caisse » et ses ventes du jour dans son menu.
+- [ ] **C9. Autres moyens de paiement, crédit, ticket** : `payment_method` (espèces, mobile money, carte, crédit) gardé par le serveur ; la **vente à crédit** crée une dette liée à une fiche client (déjà existantes) ; reçu numéroté par le serveur ; ticket imprimable (A6 / 58 mm) ; remises (en % ou en Ar) avec un plafond réglable ; paiement mixte (espèces + mobile money).
+
+### Idées en plus pour le stock (à décider plus tard)
+
+- **Boutons rapides** : les produits les plus vendus en un seul geste en haut de la caisse.
+- **Prix en gros** (à partir de N pièces) et prix par catégorie de client.
+- **Date de péremption** et alerte des produits qui périment bientôt.
+- **Réapprovisionnement** : « 8 produits sont bas », bon de commande prêt en un clic (les bons existent déjà dans Achats).
+- **Plusieurs unités** (boîte de 12, pièce) avec conversion.
+- **Marges et rapport** de fin de mois.
+
+## 6. Contrôles à écrire (comme pour E9)
+
+- `check:pos` (C1) : recherche, panier, totaux, monnaie à rendre, stock, numéro de vente, fabrication des écritures, retours (reste retournable, jamais deux fois), clôture, double validation.
+- **Câblage** : page dans la Sidebar du responsable seulement, dans le groupe Stock, une fiche dans le guide, `check:guide` et `check:site-map` à jour.
+- **Graphiques** : totaux = écritures de la caisse.
+- Partie B : `check:pos-server` (le bloc serveur et le site se comparent sur les mêmes cas, comme `check:payroll-modes`).
+
+## 7. Risques à surveiller
+
+- **Vente à moitié** : le site envoie les mouvements puis l'argent en deux fois ; un réseau coupé entre les deux laisserait un stock baissé sans argent. Dans la partie A, on envoie tout dans **la même synchronisation** et on contrôle ensuite ; **la vraie solution est la route `pos-sale` du serveur (C8)**.
+- **Double toucher** sur « Valider » : bouton bloqué pendant l'envoi.
+- **Arrondis** : tous les montants en Ar entiers, comme le serveur.
+- **Date et heure** de Madagascar (UTC+3), comme partout dans le site.
+- **Numéro de vente** : le compteur est calculé sur le téléphone en partie A ; deux appareils qui vendent en même temps pourraient prendre le même numéro. Au pire, deux ventes se partagent un numéro (la liste les regroupe) : **c'est pour ça qu'en partie B le serveur numérote**.
+- **Prix d'achat** : en partie A seul le responsable est connecté, donc rien ne fuit ; en partie B le serveur ne l'envoie jamais au vendeur.
+
+## 8. À décider avec BTK
+
+1. **Le vendeur dès le début ?** Si oui, la partie B (C8) passe avant la mise en service chez un vrai vendeur, avec **un redéploiement**.
+2. **Vente sous le stock** : refusée (conseillé), ou permise avec un avertissement ?
+3. **Retour et annulation** : seulement le responsable (conseillé), ou aussi le vendeur ?
+4. **Ticket** : nécessaire dès la version 1 (copier / imprimer), ou plus tard ?
+5. **Quel stockage vend la caisse** quand il y en a plusieurs : un choix en haut de la page, mémorisé.
+6. **Moyens de paiement utilisés** dans ton magasin (espèces seulement, mobile money, crédit…) : pour décider l'ordre de C9.
+
+## 9. Ordre conseillé et « GO »
+
+1. **GO C1 + C2 + C3** : la page de caisse du responsable, en espèces (utilisable tout de suite).
+2. **GO C4** : retours, annulations, clôture du jour.
+3. **GO C5** : graphiques de ventes.
+4. Ensuite, sur décision de BTK (avec **un déploiement du serveur**) : **C6** (réglages), **C8** (vendeur), puis **C7** (scanner) et **C9** (paiements).
+
+Chaque « GO » = une étape, un commit, ce fichier et le guide à jour, `npm run build` et `check:*` vérifiés avant d'envoyer.
