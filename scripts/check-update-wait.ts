@@ -1,4 +1,4 @@
-// Mise à jour du site : un champ resté actif mais vide (après l'envoi d'un message) ne bloque plus la mise à jour ; la frappe récente, le texte non envoyé et les fenêtres la retardent encore. Lancer : npm run check:update-wait
+// Règle « personne occupée » (utilisée à l'ouverture du site) : un champ resté actif mais vide (après l'envoi d'un message) ne bloque plus la mise à jour ; la frappe récente, le texte non envoyé et les fenêtres la retardent encore. Lancer : npm run check:update-wait
 import { readFileSync } from 'node:fs';
 let fails = 0;
 const ok = (c: boolean, m: string) => { if (!c) { fails++; console.log('ECHEC', m); } else console.log('OK   ', m); };
@@ -18,7 +18,7 @@ reset(); fields = [full]; ok(isBusy(), 'texte écrit mais pas envoyé : on atten
 reset(); modal = true; ok(isBusy(), 'fenêtre ouverte : on attend toujours');
 reset(); active = { tagName: 'SELECT', value: '' }; ok(isBusy(), 'liste déroulante ouverte : on attend toujours');
 const src = readFileSync('src/utils/updateWatcher.ts', 'utf8');
-ok(/isPageBusy\(document, netBusy, lastTypedAt\)/.test(src), 'le rechargement utilise cette règle');
+ok(/isPageBusy\(document, 0, lastTypedAt\)/.test(src), 'à l\'ouverture du site, la mise à jour automatique respecte cette règle');
 ok(/border-radius:999px/.test(src) && /pointer-events:none/.test(src) && /bottom:calc\(76px/.test(src), 'la boîte est une pastille arrondie, au-dessus de la barre de saisie, qui ne bloque pas les clics');
 ok(/addEventListener\('keydown', typed, true\)/.test(src) && /addEventListener\('input', typed, true\)/.test(src), 'la frappe est suivie (clavier et saisie)');
 console.log(fails ? `\n${fails} échec(s)` : '\nTout est bon.'); process.exit(fails ? 1 : 0);

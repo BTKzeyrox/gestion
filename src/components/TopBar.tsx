@@ -24,6 +24,7 @@ import { mergedFor, useMenuMode } from '../utils/menuMode';
 import { goToTab } from '../utils/menuNav';
 import { NOTIF_FILTERS, filterNotifs, notifWhen, type NotifFilter } from '../utils/notifView';
 import { ConnectionChip } from './ConnectionBanner';
+import { UpdateChip } from './UpdateChip';
 import { Avatar } from './Avatar';
 
 interface TopBarProps {
@@ -291,6 +292,9 @@ export const TopBar: React.FC<TopBarProps> = ({ currentUser, onOpenMenu, onNavig
             </div>
           )}
         </div>
+
+        {/* Nouvelle version du site prête : bouton à appuyer quand on veut (jamais de rechargement forcé en cours d'utilisation) */}
+        <UpdateChip />
 
         {/* Messages : l’accès Actualités est désormais regroupé avec l’icône du projet. */}
         <div className={`${topOnly ? 'contents' : 'hidden'} md:flex md:items-center md:gap-3 md:shrink-0`} data-header-shortcuts>

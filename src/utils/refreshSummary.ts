@@ -16,7 +16,7 @@ export function summarizeRefresh(before: string[], after: string[], ok: boolean,
   if (news) parts.push(en ? plural(news, 'new post', 'new posts') : plural(news, 'nouvelle publication', 'nouvelles publications'));
   if (messages) parts.push(en ? plural(messages, 'new message', 'new messages') : plural(messages, 'nouveau message', 'nouveaux messages'));
   if (other) parts.push(en ? plural(other, 'notification', 'notifications') : plural(other, 'notification', 'notifications'));
-  if (newVersion) parts.push(en ? 'new site version: updating' : 'nouvelle version du site : mise à jour');
+  if (newVersion) parts.push(en ? 'new site version: tap Update at the top' : 'nouvelle version du site : touche « Mettre à jour » en haut');
   if (parts.length) return { kind: newVersion && !fresh.length ? 'update' : 'new', text: parts.join(' · '), news, messages, other };
   return { kind: 'uptodate', text: en ? 'Up to date' : 'À jour', news: 0, messages: 0, other: 0 };
 }
