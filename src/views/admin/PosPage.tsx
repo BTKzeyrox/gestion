@@ -1,0 +1,176 @@
+// Page Caisse (point de vente) : le responsable cherche un produit, le touche, encaisse en espèces ; le stock et l'argent suivent tout seuls.
+// Utilisé par : App.tsx (entrée « Caisse » du groupe Stock). Plan : TODO_CAISSE.md (C2). Contrôlé par : npm run check:pos et npm run check:pos-page.
+// Pour modifier : les règles (recherche, panier, total, monnaie, stock, écritures) sont dans utils/pos.ts ; la vente s'écrit avec db.sellCart (db/parts/stock.ts).
+// Un seul stockage vend à la fois (choix en haut, gardé sur l'appareil, bloqué tant que le ticket n'est pas vide). Responsable seulement ; textes FR/EN avec t(fr, en).
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, Search, ShoppingCart, X } from 'lucide-react';
+import { db } from '../../db/store';
+import { useApp } from '../../context/AppContext';
+import { askConfirm } from '../../components/ConfirmModal';
+import { showToast } from '../../components/ToastHost';
+import { PosProductCard } from '../../components/pos/PosProductCard';
+import { PosTicket } from '../../components/pos/PosTicket';
+import { PosPaySheet } from '../../components/pos/PosPaySheet';
+import { cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type Cart } from '../../utils/pos';
+import { inSpace, quantities } from '../../utils/stock';
+import { formatCurrencyAr } from '../../utils/formatUtils';
+import { tap } from '../../utils/haptic';
+
+const SPACE_KEY = 'df_pos_space'; // le stockage qui vend, gardé sur l'appareil
+const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
+interface Done { no: string; total: number; change: number; count: number }
+
+export const PosPage: React.FC = () => {
+  const { lang } = useApp();
+  const l = lang === 'en' ? 'en' : 'fr';
+  const t = (fr: string, en: string) => (l === 'en' ? en : fr);
+  const [, force] = useState(0);
+  useEffect(() => db.subscribe(() => force(n => n + 1)), []);
+  const [query, setQuery] = useState('');
+  const [cart, setCart] = useState<Cart>([]);
+  const [spaceId, setSpaceId] = useState(() => { try { return localStorage.getItem(SPACE_KEY) || ''; } catch { return ''; } });
+  const [paying, setPaying] = useState(false);
+  const [drawer, setDrawer] = useState(false); // téléphone : le ticket complet s'ouvre depuis la barre du bas
+  const [busy, setBusy] = useState(false);
+  const [payError, setPayError] = useState('');
+  const [msg, setMsg] = useState(''); // refus d'un ajout (stock, quantité)
+  const [done, setDone] = useState<Done | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const lock = useMemo(() => createSaleLock(), []);
+
+  const spaces = db.getStockSpaces();
+  const current = spaces.find(s => s.id === spaceId) ?? spaces[0]; // un stockage supprimé ou inconnu = le premier
+  const { products, moves } = inSpace(db.getProducts(), db.getStockMoves(), current.id);
+  const qty = useMemo(() => quantities(products, moves), [products, moves]);
+  const hits = useMemo(() => searchProducts(products, qty, query), [products, qty, query]);
+  const total = cartTotal(cart, products);
+  const count = cartCount(cart);
+  const inCart = (id: string): number => cart.find(x => x.product_id === id)?.qty ?? 0;
+  const focusSearch = () => { try { searchRef.current?.focus(); } catch { /* ignore */ } };
+
+  const pickSpace = (id: string) => { if (cart.length) return; setSpaceId(id); try { localStorage.setItem(SPACE_KEY, id); } catch { /* stockage indisponible */ } setQuery(''); };
+
+  /** Applique un changement de panier seulement si la quantité est valable ET que le stock suffit. Sinon : message, panier inchangé. */
+  const apply = (r: ReturnType<typeof cartAdd>, name: string): boolean => {
+    if (!r.ok) { setMsg(t(`Quantité refusée pour « ${name} ».`, `Quantity refused for “${name}”.`)); return false; }
+    const bad = stockProblems(r.cart, qty)[0];
+    if (bad) { setMsg(t(`« ${name} » : il n'en reste que ${num(bad.have)}.`, `“${name}”: only ${num(bad.have)} left.`)); return false; }
+    setMsg(''); setCart(r.cart); setDone(null); return true;
+  };
+  const add = (id: string) => {
+    const p = products.find(x => x.id === id); if (!p) return;
+    if ((qty.get(id) ?? 0) <= 0) { setMsg(t(`« ${p.name} » est épuisé.`, `“${p.name}” is out of stock.`)); return; }
+    if (apply(cartAdd(cart, p, 1), p.name)) tap('light');
+  };
+  const step = (id: string, d: 1 | -1) => { const p = products.find(x => x.id === id); if (p) apply(cartStep(cart, p, d), p.name); };
+  const setQty = (id: string, v: string): boolean => { const p = products.find(x => x.id === id); return p ? apply(cartSetQty(cart, p, v), p.name) : false; };
+  const remove = (id: string) => { const r = cartRemove(cart, id); if (r.ok) { setCart(r.cart); setMsg(''); } };
+
+  const errorText = (code: string, ids?: string[]): string => {
+    const names = (ids || []).map(id => products.find(p => p.id === id)?.name || '').filter(Boolean).join(', ');
+    switch (code) {
+      case 'stock': return t(`Stock insuffisant : ${names}.`, `Not enough stock: ${names}.`);
+      case 'price': return t(`Prix de vente manquant : ${names}. Ajoutez-le dans Stockage.`, `Selling price missing: ${names}. Add it in Storage.`);
+      case 'product': return t('Un produit du ticket n\'existe plus.', 'A product on the ticket no longer exists.');
+      case 'short': return t('Le montant reçu est plus petit que le total.', 'The amount received is smaller than the total.');
+      case 'received': return t('Montant reçu illisible.', 'Amount received is not readable.');
+      case 'empty': return t('Le ticket est vide.', 'The ticket is empty.');
+      case 'admin': return t('Seul le responsable peut vendre.', 'Only the manager can sell.');
+      default: return t('La vente n\'a pas pu être enregistrée. Rien n\'a été écrit.', 'The sale could not be saved. Nothing was written.');
+    }
+  };
+
+  const confirmSale = (received: string) => {
+    if (!lock.take()) return; // double toucher : une seule vente
+    setBusy(true); setPayError('');
+    try {
+      const r = db.sellCart(cart, received);
+      if (r.success && r.sale) {
+        tap('success');
+        setDone({ no: r.sale.no, total: r.sale.total, change: r.sale.change, count: r.sale.count });
+        showToast(t(`Vente ${r.sale.no} enregistrée · À rendre ${formatCurrencyAr(r.sale.change)}`, `Sale ${r.sale.no} saved · Change ${formatCurrencyAr(r.sale.change)}`), 'success');
+        setCart([]); setPaying(false); setDrawer(false); setQuery(''); setMsg('');
+        setTimeout(focusSearch, 50);
+      } else setPayError(errorText(r.error || 'error', r.ids));
+    } finally { lock.release(); setBusy(false); }
+  };
+
+  const cancelSale = () => askConfirm({
+    title: t('Annuler la vente en cours ?', 'Cancel the current sale?'),
+    message: t('Le ticket sera vidé. Rien n\'est écrit dans le stock ni dans l\'argent.', 'The ticket will be emptied. Nothing is written to stock or money.'),
+    confirmLabel: t('Vider le ticket', 'Empty the ticket'), danger: true,
+    onConfirm: () => { setCart([]); setDrawer(false); setMsg(''); focusSearch(); },
+  });
+
+  const onSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') { const first = hits.find(h => !h.empty); if (first) { add(first.product.id); setQuery(''); } else if (query.trim()) setMsg(t('Aucun produit disponible pour cette recherche.', 'No available product for this search.')); }
+    else if (e.key === 'Escape') setQuery('');
+  };
+
+  const ticket = <PosTicket cart={cart} products={products} total={total} count={count} busy={busy} onStep={step} onSetQty={setQty} onRemove={remove} onPay={() => { setPayError(''); setPaying(true); }} onCancel={cancelSale} t={t} />;
+
+  return (
+    <div className="space-y-3 max-w-3xl lg:max-w-none lg:px-4 mx-auto pb-24 lg:pb-4" {...(l === 'en' ? { 'data-notranslate': '' } : {})} data-pos-page>
+      <div className="bg-[#0f1722] border rounded-xl border-slate-700 p-3 sm:p-4 space-y-2">
+        <div>
+          <h1 className="text-base sm:text-lg font-bold text-white flex items-center gap-2"><ShoppingCart className="w-5 h-5 text-emerald-300" aria-hidden="true" />{t('Caisse', 'Cash register')}{spaces.length > 1 ? ` · ${current.name}` : ''}</h1>
+          <p className="text-[11px] text-slate-400">{t('Tapez le nom du produit, touchez-le, encaissez en espèces. Le stock et l\'argent se mettent à jour tout seuls.', 'Type the product name, tap it, take cash. Stock and money update by themselves.')}</p>
+        </div>
+        {spaces.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('Stockage qui vend', 'Selling storage')}>
+            {spaces.map(s => <button key={s.id} type="button" aria-pressed={current.id === s.id} disabled={cart.length > 0 && current.id !== s.id} title={cart.length > 0 ? t('Videz le ticket pour changer de stockage', 'Empty the ticket to change storage') : undefined} onClick={() => pickSpace(s.id)} className={`min-h-[44px] px-3 rounded-lg text-sm font-semibold border disabled:opacity-40 ${current.id === s.id ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-300'}`}>{s.name}</button>)}
+          </div>
+        )}
+      </div>
+
+      {done && (
+        <div role="status" className="bg-emerald-900/30 border border-emerald-500 rounded-xl p-3 flex items-start gap-2" data-pos-done>
+          <CheckCircle2 className="w-6 h-6 text-emerald-300 shrink-0" aria-hidden="true" />
+          <div className="flex-1 text-sm text-white"><b>{t('Vente', 'Sale')} {done.no}</b> {t('enregistrée', 'saved')} · {formatCurrencyAr(done.total)} · <b>{t('À rendre', 'Change')} {formatCurrencyAr(done.change)}</b></div>
+          <button type="button" onClick={() => setDone(null)} aria-label={t('Fermer', 'Close')} className="min-h-[44px] min-w-[44px] -mt-2 -mr-2 flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>
+        </div>
+      )}
+
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-4 items-start">
+        <section className="space-y-3 min-w-0">
+          <div className="relative">
+            <Search className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+            <input ref={searchRef} autoFocus value={query} onChange={e => { setQuery(e.target.value); setMsg(''); }} onKeyDown={onSearchKey} placeholder={t('Nom du produit…', 'Product name…')} aria-label={t('Chercher un produit', 'Search a product')} autoComplete="off" className="w-full min-h-[56px] rounded-xl border border-slate-600 bg-slate-900/60 pl-11 pr-11 text-lg text-white" />
+            {query && <button type="button" onClick={() => { setQuery(''); focusSearch(); }} aria-label={t('Vider la recherche', 'Clear search')} className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>}
+          </div>
+          {msg && <p role="alert" className="text-sm text-amber-300">{msg}</p>}
+          {products.length === 0 ? (
+            <p className="text-sm text-slate-400 py-8 text-center">{t('Aucun produit dans ce stockage. Ajoutez-en dans Stockage > Produits.', 'No product in this storage. Add some in Storage > Products.')}</p>
+          ) : hits.length === 0 ? (
+            <p className="text-sm text-slate-400 py-8 text-center">{t('Aucun produit ne correspond.', 'No product matches.')}</p>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2">
+              {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} t={t} />)}
+            </div>
+          )}
+        </section>
+        <aside className="hidden lg:block lg:sticky lg:top-2">{ticket}</aside>
+      </div>
+
+      {/* Téléphone : total toujours visible et gros bouton « Encaisser » ; toucher la barre ouvre le ticket complet */}
+      {cart.length > 0 && (
+        <div className="lg:hidden fixed left-0 right-0 z-20 bottom-[var(--bnh,0px)] bg-[#0f1e3a] border-t border-slate-600 p-2 flex items-center gap-2" style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }} data-pos-bar>
+          <button type="button" onClick={() => setDrawer(true)} className="flex-1 min-h-[52px] text-left px-2 rounded-lg" aria-label={t('Ouvrir le ticket', 'Open the ticket')}>
+            <div className="text-[11px] text-slate-300">{num(count)} {count > 1 ? t('articles', 'items') : t('article', 'item')} · {t('voir le ticket', 'view ticket')}</div>
+            <div className="text-xl font-extrabold text-white">{formatCurrencyAr(total)}</div>
+          </button>
+          <button type="button" disabled={busy} onClick={() => { setPayError(''); setPaying(true); }} className="min-h-[52px] px-5 rounded-xl bg-emerald-600 text-white text-base font-bold active:scale-95">{t('Encaisser', 'Charge')}</button>
+        </div>
+      )}
+      {drawer && (
+        <div className="lg:hidden fixed inset-0 z-[90] bg-black/70 flex items-end" role="dialog" aria-modal="true" aria-label={t('Ticket', 'Ticket')} onClick={() => setDrawer(false)}>
+          <div className="w-full max-h-[90vh] overflow-y-auto rounded-t-2xl bg-[#0b1220] p-2" onClick={e => e.stopPropagation()}>
+            <button type="button" onClick={() => setDrawer(false)} className="w-full min-h-[44px] text-sm text-slate-300">{t('Fermer le ticket', 'Close ticket')}</button>
+            {ticket}
+          </div>
+        </div>
+      )}
+      {paying && <PosPaySheet total={total} busy={busy} error={payError} onClose={() => setPaying(false)} onConfirm={confirmSale} t={t} />}
+    </div>
+  );
+};

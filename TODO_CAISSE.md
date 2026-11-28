@@ -65,7 +65,7 @@ Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les 
   - **Fabrication des écritures** (mouvements `out` + entrée d'argent) et des **retours** (reste retournable par ligne).
   - **Clôture du jour** : nombre de ventes, total, retours, net, espèces attendues.
   - **Protection** : un double toucher sur « Valider » ne vend qu'une fois.
-- [ ] **C2. La page `PosPage.tsx`** (`src/views/admin/PosPage.tsx`, composants dans `src/components/pos/`) :
+- [x] **C2. La page `PosPage.tsx`** — FAIT le 29/11 (page `src/views/admin/PosPage.tsx`, composants `src/components/pos/`, vente d'un seul geste par `db.sellCart` dans `db/parts/stock.ts`, contrôle `check:pos-page`, 33 contrôles). Pas encore dans le menu : c'est C3. Choix : le stockage qui vend se choisit en haut (gardé sur l'appareil, bloqué tant que le ticket n'est pas vide) ; vente sous le stock refusée ; si une écriture est refusée en cours de vente, tout est annulé (rien à moitié). Reste à voir sur un vrai écran (téléphone et ordinateur) : essai par BTK : (`src/views/admin/PosPage.tsx`, composants dans `src/components/pos/`) :
   - **Téléphone** : la recherche en haut (grande, focus automatique), les résultats en grosses cartes sous elle, le panier dans un tiroir du bas avec le total toujours visible et un grand bouton **« Encaisser »**.
   - **Tablette / ordinateur** : deux colonnes : produits à gauche, **ticket** à droite (lignes, total en très gros, boutons).
   - **Carte produit** : nom, photo, prix de vente, stock restant (rouge si bas, grisée si épuisé) ; un toucher l'ajoute.
