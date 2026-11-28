@@ -1,7 +1,7 @@
 # TODO : page Caisse (point de vente) et amélioration du stock
 
 Écrit le 29/11/2026 d'après la demande de BTK (comme les caisses de supermarché, mais sans scanner : on tape le nom).
-**PLAN SEULEMENT : aucun code n'est écrit. On attend le « GO » de BTK (voir §9).**
+**PLAN SEULEMENT : aucun code n'est écrit. On attend le « GO » de BTK (voir §9).** Mis à jour le 29/11 : §5bis (base de données) et C8 détaillée.
 Règle : pas de changement de la base Supabase ni du serveur sans décision de BTK, sauvegarde avant, et un déploiement traité à part. Chaque étape = un commit, avec ce fichier, `GUIDE_SITE.md` (via `src/utils/siteKnowledge.ts` puis `npm run guide`) et un contrôle `check:*` à jour.
 
 ## 1. Ce que BTK veut (décidé)
@@ -38,7 +38,7 @@ Règle : pas de changement de la base Supabase ni du serveur sans décision de B
 | | Étapes | Serveur |
 |---|---|---|
 | **Partie A : le responsable vend** | C1 à C5 | **Aucun changement, rien à redéployer.** On n'utilise que les champs que le serveur garde déjà. |
-| **Partie B : réglages, scanner, vendeur, autres paiements** | C6 à C9 | **Changement du serveur** (`index.ts` à redéployer) : un déploiement traité à part, sur décision de BTK. |
+| **Partie B : réglages, scanner, vendeur, autres paiements** | C6 à C9 | **Changement du serveur** (`index.ts` à redéployer) : un déploiement traité à part, sur décision de BTK. **La base de données (migration SQL) ne change qu'à C8** : voir §5bis. |
 
 ## 4. Comment une vente est écrite (sans rien changer au serveur)
 
@@ -84,13 +84,15 @@ Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les 
 
 - [ ] **C6. Réglages > Caisse** (nouvelle section dans `SettingsView`) avec des **interrupteurs, tous éteints au départ**. Le serveur doit garder une nouvelle clé `pos` : ajouter `"pos"` à `SETTINGS_ADMIN_KEYS` et une fonction de nettoyage (booléens et listes courtes seulement). Interrupteurs prévus : **Code produit et scanner**, **Moyens de paiement** (mobile money, crédit, carte), **Remises**, **Vendre sous zéro**, **Ticket / reçu**, **Client lié à la vente**, **Arrondi à 50 Ar**, **Son de validation**. L'écran de la caisse n'affiche que ce qui est activé (les interrupteurs éteints = comme la version 1).
 - [ ] **C7. Code produit et scanner** : ajouter `code` à `Product` (le serveur doit le garder dans `cleanProduct` : **le serveur le jette aujourd'hui**) ; champ « Code » dans la fiche produit et l'import ; la recherche trouve par nom **ou** code exact. Un scanner USB ou Bluetooth « clavier » écrit le code dans la recherche puis envoie Entrée : la caisse ajoute le produit **sans rien d'autre à changer**. (Plus tard, éventuellement : lecture par la caméra du téléphone.)
-- [ ] **C8. Le vendeur** (accès à la caisse sans voir ta marge ni ta trésorerie). Le serveur doit :
-  - reconnaître un employé autorisé à vendre (un réglage par employé, par exemple `can_sell`, que l'admin coche dans la fiche employé) ;
-  - lui envoyer les produits **avec le prix de vente et le stock, sans prix d'achat, ni catégorie comptable, ni fournisseur** ;
-  - ajouter **une route `pos-sale`** (le vendeur envoie « ces produits, ces quantités » ; **le serveur** relit les prix, calcule le total, écrit **d'un coup** les mouvements et l'entrée d'argent, et refuse une vente sous le stock) : une vente complète ou pas du tout, jamais à moitié ;
-  - n'accepter du vendeur que cette route (jamais lire ou écrire `cash`, `products`, `stock` directement), et garder l'historique de qui a vendu ;
-  - garder la **règle d'or** : aucun employé ne modifie une vente déjà faite ; le retour et l'annulation restent au **responsable** (ou au chef de caisse, plus tard).
-  - Côté site : le vendeur n'a **que** « Caisse » et ses ventes du jour dans son menu.
+- [ ] **C8. Le vendeur** (accès à la caisse sans voir ta marge ni ta trésorerie). **C'est ici, et seulement ici, que la base de données change** (voir §5bis). Le serveur et la base doivent :
+  - reconnaître un employé autorisé à vendre (réglage par employé, par exemple `can_sell`, coché par l'admin dans la fiche employé ; le serveur le garde dans `cleanUser`, aucune colonne à créer : `df_users.data` est un JSON) ;
+  - lui envoyer les produits **avec le prix de vente et le stock, sans prix d'achat, ni fournisseur** (le serveur retire ces champs avant d'envoyer) ;
+  - ajouter **une route `pos-sale`** : le vendeur envoie seulement « ces produits, ces quantités, ce montant reçu » ; **le serveur** relit les prix dans `df_products`, calcule le total lui-même, refuse une vente sous le stock (sauf réglage) et appelle **une fonction SQL** qui écrit **d'un coup** la vente, les mouvements de stock et l'entrée d'argent : **une vente complète ou pas du tout**, jamais à moitié ;
+  - n'accepter du vendeur que cette route (jamais lire ou écrire `cash`, `products`, `stock` directement), et garder qui a vendu ;
+  - garder la **règle d'or** : aucun employé ne modifie une vente déjà faite ; le retour et l'annulation restent au **responsable** (ou au chef de caisse, plus tard) ;
+  - côté site : le vendeur n'a **que** « Caisse » et ses ventes du jour dans son menu (`viewAllowedFor` dans `roles.ts`).
+  - **Migration SQL** `supabase/migrations/2026XXXX_create_df_sales.sql` : voir §5bis (table, 3 fonctions, retour en arrière).
+  - **Contrôle** `check:pos-server` : les règles du site (`pos.ts`) et le bloc POS du serveur donnent le même résultat sur les mêmes cas.
 - [ ] **C9. Autres moyens de paiement, crédit, ticket** : `payment_method` (espèces, mobile money, carte, crédit) gardé par le serveur ; la **vente à crédit** crée une dette liée à une fiche client (déjà existantes) ; reçu numéroté par le serveur ; ticket imprimable (A6 / 58 mm) ; remises (en % ou en Ar) avec un plafond réglable ; paiement mixte (espèces + mobile money).
 
 ### Idées en plus pour le stock (à décider plus tard)
@@ -101,6 +103,34 @@ Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les 
 - **Réapprovisionnement** : « 8 produits sont bas », bon de commande prêt en un clic (les bons existent déjà dans Achats).
 - **Plusieurs unités** (boîte de 12, pièce) avec conversion.
 - **Marges et rapport** de fin de mois.
+
+## 5bis. La base de données : à quelle étape, et quoi
+
+**Réponse : à l'étape C8 seulement.** Avant (C1 à C7), aucune migration SQL : toutes les tables `df_*` ont la forme `id` + `data` (JSON) + `updated_at`, donc un nouveau champ ne demande pas de colonne ; ce qui compte, c'est le **code du serveur** qui garde ou jette les champs.
+
+| Étape | Base de données | Code du serveur (`df-api`) |
+|---|---|---|
+| C1 à C5 | Non | Non |
+| C6 (réglages `pos`) | Non (une clé de plus dans `df_settings`) | Oui : `SETTINGS_ADMIN_KEYS` + nettoyage |
+| C7 (code produit) | Non (un champ de plus dans `df_products.data`) | Oui : `cleanProduct` garde `code` |
+| **C8 (vendeur)** | **Oui** | Oui : route `pos-sale`, `can_sell`, produits sans prix d'achat |
+| C9 (paiements, crédit, reçu) | Peut-être (crédit lié aux clients) | Oui |
+
+**Ce que la migration de C8 contient** (fichier unique, même style que `20261023_create_df_audit.sql` et `20261021_create_df_invoices.sql`) :
+1. **Table `df_sales`** : `id` (texte), `data` (JSON : numéro, date, heure, lignes `{product_id, nom, quantité, prix}`, total, montant reçu, rendu, qui a vendu, état `ok | returned | cancelled`, retours), `updated_at`. Row Level Security activée, **aucun droit pour `anon` ni `authenticated`** (lecture et écriture par le serveur seulement, comme `df_cash`), index sur la date. Elle est **prise par la sauvegarde de nuit** (`df_take_backup()` prend toutes les tables `df_*`) ; la remise à zéro (`df-restore`) **ne la touche pas**, comme `df_cash`, `df_products` et `df_stock_moves`.
+2. **Numéro de vente** : on **réutilise `public.df_next_counter('sale:AAAAMMJJ')`** qui existe déjà (créée avec les factures). Aucune nouvelle table de compteurs. Le numéro devient `V-AAAAMMJJ-NNN`, sans doublon même avec plusieurs vendeurs.
+3. **`df_make_sale(...)`** : fonction SQL atomique (dans une seule transaction) : verrouille les produits de la vente, **recontrôle le stock**, écrit la ligne `df_sales`, les mouvements `out` dans `df_stock_moves` et l'entrée d'argent « Ventes » dans `df_cash`, renvoie la vente. Si une ligne échoue, **rien n'est écrit**.
+4. **`df_return_sale(...)`** : fonction SQL atomique : écrit les mouvements `in` du retour, la sortie d'argent « Retour client » et met la vente à jour ; **refuse** de retourner plus que le reste retournable (jamais deux fois).
+5. **Retour en arrière** écrit en haut du fichier : `drop function if exists public.df_make_sale, public.df_return_sale; drop table public.df_sales;` (la table est vide au départ).
+
+**Marche à suivre (règles du dépôt) :**
+1. **Sauvegarde avant** : bouton de sauvegarde à la demande, ou `select public.df_take_backup();`.
+2. BTK dit **« GO C8 »** (accord écrit dans l'en-tête du fichier SQL, comme pour `df_audit`).
+3. Je **prépare** le fichier SQL et le serveur, avec `check:pos-server` ; **je ne peux pas les exécuter** (aucun accès à Supabase depuis ici).
+4. **BTK lance la migration** dans l'éditeur SQL du projet de `gestion` (id `blvuwirzmtmlehafnvew`), **puis** on redéploie `df-api` par la méthode du petit `index.ts` : **dans cet ordre** (la table avant le serveur).
+5. Essai en vrai avec un compte vendeur : une vente, un retour, une annulation, une vente sous le stock (refusée), une coupure réseau en pleine vente (rien d'écrit à moitié).
+
+**Après C8** les ventes du responsable (C2 à C4) peuvent aussi passer par `pos-sale` : on garde alors **un seul chemin** pour vendre (un seul code à contrôler). Les ventes d'**avant** C8 restent lisibles (reconstruites à partir des notes) : aucune donnée à convertir.
 
 ## 6. Contrôles à écrire (comme pour E9)
 
@@ -126,12 +156,13 @@ Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les 
 4. **Ticket** : nécessaire dès la version 1 (copier / imprimer), ou plus tard ?
 5. **Quel stockage vend la caisse** quand il y en a plusieurs : un choix en haut de la page, mémorisé.
 6. **Moyens de paiement utilisés** dans ton magasin (espèces seulement, mobile money, crédit…) : pour décider l'ordre de C9.
+7. **La table `df_sales` et les fonctions SQL** (C8) : d'accord pour une vraie table des ventes (conseillé : historique, retours, qui a vendu), au lieu de seulement lire les notes ?
 
 ## 9. Ordre conseillé et « GO »
 
 1. **GO C1 + C2 + C3** : la page de caisse du responsable, en espèces (utilisable tout de suite).
 2. **GO C4** : retours, annulations, clôture du jour.
 3. **GO C5** : graphiques de ventes.
-4. Ensuite, sur décision de BTK (avec **un déploiement du serveur**) : **C6** (réglages), **C8** (vendeur), puis **C7** (scanner) et **C9** (paiements).
+4. Ensuite, sur décision de BTK (avec **un déploiement du serveur**) : **C6** (réglages), **C8** (vendeur : **la seule étape qui crée une table et des fonctions SQL**, sauvegarde avant, migration d'abord puis serveur), puis **C7** (scanner) et **C9** (paiements).
 
 Chaque « GO » = une étape, un commit, ce fichier et le guide à jour, `npm run build` et `check:*` vérifiés avant d'envoyer.
