@@ -103,3 +103,8 @@ Puis lire dans l'ordre : `LIRE_EN_PREMIER.md` → `GUIDE_SITE.md` → ce fichier
 - Page Notifications : les filtres passent à la ligne (plus de défilement de gauche à droite, seul le vertical reste) ; notifications groupées « Aujourd'hui / Hier / Avant » ; 2 colonnes sur très grand écran.
 - Sons : 4 au choix dans Réglages (Ding par défaut, Cloche, Goutte, Pop), avec écoute au toucher. Choix gardé sur chaque appareil. Aucun fichier audio.
 - Rien à coder ici sans demande de BTK.
+
+## Plan (sans code) — Guide sans carte au démarrage + écran Hors ligne en page (Nprojet)
+- Guide : la carte « Voir le guide ? » ne s'ouvre plus seule (un réglage AUTO_OFFER = false). Le guide se lance seulement à la demande (bouton « ? », Réglages > Aide).
+- Hors ligne (envois en attente) : fenêtre remplacée par une page plein écran ; sur grand écran « En attente » et « À revoir » côte à côte ; un résumé en phrase ; bouton « Tout renvoyer » quand le réseau est là. Bandeau « À récupérer » plus court.
+- Rien à coder ici sans demande de BTK.
