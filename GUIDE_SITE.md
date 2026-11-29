@@ -1061,7 +1061,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `Stories.tsx` | Stories (24 h) en haut des Actualités : rangée de ronds, lecteur plein écran, création (photo ou texte sur fond de couleur). |
 | `TaskChecklist.tsx` | Tâches d'une mission : barre de progression sur la carte, liste à cocher pour l'opérateur et éditeur de la liste. |
 | `ThemeLangControls.tsx` | Petit interrupteur soleil et lune pour le thème, et petite liste pour la langue, dans les Réglages. |
-| `ToastHost.tsx` | Petite notification arrondie en bas de l'écran, qui remplace aussi les fenêtres alert() du navigateur. |
+| `ToastHost.tsx` | Petite notification arrondie en bas de l'écran (courte, sans bouton, elle disparaît seule), qui remplace aussi les fenêtres alert() du navigateur. |
 | `TopBar.tsx` | Barre du haut : logo avec son nom (téléphone), recherche globale (pages, missions, opérateurs, comptes, dates), cloche de notifications et profil. |
 | `TourGuide.tsx` | Guide animé « vidéo courte » : ouvre la vraie page, entoure un élément, simule le geste et explique, scène par scène. |
 | `TwoStepCard.tsx` | Réglages, carte de sécurité en deux étapes : activer, désactiver et refaire les codes de secours. |
@@ -1157,6 +1157,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:page-zoom-lock` | Zoom de la page bloqué sur ordinateur (pincement, Ctrl + molette, Ctrl +/−/0), zoom des photos gardé. Lancer : npm run check:page-zoom-lock |
 | `npm run check:update-wait` | Règle « personne occupée » (utilisée à l'ouverture du site) : un champ resté actif mais vide (après l'envoi d'un message) ne bloque plus la mise à jour ; la frappe récente, le texte non envoyé et les fenêtres la retardent encore. Lancer : npm run check:update-wait |
 | `npm run check:update-manual` | Mise à jour du site : jamais de rechargement forcé en cours d'utilisation ; bouton « Mettre à jour » dans l'en-tête ; mise à jour automatique seulement à l'ouverture. Lancer : npm run check:update-manual |
+| `npm run check:toast-small` | Retours d'action (« Copié », « Publié »…) : petits, courts, sans bouton X. Lancer : npm run check:toast-small |
 | `npm run check:copy-image` | « Copier l'image » dans la visionneuse : mise au presse-papiers en PNG, sans télécharger. Lancer : npm run check:copy-image |
 | `npm run check:keep-originals` | Photos : toujours compressées dans le chat (plus de case « Compresser ») ; réglage admin « garder l'original », éteint au départ, jamais donné aux employés. Lancer : npm run check:keep-originals |
 | `npm run check:hide-file-details` | Détails des fichiers cachés (nom d'origine, taille) sauf pour l'admin ; chat : un seul envoi, aperçu, retrait d'une photo ; avertissement « pas de code » fermable. Lancer : npm run check:hide-file-details |

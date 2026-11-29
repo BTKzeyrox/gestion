@@ -31,7 +31,7 @@ export const FB_TEXT: Record<FbKind, { ok: string; busy: string; offline: string
   update: { ok: 'Mis à jour ✓', busy: 'Mise à jour…', offline: 'Gardé ✓', fail: 'Échec' },
 };
 /** Actions qui, sans réseau, restent sur le téléphone et partent plus tard : le message le dit honnêtement. */
-export const OFFLINE_NOTE = 'Gardé sur ce téléphone, envoyé au retour du réseau';
+export const OFFLINE_NOTE = 'Gardé, envoyé au retour du réseau';
 
 const SHOW_MS = 1500;
 type Ev = { currentTarget?: unknown; nativeEvent?: { submitter?: unknown } } | undefined | null;

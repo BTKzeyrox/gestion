@@ -108,3 +108,13 @@ Puis lire dans l'ordre : `LIRE_EN_PREMIER.md` → `GUIDE_SITE.md` → ce fichier
 - Guide : la carte « Voir le guide ? » ne s'ouvre plus seule (un réglage AUTO_OFFER = false). Le guide se lance seulement à la demande (bouton « ? », Réglages > Aide).
 - Hors ligne (envois en attente) : fenêtre remplacée par une page plein écran ; sur grand écran « En attente » et « À revoir » côte à côte ; un résumé en phrase ; bouton « Tout renvoyer » quand le réseau est là. Bandeau « À récupérer » plus court.
 - Rien à coder ici sans demande de BTK.
+
+## Plan (sans code) — Guide et aide de page lisibles en thème sombre (Nprojet)
+- Bug : en thème sombre, des règles générales repeignaient en bleu foncé les fenêtres du guide et de l'aide (texte foncé illisible).
+- Correction : une règle CSS ciblée (dans les zones data-guide-ui) garde leurs couleurs fixes. Rien d'autre ne change.
+- Rien à coder ici sans demande de BTK.
+
+## Plan (sans code) — Bande sombre des publications + fenêtre de la cloche (Nprojet)
+- Publications : l'en-tête n'est plus une balise « header » (le thème sombre la peignait en bande foncée). Même chose pour les colonnes de PostsGrid20.
+- Cloche (grand écran) : la fenêtre des notifications s'élargit jusqu'au bord droit de l'en-tête ; filtres sans retour à la ligne.
+- Rien à coder ici sans demande de BTK.
