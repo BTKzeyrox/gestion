@@ -6,11 +6,11 @@ import { SafeImage } from '../SafeImage';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import type { Product } from '../../types';
 
-interface Props { product: Product; qty: number; inCart: number; onAdd: () => void; t: (fr: string, en: string) => string }
+interface Props { product: Product; qty: number; inCart: number; onAdd: () => void; t: (fr: string, en: string) => string; belowZero?: boolean }
 const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
 
-export const PosProductCard: React.FC<Props> = ({ product, qty, inCart, onAdd, t }) => {
-  const empty = qty <= 0;
+export const PosProductCard: React.FC<Props> = ({ product, qty, inCart, onAdd, t, belowZero = false }) => {
+  const empty = qty <= 0 && !belowZero; // réglage « Vendre sous zéro » (C6) : un produit à 0 reste vendable
   const low = !empty && product.alert_threshold > 0 && qty <= product.alert_threshold;
   return (
     <button

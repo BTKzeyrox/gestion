@@ -1,0 +1,25 @@
+// Réglages de la Caisse (C6, TODO_CAISSE.md) : des interrupteurs, TOUS éteints au départ. Éteint = la Caisse reste comme la version 1.
+// Règle PURE : aucun réseau, aucune donnée. Le serveur garde une COPIE EXACTE de `cleanPosSettings` (bloc POSSETTINGS de supabase/functions/df-api/index.ts), contrôlée par `npm run check:pos-settings`.
+// Le serveur reconnaît déjà toutes les clés (y compris celles des étapes C7 et C9) : ajouter un réglage plus tard ne demande pas de redéploiement. L'écran n'affiche que ceux qui sont réellement disponibles (POS_FLAGS_SHOWN).
+// Utilisé par : db/parts/settings.ts, components/PosSettingsSection.tsx, views/admin/PosPage.tsx.
+export const POS_KEYS = ["below_zero", "sound", "server_sales", "scanner", "payments", "discounts", "receipt", "client_link", "round_50"] as const;
+export type PosFlag = (typeof POS_KEYS)[number];
+export type PosSettings = Partial<Record<PosFlag, boolean>>;
+
+/** Seules les clés connues, seulement des vrais/faux. Jamais d'erreur : ce qui est faux est ignoré ; vrai est gardé, le reste = éteint. */
+export function cleanPosSettings(v: unknown): PosSettings {
+  const out: PosSettings = {};
+  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+  for (const k of POS_KEYS) if (Object.prototype.hasOwnProperty.call(v, k) && (v as Record<string, unknown>)[k] === true) out[k] = true;
+  return out;
+}
+
+export interface PosFlagDef { id: PosFlag; fr: string; en: string; hintFr: string; hintEn: string }
+/** Les réglages disponibles aujourd'hui (les autres arrivent avec leur étape : scanner = C7 ; moyens de paiement, remises, ticket, client, arrondi = C9). */
+export const POS_FLAGS_SHOWN: PosFlagDef[] = [
+  { id: 'below_zero', fr: 'Vendre sous zéro', en: 'Sell below zero', hintFr: 'Accepte une vente même si le stock du produit est insuffisant (le stock devient négatif). Éteint : la vente est refusée.', hintEn: 'Accepts a sale even when the product stock is too low (stock goes negative). Off: the sale is refused.' },
+  { id: 'sound', fr: 'Son de validation', en: 'Confirmation sound', hintFr: 'Un petit bip quand une vente est enregistrée.', hintEn: 'A short beep when a sale is saved.' },
+  { id: 'server_sales', fr: 'Ventes par le serveur', en: 'Sales through the server', hintFr: 'La vente est calculée et écrite d\'un seul coup par le serveur (prix relus, stock recontrôlé, tout ou rien). À allumer seulement après la mise à jour du serveur.', hintEn: 'The sale is computed and written in one go by the server (prices re-read, stock re-checked, all or nothing). Turn on only after the server has been updated.' },
+];
+
+export const posOn = (s: unknown, k: PosFlag): boolean => cleanPosSettings(s)[k] === true;

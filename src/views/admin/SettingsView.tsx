@@ -29,6 +29,7 @@ import { NewsPublishSettings } from '../../components/NewsPublishSettings';
 import { SignupSettings } from '../../components/SignupSettings';
 import { AiSettingsSection } from '../../components/AiSettingsSection';
 import { WatchSettingsSection } from '../../components/WatchSettingsSection';
+import { PosSettingsSection } from '../../components/PosSettingsSection';
 import { cleanLevels } from '../../utils/monthLevel';
 import { fb } from '../../utils/actionFeedback';
 
@@ -213,6 +214,7 @@ export const SettingsView: React.FC<{ personalOnly?: boolean }> = ({ personalOnl
 
 
       {tab === 'company' && <CompanyConditions lang={lang} />}
+      {tab === 'company' && !personalOnly && <PosSettingsSection />}
       {tab === 'performance' && <PerformanceSettings lang={lang} />}
 
       {tab === 'general' && (
