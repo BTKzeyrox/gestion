@@ -127,3 +127,7 @@ Puis lire dans l'ordre : `LIRE_EN_PREMIER.md` → `GUIDE_SITE.md` → ce fichier
 ## Plan (sans code) — Header : chemin visible dès 1280 px (Nprojet)
 - Le chemin cliquable apparaît dès 1280 px de large (avant : 1400 px). Entre 1280 et 1399 px la recherche reste entre le chemin et les icônes ; centrée seulement à partir de 1400 px.
 - Rien à coder ici sans demande de BTK.
+
+## Plan (sans code) — Recherche centrée dès 1280 px (Nprojet)
+- La barre de recherche du header est centrée dès 1280 px (250 px de large entre 1280 et 1399 px, 370 px au-dessus). Elle ne touche ni le chemin ni les icônes.
+- Rien à coder ici sans demande de BTK.
