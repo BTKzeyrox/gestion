@@ -181,6 +181,7 @@
     "check:company-page": "esbuild scripts/check-company-page.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-company-page.mjs && node node_modules/.cache/check-company-page.mjs",
     "check:finance": "npx --yes tsx scripts/check-finance.ts",
     "check:finance-stats": "npx --yes tsx scripts/check-finance-stats.ts",
+    "check:pos-sql": "esbuild scripts/check-pos-sql.ts --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos-sql.mjs && node node_modules/.cache/check-pos-sql.mjs",
     "check:pos-page": "esbuild scripts/check-pos-page.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos-page.mjs && node node_modules/.cache/check-pos-page.mjs",
     "check:pos": "esbuild scripts/check-pos.ts --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos.mjs && node node_modules/.cache/check-pos.mjs",
     "check:stock": "esbuild scripts/check-stock.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-stock.mjs && node node_modules/.cache/check-stock.mjs",
