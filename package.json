@@ -234,6 +234,7 @@
     "check:graphs": "tsx scripts/check-graphs.ts",
     "check:work-types": "tsx scripts/check-work-types.ts",
     "check:work-stock": "tsx scripts/check-work-stock.ts",
+    "check:work-type-edit": "npx --yes tsx scripts/check-work-type-edit.ts",
     "check:my-day": "tsx scripts/check-my-day.ts",
     "check:emp-tracking": "tsx scripts/check-emp-tracking.ts",
     "check:start-assistant": "tsx scripts/check-start-assistant.ts",

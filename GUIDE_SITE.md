@@ -855,6 +855,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `workMode.ts` | « Ma façon de travailler » (module 19, M19.5) : sur le SITE (le tableau de la mission est préparé tout seul) ou sur un EXCEL EXTERNE |
 | `workRulesText.ts` | Règles écrites d'un type de travail (Réglages > Types de travail et paie) : ce que le site DEMANDE, COMPTE et PAIE pour ce type. |
 | `workStock.ts` | Lien facultatif entre le travail validé et le stock (E8, TODO_SUIVI_PAIE.md). Règles PURES : aucun réseau, aucune donnée, aucune horloge. |
+| `workTypeStockEdit.ts` | Modifier le lien avec le stock d'un type de travail déjà créé (E8, TODO_SUIVI_PAIE.md). Règle PURE : aucun réseau, aucune donnée, aucune horloge. |
 | `workTypes.ts` | Types de travail, modes de paie et modèles d'entreprise (module 26, M26.2) : règles pures, SANS écran, SANS serveur, SANS réseau, SANS horloge. |
 | `xlsxA4.ts` | Excel au format A4 (règle de BTK) : Times New Roman 12, page A4 prête à imprimer, texte jamais rétréci. |
 
@@ -1365,6 +1366,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:graphs` | Page « Graphiques » (responsable) : tous les graphiques sur une seule page, 20 cartes, filtres clairs, une période pour toutes. |
 | `npm run check:work-types` | Types de travail, modes de paie et modèles d'entreprise (module 26, M26.2) : règles pures, sans réseau. Cas normaux ET cas piégés. |
 | `npm run check:work-stock` | Lien facultatif travail validé -> stock (E8). Lancer : npm run check:work-stock |
+| `npm run check:work-type-edit` | E8 : changer le lien avec le stock d'un type de travail déjà créé. Seul le lien change ; le reste du type et les autres types ne bougent pas. Lancer : npm run check:work-type-edit |
 | `npm run check:my-day` | « Envoyer ma journée » : règles pures de l'écran de l'employé (E5b). Lancer : npm run check:my-day |
 | `npm run check:emp-tracking` | Contrôle E9 (fiche de suivi par employé) et reste de E3 (mot « Présent » ou « Objectif atteint » selon le type de paie). Règles pures + câblage des écrans. |
 | `npm run check:start-assistant` | Assistant de départ : règles pures (E6). Lancer : npm run check:start-assistant |

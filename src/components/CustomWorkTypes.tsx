@@ -1,9 +1,9 @@
 // « Créer mon type de travail » (module 26, M26.6b) : dans Réglages > Conditions > Types de travail et paie. Enregistre tout de suite (pas besoin du bouton Enregistrer des Conditions).
-// Règles : utils/customWorkTypes.ts (copie serveur contrôlée). Stockage : db.saveCustomWorkType / removeCustomWorkType.
+// Règles : utils/customWorkTypes.ts (copie serveur contrôlée). Stockage : db.saveCustomWorkType / removeCustomWorkType ; le lien avec le stock d'un type existant se change avec db.setCustomWorkTypeStock (utils/workTypeStockEdit.ts).
 import React, { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { db } from '../db/store';
-import { MEASURES, PAY_MODES, ENTRY_BY, MEASURE_LABEL, PAY_LABEL, ENTRY_LABEL, compatible, describeWorkType, type Measure, type PayMode, type EntryBy } from '../utils/workTypes';
+import { MEASURES, PAY_MODES, ENTRY_BY, MEASURE_LABEL, PAY_LABEL, ENTRY_LABEL, compatible, describeWorkType, type Measure, type PayMode, type EntryBy, type WorkType } from '../utils/workTypes';
 import { CW_MAX_TYPES } from '../utils/customWorkTypes';
 import { workRuleLines } from '../utils/workRulesText';
 import { findModel } from '../utils/workTypes';
@@ -27,6 +27,8 @@ export const CustomWorkTypes: React.FC<{ lang: 'fr' | 'en' }> = ({ lang }) => {
   const [stockMode, setStockMode] = useState<'none' | 'in' | 'out' | 'gap'>('none'); // lien facultatif avec le stock : par défaut AUCUN
   const [stockProduct, setStockProduct] = useState(''); const [stockPer, setStockPer] = useState('1');
   const products = db.getProducts();
+  const [editId, setEditId] = useState(''); // type dont on change le lien avec le stock
+  const [eMode, setEMode] = useState<'none' | 'in' | 'out' | 'gap'>('none'); const [eProduct, setEProduct] = useState(''); const [ePer, setEPer] = useState('1'); const [eErr, setEErr] = useState('');
   const productName = (id: string) => products.find(p => p.id === id)?.name || t('(produit supprimé)', '(deleted product)');
   const pays = PAY_MODES.filter(p => compatible(measure, p));
   const needsUnit = measure === 'quantity' || pay === 'piece';
@@ -39,6 +41,14 @@ export const CustomWorkTypes: React.FC<{ lang: 'fr' | 'en' }> = ({ lang }) => {
     const r = db.saveCustomWorkType({ name: { fr, en }, measure, pay, entry, ...(needsUnit ? { unit: { fr: ufr, en: uen } } : {}), ...(stock ? { stock } : {}) });
     if (!r.success) { setErr(r.error || t('Refusé.', 'Refused.')); return; }
     setErr(''); setFr(''); setEn(''); setStockMode('none'); setStockProduct(''); setStockPer('1'); setOpen(false); force(n => n + 1);
+  };
+  const startEdit = (x: WorkType) => { const st = x.stock; setEditId(x.id); setEErr(''); setEMode(!st ? 'none' : st.mode); setEProduct(st && st.mode !== 'gap' ? st.product_id : ''); setEPer(st && st.mode !== 'gap' ? String(st.per_unit).replace('.', ',') : '1'); };
+  const saveEdit = () => {
+    if ((eMode === 'in' || eMode === 'out') && !eProduct) { setEErr(t('Choisis le produit du stock, ou mets « Aucun lien ».', 'Choose the stock product, or set "No link".')); return; }
+    const stock = eMode === 'none' ? undefined : eMode === 'gap' ? ({ mode: 'gap' } as const) : { mode: eMode, product_id: eProduct, per_unit: Number(String(ePer).replace(',', '.')) };
+    const r = db.setCustomWorkTypeStock(editId, stock);
+    if (!r.success) { setEErr(r.error || t('Refusé.', 'Refused.')); return; }
+    setEErr(''); setEditId(''); force(n => n + 1);
   };
   const del = (id: string, name: string) => { if (!window.confirm(t(`Supprimer le type « ${name} » ? Les saisies déjà faites restent.`, `Delete the type "${name}"? Entries already made stay.`))) return; db.removeCustomWorkType(id); force(n => n + 1); };
 
@@ -60,12 +70,41 @@ export const CustomWorkTypes: React.FC<{ lang: 'fr' | 'en' }> = ({ lang }) => {
       )}
       <ul className="space-y-2">
         {list.map(x => (
-          <li key={x.id} className="rounded-lg border border-slate-700 p-3 flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="text-sm font-bold text-white">{t(x.name.fr, x.name.en)}</div>
-              <div className="text-[11px] text-slate-300">{t(describeWorkType(x).fr, describeWorkType(x).en)}</div>
+          <li key={x.id} className="rounded-lg border border-slate-700 p-3 space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-white">{t(x.name.fr, x.name.en)}</div>
+                <div className="text-[11px] text-slate-300">{t(describeWorkType(x).fr, describeWorkType(x).en)}</div>
+              </div>
+              <button type="button" aria-label={t('Supprimer', 'Delete')} onClick={fb('delete', () => del(x.id, x.name.fr))} className="shrink-0 w-11 h-11 -mt-1 -mr-2 flex items-center justify-center text-rose-300 cursor-pointer"><Trash2 className="w-5 h-5" /></button>
             </div>
-            <button type="button" aria-label={t('Supprimer', 'Delete')} onClick={fb('delete', () => del(x.id, x.name.fr))} className="shrink-0 w-11 h-11 -mt-1 -mr-2 flex items-center justify-center text-rose-300 cursor-pointer"><Trash2 className="w-5 h-5" /></button>
+            {x.measure === 'quantity' && editId !== x.id && (
+              <button type="button" data-cwt-edit-stock onClick={() => startEdit(x)} className="min-h-[44px] px-3 rounded-lg border border-slate-600 text-slate-200 text-xs font-semibold cursor-pointer">{t('Changer le lien avec le stock', 'Change the stock link')}</button>
+            )}
+            {editId === x.id && (
+              <fieldset data-cwt-edit-form className="space-y-2 rounded-lg border border-slate-700 p-3"><legend className="px-1 text-xs text-slate-300">{t('Lien avec le stock (facultatif)', 'Link with the stock (optional)')}</legend>
+                <p className="text-[11px] text-slate-400">{t('Ne change que les prochaines validations. Les lignes déjà validées et leurs mouvements de stock ne bougent pas.', 'Only changes future validations. Lines already validated and their stock movements do not change.')}</p>
+                <select data-cwt-edit-mode value={eMode} onChange={e => setEMode(e.target.value as 'none' | 'in' | 'out' | 'gap')} className={input}>
+                  <option value="none">{t('Aucun lien', 'No link')}</option>
+                  <option value="in">{t('La production fait monter le stock', 'Production adds to the stock')}</option>
+                  <option value="out">{t('Le travail consomme un produit (le stock baisse)', 'The work uses up a product (stock goes down)')}</option>
+                  <option value="gap">{t('Seulement un signal si l\'écart est trop grand', 'Only a warning if the gap is too big')}</option>
+                </select>
+                {(eMode === 'in' || eMode === 'out') && (products.length === 0
+                  ? <p className="text-[11px] text-amber-300">{t('Aucun produit dans le stock : crée-le d\'abord dans Stock.', 'No product in the stock: create it in Stock first.')}</p>
+                  : <div className="grid grid-cols-2 gap-2">
+                      <label className="block space-y-1"><span className="text-xs text-slate-300">{t('Produit', 'Product')}</span>
+                        <select data-cwt-edit-product value={eProduct} onChange={e => setEProduct(e.target.value)} className={input}><option value="">{t('— choisir —', '— choose —')}</option>{products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+                      <label className="block space-y-1"><span className="text-xs text-slate-300">{t('Quantité par unité faite', 'Quantity per unit done')}</span>
+                        <input data-cwt-edit-per inputMode="decimal" value={ePer} onChange={e => setEPer(e.target.value)} className={input} /></label>
+                    </div>)}
+                {eErr && <div role="alert" className="text-rose-300 text-xs">{eErr}</div>}
+                <div className="flex gap-2">
+                  <button type="button" data-cwt-edit-save onClick={fb('save', saveEdit)} className="flex-1 min-h-[44px] rounded-lg bg-emerald-600 text-white text-sm font-bold cursor-pointer">{t('Enregistrer le lien', 'Save the link')}</button>
+                  <button type="button" onClick={() => { setEditId(''); setEErr(''); }} className="min-h-[44px] px-4 rounded-lg border border-slate-600 text-slate-200 text-sm cursor-pointer">{t('Annuler', 'Cancel')}</button>
+                </div>
+              </fieldset>
+            )}
           </li>
         ))}
       </ul>
