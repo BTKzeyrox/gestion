@@ -140,3 +140,7 @@ Puis lire dans l'ordre : `LIRE_EN_PREMIER.md` → `GUIDE_SITE.md` → ce fichier
 ## Plan (sans code) — Barre de la page toujours visible (Nprojet)
 - La barre de défilement de la PAGE (accueil, actualités…) reste visible en permanence (fine, grise). Les autres zones (listes, fenêtres) gardent le modèle C : visibles au survol.
 - Rien à coder ici sans demande de BTK.
+
+## Plan (sans code) — Barre de la page cachée (Nprojet)
+- La barre de défilement de la PAGE est cachée (le défilement marche toujours ; les boutons haut/bas restent). Les listes et fenêtres gardent le modèle C (visible au survol).
+- Rien à coder ici sans demande de BTK.
