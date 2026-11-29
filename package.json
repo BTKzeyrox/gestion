@@ -184,6 +184,7 @@
     "check:finance-stats": "npx --yes tsx scripts/check-finance-stats.ts",
     "check:pos-sql": "esbuild scripts/check-pos-sql.ts --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos-sql.mjs && node node_modules/.cache/check-pos-sql.mjs",
     "check:pos-page": "esbuild scripts/check-pos-page.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos-page.mjs && node node_modules/.cache/check-pos-page.mjs",
+    "check:seed-products": "tsx scripts/check-seed-products.ts",
     "check:pos-sales": "esbuild scripts/check-pos-sales.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos-sales.mjs && node node_modules/.cache/check-pos-sales.mjs",
     "check:pos-stats": "npx --yes tsx scripts/check-pos-stats.ts",
     "check:pos-settings": "npx --yes tsx scripts/check-pos-settings.ts",

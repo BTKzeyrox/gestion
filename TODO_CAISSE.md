@@ -112,6 +112,15 @@ Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les 
   - **Contrôle** `check:pos-server` : les règles du site (`pos.ts`) et le bloc POS du serveur donnent le même résultat sur les mêmes cas.
 - [ ] **C9. Autres moyens de paiement, crédit, ticket** : `payment_method` (espèces, mobile money, carte, crédit) gardé par le serveur ; la **vente à crédit** crée une dette liée à une fiche client (déjà existantes) ; reçu numéroté par le serveur ; ticket imprimable (A6 / 58 mm) ; remises (en % ou en Ar) avec un plafond réglable ; paiement mixte (espèces + mobile money).
 
+### Produits d'exemple pour essayer la Caisse (29/11)
+
+- **Fichier** : `supabase/seed_products.sql` : **30 produits** de petite boutique (Alimentation, Boissons, Entretien, Papeterie, Emballage) avec leur **stock de départ** (une entrée « Stock de départ (exemple) » par produit, au prix d'achat). **À lancer à la main** dans l'éditeur SQL de Supabase (projet de `gestion`), **une seule fois** ; le site ne le lance jamais (règle « jamais de remplissage automatique »).
+- **Les prix sont des exemples inventés**, pas ceux du marché : à changer dans Stockage > Produits. **Sûr à relancer** (`on conflict do nothing`, identifiants `seed-p-…` et `seed-m-…`) ; il ne touche à aucun autre produit, mouvement, vente ou argent.
+- **Retour en arrière** (écrit dans le fichier) : `delete from public.df_stock_moves where id like 'seed-m-%'; delete from public.df_products where id like 'seed-p-%';` (à ne pas faire après avoir vendu avec ces produits).
+- **Essayé sur un vrai PostgreSQL 16** (tables comme `setup-complete.sql`) : 1re exécution = 30 produits + 30 mouvements ; 2e exécution = 0 ; retour en arrière = n'efface que les `seed-` ; les champs écrits sont **exactement** ceux que le serveur garde (`cleanProduct`, `cleanStockMove`). **Contrôle** : `check:seed-products` (24 contrôles : chaque produit passe les vraies règles du site et de la caisse, le stock se calcule, vente d'essai).
+- **Alertes voulues** : Sucre (8, seuil 10), Huile (6, seuil 8) et Papier A4 (3, seuil 3) sont au seuil ou en dessous pour montrer le voyant rouge.
+- [ ] **À faire par BTK** : sauvegarde, puis lancer le fichier dans l'éditeur SQL, puis ouvrir la Caisse. Je ne peux pas l'exécuter sur Supabase (aucun accès).
+
 ### Idées en plus pour le stock (à décider plus tard)
 
 - **Boutons rapides** : les produits les plus vendus en un seul geste en haut de la caisse.
