@@ -128,6 +128,29 @@ ok(!!fiche && fiche.audience === 'admin' && fiche.howto.length === 3 && fiche.ru
 const guide = fs.readFileSync('GUIDE_SITE.md', 'utf8');
 ok(guide.includes('Caisse') && guide.includes('V-AAAAMMJJ-NNN'), 'GUIDE_SITE.md à jour avec la Caisse');
 
+
+// ---------- 7) Calculatrice ----------
+const { PosCalculator } = await import('../src/components/pos/PosCalculator');
+mem.df_pos_space = '';
+const page = view('fr'), pageEn = view('en');
+ok(page.includes('data-pos-calc-toggle') && page.includes('aria-pressed="false"') && !page.includes('data-pos-calc-panel'), 'calculatrice : un bouton pour l\'afficher, masquée au départ (la page reste légère)');
+ok(page.includes('Calculatrice') && pageEn.includes('Calculator') && !/Calculatrice/.test(pageEn), 'calculatrice : bouton en FR et en EN');
+const tFr = (fr: string, _en: string) => fr, tEn = (_fr: string, en: string) => en;
+const cs = P.calcPress(P.calcPress(P.calcPress(P.calcPress(P.calcInitial(), '2'), '5'), '0'), '0');
+const calcFr = renderToString(<PosCalculator state={cs} onChange={() => {}} onUse={() => {}} t={tFr} />).replace(/<!-- -->/g, '');
+const calcEn = renderToString(<PosCalculator state={P.calcInitial()} onChange={() => {}} t={tEn} />).replace(/<!-- -->/g, '');
+ok(!bad(calcFr) && !bad(calcEn) && (calcFr.match(/<button/g) || []).length === 20, 'calculatrice : 19 touches + « Utiliser ce résultat », sans NaN ni undefined');
+ok((calcEn.match(/<button/g) || []).length === 19 && !calcEn.includes('Utiliser'), 'calculatrice : sans fenêtre de paiement, pas de bouton « Utiliser »');
+ok(calcFr.includes('data-pos-calc-display') && />2500</.test(calcFr) && /Utiliser ce résultat \(2.500 Ar\)/.test(calcFr), 'calculatrice : l\'affichage montre 2500 et le bouton « Utiliser » propose 2 500 Ar');
+ok(!/Calculatrice|Effacer|Pourcentage|Virgule/.test(calcEn) && /Calculator|Clear all|Percent|Decimal comma/.test(calcEn), 'calculatrice : textes anglais seulement en EN');
+ok(calcFr.split('min-h-[52px]').length - 1 >= 19, 'calculatrice : touches de 52 px (téléphone)');
+const errHtml = renderToString(<PosCalculator state={P.calcPress(P.calcPress(P.calcPress(P.calcPress(P.calcInitial(), '5'), '÷'), '0'), '=')} onChange={() => {}} onUse={() => {}} t={tFr} />);
+ok(errHtml.includes('Erreur') && /<button[^>]*disabled[^>]*>Utiliser/.test(errHtml.replace(/<!-- -->/g, '')), 'calculatrice : « Erreur » affichée et « Utiliser » désactivé');
+const src = fs.readFileSync('src/components/pos/PosPaySheet.tsx', 'utf8');
+ok(/PosCalculator/.test(src) && /setReceived\(a\)/.test(src), 'fenêtre de paiement : la calculatrice peut remplir « Reçu »');
+const pageSrc = fs.readFileSync('src/views/admin/PosPage.tsx', 'utf8');
+ok(/useState<CalcState>\(calcInitial\)/.test(pageSrc) && !/db\.\w+\([^)]*calc/i.test(pageSrc), 'l\'état de la calculatrice reste dans la page et ne touche jamais au stock ni à l\'argent');
+
 ok(calls === 0, `aucun appel réseau (${calls})`);
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 process.exit(fails ? 1 : 0);

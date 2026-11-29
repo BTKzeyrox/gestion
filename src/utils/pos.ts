@@ -309,3 +309,78 @@ export function createSaleLock(): { take: () => boolean; release: () => void; bu
   let busy = false;
   return { take: () => { if (busy) return false; busy = true; return true; }, release: () => { busy = false; }, busy: () => busy };
 }
+
+// ---------- 10) Calculatrice de la Caisse ----------
+// Petite calculatrice « de poche » : chaque opération s'exécute dès qu'on appuie sur la suivante (2 + 3 × 4 = 20).
+// Aucun lien avec le stock ni l'argent : elle ne sert qu'à calculer sans quitter le site. Contrôlée par `npm run check:pos`.
+export type CalcOp = '+' | '-' | '×' | '÷';
+export type CalcKey = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | ',' | '+' | '-' | '×' | '÷' | '%' | '=' | 'C' | '⌫';
+export interface CalcState { display: string; acc: number | null; op: CalcOp | null; fresh: boolean; error: boolean }
+export const CALC_ERROR = 'Erreur';
+export const CALC_MAX_DIGITS = 15;
+export const calcInitial = (): CalcState => ({ display: '0', acc: null, op: null, fresh: true, error: false });
+
+const calcParse = (display: string): number => Number(display.replace(',', '.'));
+/** Résultat arrondi à 12 chiffres (0,1 + 0,2 = 0,3), écrit avec la virgule, sans zéros inutiles. null = trop grand ou pas un nombre. */
+export function calcFormat(n: number): string | null {
+  if (!Number.isFinite(n)) return null;
+  const r = parseFloat(n.toPrecision(12));
+  if (Math.abs(r) >= 1e15) return null;
+  if (r === 0) return '0';
+  return r.toFixed(10).replace(/\.?0+$/, '').replace('.', ',');
+}
+const calcFail = (): CalcState => ({ display: CALC_ERROR, acc: null, op: null, fresh: true, error: true });
+function calcApply(a: number, op: CalcOp, b: number): number | null {
+  if (op === '+') return a + b;
+  if (op === '-') return a - b;
+  if (op === '×') return a * b;
+  return b === 0 ? null : a / b; // division par zéro : erreur claire, jamais Infinity ni NaN
+}
+
+/** Appui sur une touche : renvoie le nouvel état (l'ancien n'est jamais modifié). Après une erreur, toute touche repart de zéro. */
+export function calcPress(prev: CalcState, key: CalcKey): CalcState {
+  const st: CalcState = prev.error ? calcInitial() : prev;
+  if (key === 'C') return calcInitial();
+  if (/^[0-9]$/.test(key)) {
+    if (st.fresh) return { ...st, display: key, fresh: false, error: false };
+    if (st.display.replace(/[-,]/g, '').length >= CALC_MAX_DIGITS) return st;
+    return { ...st, display: st.display === '0' ? key : st.display === '-0' ? `-${key}` : st.display + key };
+  }
+  if (key === ',') {
+    if (st.fresh) return { ...st, display: '0,', fresh: false };
+    return st.display.includes(',') || st.display.replace(/-/g, '').length >= CALC_MAX_DIGITS ? st : { ...st, display: st.display + ',' };
+  }
+  if (key === '⌫') {
+    if (st.fresh) return st; // on n'efface pas un résultat : « C » le fait
+    const d = st.display.slice(0, -1);
+    return { ...st, display: d === '' || d === '-' ? '0' : d, fresh: d === '' || d === '-' ? true : false };
+  }
+  const cur = calcParse(st.display);
+  if (key === '%') {
+    const v = st.op && st.acc !== null && (st.op === '+' || st.op === '-') ? st.acc * cur / 100 : cur / 100; // 200 + 10 % = 220 ; 50 % = 0,5
+    const f = calcFormat(v);
+    return f === null ? calcFail() : { ...st, display: f, fresh: false };
+  }
+  if (key === '=') {
+    if (!st.op || st.acc === null) return st;
+    const r = calcApply(st.acc, st.op, cur);
+    const f = r === null ? null : calcFormat(r);
+    return f === null ? calcFail() : { display: f, acc: null, op: null, fresh: true, error: false };
+  }
+  // + − × ÷
+  const op = key as CalcOp;
+  if (st.op && st.acc !== null && st.fresh) return { ...st, op }; // on change d'avis : « 5 + × 3 » = 5 × 3
+  if (st.op && st.acc !== null) {
+    const r = calcApply(st.acc, st.op, cur);
+    const f = r === null ? null : calcFormat(r);
+    return f === null ? calcFail() : { display: f, acc: calcParse(f), op, fresh: true, error: false };
+  }
+  return { ...st, acc: cur, op, fresh: true };
+}
+
+/** Le résultat affiché comme montant en Ar entier (pour « Reçu »). null = erreur ou nombre négatif. */
+export function calcToAmount(st: CalcState): string | null {
+  if (st.error) return null;
+  const v = calcParse(st.display);
+  return Number.isFinite(v) && v >= 0 ? String(Math.round(v)) : null;
+}

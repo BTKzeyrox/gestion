@@ -2,14 +2,17 @@
 // Utilisé par : views/admin/PosPage.tsx. Plan : TODO_CAISSE.md (C2). Pour modifier : l'affichage seulement ; la monnaie et les montants ronds viennent de utils/pos.ts.
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { changeDue, quickAmounts } from '../../utils/pos';
+import { Calculator } from 'lucide-react';
+import { changeDue, quickAmounts, type CalcState } from '../../utils/pos';
+import { PosCalculator } from './PosCalculator';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { useLockBodyScroll } from '../../utils/useLockBodyScroll';
 
-interface Props { total: number; busy: boolean; error: string; onClose: () => void; onConfirm: (received: string) => void; t: (fr: string, en: string) => string }
+interface Props { total: number; busy: boolean; error: string; calc: CalcState; onCalc: (next: CalcState) => void; onClose: () => void; onConfirm: (received: string) => void; t: (fr: string, en: string) => string }
 
-export const PosPaySheet: React.FC<Props> = ({ total, busy, error, onClose, onConfirm, t }) => {
+export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc, onClose, onConfirm, t }) => {
   const [received, setReceived] = useState('');
+  const [showCalc, setShowCalc] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
   useLockBodyScroll(true);
   useEffect(() => { ref.current?.focus(); }, []);
@@ -31,6 +34,8 @@ export const PosPaySheet: React.FC<Props> = ({ total, busy, error, onClose, onCo
             <button key={a} type="button" onClick={() => setReceived(String(a))} className="min-h-[48px] rounded-lg border border-slate-600 text-white text-sm font-semibold active:scale-95">{i === 0 ? t('Exact', 'Exact') : a.toLocaleString('fr-FR')}</button>
           ))}
         </div>
+        <button type="button" aria-pressed={showCalc} onClick={() => setShowCalc(v => !v)} className="w-full min-h-[44px] rounded-lg border border-slate-600 text-slate-200 text-sm flex items-center justify-center gap-2"><Calculator className="w-4 h-4" aria-hidden="true" />{showCalc ? t('Masquer la calculatrice', 'Hide calculator') : t('Calculatrice', 'Calculator')}</button>
+        {showCalc && <PosCalculator state={calc} onChange={onCalc} onUse={a => { setReceived(a); setShowCalc(false); }} useLabel={t('Utiliser comme montant reçu', 'Use as amount received')} t={t} />}
         <div className={`rounded-xl border p-3 text-center ${r && r.ok ? 'border-emerald-500 bg-emerald-900/20' : r ? 'border-red-500/60 bg-red-900/20' : 'border-slate-700'}`} aria-live="polite">
           <div className="text-xs text-slate-300">{t('À rendre', 'Change to give')}</div>
           <div className="text-3xl font-extrabold text-white" data-pos-change>{r && r.ok ? formatCurrencyAr(r.change) : r ? t('Montant trop petit', 'Amount too small') : '—'}</div>

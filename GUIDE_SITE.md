@@ -214,20 +214,21 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
 ### Caisse  `pos`
 - **Qui** : responsable
 - **À quoi ça sert** : Vendre vite en espèces : taper le nom du produit, le toucher, encaisser. Le stock et l'argent se mettent à jour tout seuls.
-- **Comment l'utiliser** : 1. Chercher un produit : accents et majuscules ignorés, l'ordre des mots ne compte pas (« lait conc » trouve « Lait concentré »). Entrée ajoute le premier résultat, Échap vide la recherche. 2. Toucher un produit l'ajoute au ticket ; + / − changent la quantité, le clavier numérique aussi ; la croix retire la ligne. 3. Encaisser : taper le montant reçu (ou un montant rond), lire « À rendre », puis « Valider la vente ». « Annuler la vente en cours » vide le ticket sans rien écrire.
+- **Comment l'utiliser** : 1. Chercher un produit, le toucher : il s'ajoute au ticket. + / − ou le clavier changent la quantité. 2. Encaisser : taper le montant reçu ou un montant rond, lire « À rendre », puis « Valider la vente ». 3. Le bouton Calculatrice (en haut) l'affiche ou la masque ; « Annuler la vente en cours » vide le ticket.
 - **Règles** :
   - Réservé au responsable : le serveur refuse le stock et l'argent à tout autre rôle.
-  - Une vente écrit un mouvement « sortie » par ligne et UNE entrée d'argent « Ventes » du total, reliés par un numéro V-AAAAMMJJ-NNN écrit dans la note. Tout est écrit ensemble, ou rien.
-  - On ne vend jamais plus que le stock : la quantité est calculée avec les mouvements, la caisse ne l'écrit jamais.
-  - Un produit sans prix de vente ne se vend pas : ajouter le prix dans Stockage.
+  - Une vente = une sortie de stock par ligne + UNE entrée d'argent « Ventes », reliées par un numéro V-AAAAMMJJ-NNN. Tout est écrit, ou rien.
+  - On ne vend jamais plus que le stock, et un produit sans prix de vente ne se vend pas (ajouter le prix dans Stockage).
   - Quantité décimale (1,5) seulement pour kg, litre, mètre… ; une boîte ou une unité reste entière.
-  - Plusieurs stockages : un seul vend à la fois (choix en haut, gardé sur l'appareil), et on ne change pas de stockage tant que le ticket n'est pas vide.
+  - Plusieurs stockages : un seul vend à la fois (choix gardé sur l'appareil), changeable seulement ticket vide.
+  - Calculatrice : 0 à 9, virgule, + − × ÷, %, C, ⌫, =. Chaque opération part tout de suite (2 + 3 × 4 = 20). Elle ne touche jamais au stock.
+  - Dans « Encaisser », « Utiliser comme montant reçu » copie le résultat de la calculatrice (arrondi à l'Ar) dans « Reçu ».
   - Un double toucher sur « Valider la vente » ne vend qu'une fois.
-  - Retours, annulations, clôture du jour et graphiques de ventes : prévus (étapes C4 et C5), pas encore là.
+  - Retours, annulations, clôture du jour et graphiques de ventes : prévus (C4, C5), pas encore là.
 - **Chiffres et formules** :
   - Total d'une vente : Somme des lignes ; chaque ligne = quantité × prix de vente, arrondie à l'Ar.
   - À rendre : Montant reçu − total (refusé si le reçu est plus petit).
-- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/utils/pos.ts`
+- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/components/pos/PosCalculator.tsx`, `src/utils/pos.ts`
 
 ### Statistiques  `stats`
 - **Qui** : responsable

@@ -223,5 +223,35 @@ ok(lock.take() === true && lock.take() === false && lock.busy(), 'double toucher
 lock.release();
 ok(lock.take() === true && !P.createSaleLock().busy(), 'après la fin de la vente, une nouvelle vente est possible ; chaque verrou est indépendant');
 
+
+// ---------- 11) Calculatrice ----------
+const run = (keys: string): P.CalcState => [...keys].reduce((st, k) => P.calcPress(st, k as P.CalcKey), P.calcInitial());
+const shown = (keys: string): string => run(keys).display;
+ok(shown('12+5=') === '17' && shown('9-4=') === '5' && shown('6×7=') === '42' && shown('20÷4=') === '5', 'calculatrice : + − × ÷ de base');
+ok(shown('0,1+0,2=') === '0,3' && shown('1,1×3=') === '3,3', 'calculatrice : 0,1 + 0,2 = 0,3 (pas 0,30000000000000004)');
+ok(shown('1÷3=') === '0,3333333333', 'calculatrice : 1 ÷ 3 arrondi sans bruit');
+ok(shown('2+3×4=') === '20', 'calculatrice « de poche » : 2 + 3 × 4 = 20 (chaque opération part tout de suite)');
+ok(shown('200+10%=') === '220' && shown('200-10%=') === '180' && shown('200×10%=') === '20' && shown('50%') === '0,5', 'calculatrice : pourcentage (200 + 10 % = 220 ; 200 × 10 % = 20 ; 50 % = 0,5)');
+ok(shown('5+×3=') === '15', 'calculatrice : changer d\'opération (5 + × 3 = 15)');
+ok(shown('3+=') === '6' && shown('7=') === '7', 'calculatrice : « 3 + = » donne 6 ; « = » seul ne change rien');
+ok(shown('2+3=×2=') === '10', 'calculatrice : on continue avec le résultat (2 + 3 = × 2 = 10)');
+ok(shown('2+3=4') === '4', 'calculatrice : un chiffre après « = » repart d\'un nouveau calcul');
+ok(shown('3-5=') === '-2' && shown('3-5=+2=') === '0' && shown('0-0=') === '0', 'calculatrice : résultats négatifs et zéro propres (jamais « -0 »)');
+const dz = run('5÷0=');
+ok(dz.error && dz.display === 'Erreur' && !/NaN|Infinity/.test(dz.display), 'calculatrice : division par zéro = « Erreur », jamais NaN ni Infinity');
+ok(shown('5÷0=7') === '7' && !run('5÷0=7').error, 'calculatrice : après une erreur, la touche suivante repart de zéro');
+ok(run('999999999999×999999999999=').error, 'calculatrice : un résultat trop grand = « Erreur »');
+ok(shown('007') === '7' && shown('0') === '0' && shown(',5') === '0,5' && shown('1,,5') === '1,5' && shown('1,5,5') === '1,55', 'calculatrice : zéros du début, virgule au début, virgule en double');
+ok(shown('123⌫') === '12' && shown('5⌫') === '0' && shown('⌫') === '0' && shown('12+⌫') === '12' && shown('1,5⌫⌫') === '1', 'calculatrice : effacer un chiffre (⌫), sans casser le résultat affiché');
+ok(shown('12+5C') === '0' && run('12+5C').op === null && run('12+5C').acc === null, 'calculatrice : C remet tout à zéro');
+ok(shown('1'.repeat(25)).length === 15, 'calculatrice : au plus 15 chiffres');
+const before2 = JSON.stringify(P.calcInitial());
+P.calcPress(P.calcInitial(), '5');
+ok(JSON.stringify(P.calcInitial()) === before2, 'calculatrice : l\'ancien état n\'est jamais modifié');
+ok(P.calcToAmount(run('12,5=')) === '13' && P.calcToAmount(run('12,5+0=')) === '13' && P.calcToAmount(run('2500+500=')) === '3000', 'calculatrice : « Utiliser » donne un montant entier en Ar (12,5 → 13)');
+ok(P.calcToAmount(run('5÷0=')) === null && P.calcToAmount(run('3-5=')) === null, 'calculatrice : erreur ou négatif : pas de montant à utiliser');
+ok(P.calcFormat(NaN) === null && P.calcFormat(Infinity) === null && P.calcFormat(1e15) === null && P.calcFormat(-0) === '0' && P.calcFormat(1234.5) === '1234,5', 'calculatrice : formatage sûr (NaN, Infinity, trop grand, -0)');
+for (const [keys, expect] of [['0,1+0,7=', '0,8'], ['19,99×3=', '59,97'], ['100-33,3=', '66,7'], ['7÷2=', '3,5']] as const) ok(shown(keys) === expect, `calculatrice : ${keys} = ${expect}`);
+
 console.log(`\n${n - fails}/${n} contrôles OK`);
 if (fails) { console.log(`${fails} ÉCHEC(S)`); process.exit(1); }

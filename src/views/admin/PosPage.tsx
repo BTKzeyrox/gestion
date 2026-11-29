@@ -3,7 +3,7 @@
 // Pour modifier : les règles (recherche, panier, total, monnaie, stock, écritures) sont dans utils/pos.ts ; la vente s'écrit avec db.sellCart (db/parts/stock.ts).
 // Un seul stockage vend à la fois (choix en haut, gardé sur l'appareil, bloqué tant que le ticket n'est pas vide). Responsable seulement ; textes FR/EN avec t(fr, en).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Search, ShoppingCart, X } from 'lucide-react';
+import { Calculator, CheckCircle2, Search, ShoppingCart, X } from 'lucide-react';
 import { db } from '../../db/store';
 import { useApp } from '../../context/AppContext';
 import { askConfirm } from '../../components/ConfirmModal';
@@ -11,7 +11,8 @@ import { showToast } from '../../components/ToastHost';
 import { PosProductCard } from '../../components/pos/PosProductCard';
 import { PosTicket } from '../../components/pos/PosTicket';
 import { PosPaySheet } from '../../components/pos/PosPaySheet';
-import { cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type Cart } from '../../utils/pos';
+import { PosCalculator } from '../../components/pos/PosCalculator';
+import { calcInitial, cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type CalcState, type Cart } from '../../utils/pos';
 import { inSpace, quantities } from '../../utils/stock';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { tap } from '../../utils/haptic';
@@ -35,6 +36,8 @@ export const PosPage: React.FC = () => {
   const [payError, setPayError] = useState('');
   const [msg, setMsg] = useState(''); // refus d'un ajout (stock, quantité)
   const [done, setDone] = useState<Done | null>(null);
+  const [calcOpen, setCalcOpen] = useState(false); // la calculatrice se masque / s'affiche ; son état reste quand on la masque
+  const [calc, setCalc] = useState<CalcState>(calcInitial);
   const searchRef = useRef<HTMLInputElement>(null);
   const lock = useMemo(() => createSaleLock(), []);
 
@@ -112,9 +115,12 @@ export const PosPage: React.FC = () => {
   return (
     <div className="space-y-3 max-w-3xl lg:max-w-none lg:px-4 mx-auto pb-24 lg:pb-4" {...(l === 'en' ? { 'data-notranslate': '' } : {})} data-pos-page>
       <div className="bg-[#0f1722] border rounded-xl border-slate-700 p-3 sm:p-4 space-y-2">
-        <div>
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
           <h1 className="text-base sm:text-lg font-bold text-white flex items-center gap-2"><ShoppingCart className="w-5 h-5 text-emerald-300" aria-hidden="true" />{t('Caisse', 'Cash register')}{spaces.length > 1 ? ` · ${current.name}` : ''}</h1>
           <p className="text-[11px] text-slate-400">{t('Tapez le nom du produit, touchez-le, encaissez en espèces. Le stock et l\'argent se mettent à jour tout seuls.', 'Type the product name, tap it, take cash. Stock and money update by themselves.')}</p>
+          </div>
+          <button type="button" aria-pressed={calcOpen} onClick={() => setCalcOpen(v => !v)} data-pos-calc-toggle className={`shrink-0 min-h-[44px] px-3 rounded-lg border text-sm font-semibold flex items-center gap-1.5 ${calcOpen ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-200'}`}><Calculator className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{calcOpen ? t('Masquer la calculatrice', 'Hide calculator') : t('Calculatrice', 'Calculator')}</span></button>
         </div>
         {spaces.length > 1 && (
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('Stockage qui vend', 'Selling storage')}>
@@ -170,7 +176,16 @@ export const PosPage: React.FC = () => {
           </div>
         </div>
       )}
-      {paying && <PosPaySheet total={total} busy={busy} error={payError} onClose={() => setPaying(false)} onConfirm={confirmSale} t={t} />}
+      {calcOpen && !paying && (
+        <div className="fixed z-[60] left-2 right-2 sm:left-auto sm:w-80 sm:right-4 bottom-[calc(var(--bnh,0px)+0.5rem)] rounded-2xl border border-slate-600 bg-[#0f1722] p-3 shadow-2xl max-h-[80vh] overflow-y-auto" data-pos-calc-panel>
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm font-bold text-white flex items-center gap-2"><Calculator className="w-4 h-4" aria-hidden="true" />{t('Calculatrice', 'Calculator')}</span>
+            <button type="button" onClick={() => setCalcOpen(false)} aria-label={t('Masquer la calculatrice', 'Hide calculator')} className="min-h-[44px] min-w-[44px] -mr-2 -mt-2 flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>
+          </div>
+          <PosCalculator state={calc} onChange={setCalc} t={t} />
+        </div>
+      )}
+      {paying && <PosPaySheet total={total} busy={busy} error={payError} calc={calc} onCalc={setCalc} onClose={() => setPaying(false)} onConfirm={confirmSale} t={t} />}
     </div>
   );
 };
