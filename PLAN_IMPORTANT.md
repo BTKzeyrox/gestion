@@ -123,3 +123,7 @@ Puis lire dans l'ordre : `LIRE_EN_PREMIER.md` → `GUIDE_SITE.md` → ce fichier
 - À gauche de l'en-tête (écrans ≥ 1400 px) : icône menu (replie/ouvre la barre latérale) + chemin cliquable « Gestion Pro › Entrée › Onglet » (noms pris dans le menu existant).
 - La barre de recherche est centrée dans l'en-tête (≥ 1400 px). En dessous, ancienne disposition ; téléphone inchangé.
 - Rien à coder ici sans demande de BTK.
+
+## Plan (sans code) — Header : chemin visible dès 1280 px (Nprojet)
+- Le chemin cliquable apparaît dès 1280 px de large (avant : 1400 px). Entre 1280 et 1399 px la recherche reste entre le chemin et les icônes ; centrée seulement à partir de 1400 px.
+- Rien à coder ici sans demande de BTK.
