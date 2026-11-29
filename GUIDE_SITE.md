@@ -211,6 +211,24 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
   - Quantité en stock : Entrées − sorties ± ajustements.
 - **Dans le code** : `src/views/admin/StoragePage.tsx`, `src/views/admin/StockDashboard.tsx`, `src/views/admin/StockMovements.tsx`, `src/views/admin/StockAnalytics.tsx`, `src/views/admin/StockCategoriesDialog.tsx`, `src/views/admin/StockSpacesDialog.tsx`, `src/views/admin/StockTab.tsx`
 
+### Caisse  `pos`
+- **Qui** : responsable
+- **À quoi ça sert** : Vendre vite en espèces : taper le nom du produit, le toucher, encaisser. Le stock et l'argent se mettent à jour tout seuls.
+- **Comment l'utiliser** : 1. Chercher un produit : accents et majuscules ignorés, l'ordre des mots ne compte pas (« lait conc » trouve « Lait concentré »). Entrée ajoute le premier résultat, Échap vide la recherche. 2. Toucher un produit l'ajoute au ticket ; + / − changent la quantité, le clavier numérique aussi ; la croix retire la ligne. 3. Encaisser : taper le montant reçu (ou un montant rond), lire « À rendre », puis « Valider la vente ». « Annuler la vente en cours » vide le ticket sans rien écrire.
+- **Règles** :
+  - Réservé au responsable : le serveur refuse le stock et l'argent à tout autre rôle.
+  - Une vente écrit un mouvement « sortie » par ligne et UNE entrée d'argent « Ventes » du total, reliés par un numéro V-AAAAMMJJ-NNN écrit dans la note. Tout est écrit ensemble, ou rien.
+  - On ne vend jamais plus que le stock : la quantité est calculée avec les mouvements, la caisse ne l'écrit jamais.
+  - Un produit sans prix de vente ne se vend pas : ajouter le prix dans Stockage.
+  - Quantité décimale (1,5) seulement pour kg, litre, mètre… ; une boîte ou une unité reste entière.
+  - Plusieurs stockages : un seul vend à la fois (choix en haut, gardé sur l'appareil), et on ne change pas de stockage tant que le ticket n'est pas vide.
+  - Un double toucher sur « Valider la vente » ne vend qu'une fois.
+  - Retours, annulations, clôture du jour et graphiques de ventes : prévus (étapes C4 et C5), pas encore là.
+- **Chiffres et formules** :
+  - Total d'une vente : Somme des lignes ; chaque ligne = quantité × prix de vente, arrondie à l'Ar.
+  - À rendre : Montant reçu − total (refusé si le reçu est plus petit).
+- **Dans le code** : (à documenter)
+
 ### Statistiques  `stats`
 - **Qui** : responsable
 - **À quoi ça sert** : Les chiffres de l'entreprise : missions, finances et rapport du mois. Menu simplifié : les chiffres des missions sont dans Missions > Statistiques, les finances dans Argent > Finances.
@@ -740,6 +758,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `phoneUtils.ts` | Téléphone : chiffres uniquement, format fixe « 261 34 12 345 67 » |
 | `planning.ts` | Planning des équipes (module 15, M15.2). Règles pures : sans écran, sans serveur. Contrôlé par `npm run check:planning`. |
 | `pollRules.ts` | Sondage dans les Actualités (BTK, 2026-11-08) : règles PURES (sans écran, sans réseau, sans importation). |
+| `pos.ts` | Caisse (point de vente) : règles pures, sans écran, sans réseau et sans serveur. Plan : TODO_CAISSE.md (étape C1). |
 | `postBand.ts` | Couleur d'une carte de mission selon le « Reste » (score qu'il reste à faire) |
 | `postDecision.ts` | Décision sur une session (M7.1 d) : valider ou refuser. Règles pures, sans écran ni serveur. |
 | `postPay.ts` | Paie d'une session validée (module 26, M26.4) : règles pures, sans écran ni serveur. |
@@ -810,9 +829,8 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `tourContent.ts` | Contenu de la visite guidée, écrit SÉPARÉMENT pour chaque rôle (M-guide) : l'opérateur apprend à FAIRE son travail, le responsable apprend à DÉCIDER et à CONTRÔLER. |
 | `treasuryCharts.ts` | Règles pures (sans écran, sans serveur) des graphiques de Trésorerie : reçu, dépenses et solde cumulé par jour, jamais de salaires. |
 | `unsentCopy.ts` | Filet de sécurité des textes envoyés SANS réseau et SANS copie protégée (BTK, 2026-11-12) : un responsable qui n'a pas créé son code de coffre n'a rien de gardé sur l'appareil ; |
-| `updateBusy.ts` | La personne est-elle occupée ? (règle pure, sans réseau) : le rechargement après une mise à jour attend tant que c'est vrai. |
-| `updateWatcher.ts` | Lit /version.json (toutes les 2 minutes, au retour sur la page et du réseau). Ne recharge **jamais** la page en cours d'utilisation : il montre le bouton « Mettre à jour » de l'en-tête. À l'**ouverture** du site (15 premières secondes, rien écrit), il applique la nouvelle version tout seul ; touche le navigateur et le réseau. |
-| `UpdateChip.tsx` | Bouton « Mettre à jour » dans l'en-tête, visible seulement quand une nouvelle version est prête ; la personne l'appuie quand elle veut. |
+| `updateBusy.ts` | La personne est-elle occupée ? (règle pure, sans réseau) : à l'ouverture du site, la mise à jour automatique n'a lieu que si c'est faux. En cours d'utilisation, rien n'est rechargé : c'est le bouton « Mettre à jour » de l'en-tête. |
+| `updateWatcher.ts` | Mise à jour du site : le site lit /version.json (toutes les 2 minutes, au retour sur la page, au retour du réseau). |
 | `useChatUnread.ts` | Hook React qui donne le nombre de messages non lus (pastille rouge de la messagerie) ; lit le store et les notifications. |
 | `useDraft.ts` | Branche un champ de texte sur les brouillons (utils/drafts.ts) : remet le texte gardé à l'ouverture (ou au changement de champ), le garde 1 s après la dernière frappe et en quittant l'application. |
 | `useKeepBottom.ts` | Garde le dernier message visible quand le clavier s'ouvre (BTK 2026-11-05 : « quand je tape, le clavier s'ouvre et le message remonte, il est coupé »). |
@@ -894,6 +912,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `PerformancePage.tsx` | Page Performance : tableau par opérateur (terminées, refusées, taux, délai) avec export Excel et CSV, et onglets Niveaux, Scores et Objectifs. |
 | `PerformanceScores.tsx` | Onglet Scores et badges : employé du mois, classement des derniers jours et fiche détaillée de chaque salarié. |
 | `PlanVsActualCard.tsx` | Carte Prévu contre réel de l'onglet Finances : compare revenus, dépenses, paie et bénéfice prévus aux chiffres réels des 6 derniers mois. |
+| `PosPage.tsx` | Page Caisse (point de vente) : le responsable cherche un produit, le touche, encaisse en espèces ; le stock et l'argent suivent tout seuls. |
 | `PurchaseOrdersSection.tsx` | Section Bons de commande de la page Achats : brouillon, commandé, reçu (total ou partiel), avec entrées de stock à la réception. |
 | `PurchasingPage.tsx` | Page Achats : trois onglets, bons de commande, fournisseurs et inventaire du stock. |
 | `QuotesSection.tsx` | Onglet Devis de la page Facturation : brouillon, envoyé, accepté ou refusé, et transformation d'un devis accepté en facture brouillon. |
@@ -1048,6 +1067,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `TwoStepCard.tsx` | Réglages, carte de sécurité en deux étapes : activer, désactiver et refaire les codes de secours. |
 | `TypeHintBanner.tsx` | Bandeau qui propose de transformer une colonne de tableau (code, date, heure, téléphone, nombre ou liste de choix), avec Oui ou Non merci. |
 | `UnsentRecovery.tsx` | « À récupérer » + avertissement « pas de code » (BTK, 2026-11-12). Deux bandeaux, en haut de l'écran : |
+| `UpdateChip.tsx` | Bouton « Mettre à jour » dans l'en-tête : apparaît seulement quand une nouvelle version du site est prête ; la personne l'appuie quand elle veut (la page n'est jamais rechargée toute seule en cours d'utilisation). |
 | `WatchSettingsSection.tsx` | Réglages, section Surveillance : seuils de la Santé du site et notifications, réglés sur cet appareil. |
 | `WelcomeAnimation.tsx` | Écran de bienvenue après la connexion : photo, « Bonjour » et barre de progression pendant environ 1,5 seconde. |
 | `WhoPicker.tsx` | Choix de « qui » dans les Réglages : tout le monde, des rôles entiers et/ou des personnes une à une. |
@@ -1135,8 +1155,8 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:form-wide` | Formulaires en fenêtre : sur grand écran, sections / colonnes (pas une longue colonne étroite comme sur mobile). Lancer : npm run check:form-wide |
 | `npm run check:stories` | Stories (24 h) : règles du site et du serveur, réglage « qui peut publier », écrans. Lancer : npm run check:stories |
 | `npm run check:page-zoom-lock` | Zoom de la page bloqué sur ordinateur (pincement, Ctrl + molette, Ctrl +/−/0), zoom des photos gardé. Lancer : npm run check:page-zoom-lock |
-| `npm run check:update-wait` | Mise à jour du site : un champ resté actif mais vide (après l'envoi d'un message) ne bloque plus la mise à jour ; la frappe récente, le texte non envoyé et les fenêtres la retardent encore. Lancer : npm run check:update-wait |
-| `npm run check:update-manual` | Mise à jour du site : jamais de rechargement forcé en cours d'utilisation ; bouton « Mettre à jour » dans l'en-tête ; mise à jour automatique seulement à l'ouverture du site. |
+| `npm run check:update-wait` | Règle « personne occupée » (utilisée à l'ouverture du site) : un champ resté actif mais vide (après l'envoi d'un message) ne bloque plus la mise à jour ; la frappe récente, le texte non envoyé et les fenêtres la retardent encore. Lancer : npm run check:update-wait |
+| `npm run check:update-manual` | Mise à jour du site : jamais de rechargement forcé en cours d'utilisation ; bouton « Mettre à jour » dans l'en-tête ; mise à jour automatique seulement à l'ouverture. Lancer : npm run check:update-manual |
 | `npm run check:copy-image` | « Copier l'image » dans la visionneuse : mise au presse-papiers en PNG, sans télécharger. Lancer : npm run check:copy-image |
 | `npm run check:keep-originals` | Photos : toujours compressées dans le chat (plus de case « Compresser ») ; réglage admin « garder l'original », éteint au départ, jamais donné aux employés. Lancer : npm run check:keep-originals |
 | `npm run check:hide-file-details` | Détails des fichiers cachés (nom d'origine, taille) sauf pour l'admin ; chat : un seul envoi, aperçu, retrait d'une photo ; avertissement « pas de code » fermable. Lancer : npm run check:hide-file-details |
@@ -1291,6 +1311,8 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:company-page` | Essai de l'écran des Conditions de l'entreprise (sans écran réel, sans réseau) : démo admin et opérateur, FR et EN. |
 | `npm run check:finance` | Contrôle des règles de l'onglet Finances (sans réseau). Lancer : npm run check:finance |
 | `npm run check:finance-stats` | Contrôle des chiffres financiers (sans réseau). Lancer : npm run check:finance-stats |
+| `npm run check:pos-page` | Essai de la page Caisse (C2, puis C3 pour le menu), sans écran réel ni réseau : démo admin, FR et EN, vente par le magasin, retour en arrière, rôles. |
+| `npm run check:pos` | Contrôle de la Caisse, étape C1 (règles pures `src/utils/pos.ts`), sans réseau ni écran. |
 | `npm run check:stock` | Contrôle du stock (S3), sans réseau : règles du serveur (extraites du vrai fichier df-api), calculs, store en démo, démo cohérente, rendu FR/EN. |
 | `npm run check:phase4` | Contrôle de la phase 4 (objectifs, alertes, prévision, export, rapport), sans réseau. Lancer : npm run check:phase4 |
 | `npm run check:phase2` | Contrôle final de la phase 2 (finances), sans réseau. Lancer : npm run check:phase2 |

@@ -12,6 +12,7 @@ export const HIDEABLE_MODULES: HideableModule[] = [
   { id: 'clients', fr: 'Clients', en: 'Clients', group: 'money' },
   { id: 'invoices', fr: 'Facturation', en: 'Invoicing', group: 'money' },
   { id: 'purchasing', fr: 'Achats', en: 'Purchasing', group: 'money' },
+  { id: 'pos', fr: 'Caisse', en: 'Cash register', group: 'money' },
   { id: 'storage', fr: 'Stockage', en: 'Storage', group: 'money' },
   { id: 'advances', fr: 'Paie', en: 'Payroll', group: 'money' },
   { id: 'stats', fr: 'Statistiques', en: 'Statistics', group: 'money' },
@@ -40,7 +41,7 @@ export const isViewHidden = (csv: unknown, view: string): boolean => parseHidden
 
 // Préréglage « Boutique » (M22.9) : un petit commerce garde Stock, Clients, Argent, Messages ; le reste est caché (rien n'est supprimé).
 // Toujours visibles quand même : Actualités, Équipe (Opérateurs), Argent > Trésorerie / Comptabilité, Contrôle (réglages, santé).
-export const BOUTIQUE_KEEP = ['clients', 'invoices', 'storage', 'purchasing', 'stats', 'chat', 'calendar'] as const;
+export const BOUTIQUE_KEEP = ['clients', 'invoices', 'pos', 'storage', 'purchasing', 'stats', 'chat', 'calendar'] as const;
 export const boutiqueHidden = (): string => hiddenToCsv(HIDEABLE_MODULES.map(m => m.id).filter(id => !(BOUTIQUE_KEEP as readonly string[]).includes(id)));
 /** La liste cachée actuelle est-elle exactement « Boutique » ? (même ordre ou non) */
 export const isBoutique = (csv: unknown): boolean => { const a = parseHidden(csv).slice().sort().join(), b = boutiqueHidden().split(',').sort().join(); return a === b; };

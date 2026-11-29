@@ -18,7 +18,7 @@ export const ADMIN_GROUPS: MenuGroup[] = [
   { id: 'team', fr: 'Équipe', en: 'Team', tabs: [tab('employees', 'Opérateurs', 'Operators'), tab('active-post', 'Sessions', 'Sessions', { hide: 'active-post' }), tab('performance', 'Performance', 'Performance', { hide: 'performance' }), tab('hr', 'Ressources humaines', 'Human resources', { hide: 'hr' }), tab('advances', 'Paie', 'Payroll', { hide: 'advances' })] },
   { id: 'clients', fr: 'Clients', en: 'Clients', tabs: [tab('clients', 'Clients', 'Clients', { hide: 'clients' }), tab('invoices', 'Facturation', 'Invoicing', { hide: 'invoices' })] },
   { id: 'money', fr: 'Argent', en: 'Money', tabs: [{ id: 'finance', view: 'stats', statsTab: 'finance', hide: 'stats', fr: 'Finances', en: 'Finances' }, tab('treasury', 'Trésorerie', 'Treasury'), tab('accounting', 'Comptabilité', 'Accounting')] },
-  { id: 'stock', fr: 'Stock', en: 'Stock', tabs: [tab('storage', 'Stockage', 'Storage', { hide: 'storage' }), tab('purchasing', 'Achats', 'Purchasing', { hide: 'purchasing' })] },
+  { id: 'stock', fr: 'Stock', en: 'Stock', tabs: [tab('pos', 'Caisse', 'Cash register', { hide: 'pos' }), tab('storage', 'Stockage', 'Storage', { hide: 'storage' }), tab('purchasing', 'Achats', 'Purchasing', { hide: 'purchasing' })] },
   { id: 'charts', fr: 'Graphiques', en: 'Charts', tabs: [tab('charts', 'Graphiques', 'Charts', { hide: 'charts' })] },
   { id: 'messages', fr: 'Messages', en: 'Messages', tabs: [tab('chat', 'Messagerie', 'Messaging', { hide: 'chat' })] },
   { id: 'calendar', fr: 'Calendrier', en: 'Calendar', tabs: [tab('calendar', 'Calendrier', 'Calendar', { hide: 'calendar' })] },

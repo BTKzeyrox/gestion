@@ -103,6 +103,31 @@ const dview = view('fr');
 ok(dview.includes('Produit du Dépôt') && !dview.includes('Papier A4'), 'stockage « Dépôt » choisi : seulement ses produits');
 mem.df_pos_space = '';
 
+
+// ---------- 6) Branchement dans le menu (C3) ----------
+const { menuFor, locate } = await import('../src/utils/menuGroups');
+const { HIDEABLE_MODULES, parseHidden, BOUTIQUE_KEEP } = await import('../src/utils/moduleSwitch');
+const { KNOWN_VIEWS } = await import('../src/utils/health/menu');
+const stockGroup = menuFor('admin').find(g => g.id === 'stock');
+ok(!!stockGroup && stockGroup.tabs.map(x => x.id).join() === 'pos,storage,purchasing', 'menu du responsable : Stock = Caisse, Stockage, Achats (Caisse en premier)');
+ok(menuFor('accountant').every(g => !g.tabs.some(x => x.view === 'pos')) && menuFor('team_lead').every(g => !g.tabs.some(x => x.view === 'pos')) && menuFor('employee').every(g => !g.tabs.some(x => x.view === 'pos')), 'Comptable, Chef d\'équipe et opérateur ne voient pas la Caisse');
+ok(locate('admin', 'pos')?.group === 'stock' && locate('accountant', 'pos') === null, 'la vue « pos » est dans le groupe Stock (admin) et refusée au Comptable');
+ok(!menuFor('admin', 'pos').some(g => g.tabs.some(x => x.view === 'pos')) && menuFor('admin', 'storage').some(g => g.tabs.some(x => x.view === 'pos')), 'le responsable peut cacher la Caisse sans toucher au Stockage');
+ok(HIDEABLE_MODULES.some(m => m.id === 'pos' && m.fr === 'Caisse' && m.en === 'Cash register') && parseHidden('pos').join() === 'pos' && (BOUTIQUE_KEEP as readonly string[]).includes('pos'), 'interrupteur de modules : « Caisse » cachable, gardée par le préréglage Boutique');
+ok(KNOWN_VIEWS.includes('pos'), 'Santé du site : « pos » est une page connue');
+const side = fs.readFileSync('src/components/Sidebar.tsx', 'utf8');
+ok(/\.\.\.\(isAdmin \? \[\{ id: 'pos'/.test(side), 'menu latéral : « Caisse » réservée à l\'admin');
+const app = fs.readFileSync('src/App.tsx', 'utf8');
+const posAt = app.indexOf("activeView === 'pos'");
+ok((app.match(/activeView === 'pos'/g) || []).length === 1 && /<PosPage \/>/.test(app.slice(posAt, posAt + 120)) && app.indexOf("viewUser.role === 'admin' ? (") < posAt, 'la page n\'est branchée que dans la partie admin de l\'application');
+const { loaderKey, LOADER_KEYS } = await import('../src/utils/pagePreload');
+ok(loaderKey('pos', 'admin') === 'pos' && LOADER_KEYS.includes('pos'), 'préchargement : la Caisse a son fichier de page');
+const { findPage } = await import('../src/utils/siteKnowledge');
+const fiche = findPage('pos');
+ok(!!fiche && fiche.audience === 'admin' && fiche.howto.length === 3 && fiche.rules.length >= 5, 'guide du site : fiche « Caisse » (admin, mode d\'emploi en 3 lignes, règles)');
+const guide = fs.readFileSync('GUIDE_SITE.md', 'utf8');
+ok(guide.includes('Caisse') && guide.includes('V-AAAAMMJJ-NNN'), 'GUIDE_SITE.md à jour avec la Caisse');
+
 ok(calls === 0, `aucun appel réseau (${calls})`);
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 process.exit(fails ? 1 : 0);

@@ -84,6 +84,7 @@ const MyPerformance = lazy(() => import('./components/MyPerformance').then(m => 
 const PerformancePage = lazy(() => import('./views/admin/PerformancePage').then(m => ({ default: m.PerformancePage })));
 const InvoicesView = lazy(() => import('./views/admin/InvoicesView').then(m => ({ default: m.InvoicesView })));
 const PurchasingPage = lazy(() => import('./views/admin/PurchasingPage').then(m => ({ default: m.PurchasingPage })));
+const PosPage = lazy(() => import('./views/admin/PosPage').then(m => ({ default: m.PosPage })));
 const StoragePage = lazy(() => import('./views/admin/StoragePage').then(m => ({ default: m.StoragePage })));
 const ClientsPage = lazy(() => import('./views/admin/ClientsPage').then(m => ({ default: m.ClientsPage })));
 const StatsPage = lazy(() => import('./views/admin/StatsPage').then(m => ({ default: m.StatsPage })));
@@ -694,6 +695,8 @@ export default function App() {
                 <ClientsPage />
               ) : activeView === 'purchasing' ? (
                 <PurchasingPage />
+              ) : activeView === 'pos' ? (
+                <PosPage />
               ) : activeView === 'storage' ? (
                 <StoragePage />
               ) : activeView === 'invoices' ? (

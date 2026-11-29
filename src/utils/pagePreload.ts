@@ -4,7 +4,7 @@
 const COMMON: Record<string, string> = {
   feed: 'feed', notifications: 'notifications', chat: 'chat', settings: 'settings', calendar: 'calendar', worksheet: 'worksheet', hr: 'hr',
   clients: 'clients', accounting: 'accounting', treasury: 'treasury', purchasing: 'purchasing', health: 'health', charts: 'charts', errors: 'errors',
-  employees: 'employees', advances: 'employees', sheets: 'sheets', direction: 'direction', performance: 'performance', storage: 'storage',
+  employees: 'employees', advances: 'employees', sheets: 'sheets', direction: 'direction', performance: 'performance', storage: 'storage', pos: 'pos',
   invoices: 'invoices', stats: 'stats', history: 'history',
 };
 /** Quel fichier de page prépare-t-on pour cette page et ce rôle ? null = rien à préparer (page déjà là, ou inconnue). */
@@ -26,7 +26,7 @@ const LOADERS: Record<string, () => Promise<unknown>> = {
   treasury: () => import('../views/admin/TreasuryPage'), purchasing: () => import('../views/admin/PurchasingPage'), health: () => import('../views/admin/HealthPage'),
   charts: () => import('../views/admin/GraphsPage'), errors: () => import('../views/admin/ErrorsLog'), employees: () => import('../views/admin/EmployeesManagement'),
   sheets: () => import('../components/MySheets'), direction: () => import('../views/admin/DirectionPage'), performance: () => import('../views/admin/PerformancePage'),
-  storage: () => import('../views/admin/StoragePage'), invoices: () => import('../views/admin/InvoicesView'), stats: () => import('../views/admin/StatsPage'),
+  pos: () => import('../views/admin/PosPage'), storage: () => import('../views/admin/StoragePage'), invoices: () => import('../views/admin/InvoicesView'), stats: () => import('../views/admin/StatsPage'),
   history: () => import('../views/admin/HistoryPage'), mySheets: () => import('../components/MySheets'), myPerformance: () => import('../components/MyPerformance'),
   adminDashboard: () => import('../views/admin/AdminDashboard'), employeeDashboard: () => import('../views/employee/EmployeeDashboard'),
 };
