@@ -26,6 +26,7 @@
     "check:page-zoom-lock": "npx --yes tsx scripts/check-page-zoom-lock.ts",
     "check:update-wait": "npx --yes tsx scripts/check-update-wait.ts",
     "check:update-manual": "npx --yes tsx scripts/check-update-manual.ts",
+    "check:toast-small": "npx --yes tsx scripts/check-toast-small.ts",
     "check:copy-image": "npx --yes tsx scripts/check-copy-image.ts",
     "check:keep-originals": "npx --yes tsx scripts/check-keep-originals.ts",
     "check:hide-file-details": "npx --yes tsx scripts/check-hide-file-details.ts",
