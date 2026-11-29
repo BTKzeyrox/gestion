@@ -144,3 +144,10 @@ Puis lire dans l'ordre : `LIRE_EN_PREMIER.md` → `GUIDE_SITE.md` → ce fichier
 ## Plan (sans code) — Barre de la page cachée (Nprojet)
 - La barre de défilement de la PAGE est cachée (le défilement marche toujours ; les boutons haut/bas restent). Les listes et fenêtres gardent le modèle C (visible au survol).
 - Rien à coder ici sans demande de BTK.
+
+## Plan (sans code) — Compteurs dans les boutons + Enregistrer (favoris) (Nprojet b5d25ba)
+- Publications : plus de ligne de compteurs au-dessus ; les nombres (J'adore, Commenter, Partager) sont dans les boutons, affichés seulement s'ils sont > 0.
+- Nouveau 4e bouton « Enregistrer » (marque-page, privé) + filtre « Toutes / Enregistrées (n) » en haut des Actualités.
+- Serveur : table df_post_saves (une fiche par personne, privée), routes df-api save-list / save-toggle (df-api v94).
+- Prévu ensuite (pas encore fait) : partage d'une photo depuis l'extérieur vers l'appli (share target) ; l'auteur voit qui a vu / aimé / commenté / partagé.
+- Rien à coder ici sans demande de BTK.
