@@ -227,7 +227,7 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
 - **Chiffres et formules** :
   - Total d'une vente : Somme des lignes ; chaque ligne = quantité × prix de vente, arrondie à l'Ar.
   - À rendre : Montant reçu − total (refusé si le reçu est plus petit).
-- **Dans le code** : (à documenter)
+- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/utils/pos.ts`
 
 ### Statistiques  `stats`
 - **Qui** : responsable
