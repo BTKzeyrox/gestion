@@ -131,3 +131,8 @@ Puis lire dans l'ordre : `LIRE_EN_PREMIER.md` → `GUIDE_SITE.md` → ce fichier
 ## Plan (sans code) — Recherche centrée dès 1280 px (Nprojet)
 - La barre de recherche du header est centrée dès 1280 px (250 px de large entre 1280 et 1399 px, 370 px au-dessus). Elle ne touche ni le chemin ni les icônes.
 - Rien à coder ici sans demande de BTK.
+
+## Plan (sans code) — Barres de défilement modèle C (Nprojet)
+- Toutes les barres de défilement du site : fines (8 px), invisibles au repos, visibles quand la souris survole la zone (règle globale dans index.css ; « df-noscroll » reste caché). Téléphone : barre du système.
+- Boutons haut/bas inchangés (modèle actuel).
+- Rien à coder ici sans demande de BTK.
