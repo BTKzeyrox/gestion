@@ -15,7 +15,7 @@ import { AuditSection } from '../../components/AuditSection';
 import { askConfirm } from '../../components/ConfirmModal';
 import { useApp } from '../../context/AppContext';
 import { FontSizePicker } from '../../components/FontSizePicker';
-import { useSoundPrefs, playBeep, unlockSound } from '../../utils/notifSound';
+import { useSoundPrefs, playBeep, unlockSound, SOUND_TONES } from '../../utils/notifSound';
 import { CompanyConditions, CompanyForEmployee } from '../../components/CompanyConditions';
 import { PerformanceSettings } from '../../components/PerformanceSettings';
 import { MissionTemplatesSection } from '../../components/MissionTemplatesSection';
@@ -163,11 +163,23 @@ export const SettingsView: React.FC<{ personalOnly?: boolean }> = ({ personalOnl
           <label className={labelCls}>Volume</label>
           <input type="range" aria-label="Volume des sons" min={1} max={10} step={1} value={Math.round(sound.volume * 10)} onChange={e => setSound({ ...sound, volume: Number(e.target.value) / 10 })} className="w-full accent-emerald-500" />
         </div>
+        <div className={sound.on ? '' : 'opacity-40 pointer-events-none'} data-sound-tones>
+          <label className={labelCls}>Son de notification</label>
+          <div className="flex flex-wrap gap-2">
+            {SOUND_TONES.map(o => (
+              <button key={o.id} type="button" aria-pressed={sound.tone === o.id}
+                onClick={() => { setSound({ ...sound, tone: o.id }); unlockSound(); setTimeout(() => setSoundMsg(playBeep(sound.volume, o.id) ? '' : "Le navigateur bloque le son : touche l'écran puis réessaie."), 60); }}
+                className={`min-h-[40px] px-4 rounded-xl border text-xs font-semibold cursor-pointer ${sound.tone === o.id ? 'bg-emerald-600 text-white border-emerald-600' : 'border-slate-600 text-slate-200 hover:border-emerald-500'}`}>
+                {o.label}{sound.tone === o.id ? ' ✓' : ''}
+              </button>
+            ))}
+          </div>
+        </div>
         <button
           type="button"
           onClick={() => {
             unlockSound();
-            setTimeout(() => setSoundMsg(playBeep(sound.volume) ? '' : "Le navigateur bloque le son : touche l'écran puis réessaie."), 60);
+            setTimeout(() => setSoundMsg(playBeep(sound.volume, sound.tone) ? '' : "Le navigateur bloque le son : touche l'écran puis réessaie."), 60);
           }}
           className="px-4 py-2 rounded-lg border border-slate-600 text-slate-200 text-xs font-mono hover:border-emerald-500 cursor-pointer"
         >
@@ -541,11 +553,23 @@ export const SettingsView: React.FC<{ personalOnly?: boolean }> = ({ personalOnl
           <label className={labelCls}>Volume</label>
           <input type="range" aria-label="Volume des sons" min={1} max={10} step={1} value={Math.round(sound.volume * 10)} onChange={e => setSound({ ...sound, volume: Number(e.target.value) / 10 })} className="w-full accent-emerald-500" />
         </div>
+        <div className={sound.on ? '' : 'opacity-40 pointer-events-none'} data-sound-tones>
+          <label className={labelCls}>Son de notification</label>
+          <div className="flex flex-wrap gap-2">
+            {SOUND_TONES.map(o => (
+              <button key={o.id} type="button" aria-pressed={sound.tone === o.id}
+                onClick={() => { setSound({ ...sound, tone: o.id }); unlockSound(); setTimeout(() => setSoundMsg(playBeep(sound.volume, o.id) ? '' : "Le navigateur bloque le son : touche l'écran puis réessaie."), 60); }}
+                className={`min-h-[40px] px-4 rounded-xl border text-xs font-semibold cursor-pointer ${sound.tone === o.id ? 'bg-emerald-600 text-white border-emerald-600' : 'border-slate-600 text-slate-200 hover:border-emerald-500'}`}>
+                {o.label}{sound.tone === o.id ? ' ✓' : ''}
+              </button>
+            ))}
+          </div>
+        </div>
         <button
           type="button"
           onClick={() => {
             unlockSound();
-            setTimeout(() => setSoundMsg(playBeep(sound.volume) ? '' : "Le navigateur bloque le son : touche l'écran puis réessaie."), 60);
+            setTimeout(() => setSoundMsg(playBeep(sound.volume, sound.tone) ? '' : "Le navigateur bloque le son : touche l'écran puis réessaie."), 60);
           }}
           className="px-4 py-2 rounded-lg border border-slate-600 text-slate-200 text-xs font-mono hover:border-emerald-500 cursor-pointer"
         >

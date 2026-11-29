@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FOCUS_SEARCH_EVENT } from '../utils/shortcutEvents';
 import { requestFeedTop, pinFeedScroll, unpinFeedScroll, readFeedPos, writeFeedPos } from '../utils/feedScroll';
 import { PageHelp } from './PageHelp';
+import { HeaderPath } from './HeaderPath';
 import { useNavMode } from '../utils/navMode';
 import { Bell, Menu, Search, X, Users, ClipboardList, Calendar, FileText, MessageSquare, LayoutDashboard, ClipboardCheck } from 'lucide-react';
 import { User } from '../types';
@@ -39,6 +40,8 @@ interface TopBarProps {
   operatorMode?: boolean;
   /** La page ouverte : le raccourci correspondant (Actualités, Messages) est mis en valeur. */
   activeView?: string;
+  /** Replie ou ouvre la barre latérale (grand écran) : bouton menu du chemin à gauche de l'en-tête. */
+  onToggleSidebar?: () => void;
 }
 
 interface Hit {
@@ -54,7 +57,7 @@ const KIND_LABEL: Record<Hit['kind'], string> = { page: 'Page', mission: 'Missio
 const norm = (s: string) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 // Barre du haut fixe (clair) : recherche globale + cloche
-export const TopBar: React.FC<TopBarProps> = ({ currentUser, onOpenMenu, onNavigate, onOpenOperator, onOpenProfile, operatorMode = false, activeView }) => {
+export const TopBar: React.FC<TopBarProps> = ({ currentUser, onOpenMenu, onNavigate, onOpenOperator, onOpenProfile, operatorMode = false, activeView, onToggleSidebar }) => {
   const isAdmin = currentUser.role === 'admin';
   const topOnly = useNavMode() === 'top'; // téléphone : pas de barre du bas, l'en-tête garde le bouton menu et les raccourcis
   const L = useApp().theme === 'light';
@@ -229,7 +232,8 @@ export const TopBar: React.FC<TopBarProps> = ({ currentUser, onOpenMenu, onNavig
     knownIds.current = ids;
   }, [notifs.map(n => n.id).join('|')]);
 
-  const toggleBell = () => setBellOpen(v => !v);
+  const [bellGap, setBellGap] = useState(0); // vide à droite de la cloche (grand écran) : la fenêtre s'élargit jusqu'au bord, avec la marge de l'en-tête
+  const toggleBell = () => { const r = bellBox.current?.getBoundingClientRect(); if (r) setBellGap(Math.max(0, Math.round(window.innerWidth - r.right - 12))); setBellOpen(v => !v); };
   // Opérateur : les notifications passent en « vu » à la fermeture de la fenêtre
   const wasOpen = useRef(false);
   useEffect(() => {
@@ -254,7 +258,8 @@ export const TopBar: React.FC<TopBarProps> = ({ currentUser, onOpenMenu, onNavig
         <button type="button" data-header-search onClick={() => { setMSearch(true); setOpen(true); }} title="Rechercher" aria-label="Rechercher" className={`md:hidden relative shrink-0 w-10 h-10 flex items-center justify-center rounded-full border cursor-pointer ${L ? 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100' : 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>
           <Search className="w-5 h-5" />
         </button>
-        <div ref={box} data-header-searchbox className="hidden md:block relative flex-1 min-w-0">
+        <HeaderPath role={currentUser.role} activeView={activeView} onNavigate={onNavigate} onToggleSidebar={onToggleSidebar} />
+        <div ref={box} data-header-searchbox className="hidden md:block relative flex-1 min-w-0 xl:flex-none xl:absolute xl:left-1/2 xl:top-1/2 xl:-translate-x-1/2 xl:-translate-y-1/2 xl:w-[22%] min-[1400px]:w-[min(26rem,28%)]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             value={q}
@@ -333,7 +338,7 @@ export const TopBar: React.FC<TopBarProps> = ({ currentUser, onOpenMenu, onNavig
             )}
           </button>
           {bellOpen && (
-            <div className={`absolute max-sm:left-2 max-sm:right-2 sm:right-0 top-full mt-2 sm:w-[23rem] df-notif rounded-2xl overflow-hidden z-50 border-2 ${L ? 'bg-white border-[#0b2a4a]/20' : 'bg-[#0f1e3a] border-blue-400/40'} shadow-[0_18px_50px_-8px_rgba(2,12,40,0.55)]`}>
+            <div style={{ '--bell-gap': `${bellGap}px` } as React.CSSProperties} data-notif-panel className={`absolute max-sm:left-2 max-sm:right-2 sm:right-[calc(-1*var(--bell-gap,0px))] top-full mt-2 sm:w-[calc(23rem+var(--bell-gap,0px))] df-notif rounded-2xl overflow-hidden z-50 border-2 ${L ? 'bg-white border-[#0b2a4a]/20' : 'bg-[#0f1e3a] border-blue-400/40'} shadow-[0_18px_50px_-8px_rgba(2,12,40,0.55)]`}>
               <div className={`px-4 py-3 flex items-center justify-between gap-2 ${L ? 'bg-[#0b2a4a] text-white' : 'bg-[#1d4ed8] text-white'}`}>
                 <span className="text-sm font-bold flex items-center gap-2"><Bell className="w-4 h-4" /> Notifications</span>
                 <div className="flex items-center gap-2">
@@ -351,7 +356,7 @@ export const TopBar: React.FC<TopBarProps> = ({ currentUser, onOpenMenu, onNavig
                 <div className={`px-2 py-2 grid grid-cols-3 sm:grid-cols-5 gap-1.5 ${L ? 'bg-white' : 'bg-transparent'}`} data-notif-filters>
                   {NOTIF_FILTERS.map(f => (
                     <button key={f.id} type="button" onClick={() => setNFilter(f.id)} aria-pressed={nFilter === f.id} data-notif-filter={f.id}
-                      className={`min-w-0 min-h-[32px] px-1 rounded-lg text-xs font-semibold border cursor-pointer truncate ${nFilter === f.id ? 'bg-[#1d4ed8] text-white border-[#1d4ed8]' : L ? 'bg-white text-slate-700 border-slate-300' : 'bg-white/5 text-slate-200 border-white/20'}`}>{f.label}</button>
+                      className={`min-w-0 min-h-[32px] px-1 rounded-lg text-xs font-semibold border cursor-pointer truncate whitespace-nowrap ${nFilter === f.id ? 'bg-[#1d4ed8] text-white border-[#1d4ed8]' : L ? 'bg-white text-slate-700 border-slate-300' : 'bg-white/5 text-slate-200 border-white/20'}`}>{f.label}</button>
                   ))}
                 </div>
               )}

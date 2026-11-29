@@ -315,7 +315,7 @@ const PostCard: React.FC<{ post: NewsPost; me: User; isAdmin: boolean; light: bo
 
   return (
     <article data-nav={newsNavId(post.id)} className={`border rounded-xl p-4 sm:p-5 space-y-3 ${card}`}>
-      <header className="flex items-center gap-3">
+      <div className="flex items-center gap-3" data-post-head>
         {personAuthor
           ? <button type="button" onClick={() => openProfile(post.author_id)} className="shrink-0 cursor-pointer" title="Voir le profil"><Avatar src={users.find(x => x.id === post.author_id)?.avatar_url} name={post.author_name || '?'} className="w-10 h-10 rounded-full" /></button>
           : <button type="button" onClick={() => openProfile(post.author_id)} className="shrink-0 cursor-pointer" title="Voir le profil"><div className="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-sm">GP</div></button>}
@@ -332,7 +332,7 @@ const PostCard: React.FC<{ post: NewsPost; me: User; isAdmin: boolean; light: bo
           ...(isAdmin && published ? [{ key: 'pin', label: post.pinned ? 'Retirer l’épingle' : 'Épingler', icon: <Pin className="w-4 h-4" fill={post.pinned ? 'currentColor' : 'none'} />, onClick: () => db.togglePinNews(post.id) }] : []),
           ...(isAdmin || canEdit ? [{ key: 'delete', label: 'Supprimer', icon: <Trash2 className="w-4 h-4" />, danger: true, onClick: () => onAsk({ title: 'Supprimer cette publication ?', message: 'Les commentaires et les fichiers joints seront supprimés aussi.', confirmLabel: 'Supprimer', danger: true, onConfirm: () => void run(() => db.deleteNewsPost(post.id)) }) }] : []),
         ]} />
-      </header>
+      </div>
 
       {!published && (
         <div className={`rounded-lg px-3 py-2 text-xs space-y-1 ${status === 'pending' ? 'bg-amber-500/10 text-amber-600' : 'bg-red-500/10 text-red-600'}`}>

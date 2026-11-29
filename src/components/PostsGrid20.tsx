@@ -419,10 +419,10 @@ export const PostsGrid20: React.FC<PostsGrid20Props> = ({
                     isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#0c1420] border-slate-800'
                   }`}
                 >
-                  <header className="flex items-center justify-between px-1">
+                  <div className="flex items-center justify-between px-1">
                     <h3 className={`text-sm font-bold ${isLight ? 'text-slate-800' : 'text-white'}`}>{col.label}</h3>
                     <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${isLight ? 'bg-slate-200 text-slate-700' : 'bg-slate-800 text-slate-300'}`}>{items.length}</span>
-                  </header>
+                  </div>
                   {items.length === 0 && (
                     <p className="text-xs text-slate-400 px-1 py-4 text-center">Aucune mission</p>
                   )}

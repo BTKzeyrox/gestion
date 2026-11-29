@@ -10,6 +10,8 @@ import { checkTeamGoal, cleanTeamGoals, newTeamGoalId, TEAM_GOAL_ERROR_MESSAGE, 
 import { checkMonthlyPlan, cleanMonthlyPlan, MONTHLY_PLAN_ERROR_MESSAGE, type MonthlyPlan } from '../../utils/budgetPlan';
 import { AppSettings } from '../../types';
 import { cleanCustomTypes, cwValidate, CW_MAX_TYPES } from '../../utils/customWorkTypes';
+import { withStockLink } from '../../utils/workTypeStockEdit';
+import type { WorkStock } from '../../utils/workTypes';
 import { DEFAULT_SETTINGS, TEMPLATE_MESSAGE } from '../storeShared';
 
 export const settingsMethods = defineMethods({
@@ -41,6 +43,15 @@ export const settingsMethods = defineMethods({
     if (!v.ok) return { success: false, error: ({ id: 'Nom impossible.', name: 'Donne un nom en français ET en anglais.', measure: 'Mesure inconnue.', pay: 'Mode de paie inconnu.', entry: 'Choisis qui saisit.', stock: 'Réglage du stock faux (produit, ou quantité par unité).', incompatible: 'Cette mesure ne va pas avec ce mode de paie.', unit: 'Donne l\'unité en français ET en anglais (ex : boîte / box).' } as Record<string, string>)[v.error] || 'Type refusé.' };
     this.updateSettings({ work_types: [...list, v.value] });
     return { success: true, type: v.value };
+  },
+
+  /** Change seulement le lien avec le stock d'un type créé à la main (`undefined` = aucun lien). Admin seulement ; les saisies déjà faites ne bougent pas. */
+  setCustomWorkTypeStock(id: string, stock: WorkStock | undefined): { success: boolean; error?: string } {
+    if (this.currentUser?.role !== 'admin') return { success: false, error: 'Réservé au responsable.' };
+    const r = withStockLink(this.getCustomWorkTypes(), id, stock);
+    if (!r.ok) return { success: false, error: r.error === 'missing' ? 'Type introuvable.' : r.error === 'stock' ? 'Réglage du stock faux (produit, ou quantité par unité).' : 'Type refusé.' };
+    this.updateSettings({ work_types: r.list });
+    return { success: true };
   },
 
   removeCustomWorkType(id: string): { success: boolean; error?: string } {

@@ -12,6 +12,7 @@ import { PosProductCard } from '../../components/pos/PosProductCard';
 import { PosTicket } from '../../components/pos/PosTicket';
 import { PosPaySheet } from '../../components/pos/PosPaySheet';
 import { PosCalculator } from '../../components/pos/PosCalculator';
+import { PosSales } from '../../components/pos/PosSales';
 import { calcInitial, cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type CalcState, type Cart } from '../../utils/pos';
 import { inSpace, quantities } from '../../utils/stock';
 import { formatCurrencyAr } from '../../utils/formatUtils';
@@ -36,6 +37,7 @@ export const PosPage: React.FC = () => {
   const [payError, setPayError] = useState('');
   const [msg, setMsg] = useState(''); // refus d'un ajout (stock, quantité)
   const [done, setDone] = useState<Done | null>(null);
+  const [tab, setTab] = useState<'sell' | 'sales'>('sell'); // « Vente » (ticket) ou « Ventes du jour » (retours, annulations, clôture) ; le ticket reste en place quand on change d'onglet
   const [calcOpen, setCalcOpen] = useState(false); // la calculatrice se masque / s'affiche ; son état reste quand on la masque
   const [calc, setCalc] = useState<CalcState>(calcInitial);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -120,7 +122,7 @@ export const PosPage: React.FC = () => {
           <h1 className="text-base sm:text-lg font-bold text-white flex items-center gap-2"><ShoppingCart className="w-5 h-5 text-emerald-300" aria-hidden="true" />{t('Caisse', 'Cash register')}{spaces.length > 1 ? ` · ${current.name}` : ''}</h1>
           <p className="text-[11px] text-slate-400">{t('Tapez le nom du produit, touchez-le, encaissez en espèces. Le stock et l\'argent se mettent à jour tout seuls.', 'Type the product name, tap it, take cash. Stock and money update by themselves.')}</p>
           </div>
-          <button type="button" aria-pressed={calcOpen} onClick={() => setCalcOpen(v => !v)} data-pos-calc-toggle className={`shrink-0 min-h-[44px] px-3 rounded-lg border text-sm font-semibold flex items-center gap-1.5 ${calcOpen ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-200'}`}><Calculator className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{calcOpen ? t('Masquer la calculatrice', 'Hide calculator') : t('Calculatrice', 'Calculator')}</span></button>
+          <button type="button" aria-pressed={calcOpen} onClick={() => { setCalcOpen(v => (tab === 'sell' ? !v : true)); setTab('sell'); }} data-pos-calc-toggle className={`shrink-0 min-h-[44px] px-3 rounded-lg border text-sm font-semibold flex items-center gap-1.5 ${calcOpen ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-200'}`}><Calculator className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{calcOpen ? t('Masquer la calculatrice', 'Hide calculator') : t('Calculatrice', 'Calculator')}</span></button>
         </div>
         {spaces.length > 1 && (
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('Stockage qui vend', 'Selling storage')}>
@@ -128,7 +130,13 @@ export const PosPage: React.FC = () => {
           </div>
         )}
       </div>
+      <div role="tablist" aria-label={t('Caisse', 'Cash register')} className="grid grid-cols-2 gap-2" data-pos-tabs>
+        <button type="button" role="tab" aria-selected={tab === 'sell'} onClick={() => setTab('sell')} data-pos-tab="sell" className={`min-h-[48px] rounded-xl text-sm font-bold border ${tab === 'sell' ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-[#0f1722] border-slate-700 text-slate-200'}`}>{t('Vente', 'Sale')}{cart.length > 0 ? ` (${num(count)})` : ''}</button>
+        <button type="button" role="tab" aria-selected={tab === 'sales'} onClick={() => setTab('sales')} data-pos-tab="sales" className={`min-h-[48px] rounded-xl text-sm font-bold border ${tab === 'sales' ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-[#0f1722] border-slate-700 text-slate-200'}`}>{t('Ventes du jour', 'Today\'s sales')}</button>
+      </div>
 
+      {tab === 'sales' ? <PosSales t={t} lang={l} /> : (
+      <>
       {done && (
         <div role="status" className="bg-emerald-900/30 border border-emerald-500 rounded-xl p-3 flex items-start gap-2" data-pos-done>
           <CheckCircle2 className="w-6 h-6 text-emerald-300 shrink-0" aria-hidden="true" />
@@ -186,6 +194,8 @@ export const PosPage: React.FC = () => {
         </div>
       )}
       {paying && <PosPaySheet total={total} busy={busy} error={payError} calc={calc} onCalc={setCalc} onClose={() => setPaying(false)} onConfirm={confirmSale} t={t} />}
+      </>
+      )}
     </div>
   );
 };

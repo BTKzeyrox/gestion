@@ -23,12 +23,15 @@ const prefersReduced = (): boolean => { try { return typeof window !== 'undefine
 const ctl = 'min-h-[44px] min-w-[44px] rounded-lg border border-[#cbd5e1] bg-white text-[#0f172a] hover:bg-[#f1f5f9] flex items-center justify-center gap-1.5 px-3 text-sm';
 const ctlMain = 'min-h-[44px] min-w-[56px] rounded-lg border border-[#047857] bg-[#047857] text-white hover:bg-[#059669] flex items-center justify-center gap-1.5 px-4 text-sm font-semibold';
 
+// BTK (2026-11-29) : plus de carte « Voir le guide ? » au démarrage. Le guide se lance seulement à la demande (bouton « ? », Réglages > Aide). Remettre true pour la proposer de nouveau.
+export const AUTO_OFFER = false;
+
 export const TourGuide: React.FC<{ userId: string; role: string; onNavigate: (page: string) => void }> = ({ userId, role, onNavigate }) => {
   const { lang } = useApp();
   const en = lang === 'en';
   const t = (fr: string, e: string) => (en ? e : fr);
   const [open, setOpen] = useState(false); // plus d'ouverture automatique : on PROPOSE seulement (carte « Voir le guide ? »)
-  const [offer, setOffer] = useState(() => shouldShowTour(store(), userId));
+  const [offer, setOffer] = useState(() => AUTO_OFFER && shouldShowTour(store(), userId));
   const [i, setI] = useState(0);
   const [hole, setHole] = useState<Box | null>(null);   // le cadre qui clignote (null = élément pas trouvé ou scène sans élément)
   const [waiting, setWaiting] = useState(false);        // on cherche encore l'élément (la page vient de s'ouvrir)
@@ -53,7 +56,7 @@ export const TourGuide: React.FC<{ userId: string; role: string; onNavigate: (pa
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     setI(0); setEnded(false); setShowList(false); lastPage.current = null; setPlaying(!prefersReduced());
-    setOpen(false); setOffer(shouldShowTour(store(), userId));
+    setOpen(false); setOffer(AUTO_OFFER && shouldShowTour(store(), userId));
   }, [userId, role]);
 
   useEffect(() => {

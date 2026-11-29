@@ -22,4 +22,22 @@ ok(/\.df-page-form \{ position: static !important/.test(css), 'style : le formul
 ok(/\[data-form-open\] > :not\(\.df-page-form\):not\(\.fixed\)/.test(css), 'style : la page derrière est cachée, pas les messages flottants');
 ok(/xl:grid-cols-2/.test(readFileSync('src/views/hr/LeavesSection.tsx', 'utf8')) && /xl:grid-cols-2/.test(readFileSync('src/views/hr/DossiersSection.tsx', 'utf8')), 'RH : congés et dossiers en deux colonnes sur très grand écran');
 ok(/df-cards-2/.test(readFileSync('src/views/admin/PerformanceScores.tsx', 'utf8')) && /xl:grid-cols-2/.test(readFileSync('src/views/hr/ReviewsSection.tsx', 'utf8')) && /\.df-cards-2 \{ display: grid/.test(css), 'performance (scores) et évaluations : cartes côte à côte sur très grand écran');
+{ const w = readFileSync('src/views/WorksheetView.tsx', 'utf8');
+  ok(/lg:max-w-none/.test(w) && /data-worksheet-people/.test(w) && /lg:grid-cols-2 2xl:grid-cols-3/.test(w) && /lg:w-auto lg:min-w-\[320px\]/.test(w), 'feuille du jour : pleine largeur, personnes en colonnes, bouton enregistrer non étiré sur grand écran'); }
+{ const css = readFileSync('src/index.css', 'utf8');
+  ok(['f8fafc', '047857', 'd1fae5'].every(c => css.includes(`html.theme-dark body [data-guide-ui] [class*="bg-[#${c}]"]`)), 'guide et aide : fenêtres gardent leurs couleurs en thème sombre'); }
+{ const f = readFileSync('src/views/FeedView.tsx', 'utf8'), g = readFileSync('src/components/PostsGrid20.tsx', 'utf8'), tb = readFileSync('src/components/TopBar.tsx', 'utf8');
+  ok(!/<header/.test(f) && !/<header/.test(g), 'publications : pas de balise header (le thème sombre la peint en bande foncée)');
+  ok(/--bell-gap/.test(tb) && /data-notif-panel/.test(tb), 'cloche : la fenêtre s\'élargit jusqu\'au bord de l\'en-tête'); }
+{ const { pathOf } = await import('../src/utils/headerPath');
+  const nav = () => {};
+  const a = pathOf('admin', 'validations', '', 'stats', 'fr', nav).map(p => p.label).join(' > ');
+  const b = pathOf('admin', 'feed', '', 'stats', 'fr', nav).map(p => p.label).join(' > ');
+  const c = pathOf('admin', 'stats', '', 'finance', 'fr', nav).map(p => p.label).join(' > ');
+  const d = pathOf('admin', 'notifications', '', 'stats', 'fr', nav).map(p => p.label).join(' > ');
+  ok(a === 'Gestion Pro > Missions > À valider' && b === 'Gestion Pro > Actualités' && /^Gestion Pro > Argent > Finances$/.test(c) && d === 'Gestion Pro > Notifications', 'chemin du header : Gestion Pro › entrée › onglet (' + [a, b, c, d].join(' | ') + ')');
+  const tb = readFileSync('src/components/TopBar.tsx', 'utf8');
+  ok(/<HeaderPath/.test(tb) && /xl:absolute/.test(tb), 'header : chemin à gauche, recherche centrée sur grand écran'); }
+{ const css = readFileSync('src/index.css', 'utf8');
+  ok(/\* \{ scrollbar-width: thin; scrollbar-color: transparent transparent; \}/.test(css) && /\*:hover \{ scrollbar-color: var\(--df-sb-thumb\) transparent; \}/.test(css), 'barre de défilement modèle C : fine, invisible au repos, visible au survol'); ok(/\nhtml \{ scrollbar-color: var\(--df-sb-thumb\) transparent; \}/.test(css), 'barre de la page : toujours visible'); }
 console.log(fails ? `\n${fails} échec(s)` : '\nTout est bon.'); process.exit(fails ? 1 : 0);

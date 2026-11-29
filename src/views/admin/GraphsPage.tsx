@@ -1,4 +1,4 @@
-// Page « Graphiques » du responsable : tous les graphiques du site sur une seule page (16 cartes), avec un filtre Tout / Missions / Argent / Stock et UNE période pour toutes les cartes.
+// Page « Graphiques » du responsable : tous les graphiques du site sur une seule page (20 cartes), avec un filtre Tout / Missions / Argent / Stock et UNE période pour toutes les cartes.
 // Utilisé par : App.tsx. Contrôlé par : npm run check:graphs.
 // Pour modifier : responsable seulement (la page ne s'affiche pas sinon). Les règles (liste des cartes, filtres, période de la caisse) sont dans src/utils/graphsPage.ts ; les cartes dans src/views/admin/graphs/. Lecture seule, aucun appel serveur, aucun minuteur.
 // Grand écran : 2 colonnes (4 carrés visibles) ; téléphone : une carte sous l'autre.

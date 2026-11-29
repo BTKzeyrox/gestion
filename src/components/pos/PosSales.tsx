@@ -1,0 +1,170 @@
+// Caisse C4 : onglet « Ventes du jour » : clôture du jour (à copier), liste des ventes, retour de quelques lignes, annulation d'une vente entière.
+// Utilisé par : views/admin/PosPage.tsx. Plan : TODO_CAISSE.md (C4). Contrôlé par : npm run check:pos-sales.
+// Pour modifier : l'affichage seulement ; les règles sont dans utils/pos.ts (listSales, buildReturn, dayClosing) et utils/posSales.ts, l'écriture dans db.returnSale (db/parts/stock.ts).
+// Rien n'est supprimé : un retour ou une annulation s'écrit comme de nouvelles lignes (le stock remonte, l'argent rendu sort de la caisse). Textes FR/EN avec t(fr, en).
+import React, { useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, ClipboardCopy, Minus, Plus, Undo2 } from 'lucide-react';
+import { db } from '../../db/store';
+import { askConfirm } from '../ConfirmModal';
+import { showToast } from '../ToastHost';
+import { allowsDecimal, createSaleLock, dayClosing, listSales, type SaleView } from '../../utils/pos';
+import { closingText, fmtDay, pickAmount, picksToLines, saleItems, saleTimes, salesOfDay, shiftDate } from '../../utils/posSales';
+import { todayMada } from '../../utils/stats';
+import { formatCurrencyAr } from '../../utils/formatUtils';
+import { tap } from '../../utils/haptic';
+
+const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
+interface Props { t: (fr: string, en: string) => string; lang: 'fr' | 'en' }
+
+export const PosSales: React.FC<Props> = ({ t, lang }) => {
+  const [, force] = useState(0);
+  useEffect(() => db.subscribe(() => force(n => n + 1)), []);
+  const today = todayMada();
+  const [date, setDate] = useState(today);
+  const [openNo, setOpenNo] = useState('');
+  const [picks, setPicks] = useState<Record<string, number>>({});
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const lock = useMemo(() => createSaleLock(), []);
+
+  const moves = db.getStockMoves(), cash = db.getCashNet(), products = db.getProducts(); // getCashNet = la caisse qui compte (sans les paiements annulés et leurs corrections)
+  const all = listSales(moves);
+  const sales = salesOfDay(all, date);
+  const times = saleTimes(moves);
+  const closing = dayClosing(cash, date);
+  const nameOf = (id: string): string => products.find(p => p.id === id)?.name || t('Produit supprimé', 'Deleted product');
+  const unitOf = (id: string): string => products.find(p => p.id === id)?.unit || '';
+
+  const stateLabel = (s: SaleView): string => s.state === 'cancelled' ? t('Annulée', 'Cancelled') : s.state === 'returned' ? t('Retournée', 'Returned') : s.state === 'partial' ? t('Retour partiel', 'Partial return') : '';
+  const stateCls = (s: SaleView): string => s.state === 'cancelled' ? 'bg-red-900/40 text-red-200 border-red-500' : s.state === 'returned' ? 'bg-slate-700 text-slate-200 border-slate-500' : 'bg-amber-900/30 text-amber-200 border-amber-500';
+  const errorText = (code: string): string => {
+    switch (code) {
+      case 'already': return t('Cette vente est déjà entièrement retournée.', 'This sale is already fully returned.');
+      case 'qty': return t('Quantité trop grande : on ne peut pas rendre plus que ce qui reste.', 'Quantity too large: you cannot return more than what is left.');
+      case 'empty': return t('Choisissez au moins un article à rendre.', 'Pick at least one item to return.');
+      case 'sale': return t('Vente introuvable.', 'Sale not found.');
+      case 'admin': return t('Seul le responsable peut faire un retour.', 'Only the manager can make a return.');
+      default: return t('Le retour n\'a pas pu être enregistré. Rien n\'a été écrit.', 'The return could not be saved. Nothing was written.');
+    }
+  };
+
+  const open = (no: string) => { setMsg(null); setPicks({}); setOpenNo(openNo === no ? '' : no); };
+  const bump = (s: SaleView, id: string, dir: 1 | -1) => {
+    const l = s.lines.find(x => x.product_id === id); if (!l) return;
+    const step = allowsDecimal(unitOf(id)) ? 0.5 : 1;
+    const next = Math.max(0, Math.min(l.remaining, Math.round(((picks[id] || 0) + dir * step) * 100) / 100));
+    setPicks(p => ({ ...p, [id]: next }));
+  };
+  const run = (no: string, kind: 'return' | 'cancel') => {
+    if (!lock.take()) return; // double toucher : un seul retour
+    setBusy(true);
+    try {
+      const r = db.returnSale(no, kind === 'cancel' ? [] : picksToLines(picks), kind);
+      if (r.success) {
+        tap('success');
+        const text = kind === 'cancel'
+          ? t(`Vente ${no} annulée · À rendre au client ${formatCurrencyAr(r.amount || 0)}`, `Sale ${no} cancelled · Give back ${formatCurrencyAr(r.amount || 0)}`)
+          : t(`Retour enregistré · À rendre au client ${formatCurrencyAr(r.amount || 0)}`, `Return saved · Give back ${formatCurrencyAr(r.amount || 0)}`);
+        setMsg({ ok: true, text }); showToast(text, 'success'); setPicks({});
+      } else setMsg({ ok: false, text: errorText(r.error || 'error') });
+    } finally { lock.release(); setBusy(false); }
+  };
+  const confirmReturn = (s: SaleView) => {
+    const amount = pickAmount(s, picks);
+    if (amount < 1) { setMsg({ ok: false, text: errorText('empty') }); return; }
+    askConfirm({
+      title: t('Faire ce retour ?', 'Make this return?'),
+      message: t(`Les articles reviennent en stock et ${formatCurrencyAr(amount)} sortent de la caisse. Rien n'est supprimé.`, `The items go back to stock and ${formatCurrencyAr(amount)} leaves the drawer. Nothing is deleted.`),
+      confirmLabel: t('Rendre', 'Return'), onConfirm: () => run(s.no, 'return'),
+    });
+  };
+  const confirmCancel = (s: SaleView) => {
+    const amount = pickAmount(s, Object.fromEntries(s.lines.map(l => [l.product_id, l.remaining])));
+    askConfirm({
+      title: t(`Annuler la vente ${s.no} ?`, `Cancel sale ${s.no}?`),
+      message: t(`Tout ce qui reste revient en stock et ${formatCurrencyAr(amount)} sortent de la caisse. L'historique garde la vente et son annulation.`, `Everything left goes back to stock and ${formatCurrencyAr(amount)} leaves the drawer. The history keeps the sale and its cancellation.`),
+      confirmLabel: t('Annuler la vente', 'Cancel the sale'), danger: true, onConfirm: () => run(s.no, 'cancel'),
+    });
+  };
+  const copy = async () => {
+    const text = closingText(closing, lang);
+    try { await navigator.clipboard.writeText(text); showToast(t('Récapitulatif copié', 'Summary copied'), 'success'); }
+    catch { showToast(t('Copie impossible sur cet appareil', 'Copy not possible on this device'), 'error'); }
+  };
+
+  const box = 'bg-[#0f1722] border border-slate-700 rounded-xl';
+  const nav = 'min-h-[44px] min-w-[44px] rounded-lg border border-slate-600 text-slate-200 flex items-center justify-center disabled:opacity-40';
+  return (
+    <div className="space-y-3" data-pos-sales>
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={() => { setDate(shiftDate(date, -1)); setOpenNo(''); setMsg(null); }} aria-label={t('Jour précédent', 'Previous day')} className={nav}><ChevronLeft className="w-5 h-5" /></button>
+        <div className="flex-1 text-center text-white font-bold" data-pos-day>{date === today ? `${t('Aujourd\'hui', 'Today')} · ${fmtDay(date)}` : fmtDay(date)}</div>
+        <button type="button" disabled={date >= today} onClick={() => { setDate(shiftDate(date, 1)); setOpenNo(''); setMsg(null); }} aria-label={t('Jour suivant', 'Next day')} className={nav}><ChevronRight className="w-5 h-5" /></button>
+        {date !== today && <button type="button" onClick={() => { setDate(today); setOpenNo(''); setMsg(null); }} className="min-h-[44px] px-3 rounded-lg border border-slate-600 text-sm text-slate-200">{t('Aujourd\'hui', 'Today')}</button>}
+      </div>
+
+      <section className={`${box} p-3 space-y-2`} data-pos-closing aria-label={t('Clôture du jour', 'Day closing')}>
+        <h2 className="text-sm font-bold text-white">{t('Clôture du jour', 'Day closing')}</h2>
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-lg bg-white/5 p-2"><div className="text-[11px] text-slate-400">{t('Ventes', 'Sales')} ({closing.sales})</div><div className="text-sm font-bold text-white">{formatCurrencyAr(closing.total)}</div></div>
+          <div className="rounded-lg bg-white/5 p-2"><div className="text-[11px] text-slate-400">{t('Retours rendus', 'Refunds given')}</div><div className="text-sm font-bold text-white">{formatCurrencyAr(closing.returns)}</div></div>
+          <div className="rounded-lg bg-emerald-900/30 border border-emerald-600 p-2"><div className="text-[11px] text-emerald-200">{t('Espèces attendues', 'Cash expected')}</div><div className="text-base font-extrabold text-emerald-200" data-pos-expected>{formatCurrencyAr(closing.expectedCash)}</div></div>
+        </div>
+        <button type="button" onClick={copy} className="w-full min-h-[44px] rounded-lg border border-slate-600 text-sm font-semibold text-slate-100 flex items-center justify-center gap-2"><ClipboardCopy className="w-4 h-4" aria-hidden="true" />{t('Copier le récapitulatif', 'Copy the summary')}</button>
+      </section>
+
+      {msg && <p role={msg.ok ? 'status' : 'alert'} className={`text-sm ${msg.ok ? 'text-emerald-300' : 'text-amber-300'}`} data-pos-sales-msg>{msg.text}</p>}
+
+      {sales.length === 0 ? (
+        <p className="text-sm text-slate-400 py-8 text-center" data-pos-sales-empty>{t('Aucune vente ce jour-là.', 'No sale on that day.')}</p>
+      ) : (
+        <ul className="space-y-2">
+          {sales.map(s => {
+            const isOpen = openNo === s.no, time = times.get(s.no) || '', label = stateLabel(s), items = saleItems(s);
+            const canReturn = s.lines.some(l => l.remaining > 0);
+            const amount = pickAmount(s, picks);
+            return (
+              <li key={s.no} className={box} data-pos-sale={s.no}>
+                <button type="button" aria-expanded={isOpen} onClick={() => open(s.no)} className="w-full min-h-[56px] px-3 py-2 flex items-center gap-3 text-left">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-bold text-white truncate">{s.no}{time ? ` · ${time}` : ''}</div>
+                    <div className="text-[11px] text-slate-400">{num(items)} {items > 1 ? t('articles', 'items') : t('article', 'item')}{s.returnedAmount > 0 ? ` · ${t('rendu', 'refunded')} ${formatCurrencyAr(s.returnedAmount)}` : ''}</div>
+                  </div>
+                  {label && <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${stateCls(s)}`}>{label}</span>}
+                  <div className="text-base font-extrabold text-white">{formatCurrencyAr(s.total)}</div>
+                </button>
+                {isOpen && (
+                  <div className="border-t border-slate-700 p-3 space-y-2" data-pos-sale-detail>
+                    <ul className="space-y-2">
+                      {s.lines.map(l => (
+                        <li key={l.product_id} className="flex items-center gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="text-sm text-white truncate">{nameOf(l.product_id)}</div>
+                            <div className="text-[11px] text-slate-400">{t('vendu', 'sold')} {num(l.qty)} × {formatCurrencyAr(l.price)}{l.returned > 0 ? ` · ${t('rendu', 'returned')} ${num(l.returned)}` : ''} · {t('reste', 'left')} {num(l.remaining)}</div>
+                          </div>
+                          {l.remaining > 0 ? (
+                            <div className="flex items-center gap-1" role="group" aria-label={`${t('Quantité à rendre', 'Quantity to return')} ${nameOf(l.product_id)}`}>
+                              <button type="button" onClick={() => bump(s, l.product_id, -1)} disabled={!(picks[l.product_id] > 0)} aria-label={t('Moins', 'Less')} className="min-h-[44px] min-w-[44px] rounded-lg border border-slate-600 text-slate-100 flex items-center justify-center disabled:opacity-40"><Minus className="w-4 h-4" /></button>
+                              <span className="min-w-[2.5rem] text-center text-base font-bold text-white" data-pos-pick>{num(picks[l.product_id] || 0)}</span>
+                              <button type="button" onClick={() => bump(s, l.product_id, 1)} disabled={(picks[l.product_id] || 0) >= l.remaining} aria-label={t('Plus', 'More')} className="min-h-[44px] min-w-[44px] rounded-lg border border-slate-600 text-slate-100 flex items-center justify-center disabled:opacity-40"><Plus className="w-4 h-4" /></button>
+                            </div>
+                          ) : <span className="text-[11px] text-slate-400">{t('tout rendu', 'all returned')}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                    {canReturn ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                        <button type="button" disabled={busy || amount < 1} onClick={() => confirmReturn(s)} className="min-h-[52px] rounded-xl bg-emerald-600 text-white font-bold flex items-center justify-center gap-2 disabled:opacity-40" data-pos-return><Undo2 className="w-5 h-5" aria-hidden="true" />{amount >= 1 ? `${t('Rendre', 'Return')} ${formatCurrencyAr(amount)}` : t('Retour d\'articles', 'Return items')}</button>
+                        <button type="button" disabled={busy} onClick={() => confirmCancel(s)} className="min-h-[52px] rounded-xl bg-red-700 text-white font-bold disabled:opacity-40" data-pos-cancel>{t('Annuler toute la vente', 'Cancel the whole sale')}</button>
+                      </div>
+                    ) : <p className="text-sm text-slate-400">{t('Tout a été rendu : rien d\'autre à faire.', 'Everything was returned: nothing else to do.')}</p>}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+};

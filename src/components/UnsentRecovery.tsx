@@ -52,12 +52,12 @@ export const UnsentRecovery: React.FC<{ uid: string }> = ({ uid }) => {
       {list.length > 0 && (
         <div role="status" className={`${box} pointer-events-auto max-w-xl mx-auto max-h-[50vh] overflow-y-auto`} data-recovered>
           <div className="flex items-start gap-2 font-semibold"><AlertTriangle className="w-5 h-5 shrink-0" /><span>{list.length > 1 ? t(`${list.length} textes non envoyés à récupérer`, `${list.length} unsent texts to recover`) : t('1 texte non envoyé à récupérer', '1 unsent text to recover')}</span></div>
-          <p className="mt-1 ml-7">{t('La page s\'est rechargée avant l\'envoi. Copie le texte et renvoie-le : rien n\'est renvoyé tout seul.', 'The page reloaded before sending. Copy the text and send it again: nothing is sent automatically.')}</p>
+          <p className="mt-1 ml-7">{t('Copie le texte et renvoie-le (rien ne part tout seul).', 'Copy the text and send it again (nothing is sent automatically).')}</p>
           <ul className="mt-2 ml-7 space-y-2">
             {list.map(c => (
               <li key={c.key + c.at} className={`rounded-xl border p-2 ${L ? 'bg-white border-amber-200' : 'bg-black/30 border-amber-800'}`} data-recovered-item>
                 <div className="text-[11px] opacity-70">{(COL[c.col] || [c.col, c.col])[en ? 1 : 0]} · {new Date(c.at).toLocaleString(en ? 'en-GB' : 'fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</div>
-                <p className="whitespace-pre-wrap break-words select-text">{c.text}</p>
+                <p className="whitespace-pre-wrap break-words select-text line-clamp-4">{c.text}</p>
                 <div className="mt-1 flex gap-2"><button type="button" className={btn} onClick={fb('copy', () => void copy(c))}>{t('Copier', 'Copy')}</button><button type="button" data-recovered-dismiss className={btn} onClick={() => setList(dismissLeft(uid, c))}>{t('Ignorer', 'Dismiss')}</button></div>
               </li>
             ))}

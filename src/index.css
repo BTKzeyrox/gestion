@@ -201,24 +201,20 @@ img, video, svg { max-width: 100%; }
   input, select, textarea { font-size: 16px; }
 }
 
-/* Custom scrollbars for responsive tables and panels */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.45);
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(59, 130, 246, 0.55);
-}
+/* Barres de défilement, modèle « C » (BTK 2026-11-29) : fines (8 px), invisibles au repos, visibles quand la souris survole la zone.
+   Les navigateurs récents lisent scrollbar-width / scrollbar-color ; les lignes ::-webkit-scrollbar servent de repli (anciens Safari).
+   Les zones « df-noscroll » gardent leur barre cachée. Sur téléphone, le système affiche sa propre barre pendant le défilement. */
+:root { --df-sb-thumb: rgba(100, 116, 139, 0.55); --df-sb-thumb-hover: rgba(59, 130, 246, 0.6); }
+* { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+*:hover { scrollbar-color: var(--df-sb-thumb) transparent; }
+/* La barre de la PAGE (accueil, actualités…) reste toujours visible, fine : le survol de la fenêtre entière ne la montrait pas (BTK 2026-11-29). Les autres zones gardent le modèle C. */
+html { scrollbar-color: var(--df-sb-thumb) transparent; }
+.df-noscroll, .df-noscroll:hover { scrollbar-width: none; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: transparent; border-radius: 4px; }
+*:hover::-webkit-scrollbar-thumb, html::-webkit-scrollbar-thumb { background: var(--df-sb-thumb); }
+::-webkit-scrollbar-thumb:hover { background: var(--df-sb-thumb-hover); }
 
 @keyframes pulse-subtle {
   0%, 100% { opacity: 1; transform: scale(1); }
@@ -1108,6 +1104,9 @@ html, body { touch-action: pan-x pan-y; }
   header.df-topbar [data-header-help] button { width: 38px; height: 38px; border-radius: 9px; }
   header.df-topbar [data-header-shortcut] svg, header.df-topbar [data-header-bell] svg { width: 18px; height: 18px; }
 }
+@media (min-width: 1280px) and (max-width: 1399px) {
+  header.df-topbar [data-header-searchbox] { flex-basis: 250px !important; width: 250px; max-width: 250px; margin-right: 0; }
+}
 
 /* ===== Équilibrage final du header desktop ===== */
 @media (min-width: 1024px) {
@@ -1283,3 +1282,12 @@ html[data-kb="1"] { --bnh: 0px !important; }
 
 /* Stories : barre de progression de la story en cours (5 s). Le minuteur réel est en JavaScript ; ceci n'est que le dessin. */
 @keyframes df-story-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* Guide et aide de page : fenêtres à couleurs FIXES. En thème sombre, les règles générales « bg-[# » et « rounded-2xl border » les repeignaient en bleu foncé (texte foncé illisible, BTK 2026-11-29). */
+html.theme-dark body [data-guide-ui] [class*="bg-[#f8fafc]"] { background-color: #f8fafc !important; }
+html.theme-dark body [data-guide-ui] [class*="bg-[#047857]"] { background-color: #047857 !important; }
+html.theme-dark body [data-guide-ui] [class*="bg-[#059669]"] { background-color: #059669 !important; }
+html.theme-dark body [data-guide-ui] [class*="bg-[#d1fae5]"] { background-color: #d1fae5 !important; }
+html.theme-dark body [data-guide-ui] [class*="bg-[#ecfdf5]"] { background-color: #ecfdf5 !important; }
+html.theme-dark body [data-guide-ui] [class*="bg-[#f1f5f9]"] { background-color: #f1f5f9 !important; }
+html.theme-dark body [data-guide-ui] [class*="bg-[#fef3c7]"] { background-color: #fef3c7 !important; }

@@ -1,4 +1,4 @@
-// Page « Graphiques » du responsable : tous les graphiques du site sur une seule page (16 cartes), classés Missions / Argent / Stock,
+// Page « Graphiques » du responsable : tous les graphiques du site sur une seule page (20 cartes), classés Missions / Argent / Stock,
 // une seule période pour toutes les cartes. Règles pures : pas d'écran, pas de serveur, pas d'horloge cachée (`today` est donné).
 // Contrôlé par : npm run check:graphs. Les cartes elles-mêmes sont dans src/views/admin/graphs/.
 import { periodRange, type StatsGranularity } from './stats';
@@ -9,7 +9,7 @@ export type GraphFilter = 'all' | GraphGroup;
 export interface GraphCardDef { id: string; group: GraphGroup; title: Bi }
 const b = (fr: string, en: string): Bi => ({ fr, en });
 
-/** Les 16 cartes, dans l'ordre d'affichage. Fusions : « Missions par type » (grille + barres + anneau), « Argent reçu et dépenses » et « Dépenses par catégorie » (avec ou sans salaires), « Valeur du stock » et « Produits les plus sortis » (Tableau de bord + Analyses). */
+/** Les 20 cartes, dans l'ordre d'affichage. Fusions : « Missions par type » (grille + barres + anneau), « Argent reçu et dépenses » et « Dépenses par catégorie » (avec ou sans salaires), « Valeur du stock » et « Produits les plus sortis » (Tableau de bord + Analyses). */
 export const GRAPH_CARDS: GraphCardDef[] = [
   { id: 'missions', group: 'missions', title: b('Missions faites, par type', 'Missions done, by type') },
   { id: 'team', group: 'missions', title: b('Équipe : missions faites', 'Team: missions done') },
@@ -27,6 +27,10 @@ export const GRAPH_CARDS: GraphCardDef[] = [
   { id: 'stockcat', group: 'stock', title: b('Valeur du stock par catégorie', 'Stock value by category') },
   { id: 'suppliers', group: 'stock', title: b('Fournisseurs', 'Suppliers') },
   { id: 'bought', group: 'stock', title: b('Produits achetés le plus cher', 'Most expensive purchases') },
+  { id: 'salesperday', group: 'stock', title: b('Ventes par jour', 'Sales per day') },
+  { id: 'topsold', group: 'stock', title: b('Produits les plus vendus', 'Best-selling products') },
+  { id: 'unsold', group: 'stock', title: b('Produits qui ne se vendent pas', 'Products that do not sell') },
+  { id: 'salesmargin', group: 'stock', title: b('Marge des ventes', 'Sales margin') },
 ];
 export const GRAPH_GROUPS: { id: GraphFilter; label: Bi }[] = [
   { id: 'all', label: b('Tout', 'All') }, { id: 'missions', label: b('Missions', 'Missions') }, { id: 'money', label: b('Argent', 'Money') }, { id: 'stock', label: b('Stock', 'Stock') },

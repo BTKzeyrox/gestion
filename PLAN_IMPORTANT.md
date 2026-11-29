@@ -118,3 +118,25 @@ Puis lire dans l'ordre : `LIRE_EN_PREMIER.md` → `GUIDE_SITE.md` → ce fichier
 - Publications : l'en-tête n'est plus une balise « header » (le thème sombre la peignait en bande foncée). Même chose pour les colonnes de PostsGrid20.
 - Cloche (grand écran) : la fenêtre des notifications s'élargit jusqu'au bord droit de l'en-tête ; filtres sans retour à la ligne.
 - Rien à coder ici sans demande de BTK.
+
+## Plan (sans code) — Header : chemin cliquable + recherche centrée (Nprojet)
+- À gauche de l'en-tête (écrans ≥ 1400 px) : icône menu (replie/ouvre la barre latérale) + chemin cliquable « Gestion Pro › Entrée › Onglet » (noms pris dans le menu existant).
+- La barre de recherche est centrée dans l'en-tête (≥ 1400 px). En dessous, ancienne disposition ; téléphone inchangé.
+- Rien à coder ici sans demande de BTK.
+
+## Plan (sans code) — Header : chemin visible dès 1280 px (Nprojet)
+- Le chemin cliquable apparaît dès 1280 px de large (avant : 1400 px). Entre 1280 et 1399 px la recherche reste entre le chemin et les icônes ; centrée seulement à partir de 1400 px.
+- Rien à coder ici sans demande de BTK.
+
+## Plan (sans code) — Recherche centrée dès 1280 px (Nprojet)
+- La barre de recherche du header est centrée dès 1280 px (250 px de large entre 1280 et 1399 px, 370 px au-dessus). Elle ne touche ni le chemin ni les icônes.
+- Rien à coder ici sans demande de BTK.
+
+## Plan (sans code) — Barres de défilement modèle C (Nprojet)
+- Toutes les barres de défilement du site : fines (8 px), invisibles au repos, visibles quand la souris survole la zone (règle globale dans index.css ; « df-noscroll » reste caché). Téléphone : barre du système.
+- Boutons haut/bas inchangés (modèle actuel).
+- Rien à coder ici sans demande de BTK.
+
+## Plan (sans code) — Barre de la page toujours visible (Nprojet)
+- La barre de défilement de la PAGE (accueil, actualités…) reste visible en permanence (fine, grise). Les autres zones (listes, fenêtres) gardent le modèle C : visibles au survol.
+- Rien à coder ici sans demande de BTK.
