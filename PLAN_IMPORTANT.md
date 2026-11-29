@@ -136,3 +136,7 @@ Puis lire dans l'ordre : `LIRE_EN_PREMIER.md` → `GUIDE_SITE.md` → ce fichier
 - Toutes les barres de défilement du site : fines (8 px), invisibles au repos, visibles quand la souris survole la zone (règle globale dans index.css ; « df-noscroll » reste caché). Téléphone : barre du système.
 - Boutons haut/bas inchangés (modèle actuel).
 - Rien à coder ici sans demande de BTK.
+
+## Plan (sans code) — Barre de la page toujours visible (Nprojet)
+- La barre de défilement de la PAGE (accueil, actualités…) reste visible en permanence (fine, grise). Les autres zones (listes, fenêtres) gardent le modèle C : visibles au survol.
+- Rien à coder ici sans demande de BTK.
