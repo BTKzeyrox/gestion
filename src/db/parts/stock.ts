@@ -6,7 +6,7 @@ import { defineMethods } from './define';
 import { categoryKey, categoryOptions, checkMoveDraft, checkProductDraft, cleanCategoryList, cleanCategoryName, cleanSpaceList, DEFAULT_STOCK_CATEGORIES, DEFAULT_STOCK_SPACES, newSpaceId, productStorage, purchaseAmount, quantities, STOCK_SPACE_MAX, type MoveDraft, type ProductDraft, type StockSpace } from '../../utils/stock';
 import { isMoneyRole } from '../../utils/roles';
 import { workStockMove, findWorkTypeById } from '../../utils/workStock';
-import { buildSale, nextSaleNumber, type Cart } from '../../utils/pos';
+import { allowsDecimal, buildReturn, buildSale, listSales, nextSaleNumber, type Cart, type CartLine } from '../../utils/pos';
 import { todayMada } from '../../utils/stats';
 import { Product, StockMove } from '../../types';
 
@@ -157,6 +157,32 @@ export const stockMethods = defineMethods({
     const c = this.addCash(built.cash);
     if (!c.success) return undo(c.error || 'error');
     return { success: true, sale: { no: built.no, total: built.total, received: built.received, change: built.change, count: built.count } };
+  },
+
+  /**
+   * Caisse (C4) : retour de lignes choisies (`kind: 'return'`, `picks` = produit + quantité rendue) ou annulation de TOUT ce qui reste d'une vente (`kind: 'cancel'`).
+   * Règles dans utils/pos.ts (`buildReturn`) : jamais plus que le « reste retournable » d'une ligne, jamais deux fois. Écritures : un mouvement « entrée » par ligne (le stock remonte) + UNE sortie d'argent « Retour client » du montant rendu ; rien n'est supprimé.
+   * Tout est écrit dans la même synchronisation, ou RIEN (retour en arrière si une écriture est refusée). Refus : 'admin' | 'sale' (vente inconnue) | 'empty' | 'qty' | 'date' | 'already' | 'error'.
+   */
+  returnSale(no: string, picks: CartLine[], kind: 'return' | 'cancel'): { success: boolean; error?: string; amount?: number; no?: string } {
+    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    const sale = listSales(this.stockMoves).find(x => x.no === no);
+    if (!sale) return { success: false, error: 'sale' };
+    for (const p of picks) { // une unité entière (boîte, pièce) ne se rend jamais en morceaux
+      const pr = this.products.find(x => x.id === p.product_id);
+      if (pr && !allowsDecimal(pr.unit) && !Number.isInteger(Number(p.qty))) return { success: false, error: 'qty' };
+    }
+    const built = buildReturn({ sale, picks, date: todayMada(), kind });
+    if (!built.ok) return { success: false, error: built.error };
+    const savedMoves = this.stockMoves, savedCash = this.cash;
+    const undo = (error: string) => { this.stockMoves = savedMoves; this.cash = savedCash; this.notify(); return { success: false, error }; };
+    for (const m of built.moves) {
+      const r = this.addStockMove(m);
+      if (!r.success) return undo(r.error || 'error');
+    }
+    const c = this.addCash(built.cash);
+    if (!c.success) return undo(c.error || 'error');
+    return { success: true, amount: built.amount, no: built.no };
   },
 
   /**

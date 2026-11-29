@@ -224,11 +224,16 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
   - Calculatrice : 0 à 9, virgule, + − × ÷, %, C, ⌫, =. Chaque opération part tout de suite (2 + 3 × 4 = 20). Elle ne touche jamais au stock.
   - Dans « Encaisser », « Utiliser comme montant reçu » copie le résultat de la calculatrice (arrondi à l'Ar) dans « Reçu ».
   - Un double toucher sur « Valider la vente » ne vend qu'une fois.
-  - Retours, annulations, clôture du jour et graphiques de ventes : prévus (C4, C5), pas encore là.
+  - Onglet « Ventes du jour » : les ventes du jour (numéro, heure, articles, total, état) ; un bouton change de jour ; toucher une vente ouvre son détail.
+  - Retour : choisis les articles avec + et −, puis « Rendre … ». Le produit revient en stock, l'argent sort de la caisse (« Retour client »). Jamais plus que le reste, ni deux fois.
+  - Annuler toute la vente : tout le reste revient en stock et l'argent est rendu ; la vente passe à « Annulée ». Rien n'est supprimé. Confirmation avant d'écrire.
+  - Une boîte ou une pièce ne se rend jamais en morceaux ; un kilo ou un litre, oui (par demi).
+  - Clôture du jour : ventes, retours rendus et espèces attendues (ventes − retours), avec « Copier le récapitulatif ». Un retour compte le jour où il est fait.
+  - Les graphiques de ventes sont prévus (C5), pas encore là.
 - **Chiffres et formules** :
   - Total d'une vente : Somme des lignes ; chaque ligne = quantité × prix de vente, arrondie à l'Ar.
   - À rendre : Montant reçu − total (refusé si le reçu est plus petit).
-- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/components/pos/PosCalculator.tsx`, `src/utils/pos.ts`
+- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/components/pos/PosCalculator.tsx`, `src/components/pos/PosSales.tsx`, `src/utils/pos.ts`, `src/utils/posSales.ts`
 
 ### Statistiques  `stats`
 - **Qui** : responsable
@@ -760,6 +765,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `planning.ts` | Planning des équipes (module 15, M15.2). Règles pures : sans écran, sans serveur. Contrôlé par `npm run check:planning`. |
 | `pollRules.ts` | Sondage dans les Actualités (BTK, 2026-11-08) : règles PURES (sans écran, sans réseau, sans importation). |
 | `pos.ts` | Caisse (point de vente) : règles pures, sans écran, sans réseau et sans serveur. Plan : TODO_CAISSE.md (étape C1). |
+| `posSales.ts` | Caisse C4 : aides pures pour l'onglet « Ventes du jour » (heure d'une vente, jour précédent/suivant, texte de la clôture à copier, choix de retour). |
 | `postBand.ts` | Couleur d'une carte de mission selon le « Reste » (score qu'il reste à faire) |
 | `postDecision.ts` | Décision sur une session (M7.1 d) : valider ou refuser. Règles pures, sans écran ni serveur. |
 | `postPay.ts` | Paie d'une session validée (module 26, M26.4) : règles pures, sans écran ni serveur. |
@@ -1314,6 +1320,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:finance` | Contrôle des règles de l'onglet Finances (sans réseau). Lancer : npm run check:finance |
 | `npm run check:finance-stats` | Contrôle des chiffres financiers (sans réseau). Lancer : npm run check:finance-stats |
 | `npm run check:pos-page` | Essai de la page Caisse (C2, puis C3 pour le menu), sans écran réel ni réseau : démo admin, FR et EN, vente par le magasin, retour en arrière, rôles. |
+| `npm run check:pos-sales` | Essai de l'onglet « Ventes du jour » de la Caisse (C4), sans écran réel ni réseau : retour, annulation, clôture, rôles, retour en arrière, aides pures, FR et EN. |
 | `npm run check:pos` | Contrôle de la Caisse, étape C1 (règles pures `src/utils/pos.ts`), sans réseau ni écran. |
 | `npm run check:stock` | Contrôle du stock (S3), sans réseau : règles du serveur (extraites du vrai fichier df-api), calculs, store en démo, démo cohérente, rendu FR/EN. |
 | `npm run check:phase4` | Contrôle de la phase 4 (objectifs, alertes, prévision, export, rapport), sans réseau. Lancer : npm run check:phase4 |
