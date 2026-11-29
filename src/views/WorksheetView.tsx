@@ -114,7 +114,7 @@ export const WorksheetView: React.FC<{ currentUser: User }> = ({ currentUser }) 
   const label = `text-xs font-bold ${L ? 'text-slate-600' : 'text-slate-300'}`;
 
   return (
-    <div className="max-w-3xl mx-auto space-y-4" data-worksheet>
+    <div className="max-w-3xl lg:max-w-none mx-auto space-y-4" data-worksheet>
       <h1 className={`text-xl font-bold ${L ? 'text-slate-900' : 'text-white'}`}>{t('Feuille du jour', 'Daily sheet')}</h1>
       <SheetOutboxBanner />
       {model && <p data-worksheet-word className={`text-xs ${L ? 'text-slate-500' : 'text-slate-400'}`}>{en ? model.name.en : model.name.fr} · {t('ici on dit', 'here we say')} « {workWord(model.id, en ? 'en' : 'fr')} »</p>}
@@ -149,7 +149,7 @@ export const WorksheetView: React.FC<{ currentUser: User }> = ({ currentUser }) 
           {people.length === 0 ? (
             <div className={`${card} text-sm ${L ? 'text-slate-600' : 'text-slate-300'}`}>{t('Aucun opérateur dans ta liste', 'No operator in your list')}{me.role === 'team_lead' ? t(' (ton équipe est vide ou non renseignée)', ' (your team is empty or not set)') : ''}.</div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2 lg:space-y-0 lg:grid lg:grid-cols-2 2xl:grid-cols-3 lg:gap-3 lg:items-start" data-worksheet-people>
               {people.map(u => {
                 const r = rows[u.id] || {};
                 return (
@@ -219,7 +219,7 @@ export const WorksheetView: React.FC<{ currentUser: User }> = ({ currentUser }) 
               <div className="text-xs mt-1 opacity-80">{t("Tu peux enregistrer quand même (absent, en congé…).", 'You can still save (absent, on leave…).')}</div>
             </div>
           )}
-          <button type="button" data-worksheet-save onClick={fb('save', save)} disabled={busy || people.length === 0} className="w-full min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2 cursor-pointer">
+          <button type="button" data-worksheet-save onClick={fb('save', save)} disabled={busy || people.length === 0} className="w-full lg:w-auto lg:min-w-[320px] lg:ml-auto lg:flex min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-2 cursor-pointer">
             <Save className="w-5 h-5" />{busy ? t('Enregistrement…', 'Saving…') : t('Enregistrer la feuille', 'Save the sheet')}
           </button>
 

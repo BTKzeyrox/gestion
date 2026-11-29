@@ -5,16 +5,20 @@ import { useEffect, useState } from 'react';
 import { tap } from './haptic';
 
 // Préférence du son, gardée sur CET appareil (pas sur le serveur) : chaque téléphone règle le sien
-export interface SoundPrefs { on: boolean; volume: number } // volume 0.1 à 1
+export type SoundTone = 'cloche' | 'goutte' | 'ding' | 'pop';
+export const SOUND_TONES: { id: SoundTone; label: string }[] = [{ id: 'ding', label: 'Ding' }, { id: 'cloche', label: 'Cloche' }, { id: 'goutte', label: 'Goutte' }, { id: 'pop', label: 'Pop' }];
+export const DEFAULT_TONE: SoundTone = 'ding';
+const cleanTone = (t: unknown): SoundTone => SOUND_TONES.some(x => x.id === t) ? t as SoundTone : DEFAULT_TONE;
+export interface SoundPrefs { on: boolean; volume: number; tone: SoundTone } // volume 0.1 à 1
 const KEY = 'df_notif_sound';
 const EVT = 'df-notif-sound';
 
 export const getSoundPrefs = (): SoundPrefs => {
   try {
     const p = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (p && typeof p.on === 'boolean') return { on: p.on, volume: Math.min(1, Math.max(0.1, Number(p.volume) || 0.5)) };
+    if (p && typeof p.on === 'boolean') return { on: p.on, volume: Math.min(1, Math.max(0.1, Number(p.volume) || 0.5)), tone: cleanTone(p.tone) };
   } catch { /* ignore */ }
-  return { on: true, volume: 0.5 };
+  return { on: true, volume: 0.5, tone: DEFAULT_TONE };
 };
 
 export const setSoundPrefs = (p: SoundPrefs) => {
@@ -57,28 +61,31 @@ if (typeof window !== 'undefined') {
 // Nouveau son (BTK, 2026-11-01) : petite cloche claire à 3 notes montantes (do - mi - sol), douce, avec une résonance ; remplace l'ancien bip à 2 notes.
 export const CHIME_NOTES = [1046.5, 1318.5, 1568]; // do6, mi6, sol6
 export const CHIME_GAP = 0.11; // secondes entre deux notes
-export const playBeep = (volumeOverride?: number): boolean => {
+// Les 4 sons au choix (BTK, 2026-11-29) : tous créés par le navigateur, pas de fichier audio. « cloche » = l'ancien son à 3 notes.
+const oneTone = (c: AudioContext, t: number, f: number, f2: number, dur: number, amp: number, type: OscillatorType = 'sine') => {
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (f2 !== f) o.frequency.exponentialRampToValueAtTime(f2, t + dur * 0.8);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.001, amp), t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(c.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+};
+export const playBeep = (volumeOverride?: number, toneOverride?: SoundTone): boolean => {
   const c = getCtx();
   if (!c || c.state !== 'running') return false; // bloqué par le navigateur : pas de son, sans erreur
-  const vol = volumeOverride ?? getSoundPrefs().volume;
+  const prefs = getSoundPrefs();
+  const vol = volumeOverride ?? prefs.volume;
+  const tone = toneOverride ?? prefs.tone;
   const t0 = c.currentTime;
-  CHIME_NOTES.forEach((f, i) => {
+  if (tone === 'ding') { oneTone(c, t0, 1318.5, 1318.5, 0.75, 0.26 * vol); oneTone(c, t0, 2637, 2637, 0.35, 0.06 * vol); }
+  else if (tone === 'goutte') { oneTone(c, t0, 1100, 420, 0.22, 0.3 * vol); oneTone(c, t0 + 0.02, 2200, 840, 0.12, 0.05 * vol); }
+  else if (tone === 'pop') { oneTone(c, t0, 480, 760, 0.1, 0.3 * vol, 'triangle'); oneTone(c, t0 + 0.09, 760, 1000, 0.14, 0.2 * vol, 'triangle'); }
+  else CHIME_NOTES.forEach((f, i) => {
     const s = t0 + i * CHIME_GAP;
-    const last = i === CHIME_NOTES.length - 1;
-    const dur = last ? 0.55 : 0.28; // la dernière note résonne plus longtemps
-    // note principale (sinus) + harmonique douce (octave, plus faible) = timbre de cloche
-    [[f, 0.22], [f * 2, 0.07]].forEach(([freq, amp]) => {
-      const o = c.createOscillator();
-      const g = c.createGain();
-      o.type = 'sine';
-      o.frequency.value = freq;
-      g.gain.setValueAtTime(0.0001, s);
-      g.gain.exponentialRampToValueAtTime(Math.max(0.001, amp * vol), s + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001, s + dur);
-      o.connect(g).connect(c.destination);
-      o.start(s);
-      o.stop(s + dur + 0.02);
-    });
+    const dur = i === CHIME_NOTES.length - 1 ? 0.55 : 0.28; // la dernière note résonne plus longtemps
+    oneTone(c, s, f, f, dur, 0.22 * vol); oneTone(c, s, f * 2, f * 2, dur, 0.07 * vol); // note + harmonique douce = timbre de cloche
   });
   return true;
 };

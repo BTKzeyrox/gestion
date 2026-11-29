@@ -1,4 +1,4 @@
-// Fenêtre « Travail hors ligne » : actions en attente d'envoi et éléments à revoir, avec renvoi, copie du texte, annulation et suppression.
+// Page « Travail hors ligne » (plein écran, 2 blocs côte à côte sur grand écran) : actions en attente d'envoi et éléments à revoir, avec renvoi, copie du texte, annulation et suppression.
 // Utilisé par : App.tsx, ConnectionBanner.tsx et OfflineCard.tsx. Contrôlé par : npm run check:offline-ui.
 // Pour modifier : s'ouvre de partout par openOfflineCenter('pending' ou 'review') ; textes de revue dans REVIEW_TEXT (utils/offline.ts). Textes FR/EN avec t(fr, en).
 import React, { useEffect, useState } from 'react';
@@ -90,64 +90,76 @@ export const OfflineCenterView: React.FC<{ tab: 'pending' | 'review'; onTab: (t:
   );
   const btn = 'px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5';
 
+  const total = un.count + review.length;
+  const pendingBlock = (
+    <section className="space-y-2" data-offline-block="pending" aria-label={t('En attente', 'Waiting')}>
+      <h2 className="text-sm font-bold flex items-center gap-2"><Clock className="w-4 h-4 text-amber-400" />{t('En attente d\'envoi', 'Waiting to be sent')} <span className="text-xs font-semibold text-slate-400">({un.count})</span></h2>
+      {un.count === 0 && <p className="text-sm text-slate-300 rounded-xl border border-slate-700 bg-[#0f1722] p-3">{t('Rien n\'attend : tout est envoyé.', 'Nothing is waiting: everything is sent.')}</p>}
+      {un.items.map(i => (
+        <div key={i.key} className="rounded-xl border border-slate-700 bg-[#0f1722] p-3 space-y-1.5" data-testid="unsent-item">
+          <div className="flex items-center gap-2 text-xs text-slate-300"><Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" /><span className="font-semibold">{collectionLabel(i.col, lang)}</span><span>· {actionLabel(i.action, i.created, lang)}</span></div>
+          {i.text && <p className="text-sm text-slate-100 break-words line-clamp-3">{i.text}</p>}
+          {!i.kept && <p className="text-[11px] text-amber-300">{st.can_offline && st.needs_code ? t('Seulement en mémoire : crée ton code dans Réglages pour le garder sur l\'appareil.', 'In memory only: create your code in Settings to keep it on the device.') : t('Seulement en mémoire : ne ferme pas l\'appli avant l\'envoi.', 'In memory only: do not close the app before it is sent.')}</p>}
+          <button type="button" onClick={() => cancel(i.col, i.id)} className={`${btn} border-slate-600 text-slate-200`}><Undo2 className="w-3.5 h-3.5" />{t('Annuler la modification', 'Cancel the change')}</button>
+        </div>
+      ))}
+    </section>
+  );
+  const reviewBlock = (
+    <section className="space-y-2" data-offline-block="review" aria-label={t('À revoir', 'To review')}>
+      <h2 className="text-sm font-bold flex items-center gap-2"><AlertTriangle className="w-4 h-4 text-amber-400" />{t('À revoir', 'To review')} <span className="text-xs font-semibold text-slate-400">({review.length})</span></h2>
+      {review.length === 0 && <p className="text-sm text-slate-300 rounded-xl border border-slate-700 bg-[#0f1722] p-3">{t('Rien à revoir.', 'Nothing to review.')}</p>}
+      {review.length > 0 && <p className="text-[11px] text-slate-400">{t('Le serveur a gardé sa version. Ton travail est ici : copie-le, renvoie-le ou supprime-le.', 'The server kept its version. Your work is here: copy it, send it again or delete it.')}</p>}
+      {review.map(op => {
+        const code = (op.review_code || 'refused') as ReviewCode;
+        return (
+          <div key={op.id} className="rounded-xl border border-amber-500/40 bg-[#0f1722] p-3 space-y-1.5" data-testid="review-item">
+            <div className="flex items-center gap-2 text-xs text-amber-200"><AlertTriangle className="w-3.5 h-3.5 shrink-0" /><span className="font-semibold">{op.collection ? collectionLabel(op.collection, lang) : op.route || ''}</span><span className="text-slate-400">· {when(op.created_at, lang)}</span></div>
+            <p className="text-sm text-slate-200">{pick(REVIEW_TEXT[code] || REVIEW_TEXT.refused, lang)}</p>
+            {op.review_note && <p className="text-[11px] text-slate-400">{t('Raison du serveur : ', 'Server reason: ')}{op.review_note}</p>}
+            {op.text && <p className="text-sm text-slate-100 bg-black/20 rounded-lg p-2 break-words whitespace-pre-wrap line-clamp-6">{op.text}</p>}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={fb('copy', () => void copy(op))} className={`${btn} border-slate-600 text-slate-200`}><Copy className="w-3.5 h-3.5" />{t('Copier', 'Copy')}</button>
+              {op.kind === 'record' && <button type="button" onClick={fb('resend', () => resend(op))} className={`${btn} bg-blue-600 border-blue-500 text-white`}><RotateCcw className="w-3.5 h-3.5" />{t('Renvoyer', 'Send again')}</button>}
+              <button type="button" onClick={fb('delete', () => drop(op))} className={`${btn} border-red-500/60 text-red-300`}><Trash2 className="w-3.5 h-3.5" />{t('Supprimer', 'Delete')}</button>
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+
   return (
-    <div className="fixed inset-0 z-[105] flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-3" onClick={() => onClose()} role="dialog" aria-modal="true" aria-label={t('Hors ligne', 'Offline')} data-testid="offline-center">
-      <div className="w-full sm:max-w-lg max-h-[92dvh] overflow-y-auto bg-[#0d1624] border border-slate-600 rounded-t-2xl sm:rounded-2xl p-4 space-y-3 text-slate-100" style={{ paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }} onClick={e => e.stopPropagation()}>
-        <div className="flex items-start gap-2">
-          {down ? <WifiOff className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" /> : <Wifi className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />}
+    <div className="fixed inset-0 z-[105] flex bg-[#0d1624] text-slate-100" role="dialog" aria-modal="true" aria-label={t('Hors ligne', 'Offline')} data-testid="offline-center" data-offline-page>
+      <div className="w-full h-full overflow-y-auto p-4 lg:px-8 space-y-4" style={{ paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}>
+        <div className="flex items-start gap-3">
+          {down ? <WifiOff className="w-6 h-6 text-amber-400 shrink-0 mt-0.5" /> : <Wifi className="w-6 h-6 text-emerald-400 shrink-0 mt-0.5" />}
           <div className="min-w-0 flex-1">
-            <h3 className="font-tactical font-bold text-base leading-snug">{t('Travail hors ligne', 'Offline work')}</h3>
+            <h1 className="font-tactical font-bold text-lg leading-snug">{t('Travail hors ligne', 'Offline work')}</h1>
+            <p className="text-sm text-slate-300" data-offline-summary>
+              {total === 0 ? t('Tout est envoyé. Rien à faire.', 'Everything is sent. Nothing to do.')
+                : down ? t(`${un.count} envoi${un.count > 1 ? 's' : ''} en attente : ils partiront dès que le réseau revient.`, `${un.count} waiting: they will go out as soon as the network is back.`)
+                : t(`${un.count} envoi${un.count > 1 ? 's' : ''} en attente, ${review.length} à revoir.`, `${un.count} waiting, ${review.length} to review.`)}
+            </p>
             <p className="text-[11px] text-slate-400">{down ? t('Pas de réseau pour l\'instant.', 'No network right now.') : t('Le réseau est là.', 'The network is available.')} {copyLine(st, lang)}</p>
           </div>
-          <button type="button" onClick={() => onClose()} aria-label={t('Fermer', 'Close')} className="w-9 h-9 rounded-full hover:bg-white/10 flex items-center justify-center cursor-pointer shrink-0"><X className="w-5 h-5" /></button>
+          {un.count > 0 && !down && <button type="button" onClick={() => db.retryNow()} className={`${btn} bg-blue-600 border-blue-500 text-white shrink-0`} data-offline-send-all><RotateCcw className="w-3.5 h-3.5" />{t('Tout renvoyer', 'Send all')}</button>}
+          <button type="button" onClick={() => onClose()} aria-label={t('Fermer', 'Close')} className="w-11 h-11 rounded-full hover:bg-white/10 flex items-center justify-center cursor-pointer shrink-0" data-offline-close><X className="w-5 h-5" /></button>
         </div>
 
         {st.locked && (
-          <div className="rounded-xl border border-amber-500/50 bg-amber-950/40 p-3 space-y-2">
+          <div className="rounded-xl border border-amber-500/50 bg-amber-950/40 p-3 space-y-2 max-w-xl">
             <p className="text-sm text-amber-100 flex items-center gap-2"><Lock className="w-4 h-4 shrink-0" />{t('Copie verrouillée. Entre ton code pour garder ton travail sur cet appareil.', 'Copy locked. Enter your code to keep your work on this device.')}</p>
             <PinForm mode="unlock" />
           </div>
         )}
 
-        <div role="tablist" className="flex gap-2">{tabBtn('pending', t('En attente', 'Waiting'), un.count)}{tabBtn('review', t('À revoir', 'To review'), review.length)}</div>
+        <div role="tablist" className="flex gap-2 lg:hidden">{tabBtn('pending', t('En attente', 'Waiting'), un.count)}{tabBtn('review', t('À revoir', 'To review'), review.length)}</div>
 
-        {tab === 'pending' && (
-          <div className="space-y-2" role="tabpanel">
-            {un.count === 0 && <p className="text-sm text-slate-300">{t('Rien n\'attend : tout est envoyé.', 'Nothing is waiting: everything is sent.')}</p>}
-            {un.items.map(i => (
-              <div key={i.key} className="rounded-xl border border-slate-700 bg-[#0f1722] p-3 space-y-1.5" data-testid="unsent-item">
-                <div className="flex items-center gap-2 text-xs text-slate-300"><Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" /><span className="font-semibold">{collectionLabel(i.col, lang)}</span><span>· {actionLabel(i.action, i.created, lang)}</span></div>
-                {i.text && <p className="text-sm text-slate-100 break-words line-clamp-3">{i.text}</p>}
-                {!i.kept && <p className="text-[11px] text-amber-300">{st.can_offline && st.needs_code ? t('Seulement en mémoire : crée ton code dans Réglages pour le garder sur l\'appareil.', 'In memory only: create your code in Settings to keep it on the device.') : t('Seulement en mémoire : ne ferme pas l\'appli avant l\'envoi.', 'In memory only: do not close the app before it is sent.')}</p>}
-                <button type="button" onClick={() => cancel(i.col, i.id)} className={`${btn} border-slate-600 text-slate-200`}><Undo2 className="w-3.5 h-3.5" />{t('Annuler la modification', 'Cancel the change')}</button>
-              </div>
-            ))}
-            {un.count > 0 && <button type="button" onClick={() => db.retryNow()} className={`${btn} bg-blue-600 border-blue-500 text-white`}><RotateCcw className="w-3.5 h-3.5" />{t('Réessayer maintenant', 'Try now')}</button>}
-          </div>
-        )}
-
-        {tab === 'review' && (
-          <div className="space-y-2" role="tabpanel">
-            {review.length === 0 && <p className="text-sm text-slate-300">{t('Rien à revoir.', 'Nothing to review.')}</p>}
-            {review.length > 0 && <p className="text-[11px] text-slate-400">{t('Le serveur a gardé sa version. Ton travail est ici : copie-le, renvoie-le ou supprime-le.', 'The server kept its version. Your work is here: copy it, send it again or delete it.')}</p>}
-            {review.map(op => {
-              const code = (op.review_code || 'refused') as ReviewCode;
-              return (
-                <div key={op.id} className="rounded-xl border border-amber-500/40 bg-[#0f1722] p-3 space-y-1.5" data-testid="review-item">
-                  <div className="flex items-center gap-2 text-xs text-amber-200"><AlertTriangle className="w-3.5 h-3.5 shrink-0" /><span className="font-semibold">{op.collection ? collectionLabel(op.collection, lang) : op.route || ''}</span><span className="text-slate-400">· {when(op.created_at, lang)}</span></div>
-                  <p className="text-sm text-slate-200">{pick(REVIEW_TEXT[code] || REVIEW_TEXT.refused, lang)}</p>
-                  {op.review_note && <p className="text-[11px] text-slate-400">{t('Raison du serveur : ', 'Server reason: ')}{op.review_note}</p>}
-                  {op.text && <p className="text-sm text-slate-100 bg-black/20 rounded-lg p-2 break-words whitespace-pre-wrap line-clamp-6">{op.text}</p>}
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={fb('copy', () => void copy(op))} className={`${btn} border-slate-600 text-slate-200`}><Copy className="w-3.5 h-3.5" />{t('Copier', 'Copy')}</button>
-                    {op.kind === 'record' && <button type="button" onClick={fb('resend', () => resend(op))} className={`${btn} bg-blue-600 border-blue-500 text-white`}><RotateCcw className="w-3.5 h-3.5" />{t('Renvoyer', 'Send again')}</button>}
-                    <button type="button" onClick={fb('delete', () => drop(op))} className={`${btn} border-red-500/60 text-red-300`}><Trash2 className="w-3.5 h-3.5" />{t('Supprimer', 'Delete')}</button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+        <div className="lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start">
+          <div className={tab === 'pending' ? '' : 'hidden lg:block'} role="tabpanel">{pendingBlock}</div>
+          <div className={tab === 'review' ? '' : 'hidden lg:block'} role="tabpanel">{reviewBlock}</div>
+        </div>
       </div>
     </div>
   );

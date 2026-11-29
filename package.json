@@ -22,6 +22,7 @@
     "check:paste-images": "npx --yes tsx scripts/check-paste-images.ts",
     "check:page-swipe": "npx --yes tsx scripts/check-page-swipe.ts",
     "check:form-wide": "npx --yes tsx scripts/check-form-wide.ts",
+    "check:notif-page": "npx --yes tsx scripts/check-notif-page.ts",
     "check:stories": "npx --yes tsx scripts/check-stories.ts",
     "check:page-zoom-lock": "npx --yes tsx scripts/check-page-zoom-lock.ts",
     "check:update-wait": "npx --yes tsx scripts/check-update-wait.ts",

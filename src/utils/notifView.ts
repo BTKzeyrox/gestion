@@ -34,3 +34,11 @@ export function filterNotifs<T extends Pick<Notif, 'id' | 'tone'>>(list: T[], f:
   if (f === 'unread') return list.filter(n => !seen.includes(n.id));
   return list.filter(n => notifCategory(n) === f);
 }
+
+/** Groupe d'une notification : « Aujourd'hui », « Hier » ou « Avant » (heure de Madagascar) */
+export const notifDayGroup = (at: string, now: number = Date.now()): 'today' | 'yesterday' | 'before' => {
+  if (!at || isNaN(new Date(at).getTime())) return 'before';
+  const day = madaDate(at).slice(0, 10), today = madaDate(new Date(now).toISOString()).slice(0, 10);
+  const yest = new Date(new Date(today + 'T00:00:00Z').getTime() - 86400000).toISOString().slice(0, 10);
+  return day === today ? 'today' : day === yest ? 'yesterday' : 'before';
+};
