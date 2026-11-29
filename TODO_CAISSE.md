@@ -1,7 +1,7 @@
 # TODO : page Caisse (point de vente) et amélioration du stock
 
 Écrit le 29/11/2026 d'après la demande de BTK (comme les caisses de supermarché, mais sans scanner : on tape le nom).
-**PLAN SEULEMENT : aucun code n'est écrit. On attend le « GO » de BTK (voir §9).** Mis à jour le 29/11 : §5bis (base de données) et C8 détaillée.
+**GO donné par BTK le 29/11 pour C1 + C2 + C3 (partie A, sans serveur ni base). C4 et la suite : on attend un nouveau « GO » (voir §9).** Choix pris par défaut (les « conseillés » du §8) : vente sous le stock refusée, retour et annulation réservés au responsable, ticket plus tard. Mis à jour le 29/11 : §5bis (base de données) et C8 détaillée.
 Règle : pas de changement de la base Supabase ni du serveur sans décision de BTK, sauvegarde avant, et un déploiement traité à part. Chaque étape = un commit, avec ce fichier, `GUIDE_SITE.md` (via `src/utils/siteKnowledge.ts` puis `npm run guide`) et un contrôle `check:*` à jour.
 
 ## 1. Ce que BTK veut (décidé)
@@ -55,7 +55,7 @@ Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les 
 
 ### Partie A : la caisse du responsable (sans serveur)
 
-- [ ] **C1. Règles pures** `src/utils/pos.ts` + contrôle `check:pos` (sans écran ni réseau, mêmes règles que le serveur) :
+- [x] **C1. Règles pures** `src/utils/pos.ts` + contrôle `check:pos` (115 contrôles, dont les vraies fonctions du serveur extraites de `df-api`) — FAIT le 29/11 (sans écran ni réseau, mêmes règles que le serveur). Ajout au plan : le **prix du jour** est écrit dans la note de chaque ligne (`Vente V-… · prix 1500`) pour qu'un retour rende le bon prix même si le prix change ensuite ; la liste des ventes se reconstruit avec `listSales`, les retours avec `buildReturn` :
   - **Recherche** : ignore les majuscules et les accents, trouve au début d'un mot et au milieu, classe « commence par » avant « contient », sans dépendre de l'ordre des mots (« lait conc » trouve « Lait concentré »). Produits épuisés gardés mais marqués.
   - **Panier** : ajouter (même produit = +1), changer la quantité, retirer, vider ; quantité décimale seulement si l'unité s'y prête (kg, litre) ; jamais ≤ 0, jamais NaN, jamais au-delà de `MAX_QTY`.
   - **Total** en Ar entier (arrondi comme `Math.round`, le serveur arrondit les montants).
@@ -65,7 +65,7 @@ Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les 
   - **Fabrication des écritures** (mouvements `out` + entrée d'argent) et des **retours** (reste retournable par ligne).
   - **Clôture du jour** : nombre de ventes, total, retours, net, espèces attendues.
   - **Protection** : un double toucher sur « Valider » ne vend qu'une fois.
-- [ ] **C2. La page `PosPage.tsx`** (`src/views/admin/PosPage.tsx`, composants dans `src/components/pos/`) :
+- [x] **C2. La page `PosPage.tsx`** — FAIT le 29/11 (page `src/views/admin/PosPage.tsx`, composants `src/components/pos/`, vente d'un seul geste par `db.sellCart` dans `db/parts/stock.ts`, contrôle `check:pos-page`, 33 contrôles). Pas encore dans le menu : c'est C3. Choix : le stockage qui vend se choisit en haut (gardé sur l'appareil, bloqué tant que le ticket n'est pas vide) ; vente sous le stock refusée ; si une écriture est refusée en cours de vente, tout est annulé (rien à moitié). Reste à voir sur un vrai écran (téléphone et ordinateur) : essai par BTK : (`src/views/admin/PosPage.tsx`, composants dans `src/components/pos/`) :
   - **Téléphone** : la recherche en haut (grande, focus automatique), les résultats en grosses cartes sous elle, le panier dans un tiroir du bas avec le total toujours visible et un grand bouton **« Encaisser »**.
   - **Tablette / ordinateur** : deux colonnes : produits à gauche, **ticket** à droite (lignes, total en très gros, boutons).
   - **Carte produit** : nom, photo, prix de vente, stock restant (rouge si bas, grisée si épuisé) ; un toucher l'ajoute.

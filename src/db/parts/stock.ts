@@ -6,6 +6,8 @@ import { defineMethods } from './define';
 import { categoryKey, categoryOptions, checkMoveDraft, checkProductDraft, cleanCategoryList, cleanCategoryName, cleanSpaceList, DEFAULT_STOCK_CATEGORIES, DEFAULT_STOCK_SPACES, newSpaceId, productStorage, purchaseAmount, quantities, STOCK_SPACE_MAX, type MoveDraft, type ProductDraft, type StockSpace } from '../../utils/stock';
 import { isMoneyRole } from '../../utils/roles';
 import { workStockMove, findWorkTypeById } from '../../utils/workStock';
+import { buildSale, nextSaleNumber, type Cart } from '../../utils/pos';
+import { todayMada } from '../../utils/stats';
 import { Product, StockMove } from '../../types';
 
 export const stockMethods = defineMethods({
@@ -134,6 +136,27 @@ export const stockMethods = defineMethods({
     this.stockMoves = [{ id, ...v.clean, ...(cashId ? { cash_id: cashId } : {}), created_by: this.currentUser.id, created_at: now, updated_at: now }, ...this.stockMoves];
     this.notify();
     return { success: true, id, cashId };
+  },
+
+  /**
+   * Caisse (C2) : vend le panier en espèces. Les règles sont dans utils/pos.ts (`buildSale`) ; ici on les applique d'un seul geste :
+   * un mouvement « sortie » par ligne + UNE entrée d'argent « Ventes ». Tout est écrit dans la même synchronisation, ou RIEN (retour en arrière si une écriture est refusée).
+   * Refus : code d'erreur de `buildSale` ('empty' | 'price' | 'product' | 'stock' | 'received' | 'short' | 'date' | 'total'), `ids` = produits en cause ; 'admin' si ce n'est pas le responsable.
+   */
+  sellCart(cart: Cart, received: string | number): { success: boolean; error?: string; ids?: string[]; sale?: { no: string; total: number; received: number; change: number; count: number } } {
+    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    const date = todayMada();
+    const built = buildSale({ cart, products: this.products, qty: quantities(this.products, this.stockMoves), date, no: nextSaleNumber(date, this.stockMoves, this.cash), received });
+    if (!built.ok) return { success: false, error: built.error, ...(built.ids ? { ids: built.ids } : {}) };
+    const savedMoves = this.stockMoves, savedCash = this.cash;
+    const undo = (error: string) => { this.stockMoves = savedMoves; this.cash = savedCash; this.notify(); return { success: false, error }; };
+    for (const m of built.moves) {
+      const r = this.addStockMove(m);
+      if (!r.success) return undo(r.error || 'error');
+    }
+    const c = this.addCash(built.cash);
+    if (!c.success) return undo(c.error || 'error');
+    return { success: true, sale: { no: built.no, total: built.total, received: built.received, change: built.change, count: built.count } };
   },
 
   /**
