@@ -1324,6 +1324,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:company-page` | Essai de l'écran des Conditions de l'entreprise (sans écran réel, sans réseau) : démo admin et opérateur, FR et EN. |
 | `npm run check:finance` | Contrôle des règles de l'onglet Finances (sans réseau). Lancer : npm run check:finance |
 | `npm run check:finance-stats` | Contrôle des chiffres financiers (sans réseau). Lancer : npm run check:finance-stats |
+| `npm run check:pos-sql` | Contrôle de la migration SQL de la Caisse (C8, base de données) : lecture du fichier, sans réseau. Les essais « en vrai » (vente, doublon, refus, retour, annulation) ont été joués |
 | `npm run check:pos-page` | Essai de la page Caisse (C2, puis C3 pour le menu), sans écran réel ni réseau : démo admin, FR et EN, vente par le magasin, retour en arrière, rôles. |
 | `npm run check:pos-sales` | Essai de l'onglet « Ventes du jour » de la Caisse (C4), sans écran réel ni réseau : retour, annulation, clôture, rôles, retour en arrière, aides pures, FR et EN. |
 | `npm run check:pos-stats` | Caisse C5 : graphiques de ventes. Les totaux des graphiques = les écritures de la caisse (ventes par jour, produits, marge). Lancer : npm run check:pos-stats |
