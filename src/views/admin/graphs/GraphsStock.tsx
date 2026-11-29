@@ -1,13 +1,16 @@
-// Cartes « Stock » de la page Graphiques : valeur du stock dans le temps, produits les plus sortis, valeur par catégorie, fournisseurs, achats les plus chers.
-// Mêmes calculs que Stockage > Tableau de bord et Analyses (src/utils/stock.ts, purchasing.ts) ; la période est celle de toute la page. Un seul stockage à la fois (jamais mélangés). Responsable seulement.
-import React, { useMemo } from 'react';
+// Cartes « Stock » de la page Graphiques : valeur du stock dans le temps, produits les plus sortis, valeur par catégorie, fournisseurs, achats les plus chers, et (Caisse C5) ventes par jour, produits les plus vendus, produits qui ne se vendent pas, marge des ventes.
+// Mêmes calculs que Stockage > Tableau de bord et Analyses (src/utils/stock.ts, purchasing.ts) ; les cartes de ventes lisent la Caisse (utils/posStats.ts, lecture seule, rien n'est écrit) ; la période est celle de toute la page. Un seul stockage à la fois (jamais mélangés). Responsable seulement.
+import React, { useMemo, useState } from 'react';
 import { db } from '../../../db/store';
 import { formatCurrencyAr } from '../../../utils/formatUtils';
 import { supplierRanking, topPurchased } from '../../../utils/purchasing';
 import { categoryKey, inSpace, stockRows, topUsed, valueByMonth } from '../../../utils/stock';
-import { LineChart, RankBars, compactNumber } from '../../../components/charts/Charts';
+import { BarChart, LineChart, RankBars, compactNumber } from '../../../components/charts/Charts';
 import { monthTitle } from '../../../utils/chartData';
-import { GraphCard } from './GraphCard';
+import { GraphCard, GraphToggle } from './GraphCard';
+import { listSales } from '../../../utils/pos';
+import { fmtDay } from '../../../utils/posSales';
+import { marginSummary, salesPerDay, soldProducts, sumDays, topMargin, topSold, unsoldProducts } from '../../../utils/posStats';
 
 const num = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
 interface Props { range: { start: string; end: string }; today: string; lang: 'fr' | 'en'; spaceId: string; show: (id: string) => boolean }
@@ -30,6 +33,16 @@ export const GraphsStock: React.FC<Props> = ({ range, today, lang, spaceId, show
     return [...map.entries()].map(([key, v]) => ({ key, ...v })).filter(x => x.value > 0).sort((a, b) => b.value - a.value).slice(0, 8);
   }, [products, moves]); // eslint-disable-line react-hooks/exhaustive-deps
   const ar = (n: number) => formatCurrencyAr(n);
+  // Caisse C5 : ventes (lecture seule). Par jour = l'argent de la caisse ; par produit = les ventes reconstruites ; les deux donnent le même total (check:pos-stats).
+  const [salesSpan, setSalesSpan] = useState<'7' | '30'>('7');
+  const days = useMemo(() => salesPerDay(db.getCash(), today, salesSpan === '7' ? 7 : 30), [today, salesSpan, moves]); // eslint-disable-line react-hooks/exhaustive-deps
+  const daysTotal = sumDays(days);
+  const sold = useMemo(() => soldProducts(listSales(db.getStockMoves()), products, range.start, end), [products, moves, range.start, end]); // eslint-disable-line react-hooks/exhaustive-deps
+  const topSellers = topSold(sold, 5);
+  const unsold = useMemo(() => unsoldProducts(stockRows(products, moves), sold, 5), [products, moves, sold]);
+  const margin = marginSummary(sold);
+  const bestMargin = topMargin(sold, 5);
+  const salesNone = t('Aucune vente sur cette période.', 'No sales in this period.');
   const none = (fr: string, en: string) => <div className="text-sm text-slate-400">{t(fr, en)}</div>;
   return (
     <>
@@ -66,6 +79,46 @@ export const GraphsStock: React.FC<Props> = ({ range, today, lang, spaceId, show
           {bought.length === 0 ? none('Aucune entrée avec un prix payé sur cette période.', 'No stock entry with a price paid in this period.') : (
             <RankBars lang={lang} ariaLabel={t('Produits achetés le plus cher', 'Most expensive purchases')} barClass="bg-rose-500"
               items={bought.map(x => ({ key: x.product.id, label: x.product.name, value: x.spentAr, valueText: `${compactNumber(x.spentAr)} Ar · ${t('moy.', 'avg')} ${compactNumber(x.avgUnitCost)} · ${t('dernier', 'last')} ${compactNumber(x.lastUnitCost)}` }))} />
+          )}
+        </GraphCard>
+      )}
+      {show('salesperday') && (
+        <GraphCard id="salesperday" title={t('Ventes par jour', 'Sales per day')} right={<GraphToggle label={t('Nombre de jours', 'Number of days')} value={salesSpan} onChange={v => setSalesSpan(v === '30' ? '30' : '7')} options={[['7', t('7 jours', '7 days')], ['30', t('30 jours', '30 days')]]} />}
+          note={t('Argent des ventes moins argent rendu, jour par jour, jusqu\'à aujourd\'hui (comme la clôture du jour). Tous les stockages.', 'Money from sales minus money given back, day by day, up to today (like the daily closing). All storages.')}>
+          {daysTotal.sales === 0 && daysTotal.returns === 0 ? none('Aucune vente sur ces jours.', 'No sales in these days.') : (
+            <>
+              <BarChart values={days.map(d => d.net)} labels={days.map(d => d.date.slice(8))} fullLabels={days.map(d => fmtDay(d.date))} format={v => ar(v)} lang={lang} ariaLabel={t('Ventes nettes de chaque jour', 'Net sales of each day')} />
+              <div className="text-xs text-slate-400">{t(`${daysTotal.sales} vente${daysTotal.sales > 1 ? 's' : ''} · ${ar(daysTotal.total)} reçu · ${ar(daysTotal.returns)} rendu`, `${daysTotal.sales} sale${daysTotal.sales > 1 ? 's' : ''} · ${ar(daysTotal.total)} received · ${ar(daysTotal.returns)} given back`)}</div>
+            </>
+          )}
+        </GraphCard>
+      )}
+      {show('topsold') && (
+        <GraphCard id="topsold" title={t('Produits les plus vendus', 'Best-selling products')} note={t('Argent net vendu par produit sur la période de la page, retours déduits.', 'Net money sold per product in the page period, returns removed.')}>
+          {topSellers.length === 0 ? none('Aucune vente sur cette période.', 'No sales in this period.') : (
+            <RankBars lang={lang} ariaLabel={t('Produits les plus vendus', 'Best-selling products')} barClass="bg-emerald-500" items={topSellers.map(x => ({ key: x.product.id, label: x.product.name, value: x.amount, valueText: `${compactNumber(x.amount)} Ar · ${num(x.qty)} ${x.product.unit}` }))} />
+          )}
+        </GraphCard>
+      )}
+      {show('unsold') && (
+        <GraphCard id="unsold" title={t('Produits qui ne se vendent pas', 'Products that do not sell')} note={t('En stock mais aucune vente sur la période de la page ; les plus chers en stock d\'abord (argent immobilisé).', 'In stock but no sale in the page period; the most expensive in stock first (money tied up).')}>
+          {sold.length === 0 ? none('Aucune vente sur cette période.', 'No sales in this period.') : unsold.length === 0 ? none('Tout ce qui est en stock s\'est vendu sur cette période.', 'Everything in stock has sold in this period.') : (
+            <RankBars lang={lang} ariaLabel={t('Produits en stock sans vente', 'Products in stock with no sale')} barClass="bg-amber-500" items={unsold.map(x => ({ key: x.product.id, label: x.product.name, value: x.value, valueText: `${compactNumber(x.value)} Ar · ${num(x.qty)} ${x.product.unit}` }))} />
+          )}
+        </GraphCard>
+      )}
+      {show('salesmargin') && (
+        <GraphCard id="salesmargin" title={t('Marge des ventes', 'Sales margin')}
+          note={[t('Vente − achat sur les produits vendus (prix d\'achat actuel), retours déduits.', 'Sale − purchase on the products sold (current purchase price), returns removed.'), margin.withoutCost > 0 ? t(`${margin.withoutCost} produit${margin.withoutCost > 1 ? 's' : ''} sans prix d'achat non compté${margin.withoutCost > 1 ? 's' : ''} (${ar(margin.withoutCostAmount)} vendus).`, `${margin.withoutCost} product${margin.withoutCost > 1 ? 's' : ''} without purchase price not counted (${ar(margin.withoutCostAmount)} sold).`) : ''].filter(Boolean).join(' ')}>
+          {sold.length === 0 ? none('Aucune vente sur cette période.', 'No sales in this period.') : bestMargin.length === 0 ? none('Aucun produit vendu n\'a de prix d\'achat : la marge ne peut pas être calculée.', 'No product sold has a purchase price: the margin cannot be computed.') : (
+            <>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                {([[t('Vendu', 'Sold'), ar(margin.amount)], [t('Achat', 'Purchase'), ar(margin.cost)], [t('Marge', 'Margin'), `${ar(margin.margin)}${margin.pct !== null ? ` · ${String(margin.pct).replace('.', ',')} %` : ''}`]] as [string, string][]).map(([k, v]) => (
+                  <div key={k} className="rounded-lg border border-slate-700 bg-slate-900/60 p-2 min-w-0"><div className="text-[11px] text-slate-400">{k}</div><div className="text-xs sm:text-sm font-bold text-white break-words">{v}</div></div>
+                ))}
+              </div>
+              <RankBars lang={lang} ariaLabel={t('Meilleures marges par produit', 'Best margins by product')} barClass="bg-sky-500" items={bestMargin.map(x => ({ key: x.product.id, label: x.product.name, value: x.margin as number, valueText: `${compactNumber(x.margin as number)} Ar` }))} />
+            </>
           )}
         </GraphCard>
       )}

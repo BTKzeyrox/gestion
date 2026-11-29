@@ -702,7 +702,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `formatUtils.ts` | Petits formats d'affichage : points et scores abrégés (1M), montants en Ar, libellés de badge et de vacation, pluriels. |
 | `goals.ts` | Objectifs du mois et prévision simple (sans écran, sans serveur). Contrôlé par `npm run check:phase4`. |
 | `graphsNav.ts` | « Voir les graphiques » : un bouton des anciennes pages ouvre la page Graphiques sur le bon groupe (Missions, Argent ou Stock). |
-| `graphsPage.ts` | Page « Graphiques » du responsable : tous les graphiques du site sur une seule page (16 cartes), classés Missions / Argent / Stock, |
+| `graphsPage.ts` | Page « Graphiques » du responsable : tous les graphiques du site sur une seule page (20 cartes), classés Missions / Argent / Stock, |
 | `guideEngine.ts` | Guide interactif (visite guidée, module 16 revu le 2026-10-29) : règles pures, sans écran, sans serveur. Contrôlé par `npm run check:guide-tour`. |
 | `guideScripts.ts` | Les 4 guides interactifs (un par rôle, 2026-10-29). Chaque étape ouvre la vraie page et fait clignoter un élément réel ; certaines proposent une petite simulation. |
 | `haptic.ts` | Retour tactile (très courte vibration) aux gestes clés : tirer pour actualiser, envoyer, voter, appui long, valider (BTK, 2026-11-12). Touche le téléphone, pas le serveur. |
@@ -766,6 +766,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `pollRules.ts` | Sondage dans les Actualités (BTK, 2026-11-08) : règles PURES (sans écran, sans réseau, sans importation). |
 | `pos.ts` | Caisse (point de vente) : règles pures, sans écran, sans réseau et sans serveur. Plan : TODO_CAISSE.md (étape C1). |
 | `posSales.ts` | Caisse C4 : aides pures pour l'onglet « Ventes du jour » (heure d'une vente, jour précédent/suivant, texte de la clôture à copier, choix de retour). |
+| `posStats.ts` | Caisse C5 : chiffres des graphiques de ventes (ventes par jour, produits les plus vendus, produits qui ne se vendent pas, marge). Règles pures : pas d'écran, pas de serveur, pas d'horloge cachée (`today` et les dates sont donnés). |
 | `postBand.ts` | Couleur d'une carte de mission selon le « Reste » (score qu'il reste à faire) |
 | `postDecision.ts` | Décision sur une session (M7.1 d) : valider ou refuser. Règles pures, sans écran ni serveur. |
 | `postPay.ts` | Paie d'une session validée (module 26, M26.4) : règles pures, sans écran ni serveur. |
@@ -908,7 +909,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `ErrorsLog.tsx` | Journal des erreurs : plantages, erreurs serveur et signalements des opérateurs, regroupés, à marquer résolus ou à copier pour Claude. |
 | `FinanceInsights.tsx` | Chiffres financiers de la période : bénéfice, marge, à encaisser, trésorerie, coût et gain par mission, factures. Les GRAPHIQUES sont dans la page Graphiques (bouton en bas). |
 | `FinanceTab.tsx` | Onglet Finances : paiements reçus des clients et dépenses de la période, avec ajout, modification et suppression, et les cartes finance en dessous. |
-| `GraphsPage.tsx` | Page « Graphiques » du responsable : tous les graphiques du site sur une seule page (16 cartes), avec un filtre Tout / Missions / Argent / Stock et UNE période pour toutes les cartes. |
+| `GraphsPage.tsx` | Page « Graphiques » du responsable : tous les graphiques du site sur une seule page (20 cartes), avec un filtre Tout / Missions / Argent / Stock et UNE période pour toutes les cartes. |
 | `HealthPage.tsx` | Page Santé du site : liste des alertes que le site calcule tout seul, par page, à ouvrir, marquer vérifiées ou ignorer. |
 | `HistoryPage.tsx` | Page Historique : liste filtrable des demandes d'avance, sessions, profils, inscriptions et mots de passe oubliés, avec leur statut. |
 | `InventorySection.tsx` | Section Inventaire de la page Achats : on saisit les quantités comptées, l'écart s'affiche et un clic crée les ajustements de stock. |
@@ -1321,6 +1322,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:finance-stats` | Contrôle des chiffres financiers (sans réseau). Lancer : npm run check:finance-stats |
 | `npm run check:pos-page` | Essai de la page Caisse (C2, puis C3 pour le menu), sans écran réel ni réseau : démo admin, FR et EN, vente par le magasin, retour en arrière, rôles. |
 | `npm run check:pos-sales` | Essai de l'onglet « Ventes du jour » de la Caisse (C4), sans écran réel ni réseau : retour, annulation, clôture, rôles, retour en arrière, aides pures, FR et EN. |
+| `npm run check:pos-stats` | Caisse C5 : graphiques de ventes. Les totaux des graphiques = les écritures de la caisse (ventes par jour, produits, marge). Lancer : npm run check:pos-stats |
 | `npm run check:pos` | Contrôle de la Caisse, étape C1 (règles pures `src/utils/pos.ts`), sans réseau ni écran. |
 | `npm run check:stock` | Contrôle du stock (S3), sans réseau : règles du serveur (extraites du vrai fichier df-api), calculs, store en démo, démo cohérente, rendu FR/EN. |
 | `npm run check:phase4` | Contrôle de la phase 4 (objectifs, alertes, prévision, export, rapport), sans réseau. Lancer : npm run check:phase4 |
@@ -1360,7 +1362,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:treasury` | Trésorerie du Comptable : argent reçu et dépenses, JAMAIS de salaires ni de paie. |
 | `npm run check:cash-void` | Contrôle des paiements annulés (Module 23, M23.3a) : la paire « paiement + correction » s'annule partout, et les écrans de chiffres lisent la caisse « nette ». |
 | `npm run check:treasury-charts` | Graphiques de la Trésorerie : calculs purs, jamais de salaires ; et calendrier d'un employé au style du global. |
-| `npm run check:graphs` | Page « Graphiques » (responsable) : tous les graphiques sur une seule page, 16 cartes, filtres clairs, une période pour toutes. |
+| `npm run check:graphs` | Page « Graphiques » (responsable) : tous les graphiques sur une seule page, 20 cartes, filtres clairs, une période pour toutes. |
 | `npm run check:work-types` | Types de travail, modes de paie et modèles d'entreprise (module 26, M26.2) : règles pures, sans réseau. Cas normaux ET cas piégés. |
 | `npm run check:work-stock` | Lien facultatif travail validé -> stock (E8). Lancer : npm run check:work-stock |
 | `npm run check:my-day` | « Envoyer ma journée » : règles pures de l'écran de l'employé (E5b). Lancer : npm run check:my-day |
@@ -1384,7 +1386,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:fixed-salary` | Salaire fixe dans la fiche de paie (T1). Lancer : npm run check:fixed-salary |
 | `npm run check:work-cancel` | Annuler une ligne de la feuille du jour (point faible T2). Lancer : npm run check:work-cancel |
 | `npm run check:give-account` | Donner un compte à un employé « saisie seulement » (T3). Lancer : npm run check:give-account |
-| `npm run check:graphs-page` | Essai de la page « Graphiques » dessinée pour de vrai (sans écran réel, sans réseau) : démo admin, 16 cartes, filtres, FR et EN, opérateur sans accès. |
+| `npm run check:graphs-page` | Essai de la page « Graphiques » dessinée pour de vrai (sans écran réel, sans réseau) : démo admin, 20 cartes, filtres, FR et EN, opérateur sans accès. |
 | `npm run check:day-detail` | Détail du jour : connexions (connexion / déconnexion) et missions ; sessions côté serveur. |
 | `npm run check:work-days` | Jours de travail : règle pure, copie du serveur identique, calendrier et Réglages branchés. |
 | `npm run check:access-request` | Connexion hors horaires : règles d'heure de fin, copie serveur identique, routes, une demande par personne, formulaire et carte du responsable. |

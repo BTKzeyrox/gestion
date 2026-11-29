@@ -1,7 +1,7 @@
 # TODO : page Caisse (point de vente) et amélioration du stock
 
 Écrit le 29/11/2026 d'après la demande de BTK (comme les caisses de supermarché, mais sans scanner : on tape le nom).
-**GO donné par BTK le 29/11 pour C1 + C2 + C3 (partie A, sans serveur ni base). C4 et la suite : on attend un nouveau « GO » (voir §9).** Choix pris par défaut (les « conseillés » du §8) : vente sous le stock refusée, retour et annulation réservés au responsable, ticket plus tard. Mis à jour le 29/11 : §5bis (base de données) et C8 détaillée.
+**GO donné par BTK le 29/11 pour C1 à C5 (partie A, sans serveur ni base). Les étapes C6 à C9 (partie B) demandent un changement du serveur Supabase : elles restent à faire sur décision de BTK, avec un déploiement.** Choix pris par défaut (les « conseillés » du §8) : vente sous le stock refusée, retour et annulation réservés au responsable, ticket plus tard. Mis à jour le 29/11 : §5bis (base de données) et C8 détaillée.
 Règle : pas de changement de la base Supabase ni du serveur sans décision de BTK, sauvegarde avant, et un déploiement traité à part. Chaque étape = un commit, avec ce fichier, `GUIDE_SITE.md` (via `src/utils/siteKnowledge.ts` puis `npm run guide`) et un contrôle `check:*` à jour.
 
 ## 1. Ce que BTK veut (décidé)
@@ -89,7 +89,9 @@ Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les 
   - **Pas de changement du serveur ni de la base** (les mêmes champs que la vente).
   - [ ] À regarder sur le site en ligne (après Vercel) : un retour et une annulation en vrai sur téléphone, et la clôture copiée.
   - [ ] Limite : l'heure d'une vente vient de l'horodatage de sa première ligne ; une vente sans horodatage (très ancienne) s'affiche sans heure.
-- [ ] **C5. Graphiques et Trésorerie** : ajouter à `GraphsStock.tsx` (et le filtre « Stock ») : **ventes par jour** (7 et 30 jours), **produits les plus vendus**, **produits qui ne se vendent pas**, **marge** (vente − achat sur les produits vendus). La Trésorerie montre déjà les entrées « Ventes ». Contrôle : les totaux des graphiques = les écritures de la caisse.
+- [x] **C5. Graphiques et Trésorerie** — FAIT le 29/11 : 4 cartes de plus dans le filtre « Stock » de la page Graphiques (20 cartes au total, Stock = 9) : **Ventes par jour** (choix 7 ou 30 jours, argent des ventes moins argent rendu, comme la clôture du jour), **Produits les plus vendus** (argent net, retours déduits), **Produits qui ne se vendent pas** (en stock, aucune vente sur la période, les plus chers d'abord), **Marge des ventes** (vente − prix d'achat actuel ; les produits sans prix d'achat sont comptés à part). Règles pures `src/utils/posStats.ts`, cartes dans `src/views/admin/graphs/GraphsStock.tsx` (lecture seule, rien n'est écrit), contrôle `check:pos-stats` : les totaux des graphiques = les écritures de la caisse (testé sur 300 magasins tirés au hasard). La Trésorerie montrait déjà les entrées « Ventes ». Aucun changement serveur ni base.
+  - [ ] À regarder sur le site en ligne : les 4 cartes avec de vraies ventes (téléphone).
+  - [ ] Limite : la marge utilise le prix d'achat **actuel** du produit (pas celui du jour de la vente) ; les cartes « par produit » suivent la période et le stockage choisis, « Ventes par jour » prend tous les stockages.
 
 ### Partie B : réglages, scanner, vendeur (avec le serveur)
 
