@@ -118,3 +118,8 @@ Puis lire dans l'ordre : `LIRE_EN_PREMIER.md` → `GUIDE_SITE.md` → ce fichier
 - Publications : l'en-tête n'est plus une balise « header » (le thème sombre la peignait en bande foncée). Même chose pour les colonnes de PostsGrid20.
 - Cloche (grand écran) : la fenêtre des notifications s'élargit jusqu'au bord droit de l'en-tête ; filtres sans retour à la ligne.
 - Rien à coder ici sans demande de BTK.
+
+## Plan (sans code) — Header : chemin cliquable + recherche centrée (Nprojet)
+- À gauche de l'en-tête (écrans ≥ 1400 px) : icône menu (replie/ouvre la barre latérale) + chemin cliquable « Gestion Pro › Entrée › Onglet » (noms pris dans le menu existant).
+- La barre de recherche est centrée dans l'en-tête (≥ 1400 px). En dessous, ancienne disposition ; téléphone inchangé.
+- Rien à coder ici sans demande de BTK.
