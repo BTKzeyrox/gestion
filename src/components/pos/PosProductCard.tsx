@@ -1,9 +1,9 @@
 // Caisse : carte d'un produit (un toucher = l'ajoute au panier). Utilisé par : views/admin/PosPage.tsx. Plan : TODO_CAISSE.md (C2).
 // Pour modifier : nom, photo, prix de vente, stock restant (rouge si bas, grisé et marqué « Épuisé » si zéro). Les règles de recherche et de panier sont dans utils/pos.ts.
 import React from 'react';
-import { ImageOff } from 'lucide-react';
 import { SafeImage } from '../SafeImage';
 import { formatCurrencyAr } from '../../utils/formatUtils';
+import { tileOf } from '../../utils/posTile';
 import type { Product } from '../../types';
 
 interface Props { product: Product; qty: number; inCart: number; onAdd: () => void; t: (fr: string, en: string) => string; belowZero?: boolean }
@@ -12,6 +12,7 @@ const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.'
 export const PosProductCard: React.FC<Props> = ({ product, qty, inCart, onAdd, t, belowZero = false }) => {
   const empty = qty <= 0 && !belowZero; // réglage « Vendre sous zéro » (C6) : un produit à 0 reste vendable
   const low = !empty && product.alert_threshold > 0 && qty <= product.alert_threshold;
+  const tile = tileOf(product.name);
   return (
     <button
       type="button"
@@ -23,7 +24,7 @@ export const PosProductCard: React.FC<Props> = ({ product, qty, inCart, onAdd, t
     >
       {inCart > 0 && <span className="absolute top-1.5 right-1.5 z-10 min-w-[24px] h-6 px-1.5 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">{num(inCart)}</span>}
       <div className="w-full h-20 sm:h-24 rounded-lg overflow-hidden bg-slate-800 flex items-center justify-center">
-        {product.photo_url ? <SafeImage src={product.photo_url} alt="" className="w-full h-full object-cover" loading="lazy" /> : <ImageOff className="w-6 h-6 text-slate-500" aria-hidden="true" />}
+        {product.photo_url ? <SafeImage src={product.photo_url} alt="" className="w-full h-full object-cover" loading="lazy" /> : <span className={`w-full h-full flex items-center justify-center text-3xl font-extrabold ${tile.tone}`} aria-hidden="true" data-pos-tile>{tile.letter}</span>}
       </div>
       <span className="text-sm font-semibold text-white leading-tight line-clamp-2">{product.name}</span>
       <span className="text-base font-bold text-emerald-300">{formatCurrencyAr(product.sell_price_ar)}</span>

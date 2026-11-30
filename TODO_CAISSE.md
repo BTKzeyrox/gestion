@@ -112,6 +112,14 @@ Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les 
   - **Contrôle** `check:pos-server` : les règles du site (`pos.ts`) et le bloc POS du serveur donnent le même résultat sur les mêmes cas.
 - [ ] **C9. Autres moyens de paiement, crédit, ticket** : `payment_method` (espèces, mobile money, carte, crédit) gardé par le serveur ; la **vente à crédit** crée une dette liée à une fiche client (déjà existantes) ; reçu numéroté par le serveur ; ticket imprimable (A6 / 58 mm) ; remises (en % ou en Ar) avec un plafond réglable ; paiement mixte (espèces + mobile money).
 
+### Mise en page de la Caisse sur grand écran (29/11, d'après une capture de BTK, 1366×768)
+
+- **Constats** : (1) le ticket (colonne de droite) était plus haut que l'écran, donc le **total** et **« Encaisser »** sortaient par le bas ; (2) la colonne se collait à 8 px du haut alors que la barre du haut flotte (77 px sur ordinateur) : le titre et la première ligne passaient dessous ; (3) la **recherche** disparaissait quand on défilait ; (4) l'icône « image barrée » sur chaque produit sans photo ressemblait à une image cassée.
+- **Corrigé** : le ticket est une colonne qui ne dépasse jamais `100dvh − barre du haut` ; **seules les lignes défilent** (`data-pos-lines`), le **pied** (total, Encaisser, Annuler) reste visible (`data-pos-ticket-foot`) ; dans le tiroir du téléphone le pied est collé en bas. La colonne et la **recherche** se collent **sous la barre du haut** (`var(--hdr)`). Produit sans photo : **pastille** avec la première lettre et une couleur stable (`src/utils/posTile.ts`).
+- **Contrôle** : `check:pos-layout` (23 contrôles : le vrai ticket et la vraie carte sont rendus, l'ordre lignes puis pied, les classes de position).
+- [ ] **À regarder en vrai (je n'ai aucun navigateur ici, seulement le code et le HTML rendu)** : ticket avec beaucoup de lignes sur un écran 1366×768 (Encaisser visible sans défiler la page), recherche qui reste en haut, tiroir du téléphone.
+- [ ] **Pas touché** : les prix qui s'affichent « 3500 Ar » sans espace visible (le code met une espace fine insécable ; la police l'affiche peut-être trop étroite). À confirmer avant de changer `formatCurrencyAr`, qui sert partout.
+
 ### Produits d'exemple pour essayer la Caisse (29/11)
 
 - **Fichier** : `supabase/seed_products.sql` : **30 produits** de petite boutique (Alimentation, Boissons, Entretien, Papeterie, Emballage) avec leur **stock de départ** (une entrée « Stock de départ (exemple) » par produit, au prix d'achat). **À lancer à la main** dans l'éditeur SQL de Supabase (projet de `gestion`), **une seule fois** ; le site ne le lance jamais (règle « jamais de remplissage automatique »).

@@ -44,8 +44,8 @@ const QtyField: React.FC<{ qty: number; label: string; onCommit: (v: string) => 
 export const PosTicket: React.FC<Props> = ({ cart, products, total, count, busy, onStep, onSetQty, onRemove, onPay, onCancel, t }) => {
   const byId = new Map(products.map(p => [p.id, p]));
   return (
-    <div className="bg-[#0f1722] border rounded-xl border-slate-700 p-3 space-y-3" data-pos-ticket>
-      <div className="flex items-center gap-2">
+    <div className="bg-[#0f1722] border rounded-xl border-slate-700 p-3 flex flex-col gap-3 lg:max-h-[calc(100dvh-var(--hdr,77px)-1rem)]" data-pos-ticket>
+      <div className="flex items-center gap-2 shrink-0">
         <ShoppingCart className="w-5 h-5 text-emerald-300" aria-hidden="true" />
         <h2 className="text-base font-bold text-white">{t('Ticket', 'Ticket')}</h2>
         <span className="ml-auto text-xs text-slate-400">{cart.length ? `${num(count)} ${count > 1 ? t('articles', 'items') : t('article', 'item')}` : ''}</span>
@@ -53,7 +53,7 @@ export const PosTicket: React.FC<Props> = ({ cart, products, total, count, busy,
       {cart.length === 0 ? (
         <p className="text-sm text-slate-400 py-6 text-center">{t('Le ticket est vide. Cherchez un produit et touchez-le.', 'The ticket is empty. Search for a product and tap it.')}</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-2 min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain" data-pos-lines>
           {cart.map(l => {
             const p = byId.get(l.product_id);
             if (!p) return null;
@@ -77,12 +77,14 @@ export const PosTicket: React.FC<Props> = ({ cart, products, total, count, busy,
           })}
         </ul>
       )}
-      <div className="flex items-end justify-between border-t border-slate-700 pt-3">
-        <span className="text-sm text-slate-300">{t('Total', 'Total')}</span>
-        <span className="text-3xl sm:text-4xl font-extrabold text-white" data-pos-total>{formatCurrencyAr(total)}</span>
-      </div>
-      <button type="button" disabled={cart.length === 0 || busy} onClick={onPay} className="w-full min-h-[56px] rounded-xl bg-emerald-600 disabled:bg-slate-700 disabled:text-slate-400 text-white text-lg font-bold active:scale-[0.99]">{t('Encaisser', 'Charge')}</button>
-      <button type="button" disabled={cart.length === 0 || busy} onClick={onCancel} className="w-full min-h-[44px] rounded-xl border border-red-500/60 text-red-300 disabled:opacity-40 text-sm font-semibold">{t('Annuler la vente en cours', 'Cancel current sale')}</button>
+      <div className="shrink-0 space-y-3 sticky bottom-0 lg:static bg-[#0f1722] border-t border-slate-700 pt-3" data-pos-ticket-foot>
+        <div className="flex items-end justify-between">
+          <span className="text-sm text-slate-300">{t('Total', 'Total')}</span>
+          <span className="text-3xl sm:text-4xl font-extrabold text-white" data-pos-total>{formatCurrencyAr(total)}</span>
+        </div>
+        <button type="button" disabled={cart.length === 0 || busy} onClick={onPay} className="w-full min-h-[56px] rounded-xl bg-emerald-600 disabled:bg-slate-700 disabled:text-slate-400 text-white text-lg font-bold active:scale-[0.99]">{t('Encaisser', 'Charge')}</button>
+        <button type="button" disabled={cart.length === 0 || busy} onClick={onCancel} className="w-full min-h-[44px] rounded-xl border border-red-500/60 text-red-300 disabled:opacity-40 text-sm font-semibold">{t('Annuler la vente en cours', 'Cancel current sale')}</button>
+        </div>
     </div>
   );
 };
