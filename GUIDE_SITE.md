@@ -767,6 +767,8 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `planning.ts` | Planning des équipes (module 15, M15.2). Règles pures : sans écran, sans serveur. Contrôlé par `npm run check:planning`. |
 | `pollRules.ts` | Sondage dans les Actualités (BTK, 2026-11-08) : règles PURES (sans écran, sans réseau, sans importation). |
 | `pos.ts` | Caisse (point de vente) : règles pures, sans écran, sans réseau et sans serveur. Plan : TODO_CAISSE.md (étape C1). |
+| `posPrint.ts` | Caisse C9 : impression et partage du ticket (navigateur). Aucune donnée n'est envoyée nulle part : le ticket s'imprime dans une page cachée de l'appareil, ou se partage en texte (partage du téléphone, sinon copie). |
+| `posReceipt.ts` | Caisse C9 : ticket de vente imprimable (58 mm ou A6) ou à partager en texte. Règle PURE : aucun écran, aucun réseau, aucune horloge, aucune écriture. |
 | `posSales.ts` | Caisse C4 : aides pures pour l'onglet « Ventes du jour » (heure d'une vente, jour précédent/suivant, texte de la clôture à copier, choix de retour). |
 | `posSettings.ts` | Réglages de la Caisse (C6, TODO_CAISSE.md) : des interrupteurs, TOUS éteints au départ. Éteint = la Caisse reste comme la version 1. |
 | `posSound.ts` | Son de validation de la Caisse (C6, réglage « Son de validation », éteint au départ) : un petit bip court quand une vente est enregistrée. |
@@ -1337,6 +1339,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:pos-sales` | Essai de l'onglet « Ventes du jour » de la Caisse (C4), sans écran réel ni réseau : retour, annulation, clôture, rôles, retour en arrière, aides pures, FR et EN. |
 | `npm run check:pos-stats` | Caisse C5 : graphiques de ventes. Les totaux des graphiques = les écritures de la caisse (ventes par jour, produits, marge). Lancer : npm run check:pos-stats |
 | `npm run check:pos-settings` | Caisse C6 : réglages de la Caisse. Tous éteints au départ ; le serveur garde une copie exacte du nettoyage ; l'écran n'affiche que ce qui existe ; la Caisse suit les interrupteurs. Lancer : npm run check:pos-settings |
+| `npm run check:pos-receipt` | Caisse C9 : ticket de vente imprimable. Règles pures (texte 58 mm / A6, HTML échappé), branchement dans la Caisse, réglage « Ticket » éteint au départ. Lancer : npm run check:pos-receipt |
 | `npm run check:pos` | Contrôle de la Caisse, étape C1 (règles pures `src/utils/pos.ts`), sans réseau ni écran. |
 | `npm run check:stock` | Contrôle du stock (S3), sans réseau : règles du serveur (extraites du vrai fichier df-api), calculs, store en démo, démo cohérente, rendu FR/EN. |
 | `npm run check:phase4` | Contrôle de la phase 4 (objectifs, alertes, prévision, export, rapport), sans réseau. Lancer : npm run check:phase4 |

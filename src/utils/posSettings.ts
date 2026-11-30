@@ -19,6 +19,7 @@ export interface PosFlagDef { id: PosFlag; fr: string; en: string; hintFr: strin
 export const POS_FLAGS_SHOWN: PosFlagDef[] = [
   { id: 'below_zero', fr: 'Vendre sous zéro', en: 'Sell below zero', hintFr: 'Accepte une vente même si le stock du produit est insuffisant (le stock devient négatif). Éteint : la vente est refusée.', hintEn: 'Accepts a sale even when the product stock is too low (stock goes negative). Off: the sale is refused.' },
   { id: 'sound', fr: 'Son de validation', en: 'Confirmation sound', hintFr: 'Un petit bip quand une vente est enregistrée.', hintEn: 'A short beep when a sale is saved.' },
+  { id: 'receipt', fr: 'Ticket imprimable', en: 'Printable receipt', hintFr: 'Après une vente, et dans « Ventes du jour », un bouton « Ticket » : aperçu, impression 58 mm ou A6, partage ou copie du texte.', hintEn: 'After a sale, and in "Sales of the day", a "Receipt" button: preview, 58 mm or A6 printing, sharing or copying the text.' },
   { id: 'server_sales', fr: 'Ventes par le serveur', en: 'Sales through the server', hintFr: 'La vente est calculée et écrite d\'un seul coup par le serveur (prix relus, stock recontrôlé, tout ou rien). À allumer seulement après la mise à jour du serveur.', hintEn: 'The sale is computed and written in one go by the server (prices re-read, stock re-checked, all or nothing). Turn on only after the server has been updated.' },
 ];
 

@@ -13,15 +13,18 @@ import { PosTicket } from '../../components/pos/PosTicket';
 import { PosPaySheet } from '../../components/pos/PosPaySheet';
 import { PosCalculator } from '../../components/pos/PosCalculator';
 import { PosSales } from '../../components/pos/PosSales';
+import { PosReceiptSheet } from '../../components/pos/PosReceiptSheet';
+import { buildReceipt } from '../../utils/posReceipt';
+import { readCompany } from '../../utils/companyRules';
 import { playBeep } from '../../utils/posSound';
-import { calcInitial, cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type CalcState, type Cart } from '../../utils/pos';
+import { calcInitial, cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, listSales, searchProducts, stockProblems, type CalcState, type Cart } from '../../utils/pos';
 import { inSpace, quantities } from '../../utils/stock';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { tap } from '../../utils/haptic';
 
 const SPACE_KEY = 'df_pos_space'; // le stockage qui vend, gardé sur l'appareil
 const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
-interface Done { no: string; total: number; change: number; count: number }
+interface Done { no: string; total: number; received: number; change: number; count: number }
 
 export const PosPage: React.FC = () => {
   const { lang } = useApp();
@@ -38,6 +41,7 @@ export const PosPage: React.FC = () => {
   const [payError, setPayError] = useState('');
   const [msg, setMsg] = useState(''); // refus d'un ajout (stock, quantité)
   const [done, setDone] = useState<Done | null>(null);
+  const [receiptOpen, setReceiptOpen] = useState(false); // fenêtre « Ticket » de la vente qu'on vient de faire (réglage « Ticket », C9)
   const [tab, setTab] = useState<'sell' | 'sales'>('sell'); // « Vente » (ticket) ou « Ventes du jour » (retours, annulations, clôture) ; le ticket reste en place quand on change d'onglet
   const [calcOpen, setCalcOpen] = useState(false); // la calculatrice se masque / s'affiche ; son état reste quand on la masque
   const [calc, setCalc] = useState<CalcState>(calcInitial);
@@ -95,7 +99,7 @@ export const PosPage: React.FC = () => {
       const r = db.sellCart(cart, received);
       if (r.success && r.sale) {
         tap('success'); if (posSet.sound) playBeep();
-        setDone({ no: r.sale.no, total: r.sale.total, change: r.sale.change, count: r.sale.count });
+        setDone({ no: r.sale.no, total: r.sale.total, received: r.sale.received, change: r.sale.change, count: r.sale.count });
         showToast(t(`Vente ${r.sale.no} enregistrée · À rendre ${formatCurrencyAr(r.sale.change)}`, `Sale ${r.sale.no} saved · Change ${formatCurrencyAr(r.sale.change)}`), 'success');
         setCart([]); setPaying(false); setDrawer(false); setQuery(''); setMsg('');
         setTimeout(focusSearch, 50);
@@ -148,7 +152,8 @@ export const PosPage: React.FC = () => {
         <div role="status" className="bg-emerald-900/30 border border-emerald-500 rounded-xl p-3 flex items-start gap-2" data-pos-done>
           <CheckCircle2 className="w-6 h-6 text-emerald-300 shrink-0" aria-hidden="true" />
           <div className="flex-1 text-sm text-white"><b>{t('Vente', 'Sale')} {done.no}</b> {t('enregistrée', 'saved')} · {formatCurrencyAr(done.total)} · <b>{t('À rendre', 'Change')} {formatCurrencyAr(done.change)}</b></div>
-          <button type="button" onClick={() => setDone(null)} aria-label={t('Fermer', 'Close')} className="min-h-[44px] min-w-[44px] -mt-2 -mr-2 flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>
+          {posSet.receipt && <button type="button" onClick={() => setReceiptOpen(true)} data-pos-receipt-open className="min-h-[44px] px-3 rounded-lg border border-emerald-400 text-emerald-100 text-sm font-bold cursor-pointer">{t('Ticket', 'Receipt')}</button>}
+          <button type="button" onClick={() => { setDone(null); setReceiptOpen(false); }} aria-label={t('Fermer', 'Close')} className="min-h-[44px] min-w-[44px] -mt-2 -mr-2 flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>
         </div>
       )}
 
@@ -200,6 +205,13 @@ export const PosPage: React.FC = () => {
           <PosCalculator state={calc} onChange={setCalc} t={t} />
         </div>
       )}
+      {receiptOpen && done && (() => {
+        const sale = listSales(db.getStockMoves()).find(x => x.no === done.no);
+        if (!sale) return null;
+        const id = readCompany(db.getSettings().company).identity;
+        const shop = { name: id.name, address: id.address, phone: id.phone, tax_id: readCompany(db.getSettings().company).legal.tax_id };
+        return <PosReceiptSheet receipt={buildReceipt(sale, db.getProducts(), shop, t('Produit supprimé', 'Deleted product'), { received: done.received, change: done.change })} lang={l} onClose={() => setReceiptOpen(false)} t={t} />;
+      })()}
       {paying && <PosPaySheet total={total} busy={busy} error={payError} calc={calc} onCalc={setCalc} onClose={() => setPaying(false)} onConfirm={confirmSale} t={t} />}
       </>
       )}

@@ -8,6 +8,9 @@ import { db } from '../../db/store';
 import { askConfirm } from '../ConfirmModal';
 import { showToast } from '../ToastHost';
 import { allowsDecimal, createSaleLock, dayClosing, listSales, type SaleView } from '../../utils/pos';
+import { PosReceiptSheet } from './PosReceiptSheet';
+import { buildReceipt } from '../../utils/posReceipt';
+import { readCompany } from '../../utils/companyRules';
 import { closingText, fmtDay, pickAmount, picksToLines, saleItems, saleTimes, salesOfDay, shiftDate } from '../../utils/posSales';
 import { todayMada } from '../../utils/stats';
 import { formatCurrencyAr } from '../../utils/formatUtils';
@@ -25,6 +28,7 @@ export const PosSales: React.FC<Props> = ({ t, lang }) => {
   const [picks, setPicks] = useState<Record<string, number>>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [receiptNo, setReceiptNo] = useState(''); // ticket d'une vente de la liste (réglage « Ticket », C9)
   const lock = useMemo(() => createSaleLock(), []);
 
   const moves = db.getStockMoves(), cash = db.getCashNet(), products = db.getProducts(); // getCashNet = la caisse qui compte (sans les paiements annulés et leurs corrections)
@@ -152,6 +156,7 @@ export const PosSales: React.FC<Props> = ({ t, lang }) => {
                         </li>
                       ))}
                     </ul>
+                    {db.getPosSettings().receipt && <button type="button" onClick={() => setReceiptNo(s.no)} data-pos-receipt-open className="w-full min-h-[48px] rounded-xl border border-slate-600 text-slate-100 text-sm font-bold cursor-pointer">{t('Ticket de cette vente', 'Receipt for this sale')}</button>}
                     {canReturn ? (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                         <button type="button" disabled={busy || amount < 1} onClick={() => confirmReturn(s)} className="min-h-[52px] rounded-xl bg-emerald-600 text-white font-bold flex items-center justify-center gap-2 disabled:opacity-40" data-pos-return><Undo2 className="w-5 h-5" aria-hidden="true" />{amount >= 1 ? `${t('Rendre', 'Return')} ${formatCurrencyAr(amount)}` : t('Retour d\'articles', 'Return items')}</button>
@@ -165,6 +170,12 @@ export const PosSales: React.FC<Props> = ({ t, lang }) => {
           })}
         </ul>
       )}
+      {receiptNo && (() => {
+        const sale = all.find(x => x.no === receiptNo);
+        if (!sale) return null;
+        const co = readCompany(db.getSettings().company);
+        return <PosReceiptSheet receipt={buildReceipt(sale, products, { name: co.identity.name, address: co.identity.address, phone: co.identity.phone, tax_id: co.legal.tax_id }, t('Produit supprimé', 'Deleted product'))} lang={lang} onClose={() => setReceiptNo('')} t={t} />;
+      })()}
     </div>
   );
 };

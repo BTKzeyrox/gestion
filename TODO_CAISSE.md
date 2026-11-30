@@ -111,6 +111,9 @@ Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les 
   - **Migration SQL** `supabase/migrations/2026XXXX_create_df_sales.sql` : voir §5bis (table, 3 fonctions, retour en arrière).
   - **Contrôle** `check:pos-server` : les règles du site (`pos.ts`) et le bloc POS du serveur donnent le même résultat sur les mêmes cas.
 - [ ] **C9. Autres moyens de paiement, crédit, ticket** : `payment_method` (espèces, mobile money, carte, crédit) gardé par le serveur ; la **vente à crédit** crée une dette liée à une fiche client (déjà existantes) ; reçu numéroté par le serveur ; ticket imprimable (A6 / 58 mm) ; remises (en % ou en Ar) avec un plafond réglable ; paiement mixte (espèces + mobile money).
+  - **Avancement C9 (30/11, tranche par tranche, chaque tranche derrière son interrupteur de C6, éteint au départ)** :
+    - [x] **Ticket imprimable** (interrupteur « Ticket imprimable », `receipt`) : bouton « Ticket » après une vente et « Ticket de cette vente » dans Ventes du jour ; aperçu, Imprimer 58 mm, Imprimer A6, Partager ou copier le texte. Règles pures `src/utils/posReceipt.ts` (largeurs 32 et 42 signes, HTML échappé), impression `src/utils/posPrint.ts` (page cachée, rien n'est envoyé), fenêtre `components/pos/PosReceiptSheet.tsx`, contrôle `check:pos-receipt`. Aucun changement serveur ni base. Le numéro du ticket est celui de la vente (caisse ou serveur). Limite : le « reçu » et la « monnaie » ne sont gardés nulle part : ils ne sont imprimés que pour la vente qu'on vient de faire.
+    - [ ] Moyens de paiement et paiement mixte, remises (plafond réglable), arrondi à 50 Ar, vente à crédit liée à un client : à faire (voir plus bas).
 
 ### Mise en page de la Caisse sur grand écran (29/11, d'après une capture de BTK, 1366×768)
 
