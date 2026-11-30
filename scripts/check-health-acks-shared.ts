@@ -41,7 +41,7 @@ ok(!('health_acks' in srv.applyHealthAcks({ a: 1 }, {}, {})), 'serveur : jamais 
 ok(srv.applyHealthAcks({ a: 1 }, { health_acks: [{ id: 'bad' }] }, ex).health_acks.length === 0, 'serveur : marques fausses jetées');
 ok(J(srv.applyHealthAcks({ a: 1, b: 2 }, { health_acks: [] }, ex)).includes('"a":1,"b":2'), 'serveur : les autres réglages ne bougent pas');
 
-ok(/"mission_templates", "budgets", "health_acks"\]/.test(src), 'serveur : jamais envoyé à un opérateur (liste des réglages réservés à l\'admin)');
+ok(/"mission_templates", "budgets", "health_acks"(?:, "[a-z_]+")*\]/.test(src), 'serveur : jamais envoyé à un opérateur (liste des réglages réservés à l\'admin)');
 ok(/AUDIT_SETTINGS_SKIP = \[[^\]]*"health_acks"/.test(src), 'serveur : pas de ligne d\'audit à chaque « Vérifié »');
 ok(/applyHealthAcks\(toSave, rec, existing\)/.test(src), 'serveur : la vérification est appelée à chaque écriture des réglages');
 const hd = fs.readFileSync('src/utils/healthDb.ts', 'utf8');

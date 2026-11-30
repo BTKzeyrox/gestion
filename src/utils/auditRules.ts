@@ -2,9 +2,9 @@
 export const AUDIT_ACTIONS = [
   'invoice_issue', 'invoice_cancel', 'invoice_pay', 'delete', 'tariff_change', 'settings_change', 'company_change', 'cash_change', 'invoice_void_payment',
   'user_create', 'user_password', 'signup_decision', 'profile_decision', 'reset_decision',
-  'payroll_close', 'payroll_reopen', 'payroll_pay', 'backup_now', 'backup_restore', 'mission_decision', 'login_locked', 'totp_on', 'totp_off', 'totp_reset', 'backup_import',
+  'payroll_close', 'payroll_reopen', 'payroll_pay', 'backup_now', 'backup_restore', 'mission_decision', 'login_locked', 'totp_on', 'totp_off', 'totp_reset', 'backup_import', 'pos_return',
   'accounting_sync', 'accounting_post', 'accounting_reverse', 'accounting_close', 'accounting_reopen',
-  'access_request', 'access_approved', 'access_refused', 'access_changed', 'force_logout', 'chat_mark', 'chat_ephemeral', 'pos_return',
+  'access_request', 'access_approved', 'access_refused', 'access_changed', 'force_logout', 'chat_mark', 'chat_ephemeral',
 ] as const;
 export type AuditAction = typeof AUDIT_ACTIONS[number];
 export interface AuditEntry { id: string; at: string; by: string; by_name: string; action: AuditAction; target_type: string; target_id: string; target_label: string; detail: string }
