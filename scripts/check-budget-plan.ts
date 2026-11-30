@@ -88,7 +88,7 @@ eq([Object.keys(PLAN_STATUS_LABEL).length, Object.keys(MONTHLY_PLAN_ERROR_MESSAG
     eq(same, samples.length, `serveur et site nettoient pareil ${samples.length} plans`);
     eq(JSON.stringify(s.checkMonthlyPlan({ revenue_ar: 5, payroll_ar: 7 })), JSON.stringify(checkMonthlyPlan({ revenue_ar: 5, payroll_ar: 7 })), 'serveur et site jugent pareil un plan');
   }
-  ok(/"monthly_plan", "team_goals", "recurring_missions", "mission_templates", "budgets", "health_acks"\]/.test(src), 'serveur : plan jamais envoyé à un opérateur (réglages réservés à l\'admin)');
+  ok(/"monthly_plan", "team_goals", "recurring_missions", "mission_templates", "budgets", "health_acks"(?:, "[a-z_]+")*\]/.test(src), 'serveur : plan jamais envoyé à un opérateur (réglages réservés à l\'admin)');
   ok(/cleanMonthlyPlan\(sentPlan\)/.test(src), 'serveur : plan revérifié à chaque enregistrement des réglages');
   ok(/sentPlan = \(rec as any\)\.monthly_plan === undefined \? \(existing as any\)\?\.monthly_plan : \(rec as any\)\.monthly_plan/.test(src), 'serveur : un vieux site qui n\'envoie pas le plan ne l\'efface pas');
 }

@@ -111,7 +111,7 @@ ok(newTeamGoalId([]).startsWith('tg-'), 'nouvel identifiant : commence par tg-')
     eq(JSON.stringify(s.cleanTeamGoals(JSON.parse(JSON.stringify(samples)))), JSON.stringify(cleanTeamGoals(samples)), 'serveur et site nettoient la même liste pareil');
     eq(JSON.stringify(s.checkTeamGoal(base, [])), JSON.stringify(checkTeamGoal(base, [])), 'serveur et site jugent pareil un objectif');
   }
-  ok(/"team_goals", "recurring_missions", "mission_templates", "budgets", "health_acks"\]/.test(src), 'serveur : objectifs jamais envoyés à un opérateur (réglages réservés à l\'admin)');
+  ok(/"team_goals", "recurring_missions", "mission_templates", "budgets", "health_acks"(?:, "[a-z_]+")*\]/.test(src), 'serveur : objectifs jamais envoyés à un opérateur (réglages réservés à l\'admin)');
   ok(/cleanTeamGoals\(sentGoals\)/.test(src), 'serveur : objectifs revérifiés à chaque enregistrement des réglages');
   ok(/sentGoals = \(rec as any\)\.team_goals === undefined \? \(existing as any\)\?\.team_goals : \(rec as any\)\.team_goals/.test(src), 'serveur : un vieux site qui n\'envoie pas les objectifs ne les efface pas');
 }

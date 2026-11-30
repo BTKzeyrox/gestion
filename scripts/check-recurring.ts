@@ -149,7 +149,7 @@ eq(/NaN|undefined|null/.test(JSON.stringify([describeRule(daily), describeRule(w
     ok(/ignoreDuplicates: true/.test(h[0]) && /existingIds\.has\(/.test(h[0]), 'serveur : une mission déjà créée n\'est jamais recréée ni écrasée');
     ok(!/\.delete\(/.test(h[0]), 'serveur : la tâche ne supprime jamais rien');
   }
-  ok(/"recurring_missions", "mission_templates", "budgets", "health_acks"\]/.test(src), 'serveur : règles jamais envoyées à un opérateur (réglages réservés à l\'admin)');
+  ok(/"recurring_missions", "mission_templates", "budgets", "health_acks"(?:, "[a-z_]+")*\]/.test(src), 'serveur : règles jamais envoyées à un opérateur (réglages réservés à l\'admin)');
   ok(/cleanRecurring\(sentRec\)/.test(src), 'serveur : règles revérifiées à chaque enregistrement des réglages');
   const mig = readFileSync('supabase/migrations/20261025_recurring_missions_cron.sql', 'utf8');
   ok(/cron\.schedule\(\s*'df-recurring-due'/.test(mig) && /\*\/15 \* \* \* \*/.test(mig) && /recurring-due/.test(mig) && /push_cron_secret/.test(mig), 'migration : tâche df-recurring-due toutes les 15 min avec le secret');
