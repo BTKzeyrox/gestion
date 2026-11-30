@@ -12,6 +12,7 @@ import { PosProductCard } from '../../components/pos/PosProductCard';
 import { PosTicket } from '../../components/pos/PosTicket';
 import { PosPaySheet } from '../../components/pos/PosPaySheet';
 import { PosCalculator } from '../../components/pos/PosCalculator';
+import { PosFloatingPanel } from '../../components/pos/PosFloatingPanel';
 import { PosSales } from '../../components/pos/PosSales';
 import { playBeep } from '../../utils/posSound';
 import { calcInitial, cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type CalcState, type Cart } from '../../utils/pos';
@@ -192,13 +193,15 @@ export const PosPage: React.FC = () => {
         </div>
       )}
       {calcOpen && !paying && (
-        <div className="fixed z-[60] left-2 right-2 sm:left-auto sm:w-80 sm:right-4 bottom-[calc(var(--bnh,0px)+0.5rem)] rounded-2xl border border-slate-600 bg-[#0f1722] p-3 shadow-2xl max-h-[80vh] overflow-y-auto" data-pos-calc-panel>
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-bold text-white flex items-center gap-2"><Calculator className="w-4 h-4" aria-hidden="true" />{t('Calculatrice', 'Calculator')}</span>
-            <button type="button" onClick={() => setCalcOpen(false)} aria-label={t('Masquer la calculatrice', 'Hide calculator')} className="min-h-[44px] min-w-[44px] -mr-2 -mt-2 flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>
-          </div>
+        <PosFloatingPanel
+          title={t('Calculatrice', 'Calculator')} icon={<Calculator className="w-4 h-4" aria-hidden="true" />}
+          onClose={() => setCalcOpen(false)} closeLabel={t('Masquer la calculatrice', 'Hide calculator')}
+          moveLabel={t('Déplacer la calculatrice (glisser avec le doigt ou la souris, ou flèches du clavier)', 'Move the calculator (drag with finger or mouse, or keyboard arrows)')}
+          resetLabel={t('Remettre la calculatrice à sa place', 'Put the calculator back in place')}
+          extra={{ 'data-pos-calc-panel': true }}
+        >
           <PosCalculator state={calc} onChange={setCalc} t={t} />
-        </div>
+        </PosFloatingPanel>
       )}
       {paying && <PosPaySheet total={total} busy={busy} error={payError} calc={calc} onCalc={setCalc} onClose={() => setPaying(false)} onConfirm={confirmSale} t={t} />}
       </>
