@@ -174,3 +174,8 @@ Puis lire dans l'ordre : `LIRE_EN_PREMIER.md` → `GUIDE_SITE.md` → ce fichier
 - Les autres comptes ne le voient pas et le serveur refuse ses routes (super-*). Table privée df_companies. Serveur df-api v96.
 - Pas encore : données séparées par entreprise et comptes par entreprise (étape 2).
 - Plan seulement : code non copié ici.
+
+## Entreprises, étape 1 (Nprojet)
+- Base : champ company_id (défaut c1 = Entreprise 1) + index sur 42 tables de données. Aucun changement visible : le serveur ne filtre pas encore.
+- Prochaine étape : le filtre central dans le serveur (étape 2), à lancer seulement sur GO de BTK.
+- Plan seulement : code non copié ici.
