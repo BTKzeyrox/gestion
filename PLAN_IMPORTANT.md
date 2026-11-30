@@ -167,3 +167,10 @@ Puis lire dans l'ordre : `LIRE_EN_PREMIER.md` → `GUIDE_SITE.md` → ce fichier
 - Nouveau : une page peut être cachée seulement pour certains rôles (chef d’équipe, opérateur, comptable). Format du réglage modules.hidden : « clients,pos@employee+accountant » ; l’ancien format marche toujours ; taille max 900.
 - Serveur df-api v95 (même limite 900).
 - Plan seulement : code non copié ici.
+
+## Maître de contrôle (Nprojet)
+- Nouveau compte spécial « superadmin » (créé dans la base, mot de passe chiffré, jamais dans le code). Même écran de connexion : il arrive directement sur la page Contrôle.
+- Page Contrôle : onglets Entreprises (créer, activer/suspendre, pages cachées par entreprise), Bugs, Santé, Activité (reprennent les pages existantes).
+- Les autres comptes ne le voient pas et le serveur refuse ses routes (super-*). Table privée df_companies. Serveur df-api v96.
+- Pas encore : données séparées par entreprise et comptes par entreprise (étape 2).
+- Plan seulement : code non copié ici.
