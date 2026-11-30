@@ -150,7 +150,7 @@ export const PosPage: React.FC = () => {
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-4 items-start">
         <section className="space-y-3 min-w-0">
-          <div className="relative">
+          <div className="sticky z-10 top-[calc(var(--hdr,65px)+0.5rem)] -mx-1 px-1 py-1 rounded-xl bg-[#0b1220]/95 backdrop-blur-sm" data-pos-search>
             <Search className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
             <input ref={searchRef} autoFocus value={query} onChange={e => { setQuery(e.target.value); setMsg(''); }} onKeyDown={onSearchKey} placeholder={t('Nom du produit…', 'Product name…')} aria-label={t('Chercher un produit', 'Search a product')} autoComplete="off" className="w-full min-h-[56px] rounded-xl border border-slate-600 bg-slate-900/60 pl-11 pr-11 text-lg text-white" />
             {query && <button type="button" onClick={() => { setQuery(''); focusSearch(); }} aria-label={t('Vider la recherche', 'Clear search')} className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>}
@@ -166,7 +166,7 @@ export const PosPage: React.FC = () => {
             </div>
           )}
         </section>
-        <aside className="hidden lg:block lg:sticky lg:top-2">{ticket}</aside>
+        <aside className="hidden lg:block lg:sticky lg:top-[calc(var(--hdr,77px)+0.5rem)]" data-pos-aside>{ticket}</aside>
       </div>
 
       {/* Téléphone : total toujours visible et gros bouton « Encaisser » ; toucher la barre ouvre le ticket complet */}
