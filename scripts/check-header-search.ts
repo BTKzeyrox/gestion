@@ -21,9 +21,9 @@ ok(/md:justify-start gap-1\.5 sm:gap-2\.5 md:gap-3"/.test(top) && /md:flex md:it
 ok(/max-w-2xl lg:max-w-4xl 2xl:max-w-5xl mx-auto w-full/.test(feed), 'Actualités : élargies sur grand écran (téléphone inchangé)');
 // En-tête (2026-11-07) : logo de l'appli à gauche sur téléphone, ordre mobile, boutons de 40 px, page ouverte mise en valeur
 const idx = (k: string) => top.indexOf(k);
-ok(/data-app-logo/.test(top) && /src="\/icon-192\.png"/.test(top), 'en-tête téléphone : l\'icône de l\'appli');
+ok(/data-app-logo/.test(top) && /<ClipboardCheck className="w-5 h-5" \/>/.test(top) && /data-app-name[^>]*>Gestion Pro</.test(top), 'en-tête téléphone : le logo de l\'appli (pastille avec l\'icône ClipboardCheck, depuis le 21/11) et son nom « Gestion Pro »');
 ok(idx('data-app-logo') < idx('data-header-search') && idx('data-header-search') < idx('ref={bellBox}') && idx('ref={bellBox}') < idx('data-profile-pill') && /data-app-name/.test(top), 'en-tête téléphone (2026-11-24) : logo avec son nom, recherche, cloche, profil (le reste est dans la barre du bas)');
-ok(!/LayoutDashboard/.test(top), 'en-tête téléphone : plus de doublon « Tableau de bord »');
+ok(!/'Tableau de bord', LayoutDashboard/.test(top) && (top.match(/\['[a-z-]+', '[^']+', LayoutDashboard/g) || []).length === 1 && /\['dashboard', 'Centre de contrôle', LayoutDashboard/.test(top), 'en-tête : un seul bouton à l\'icône du tableau de bord, nommé « Centre de contrôle » (plus de doublon « Tableau de bord »)');
 ok((top.match(/w-10 h-10 flex items-center justify-center/g) || []).length >= 3, 'en-tête : boutons de la même taille (40 px)');
 ok(/aria-current=\{activeView === view \? 'page'/.test(top) && /activeView=\{activeView\}/.test(readFileSync('src/App.tsx', 'utf8')), 'en-tête : le raccourci de la page ouverte est mis en valeur');
 // Relief léger de l'en-tête (2026-11-07) : il se détache des cartes des pages

@@ -17,7 +17,7 @@ t('liste trop longue refusée', cleanCompany({ modules: { hidden: 'a'.repeat(401
 t('un opérateur reçoit la liste (sans argent)', companyForEmployee(c.value).modules?.hidden === 'chat,stats');
 const side = r('src/components/Sidebar.tsx'), app = r('src/App.tsx'), cc = r('src/components/CompanyConditions.tsx');
 t('menu : les pages cachées disparaissent', /!isViewHidden\(readCompany\(db\.getSettings\(\)\.company\)\.modules\.hidden, it\.id\)/.test(side));
-t('page cachée ouverte = retour aux Actualités', /if \(isViewHidden\(hiddenPages, activeView\)\) setActiveView\('feed'\)/.test(app));
+t('page cachée ouverte = retour aux Actualités (le Tableau de bord, séparé du menu depuis le 20/11, n\'est jamais caché)', /if \(activeView !== 'dashboard' && isViewHidden\(hiddenPages, activeView\)\) setActiveView\('feed'\)/.test(app));
 const mp = r('src/components/MenuPagesCard.tsx'), sv = r('src/views/admin/SettingsView.tsx');
 t('réglages : « Pages du menu » dans Général, interrupteurs rangés comme le menu, effet immédiat', /<MenuPagesCard \/>/.test(sv) && /ADMIN_GROUPS\.map/.test(r('src/utils/menuPages.ts')) && /MENU_ROWS\.map/.test(mp) && /role="switch"/.test(mp) && /db\.updateSettings\(\{ company: r\.value \}\)/.test(mp));
 t('conditions : la copie des pages cachées ne remplace jamais la valeur enregistrée', /hidden: readCompany\(db\.getSettings\(\)\.company\)\.modules\.hidden/.test(cc) && !/sec\.id === 'modules'/.test(cc));
