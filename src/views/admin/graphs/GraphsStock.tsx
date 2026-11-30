@@ -35,7 +35,7 @@ export const GraphsStock: React.FC<Props> = ({ range, today, lang, spaceId, show
   const ar = (n: number) => formatCurrencyAr(n);
   // Caisse C5 : ventes (lecture seule). Par jour = l'argent de la caisse ; par produit = les ventes reconstruites ; les deux donnent le même total (check:pos-stats).
   const [salesSpan, setSalesSpan] = useState<'7' | '30'>('7');
-  const days = useMemo(() => salesPerDay(db.getCash(), today, salesSpan === '7' ? 7 : 30), [today, salesSpan, moves]); // eslint-disable-line react-hooks/exhaustive-deps
+  const days = useMemo(() => salesPerDay(db.getCashNet(), today, salesSpan === '7' ? 7 : 30), [today, salesSpan, moves]); // eslint-disable-line react-hooks/exhaustive-deps
   const daysTotal = sumDays(days);
   const sold = useMemo(() => soldProducts(listSales(db.getStockMoves()), products, range.start, end), [products, moves, range.start, end]); // eslint-disable-line react-hooks/exhaustive-deps
   const topSellers = topSold(sold, 5);

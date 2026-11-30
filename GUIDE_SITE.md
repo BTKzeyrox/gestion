@@ -767,6 +767,8 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `pollRules.ts` | Sondage dans les Actualités (BTK, 2026-11-08) : règles PURES (sans écran, sans réseau, sans importation). |
 | `pos.ts` | Caisse (point de vente) : règles pures, sans écran, sans réseau et sans serveur. Plan : TODO_CAISSE.md (étape C1). |
 | `posSales.ts` | Caisse C4 : aides pures pour l'onglet « Ventes du jour » (heure d'une vente, jour précédent/suivant, texte de la clôture à copier, choix de retour). |
+| `posSettings.ts` | Réglages de la Caisse (C6, TODO_CAISSE.md) : des interrupteurs, TOUS éteints au départ. Éteint = la Caisse reste comme la version 1. |
+| `posSound.ts` | Son de validation de la Caisse (C6, réglage « Son de validation », éteint au départ) : un petit bip court quand une vente est enregistrée. |
 | `posStats.ts` | Caisse C5 : chiffres des graphiques de ventes (ventes par jour, produits les plus vendus, produits qui ne se vendent pas, marge). Règles pures : pas d'écran, pas de serveur, pas d'horloge cachée (`today` et les dates sont donnés). |
 | `postBand.ts` | Couleur d'une carte de mission selon le « Reste » (score qu'il reste à faire) |
 | `postDecision.ts` | Décision sur une session (M7.1 d) : valider ou refuser. Règles pures, sans écran ni serveur. |
@@ -1047,6 +1049,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `PerformanceBadges.tsx` | Affiche les scores et badges de performance d'un opérateur : pastilles, détail, anneau du score, tendance, barres et carte complète. |
 | `PerformanceSettings.tsx` | Réglages de la performance : période du score, minimums de missions, poids du score et seuils des badges Bronze, Argent, Or. |
 | `PollBlock.tsx` | Sondage d'une publication des Actualités (étape C2) : un vote par personne (changer ou retirer son vote est possible), |
+| `PosSettingsSection.tsx` | Réglages > Conditions > « Caisse » (C6, TODO_CAISSE.md) : des interrupteurs, TOUS éteints au départ ; enregistrés tout de suite. Éteint = la Caisse reste comme la version 1. |
 | `PostsGrid20.tsx` | Grille des missions : liste filtrable et triable, et pour le responsable l'ajout d'une mission (client, modèle, échéance, tâches). |
 | `PresenceMonthGrid.tsx` | Grille de présence du mois (M27.10) sous la Feuille du jour : personnes × jours, avec P / R / ½ / A, les jours oubliés en tiret et le total de jours payés. Lecture seule. |
 | `ProfilePhotoGate.tsx` | Écran obligatoire : l'employé doit ajouter sa photo de profil (appareil photo ou galerie) avant d'utiliser le site. |
@@ -1327,8 +1330,10 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:pos-server` | Contrôle du serveur de la Caisse (C8) : le VRAI code du bloc POS et des routes pos-* de df-api est extrait et joué avec une fausse base (aucun réseau). |
 | `npm run check:pos-sql` | Contrôle de la migration SQL de la Caisse (C8, base de données) : lecture du fichier, sans réseau. Les essais « en vrai » (vente, doublon, refus, retour, annulation) ont été joués |
 | `npm run check:pos-page` | Essai de la page Caisse (C2, puis C3 pour le menu), sans écran réel ni réseau : démo admin, FR et EN, vente par le magasin, retour en arrière, rôles. |
+| `npm run check:seed-products` | Contrôle du fichier supabase/seed_products.sql (produits d'exemple pour la Caisse) : chaque produit passe les VRAIES règles du site (stock.ts) et de la caisse (pos.ts), le stock de départ se calcule, les alertes sont voulues, et le SQL ne fait que des insertions sûres à relancer. |
 | `npm run check:pos-sales` | Essai de l'onglet « Ventes du jour » de la Caisse (C4), sans écran réel ni réseau : retour, annulation, clôture, rôles, retour en arrière, aides pures, FR et EN. |
 | `npm run check:pos-stats` | Caisse C5 : graphiques de ventes. Les totaux des graphiques = les écritures de la caisse (ventes par jour, produits, marge). Lancer : npm run check:pos-stats |
+| `npm run check:pos-settings` | Caisse C6 : réglages de la Caisse. Tous éteints au départ ; le serveur garde une copie exacte du nettoyage ; l'écran n'affiche que ce qui existe ; la Caisse suit les interrupteurs. Lancer : npm run check:pos-settings |
 | `npm run check:pos` | Contrôle de la Caisse, étape C1 (règles pures `src/utils/pos.ts`), sans réseau ni écran. |
 | `npm run check:stock` | Contrôle du stock (S3), sans réseau : règles du serveur (extraites du vrai fichier df-api), calculs, store en démo, démo cohérente, rendu FR/EN. |
 | `npm run check:phase4` | Contrôle de la phase 4 (objectifs, alertes, prévision, export, rapport), sans réseau. Lancer : npm run check:phase4 |

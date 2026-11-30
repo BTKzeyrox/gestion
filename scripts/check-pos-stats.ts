@@ -124,7 +124,7 @@ eq(marginSummary([]), { amount: 0, cost: 0, margin: 0, pct: null, withoutCost: 0
 // 7) l'écran : 4 cartes, derrière leur filtre, en lecture seule
 const g = readFileSync('src/views/admin/graphs/GraphsStock.tsx', 'utf8');
 for (const id of ['salesperday', 'topsold', 'unsold', 'salesmargin']) ok(new RegExp(`show\\('${id}'\\) && \\(\\s*<GraphCard id="${id}"`).test(g), `carte « ${id} » : dans GraphsStock, derrière son filtre`);
-ok(/salesPerDay\(db\.getCash\(\)/.test(g) && /listSales\(db\.getStockMoves\(\)\)/.test(g), 'les cartes lisent la caisse et les ventes reconstruites (rien de nouveau dans la base)');
+ok(/salesPerDay\(db\.getCashNet\(\)/.test(g) && !/db\.getCash\(\)/.test(g) && /listSales\(db\.getStockMoves\(\)\)/.test(g), 'les cartes lisent la caisse qui compte (getCashNet, sans les paiements annulés) et les ventes reconstruites (rien de nouveau dans la base)');
 ok(!/db\.(sellCart|returnSale|add|save|update|delete|remove)/.test(g), 'les cartes ne font que lire : aucune écriture');
 ok(!/setInterval|setTimeout|Date\.now\(\)|fetch\(/.test(readFileSync('src/utils/posStats.ts', 'utf8')), 'règles pures : ni horloge cachée ni réseau');
 console.log(fails ? `\n${fails} échec(s)` : '\nTout est bon.'); process.exit(fails ? 1 : 0);

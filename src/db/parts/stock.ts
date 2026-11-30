@@ -146,7 +146,7 @@ export const stockMethods = defineMethods({
   sellCart(cart: Cart, received: string | number): { success: boolean; error?: string; ids?: string[]; sale?: { no: string; total: number; received: number; change: number; count: number } } {
     if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
     const date = todayMada();
-    const built = buildSale({ cart, products: this.products, qty: quantities(this.products, this.stockMoves), date, no: nextSaleNumber(date, this.stockMoves, this.cash), received });
+    const built = buildSale({ cart, products: this.products, qty: quantities(this.products, this.stockMoves), date, no: nextSaleNumber(date, this.stockMoves, this.cash), received, allowBelowZero: this.getPosSettings().below_zero === true }); // C6 : réglage « Vendre sous zéro », éteint au départ
     if (!built.ok) return { success: false, error: built.error, ...(built.ids ? { ids: built.ids } : {}) };
     const savedMoves = this.stockMoves, savedCash = this.cash;
     const undo = (error: string) => { this.stockMoves = savedMoves; this.cash = savedCash; this.notify(); return { success: false, error }; };

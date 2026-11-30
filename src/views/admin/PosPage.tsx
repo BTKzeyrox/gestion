@@ -13,6 +13,7 @@ import { PosTicket } from '../../components/pos/PosTicket';
 import { PosPaySheet } from '../../components/pos/PosPaySheet';
 import { PosCalculator } from '../../components/pos/PosCalculator';
 import { PosSales } from '../../components/pos/PosSales';
+import { playBeep } from '../../utils/posSound';
 import { calcInitial, cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type CalcState, type Cart } from '../../utils/pos';
 import { inSpace, quantities } from '../../utils/stock';
 import { formatCurrencyAr } from '../../utils/formatUtils';
@@ -44,6 +45,8 @@ export const PosPage: React.FC = () => {
   const lock = useMemo(() => createSaleLock(), []);
 
   const spaces = db.getStockSpaces();
+  const posSet = db.getPosSettings(); // C6 : réglages de la Caisse (tous éteints au départ)
+  const belowZero = posSet.below_zero === true;
   const current = spaces.find(s => s.id === spaceId) ?? spaces[0]; // un stockage supprimé ou inconnu = le premier
   const { products, moves } = inSpace(db.getProducts(), db.getStockMoves(), current.id);
   const qty = useMemo(() => quantities(products, moves), [products, moves]);
@@ -58,7 +61,7 @@ export const PosPage: React.FC = () => {
   /** Applique un changement de panier seulement si la quantité est valable ET que le stock suffit. Sinon : message, panier inchangé. */
   const apply = (r: ReturnType<typeof cartAdd>, name: string): boolean => {
     if (!r.ok) { setMsg(t(`Quantité refusée pour « ${name} ».`, `Quantity refused for “${name}”.`)); return false; }
-    const bad = stockProblems(r.cart, qty)[0];
+    const bad = stockProblems(r.cart, qty, belowZero)[0];
     if (bad) { setMsg(t(`« ${name} » : il n'en reste que ${num(bad.have)}.`, `“${name}”: only ${num(bad.have)} left.`)); return false; }
     setMsg(''); setCart(r.cart); setDone(null); return true;
   };
@@ -91,7 +94,7 @@ export const PosPage: React.FC = () => {
     try {
       const r = db.sellCart(cart, received);
       if (r.success && r.sale) {
-        tap('success');
+        tap('success'); if (posSet.sound) playBeep();
         setDone({ no: r.sale.no, total: r.sale.total, change: r.sale.change, count: r.sale.count });
         showToast(t(`Vente ${r.sale.no} enregistrée · À rendre ${formatCurrencyAr(r.sale.change)}`, `Sale ${r.sale.no} saved · Change ${formatCurrencyAr(r.sale.change)}`), 'success');
         setCart([]); setPaying(false); setDrawer(false); setQuery(''); setMsg('');
@@ -108,7 +111,7 @@ export const PosPage: React.FC = () => {
   });
 
   const onSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') { const first = hits.find(h => !h.empty); if (first) { add(first.product.id); setQuery(''); } else if (query.trim()) setMsg(t('Aucun produit disponible pour cette recherche.', 'No available product for this search.')); }
+    if (e.key === 'Enter') { const first = hits.find(h => !h.empty || belowZero); if (first) { add(first.product.id); setQuery(''); } else if (query.trim()) setMsg(t('Aucun produit disponible pour cette recherche.', 'No available product for this search.')); }
     else if (e.key === 'Escape') setQuery('');
   };
 
@@ -159,7 +162,7 @@ export const PosPage: React.FC = () => {
             <p className="text-sm text-slate-400 py-8 text-center">{t('Aucun produit ne correspond.', 'No product matches.')}</p>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2">
-              {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} t={t} />)}
+              {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} t={t} belowZero={belowZero} />)}
             </div>
           )}
         </section>

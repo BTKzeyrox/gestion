@@ -12,6 +12,7 @@ import { AppSettings } from '../../types';
 import { cleanCustomTypes, cwValidate, CW_MAX_TYPES } from '../../utils/customWorkTypes';
 import { withStockLink } from '../../utils/workTypeStockEdit';
 import type { WorkStock } from '../../utils/workTypes';
+import { cleanPosSettings, POS_KEYS, type PosFlag, type PosSettings } from '../../utils/posSettings';
 import { DEFAULT_SETTINGS, TEMPLATE_MESSAGE } from '../storeShared';
 
 export const settingsMethods = defineMethods({
@@ -51,6 +52,17 @@ export const settingsMethods = defineMethods({
     const r = withStockLink(this.getCustomWorkTypes(), id, stock);
     if (!r.ok) return { success: false, error: r.error === 'missing' ? 'Type introuvable.' : r.error === 'stock' ? 'Réglage du stock faux (produit, ou quantité par unité).' : 'Type refusé.' };
     this.updateSettings({ work_types: r.list });
+    return { success: true };
+  },
+
+  /** Réglages de la Caisse (C6) : tous éteints au départ. */
+  getPosSettings(): PosSettings { return cleanPosSettings((this.getSettings() as any).pos); },
+
+  /** Allume ou éteint un réglage de la Caisse. Admin seulement. */
+  setPosFlag(flag: PosFlag, on: boolean): { success: boolean; error?: string } {
+    if (this.currentUser?.role !== 'admin') return { success: false, error: 'Réservé au responsable.' };
+    if (!(POS_KEYS as readonly string[]).includes(flag)) return { success: false, error: 'Réglage inconnu.' };
+    this.updateSettings({ pos: { ...this.getPosSettings(), [flag]: on === true } } as any);
     return { success: true };
   },
 

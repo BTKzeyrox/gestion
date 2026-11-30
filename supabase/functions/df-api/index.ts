@@ -2534,7 +2534,7 @@ function cleanMonthlyPlan(raw: unknown): { revenue_ar: number; payroll_ar: numbe
 
 // ===== BEGIN PRIVACY (prix client et objectifs d'argent : jamais envoyés à un employé ; ce bloc est contrôlé par scripts/check-phase4.ts) =====
 // Réglages que seul l'admin reçoit : prix client, objectifs du mois, seuils d'alerte.
-const SETTINGS_ADMIN_KEYS: string[] = ["client_price_default_ar", "team_lead_limit_ar", "client_prices_by_type", "goal_missions", "goal_profit_ar", "goal_max_expenses_ar", "alert_unpaid_days", "stock_categories", "stock_spaces", "alert_low_cash_ar", "acct_close", "auto_report", "monthly_plan", "team_goals", "recurring_missions", "mission_templates", "budgets", "health_acks"];
+const SETTINGS_ADMIN_KEYS: string[] = ["client_price_default_ar", "team_lead_limit_ar", "client_prices_by_type", "goal_missions", "goal_profit_ar", "goal_max_expenses_ar", "alert_unpaid_days", "stock_categories", "stock_spaces", "alert_low_cash_ar", "acct_close", "auto_report", "monthly_plan", "team_goals", "recurring_missions", "mission_templates", "budgets", "health_acks", "pos"];
 /** Réglages envoyés à un employé : sans prix client ni objectifs. L'admin reçoit tout. */
 const stripSettings = (rec: any, me: any) => {
   if (!rec || (me.role === "admin" || me.role === "accountant")) return rec;
@@ -2551,6 +2551,19 @@ const withoutClientPrice = (rec: any, me: any) => {
   return out;
 };
 // ===== END PRIVACY =====
+
+// ===== BEGIN POSSETTINGS (réglages de la Caisse, C6 : copie exacte de src/utils/posSettings.ts ; contrôlée par scripts/check-pos-settings.ts) =====
+const POS_KEYS = ["below_zero", "sound", "server_sales", "scanner", "payments", "discounts", "receipt", "client_link", "round_50"] as const;
+type PosFlag = (typeof POS_KEYS)[number];
+type PosSettings = Partial<Record<PosFlag, boolean>>;
+/** Seules les clés connues, seulement des vrais/faux. Jamais d'erreur : ce qui est faux est ignoré ; vrai est gardé, le reste = éteint. */
+function cleanPosSettings(v: unknown): PosSettings {
+  const out: PosSettings = {};
+  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+  for (const k of POS_KEYS) if (Object.prototype.hasOwnProperty.call(v, k) && (v as Record<string, unknown>)[k] === true) out[k] = true;
+  return out;
+}
+// ===== END POSSETTINGS =====
 
 // ===== BEGIN COMPANY (Conditions de l'entreprise : le serveur revérifie tout ; ce bloc est contrôlé par scripts/check-company.ts) =====
 // Les lignes ci-dessous (jusqu'à « Partie propre au serveur ») viennent de src/utils/companyRules.ts. `npm run check:company` vérifie qu'elles donnent le même résultat que le site.
@@ -3989,6 +4002,9 @@ async function sync(req: any, res: any, me: any) {
       }
       if (col === 'settings') { toSave = cleanSettingsRecord(rec, existing, me, now); toSave = { ...toSave, news_publish: cleanNewsPolicy(rec.news_publish === undefined ? existing?.news_publish : rec.news_publish) }; toSave = applyBudgets(toSave, rec, existing); toSave = applyPerformance(toSave, rec, existing); toSave = applyHealthAcks(toSave, rec, existing); toSave = applyStockCategories(toSave, rec, existing); toSave = applyStockSpaces(toSave, rec, existing); if (existing?.chat_ephemeral_all_ms) toSave.chat_ephemeral_all_ms = existing.chat_ephemeral_all_ms; else delete toSave.chat_ephemeral_all_ms; } // le mode « éphémère » de la discussion générale n'est écrit que par la route chat-ephemeral ; seul l'admin arrive ici ; `company` et `budgets` sont revérifiés
       if (col === 'settings') {
+        // Réglages de la Caisse (C6) : seul l'admin les écrit (les employés n'envoient pas de réglages) ; revérifiés ; un vieux site qui ne les envoie pas ne les efface pas
+        const sentPos = (rec as any).pos === undefined ? (existing as any)?.pos : (rec as any).pos;
+        if (sentPos !== undefined) toSave = { ...toSave, pos: cleanPosSettings(sentPos) };
         // Modèles de mission (M6.2) : revérifiés ; un vieux site qui ne les envoie pas ne les efface pas
         const sentTpl = (rec as any).mission_templates === undefined ? (existing as any)?.mission_templates : (rec as any).mission_templates;
         if (sentTpl !== undefined) toSave = { ...toSave, mission_templates: cleanMissionTemplates(sentTpl) };
