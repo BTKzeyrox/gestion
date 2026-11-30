@@ -120,6 +120,14 @@ Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les 
 - [ ] **À regarder en vrai (je n'ai aucun navigateur ici, seulement le code et le HTML rendu)** : ticket avec beaucoup de lignes sur un écran 1366×768 (Encaisser visible sans défiler la page), recherche qui reste en haut, tiroir du téléphone.
 - [ ] **Pas touché** : les prix qui s'affichent « 3500 Ar » sans espace visible (le code met une espace fine insécable ; la police l'affiche peut-être trop étroite). À confirmer avant de changer `formatCurrencyAr`, qui sert partout.
 
+### Calculatrice déplaçable (30/11)
+
+- **Demande de BTK** : pouvoir déplacer la calculatrice où l'on veut.
+- **Fait** : la calculatrice est maintenant dans un **panneau flottant** (`src/components/pos/PosFloatingPanel.tsx`, règles pures `src/utils/posFloat.ts`). On l'attrape par sa **barre de titre** (doigt ou souris, avec capture du doigt, `touch-none` pour ne pas faire défiler la page) ; au **clavier** : flèches (16 px), Maj + flèche (64 px). Elle reste **entièrement visible** et **sous la barre du site** (`--hdr`), se remet dans l'écran quand la fenêtre change de taille, **retient sa place sur l'appareil** (`delta_pos_calc_pos`, toujours dans un try/catch) et un bouton **↺** la remet au coin d'origine. Tant qu'on ne la bouge pas, rien ne change (mêmes classes de coin qu'avant).
+- **Contrôles** : `check:pos-float` (24 : règles, rendu, câblage) et l'**essai manuel** `npm run test:dom:pos-float` (33 contrôles dans un DOM simulé : souris, doigt, clavier, écran réduit, mémoire cassée, stockage refusé ; il échoue bien quand on casse le code). Il n'est **pas** dans `check:all` : il demande `jsdom`, installé sans être ajouté au projet (`npm i --no-save`).
+- **Pas fait** : changer la **taille** de la calculatrice (seulement la déplacer) ; la calculatrice de la fenêtre « Encaisser » reste dans la fenêtre.
+- [ ] **À regarder en vrai** (aucun navigateur ici) : glisser avec la souris et au doigt sur téléphone, la position retrouvée après rechargement, le bouton ↺.
+
 ### Produits d'exemple pour essayer la Caisse (29/11)
 
 - **Fichier** : `supabase/seed_products.sql` : **30 produits** de petite boutique (Alimentation, Boissons, Entretien, Papeterie, Emballage) avec leur **stock de départ** (une entrée « Stock de départ (exemple) » par produit, au prix d'achat). **À lancer à la main** dans l'éditeur SQL de Supabase (projet de `gestion`), **une seule fois** ; le site ne le lance jamais (règle « jamais de remplissage automatique »).

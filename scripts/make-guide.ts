@@ -20,7 +20,7 @@ export const PAGE_FILES: Record<string, string[]> = {
   clients: ['src/views/admin/ClientsPage.tsx'],
   invoices: ['src/views/admin/InvoicesView.tsx', 'src/views/admin/QuotesSection.tsx'],
   worksheet: ['src/views/WorksheetView.tsx', 'src/utils/workEntry.ts', 'src/utils/paperSheet.ts', 'src/utils/workTypes.ts', 'src/utils/entryOnly.ts', 'src/utils/workChecks.ts'],
-  pos: ['src/views/admin/PosPage.tsx', 'src/components/pos/PosProductCard.tsx', 'src/components/pos/PosTicket.tsx', 'src/components/pos/PosPaySheet.tsx', 'src/components/pos/PosCalculator.tsx', 'src/components/pos/PosSales.tsx', 'src/utils/pos.ts', 'src/utils/posSales.ts'],
+  pos: ['src/views/admin/PosPage.tsx', 'src/components/pos/PosProductCard.tsx', 'src/components/pos/PosTicket.tsx', 'src/components/pos/PosPaySheet.tsx', 'src/components/pos/PosCalculator.tsx', 'src/components/pos/PosFloatingPanel.tsx', 'src/components/pos/PosSales.tsx', 'src/utils/pos.ts', 'src/utils/posSales.ts', 'src/utils/posFloat.ts', 'src/utils/posTile.ts'],
   storage: ['src/views/admin/StoragePage.tsx', 'src/views/admin/StockDashboard.tsx', 'src/views/admin/StockMovements.tsx', 'src/views/admin/StockAnalytics.tsx', 'src/views/admin/StockCategoriesDialog.tsx', 'src/views/admin/StockSpacesDialog.tsx', 'src/views/admin/StockTab.tsx'],
   purchasing: ['src/views/admin/PurchasingPage.tsx', 'src/views/admin/SuppliersSection.tsx', 'src/views/admin/PurchaseOrdersSection.tsx', 'src/views/admin/InventorySection.tsx', 'src/views/admin/BudgetsCard.tsx'],
   performance: ['src/views/admin/PerformancePage.tsx', 'src/views/admin/PerformanceScores.tsx'],
