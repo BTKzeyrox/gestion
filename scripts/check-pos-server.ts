@@ -1,0 +1,172 @@
+// Contrôle du serveur de la Caisse (C8) : le VRAI code du bloc POS et des routes pos-* de df-api est extrait et joué avec une fausse base (aucun réseau).
+// Il compare aussi les règles du serveur à celles du site (utils/pos.ts) et aux erreurs de la migration SQL. Lancer : npm run check:pos-server
+import fs from 'node:fs';
+import { transformSync } from 'esbuild';
+import { cleanQty, parseSaleNote } from '../src/utils/pos';
+import { moveDelta } from '../src/utils/stock';
+import type { Product } from '../src/types';
+
+let fails = 0, n = 0;
+const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.log(`ECHEC ${m}`); } else console.log(`OK    ${m}`); };
+const src = fs.readFileSync('supabase/functions/df-api/index.ts', 'utf8');
+const sql = fs.readFileSync('supabase/migrations/20261129_create_df_sales.sql', 'utf8').replace(/^--.*$/gm, '');
+const grab = (a: string, b: string): string => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error(`bloc introuvable : ${a}`); return src.slice(i, j); };
+const block = grab('// ===== BEGIN POS', '// ===== END POS =====');
+const routes = grab('// ---------- Caisse (C8) : vendre, rendre, lister ----------', "// ---------- Journal d'audit : écriture");
+const js = transformSync(`${block}\n${routes}\nreturn { posCleanSale, posCleanReturn, posErrorOf, posSellerProduct, posCanSell, posCanReturn, posSalesScope, posDelta, POS_ERRORS, posSaleRoute, posReturnRoute, posProductsRoute, posSalesRoute };`.replace(/^return /m, 'export const __r = '), { loader: 'ts' }).code.replace('export const __r = ', 'return ');
+
+// ---- fausse base ----
+interface Call { fn: string; args: any }
+let calls: Call[] = [];
+let rpcResult: { data?: any; error?: { message: string } | null } = { data: null, error: null };
+let tables: Record<string, any[]> = {};
+let salesEq: [string, string][] = [];
+const audit: any[] = [];
+const sb = {
+  rpc: async (fn: string, args: any) => { calls.push({ fn, args }); return rpcResult; },
+  from: (table: string) => {
+    const rows = tables[table] || [];
+    const chain: any = {
+      select: () => chain, eq: (k: string, v: string) => { if (table === 'df_sales') salesEq.push([k, v]); return chain; }, order: () => chain,
+      range: async (a: number, b: number) => ({ data: rows.slice(a, b + 1).map((d: any) => ({ id: d.id, data: d })), error: null }),
+      limit: async () => ({ data: rows.map((d: any) => ({ data: d })), error: null }),
+    };
+    return chain;
+  },
+};
+const mk = new Function('sb', 'invTodayMada', 'auditLog', 'auditLabelOf', 'T', js);
+const R = mk(sb, () => '2026-11-29', async (_me: any, action: string, target: any, detail: any) => { audit.push({ action, target, detail }); }, (d: any) => String(d?.id || ''), { products: 'df_products', stock: 'df_stock_moves' });
+const res = () => { const r: any = { code: 200, body: null }; r.status = (c: number) => { r.code = c; return r; }; r.json = (b: any) => { r.body = b; return r; }; return r; };
+const admin = { id: 'a1', role: 'admin' }, seller = { id: 's1', role: 'employee', can_sell: true }, plain = { id: 'e1', role: 'employee' };
+
+// ---------- 1) Lecture de la demande de vente ----------
+const good = { sale_id: 'sale-abc_1.2', lines: [{ product_id: 'p1', qty: 2 }, { product_id: 'p2', qty: 1.5 }], received: 20000 };
+const g = R.posCleanSale(good);
+ok(g.ok && g.sale_id === 'sale-abc_1.2' && g.lines.length === 2 && g.received === 20000, 'vente valide acceptée');
+ok(R.posCleanSale({ ...good, received: 12.5 }).received === 13 && R.posCleanSale({ ...good, received: 0 }).ok, 'montant reçu arrondi à l\'Ar entier (12,5 → 13), 0 permis ici (la base refuse « short »)');
+for (const [label, body, code] of [
+  ['identifiant avec espace', { ...good, sale_id: 'a b' }, 'bad_id'], ['identifiant trop long', { ...good, sale_id: 'x'.repeat(81) }, 'bad_id'], ['identifiant nombre', { ...good, sale_id: 5 }, 'bad_id'],
+  ['sans lignes', { ...good, lines: [] }, 'empty'], ['lignes pas un tableau', { ...good, lines: 'x' }, 'empty'], ['201 lignes', { ...good, lines: Array.from({ length: 201 }, (_, i) => ({ product_id: `p${i}`, qty: 1 })) }, 'too_many'],
+  ['quantité 0', { ...good, lines: [{ product_id: 'p1', qty: 0 }] }, 'bad_qty'], ['quantité négative', { ...good, lines: [{ product_id: 'p1', qty: -1 }] }, 'bad_qty'], ['quantité au-delà du maximum', { ...good, lines: [{ product_id: 'p1', qty: 1_000_000_001 }] }, 'bad_qty'],
+  ['quantité en texte', { ...good, lines: [{ product_id: 'p1', qty: '2' }] }, 'bad_line'], ['quantité infinie', { ...good, lines: [{ product_id: 'p1', qty: Infinity }] }, 'bad_line'], ['ligne sans produit', { ...good, lines: [{ qty: 1 }] }, 'bad_line'], ['ligne nulle', { ...good, lines: [null] }, 'bad_line'],
+  ['reçu négatif', { ...good, received: -1 }, 'bad_received'], ['reçu en texte', { ...good, received: '20000' }, 'bad_received'], ['reçu infini', { ...good, received: Infinity }, 'bad_received'], ['reçu énorme', { ...good, received: 1e12 + 1 }, 'bad_received'],
+  ['corps vide', null, 'bad_line'], ['corps texte', 'x', 'bad_line'],
+] as const) { const r = R.posCleanSale(body); ok(!r.ok && r.code === code, `refusé : ${label} (${code})`); }
+const sent = R.posCleanSale({ ...good, total: 1, price: 1, date: '2020-01-01', by: 'x', sell_price_ar: 1 });
+ok(sent.ok && !('total' in sent) && !('price' in sent) && !('date' in sent) && !('by' in sent), 'prix, total, date et auteur envoyés par le navigateur sont ignorés');
+// mêmes règles de quantité que le site (utils/pos.ts) : acceptée ici ⇔ acceptée là
+const kg = { unit: 'kg' } as Pick<Product, 'unit'>;
+let same = true;
+for (const q of [0, -1, 0.001, 0.005, 0.333, 1, 1.5, 2.675, 99.999, 1e9, 1e9 + 1, 1e9 + 0.4, 5e-324]) { const a = R.posCleanSale({ ...good, lines: [{ product_id: 'p', qty: q }] }); const b = cleanQty(kg, q); if (a.ok !== (b !== null) || (a.ok && a.lines[0].qty !== b)) { same = false; console.log('  écart', q, a, b); } }
+ok(same, 'quantités : le serveur et le site acceptent et arrondissent pareil (13 cas)');
+
+// ---------- 2) Lecture d'un retour ----------
+const rt = R.posCleanReturn({ return_id: 'ret-1', sale_id: 'sale-1', kind: 'return', picks: [{ product_id: 'p1', qty: 1 }] });
+ok(rt.ok && rt.kind === 'return' && rt.picks.length === 1, 'retour valide accepté');
+const cx = R.posCleanReturn({ return_id: 'ret-2', sale_id: 'sale-1', kind: 'cancel', picks: [{ product_id: 'zzz', qty: 99 }] });
+ok(cx.ok && cx.kind === 'cancel' && cx.picks.length === 0, 'annulation : les lignes envoyées sont ignorées (tout ce qui reste est rendu)');
+for (const [label, body, code] of [
+  ['sorte inconnue', { return_id: 'r', sale_id: 's', kind: 'delete', picks: [] }, 'bad_kind'], ['sans identifiant de retour', { sale_id: 's', kind: 'cancel' }, 'bad_id'], ['vente avec caractère interdit', { return_id: 'r', sale_id: 's/../x', kind: 'cancel' }, 'bad_id'],
+  ['retour sans lignes', { return_id: 'r', sale_id: 's', kind: 'return', picks: [] }, 'empty'], ['quantité 0', { return_id: 'r', sale_id: 's', kind: 'return', picks: [{ product_id: 'p', qty: 0 }] }, 'qty'], ['ligne en texte', { return_id: 'r', sale_id: 's', kind: 'return', picks: [{ product_id: 'p', qty: 'x' }] }, 'bad_line'],
+] as const) { const r = R.posCleanReturn(body); ok(!r.ok && r.code === code, `retour refusé : ${label} (${code})`); }
+
+// ---------- 3) Erreurs de la base traduites ----------
+const e1 = R.posErrorOf('stock:p-1:18.00'), e2 = R.posErrorOf('short:11200'), e3 = R.posErrorOf('price_missing:p-3'), e4 = R.posErrorOf('stock:a:b:5');
+ok(e1.status === 409 && e1.code === 'stock' && e1.id === 'p-1' && e1.have === 18, 'stock:<produit>:<reste> → 409 avec le produit et le reste');
+ok(e2.status === 409 && e2.code === 'short' && e2.total === 11200, 'short:<total> → 409 avec le total à payer');
+ok(e3.status === 409 && e3.id === 'p-3' && /prix de vente/.test(e3.error), 'price_missing:<produit> → 409, message clair');
+ok(e4.id === 'a:b' && e4.have === 5, 'un identifiant qui contient « : » est lu en entier');
+const unknown = ['relation "df_sales" does not exist', 'permission denied for table df_cash', '', 'toString', '__proto__', 'constructor', 'hasOwnProperty'];
+ok(unknown.every(m => { const r = R.posErrorOf(m); return r.status === 500 && r.code === 'error' && !/df_|permission|relation/.test(r.error); }), 'erreur inconnue ou piège (toString, __proto__) : 500 sans montrer le texte technique');
+const sqlCodes = [...sql.matchAll(/raise exception '([a-z_]+)/g)].map(m => m[1]);
+const missing = [...new Set(sqlCodes)].filter(c => !(c in R.POS_ERRORS));
+ok(sqlCodes.length >= 20 && missing.length === 0, `chaque erreur de la migration SQL est traduite par le serveur (${new Set(sqlCodes).size} codes${missing.length ? ', manquent : ' + missing.join(',') : ''})`);
+ok(Object.values(R.POS_ERRORS as Record<string, [number, string]>).every(([s, t]) => [400, 403, 404, 409, 422].includes(s) && t.length > 8 && !/sql|df_|exception/i.test(t)), 'tous les messages sont en clair (aucun mot technique)');
+
+// ---------- 4) Qui peut quoi ----------
+ok(R.posCanSell(admin) && R.posCanSell(seller) && R.posCanSell({ id: 't', role: 'team_lead', can_sell: true }), 'vendent : le responsable, un opérateur et un chef d\'équipe autorisés');
+ok(!R.posCanSell(plain) && !R.posCanSell({ id: 'c', role: 'accountant', can_sell: true }) && !R.posCanSell({ ...seller, entry_only: true }) && !R.posCanSell({ ...seller, can_sell: 'true' }) && !R.posCanSell({ ...seller, can_sell: 1 }) && !R.posCanSell(null) && !R.posCanSell(undefined), 'ne vendent pas : sans autorisation, Comptable, suivi par saisie, « true » en texte, 1, personne');
+ok(R.posCanReturn(admin) && !R.posCanReturn(seller) && !R.posCanReturn({ id: 'c', role: 'accountant' }) && !R.posCanReturn(null), 'retour et annulation : le responsable seulement');
+const sc = R.posSalesScope;
+ok(JSON.stringify(sc(admin, '2026-11-20', '2026-11-29')) === '{"date":"2026-11-20","onlyMine":false}' && sc(admin, 'pas-une-date', '2026-11-29').date === '2026-11-29' && sc(admin, undefined, '2026-11-29').date === '2026-11-29', 'liste des ventes : le responsable choisit le jour (date fausse = aujourd\'hui)');
+ok(JSON.stringify(sc(seller, '2026-11-20', '2026-11-29')) === '{"date":"2026-11-29","onlyMine":true}' && sc(plain, undefined, '2026-11-29') === null, 'liste des ventes : le vendeur ne voit que SES ventes d\'AUJOURD\'HUI ; un autre employé rien');
+
+// ---------- 5) Ce que le vendeur reçoit d'un produit ----------
+const full = { id: 'p1', name: 'Lait', category: 'Épicerie', unit: 'boîte', sell_price_ar: 3500.4, buy_price_ar: 2000, supplier_id: 'sup-1', photo_url: 'https://x/y.jpg', storage_id: 'st1', alert_threshold: 3, notes: 'marge 40 %', created_by: 'a1', secret: 'x' };
+const sp = R.posSellerProduct(full, 18.004);
+ok(Object.keys(sp).sort().join() === 'alert_threshold,category,id,name,photo_url,qty,sell_price_ar,storage_id,unit', 'le vendeur reçoit seulement : nom, catégorie, unité, prix de vente, photo, stockage, seuil, stock (liste blanche)');
+ok(!JSON.stringify(sp).includes('2000') && !JSON.stringify(sp).includes('sup-1') && !JSON.stringify(sp).includes('marge') && sp.sell_price_ar === 3500 && sp.qty === 18, 'jamais de prix d\'achat, de fournisseur ni de notes ; prix arrondi, stock à 2 décimales');
+ok(R.posSellerProduct({ id: 7 }, 0).name === '' && R.posSellerProduct({ id: 7 }, 0).unit === 'unité' && R.posSellerProduct({ id: 'x', sell_price_ar: 'abc' }, 1).sell_price_ar === 0, 'produit abîmé : valeurs sûres, jamais NaN');
+let delta = true;
+for (const m of [{ type: 'in', qty: 5 }, { type: 'in', qty: -5 }, { type: 'out', qty: 3 }, { type: 'out', qty: -3 }, { type: 'adjust', qty: 2 }, { type: 'adjust', qty: -2 }]) if (R.posDelta(m) !== moveDelta({ id: 'm', product_id: 'p', date: 'd', ...m } as any)) delta = false;
+ok(delta, 'calcul du stock du serveur = celui du site (entrée +, sortie −, ajustement ±)');
+
+// ---------- 6) Les routes, avec une fausse base ----------
+const saleRow = { id: 'sale-1', no: 'V-20261129-001', by: 's1', date: '2026-11-29', total: 7000, lines: [] };
+const reset = () => { calls = []; audit.length = 0; salesEq = []; tables = {}; rpcResult = { data: { sale: saleRow, moves: [{ id: 'm' }], cash: { id: 'c' }, duplicate: false }, error: null }; };
+const body = { sale_id: 'sale-1', lines: [{ product_id: 'p1', qty: 2 }], received: 8000, date: '2001-01-01', total: 1, price: 1 };
+reset(); let r = res(); await R.posSaleRoute({ body }, r, plain);
+ok(r.code === 403 && r.body.code === 'forbidden' && calls.length === 0, 'vente par un employé non autorisé : 403, la base n\'est même pas appelée');
+reset(); r = res(); await R.posSaleRoute({ body }, r, seller);
+const c0 = calls[0];
+ok(r.code === 200 && r.body.ok && c0.fn === 'df_make_sale' && c0.args.p_by === 's1' && c0.args.p_date === '2026-11-29' && c0.args.p_allow_below_zero === false && c0.args.p_received === 8000 && c0.args.p_sale_id === 'sale-1', 'vente d\'un vendeur : la base reçoit la date du SERVEUR, l\'auteur est le vendeur, jamais de vente sous zéro');
+ok(JSON.stringify(c0.args.p_lines) === '[{"product_id":"p1","qty":2}]' && !JSON.stringify(c0.args).includes('2001') && !('total' in c0.args) && !('p_price' in c0.args), 'la base ne reçoit ni le prix, ni le total, ni la date du navigateur');
+ok(r.body.sale.no === 'V-20261129-001' && !('moves' in r.body) && !('cash' in r.body) && r.body.duplicate === false, 'le vendeur reçoit sa vente, sans les écritures d\'argent');
+reset(); r = res(); await R.posSaleRoute({ body }, r, admin);
+ok(r.body.moves.length === 1 && r.body.cash.id === 'c', 'le responsable reçoit aussi les écritures (pour sa copie locale)');
+reset(); rpcResult = { data: { sale: { ...saleRow, by: 'autre' }, duplicate: true }, error: null }; r = res(); await R.posSaleRoute({ body }, r, seller);
+ok(r.code === 409 && !r.body.sale, 'un vendeur ne peut pas relire la vente d\'un autre en réutilisant son identifiant');
+reset(); rpcResult = { data: { sale: saleRow, duplicate: true }, error: null }; r = res(); await R.posSaleRoute({ body }, r, seller);
+ok(r.code === 200 && r.body.duplicate === true && r.body.sale.id === 'sale-1', 'même vente renvoyée après une coupure : même réponse, marquée « duplicate »');
+reset(); rpcResult = { data: null, error: { message: 'stock:p1:1.00' } }; r = res(); await R.posSaleRoute({ body }, r, seller);
+ok(r.code === 409 && r.body.code === 'stock' && r.body.id === 'p1' && r.body.have === 1, 'stock insuffisant : 409 avec le produit et le reste');
+reset(); rpcResult = { data: null, error: { message: 'deadlock detected' } }; r = res(); await R.posSaleRoute({ body }, r, seller);
+ok(r.code === 500 && !/deadlock/.test(JSON.stringify(r.body)), 'erreur inattendue de la base : 500 sans le texte technique');
+reset(); r = res(); await R.posSaleRoute({ body: { ...body, lines: [] } }, r, seller);
+ok(r.code === 422 && r.body.code === 'empty' && calls.length === 0, 'ticket vide : refusé avant la base');
+
+reset(); r = res(); await R.posReturnRoute({ body: { return_id: 'r1', sale_id: 'sale-1', kind: 'return', picks: [{ product_id: 'p1', qty: 1 }] } }, r, seller);
+ok(r.code === 403 && calls.length === 0, 'retour par un vendeur : 403, la base n\'est pas appelée');
+reset(); rpcResult = { data: { sale: { ...saleRow, state: 'partial' }, moves: [{}], cash: { amount_ar: 3500 }, duplicate: false }, error: null }; r = res();
+await R.posReturnRoute({ body: { return_id: 'r1', sale_id: 'sale-1', kind: 'return', picks: [{ product_id: 'p1', qty: 1 }] } }, r, admin);
+ok(r.code === 200 && calls[0].fn === 'df_return_sale' && calls[0].args.p_kind === 'return' && calls[0].args.p_date === '2026-11-29' && calls[0].args.p_by === 'a1' && r.body.cash.amount_ar === 3500, 'retour du responsable : fonction SQL appelée avec la date du serveur');
+ok(audit.length === 1 && audit[0].action === 'pos_return' && /3500/.test(audit[0].detail), 'le retour est écrit dans le journal d\'audit');
+reset(); rpcResult = { data: { sale: saleRow, duplicate: true }, error: null }; r = res(); await R.posReturnRoute({ body: { return_id: 'r1', sale_id: 'sale-1', kind: 'cancel' } }, r, admin);
+ok(r.code === 200 && r.body.duplicate === true && audit.length === 0, 'même retour renvoyé : rien de plus dans le journal');
+reset(); rpcResult = { data: null, error: { message: 'qty' } }; r = res(); await R.posReturnRoute({ body: { return_id: 'r2', sale_id: 'sale-1', kind: 'return', picks: [{ product_id: 'p1', qty: 9 }] } }, r, admin);
+ok(r.code === 422 && r.body.code === 'qty' && audit.length === 0, 'retour trop grand : 422, rien dans le journal');
+
+reset(); tables = {
+  df_products: [{ id: 'p1', name: 'Lait', sell_price_ar: 3500, buy_price_ar: 2000, unit: 'boîte', supplier_id: 's' }, { id: 'p2', name: 'Sans prix', sell_price_ar: 0 }, { id: 'p3', name: 'Riz', sell_price_ar: 2800, unit: 'kg', buy_price_ar: 1500 }],
+  df_stock_moves: [{ id: 'm1', product_id: 'p1', type: 'in', qty: 20 }, { id: 'm2', product_id: 'p1', type: 'out', qty: 2 }, { id: 'm3', product_id: 'p3', type: 'in', qty: 5.5 }, { id: 'm4', product_id: 'p3', type: 'adjust', qty: -0.5 }],
+};
+r = res(); await R.posProductsRoute({}, r, seller);
+const list = r.body.products;
+ok(r.code === 200 && list.length === 2 && list.find((p: any) => p.id === 'p1').qty === 18 && list.find((p: any) => p.id === 'p3').qty === 5 && !list.some((p: any) => p.id === 'p2'), 'produits du vendeur : seulement ceux qui ont un prix, avec le stock calculé (18 et 5)');
+ok(!JSON.stringify(list).includes('2000') && !JSON.stringify(list).includes('1500') && !JSON.stringify(list).includes('supplier'), 'aucun prix d\'achat ni fournisseur dans la réponse');
+r = res(); await R.posProductsRoute({}, r, plain);
+ok(r.code === 403, 'produits de la Caisse : refusés à un employé non autorisé');
+reset(); tables = { df_sales: [saleRow] };
+r = res(); await R.posSalesRoute({ query: { date: '2026-01-01' } }, r, seller);
+ok(r.code === 200 && r.body.date === '2026-11-29' && salesEq.some(([k, v]) => k === 'data->>date' && v === '2026-11-29') && salesEq.some(([k, v]) => k === 'data->>by' && v === 's1') && !salesEq.some(([, v]) => v === '2026-01-01'), 'ventes du vendeur : aujourd\'hui et lui seul, même s\'il demande un autre jour');
+salesEq = []; r = res(); await R.posSalesRoute({ query: { date: '2026-11-20' } }, r, admin);
+ok(r.body.date === '2026-11-20' && salesEq.length === 1 && salesEq[0][0] === 'data->>date', 'ventes du responsable : le jour demandé, toutes les ventes');
+r = res(); await R.posSalesRoute({ query: {} }, r, plain);
+ok(r.code === 403, 'liste des ventes : refusée à un employé non autorisé');
+
+// ---------- 7) Branchement dans le serveur ----------
+const t = /const T = \{[\s\S]*?\n\} as const;/.exec(src)![0];
+ok(!t.includes('df_sales') && !/ADMIN_ONLY_(READ|WRITE)[^\n]*df_sales/.test(src), 'df_sales n\'est PAS dans la synchro (T) : ni lue ni écrite par sync et state');
+for (const [action, fn, method] of [['pos-sale', 'posSaleRoute', 'POST'], ['pos-return', 'posReturnRoute', 'POST'], ['pos-products', 'posProductsRoute', 'GET'], ['pos-sales', 'posSalesRoute', 'GET']]) ok(new RegExp(`action === "${action}" && req\\.method === "${method}"\\) return await ${fn}\\(req, res, me\\)`).test(src), `route ${action} branchée (après la connexion, ${method})`);
+const authAt = src.indexOf('const me = await authenticate(req);'), routeAt = src.indexOf('action === "pos-sale"');
+ok(authAt > 0 && routeAt > authAt, 'les routes de la Caisse viennent après l\'identification de l\'utilisateur');
+const handler = (name: string): string => { const m = new RegExp(`async function ${name}\\([\\s\\S]*?\\n}\\n`).exec(src); if (!m) throw new Error(name); return m[0]; };
+ok(/^[^\n]*\n\s*if \(!posCanSell\(me\)\) return posForbidden\(res\);/.test(handler('posSaleRoute')) && /^[^\n]*\n\s*if \(!posCanReturn\(me\)\)/.test(handler('posReturnRoute')) && /^[^\n]*\n\s*if \(!posCanSell\(me\)\) return posForbidden/.test(handler('posProductsRoute')), 'chaque route vérifie le droit en PREMIER');
+const allH = ['posSaleRoute', 'posReturnRoute'].map(handler).join('\n');
+ok(/p_date: invTodayMada\(\)/.test(allH) && !/req\.body\??\.(date|total|price|by|amount)/.test(allH) && !/sell_price|buy_price/.test(handler('posSaleRoute')), 'la date vient du serveur ; total, prix et auteur ne viennent jamais du navigateur');
+ok(/can_sell/.test(src) && /const wantSell = admin \? \(rec as any\)\.can_sell === true : \(existing as any\)\?\.can_sell === true;/.test(src), 'can_sell : seul le responsable le change ; un employé ne se l\'accorde pas (sa valeur existante est gardée)');
+ok(/sellRole = \(toSave as any\)\.role === 'employee' \|\| \(toSave as any\)\.role === 'team_lead'/.test(src) && /!isEntryOnly\(existing\)\) \(toSave as any\)\.can_sell = true; else delete/.test(src), 'can_sell : seulement pour un opérateur ou un chef d\'équipe avec compte, effacé sinon');
+ok(parseSaleNote('Vente V-20261129-001 · prix 3500')?.price === 3500, 'les notes écrites par la base restent lisibles par le site');
+
+console.log(`\n${n - fails}/${n} contrôles OK`);
+process.exit(fails ? 1 : 0);
