@@ -156,3 +156,8 @@ Puis lire dans l'ordre : `LIRE_EN_PREMIER.md` → `GUIDE_SITE.md` → ce fichier
 - Recherche de l’en-tête : flèches ↑↓ choisissent une suggestion, Entrée l’ouvre, Échap ferme.
 - Formulaires : Entrée passe au champ suivant ; dans le dernier champ, elle envoie. Téléphone inchangé.
 - Plan seulement : code non copié ici.
+
+## Publication : barre d’actions (Nprojet)
+- Bouton Enregistrer déplacé en haut de la publication (à côté du menu ⋯).
+- J’adore / Commenter / Partager : icône + nombre seulement (nom gardé en info-bulle).
+- Plan seulement : code non copié ici.
