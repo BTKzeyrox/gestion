@@ -151,3 +151,8 @@ Puis lire dans l'ordre : `LIRE_EN_PREMIER.md` → `GUIDE_SITE.md` → ce fichier
 - Serveur : table df_post_saves (une fiche par personne, privée), routes df-api save-list / save-toggle (df-api v94).
 - Prévu ensuite (pas encore fait) : partage d'une photo depuis l'extérieur vers l'appli (share target) ; l'auteur voit qui a vu / aimé / commenté / partagé.
 - Rien à coder ici sans demande de BTK.
+
+## Clavier ordinateur (Nprojet)
+- Recherche de l’en-tête : flèches ↑↓ choisissent une suggestion, Entrée l’ouvre, Échap ferme.
+- Formulaires : Entrée passe au champ suivant ; dans le dernier champ, elle envoie. Téléphone inchangé.
+- Plan seulement : code non copié ici.
