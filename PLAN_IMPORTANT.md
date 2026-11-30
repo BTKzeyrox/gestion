@@ -161,3 +161,9 @@ Puis lire dans l'ordre : `LIRE_EN_PREMIER.md` → `GUIDE_SITE.md` → ce fichier
 - Bouton Enregistrer déplacé en haut de la publication (à côté du menu ⋯).
 - J’adore / Commenter / Partager : icône + nombre seulement (nom gardé en info-bulle).
 - Plan seulement : code non copié ici.
+
+## Pages du menu (Nprojet)
+- Réglages > Général > Pages du menu refait : cartes avec icône, vrai interrupteur ON/OFF, groupes repliables, recherche, message « Annuler ».
+- Nouveau : une page peut être cachée seulement pour certains rôles (chef d’équipe, opérateur, comptable). Format du réglage modules.hidden : « clients,pos@employee+accountant » ; l’ancien format marche toujours ; taille max 900.
+- Serveur df-api v95 (même limite 900).
+- Plan seulement : code non copié ici.
