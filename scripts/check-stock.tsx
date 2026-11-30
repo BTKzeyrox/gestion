@@ -48,6 +48,17 @@ badP({ alert_threshold: -2 }, 'threshold', 'seuil négatif refusé');
 ok(!srv.cleanProduct(null, undefined, 'a', NOW).ok, 'produit vide (null) refusé sans erreur');
 const lp = srv.cleanProduct({ ...gp, name: 'n'.repeat(200), category: 'c'.repeat(90), unit: 'u'.repeat(50) }, undefined, 'a', NOW).save;
 ok(lp.name.length === 80 && lp.category.length === 40 && lp.unit.length === 16, 'textes trop longs coupés (nom 80, catégorie 40, unité 16)');
+// C7 : code produit (le serveur le gardait pas avant : cleanProduct le jetait)
+ok(p1.ok && p1.save.code === '', 'code produit : absent = chaîne vide gardée');
+const pcode = srv.cleanProduct({ ...gp, code: '  3760123456789 ' }, undefined, 'a', NOW);
+ok(pcode.ok && pcode.save.code === '3760123456789', 'code produit : espaces autour retirés, code GARDÉ par le serveur');
+ok(srv.cleanProduct({ ...gp, code: 'x'.repeat(32) }, undefined, 'a', NOW).ok, 'code produit : 32 caractères acceptés');
+badP({ code: 'x'.repeat(33) }, 'code', 'code produit : 33 caractères refusés');
+badP({ code: 'ab cd' }, 'code', 'code produit : espace à l\'intérieur refusé');
+badP({ code: 'ab\tcd' }, 'code', 'code produit : caractère de contrôle refusé');
+badP({ code: 123 }, 'code', 'code produit : nombre (pas du texte) refusé');
+badP({ code: ['a'] }, 'code', 'code produit : tableau refusé');
+ok(srv.cleanProduct({ ...gp, code: null }, undefined, 'a', NOW).save.code === '', 'code produit : null = pas de code');
 ok(!('password_hash' in srv.cleanProduct({ ...gp, password_hash: 'x' }, undefined, 'a', NOW).save), 'produit : champs inconnus non copiés');
 
 const gm = { id: 'm1', product_id: 'p1', type: 'in', qty: 10, date: '2026-10-19', note: 'Achat', unit_cost_ar: 11000 };
@@ -139,6 +150,17 @@ ok(np.success && db.getProducts().length === 1, 'ajout d\'un produit');
 const pid = np.id as string;
 ok(db.addProduct({ name: '' }).error === 'name', 'produit sans nom : code « name »');
 ok(db.updateProduct(pid, { name: 'Essai 2', unit: 'kg', buy_price: 1200 }).success && db.getProducts()[0].name === 'Essai 2' && db.getProducts()[0].buy_price_ar === 1200, 'modification d\'un produit');
+// C7 : code produit côté site (même règle que le serveur, unique, majuscules ignorées)
+ok(S.cleanProductCode(' ab12 ') === 'ab12' && S.cleanProductCode('') === '' && S.cleanProductCode(undefined) === '' && S.cleanProductCode('a b') === null && S.cleanProductCode('x'.repeat(33)) === null && S.cleanProductCode(5) === null, 'site : cleanProductCode = même règle que le serveur');
+ok((S.checkProductDraft({ name: 'X', code: 'a b' }) as any).error === 'code', 'site : code invalide refusé avec l\'erreur « code »');
+const c1 = db.addProduct({ name: 'Avec code', code: ' ZX-9 ' });
+ok(c1.success && db.getProducts().find(p => p.id === c1.id)?.code === 'ZX-9', 'site : produit créé avec son code (espaces retirés)');
+ok(db.addProduct({ name: 'Doublon', code: 'zx-9' }).error === 'code_exists', 'site : même code (majuscules ignorées) refusé : code_exists');
+ok(db.updateProduct(pid, { name: 'Essai 2', code: 'ZX-9' }).error === 'code_exists', 'site : modifier un produit vers un code déjà pris refusé');
+ok(db.updateProduct(c1.id as string, { name: 'Avec code', code: 'ZX-9' }).success, 'site : un produit peut garder son propre code');
+ok(db.updateProduct(c1.id as string, { name: 'Avec code', code: '' }).success && !db.getProducts().find(p => p.id === c1.id)?.code, 'site : retirer le code d\'un produit le vide');
+ok(db.addProduct({ name: 'Sans code 1' }).success && db.addProduct({ name: 'Sans code 2' }).success, 'site : plusieurs produits SANS code sont permis');
+for (const x of db.getProducts().filter(p => p.id !== pid)) db.deleteProduct(x.id);
 ok(db.addStockMove({ product_id: pid, type: 'out', qty: 1, date: today }).error === 'stock', 'sortie sur un stock vide refusée (code « stock »)');
 ok(db.addStockMove({ product_id: pid, type: 'in', qty: '10', date: today, unit_cost: 1000 }).success, 'entrée de 10');
 ok(db.addStockMove({ product_id: pid, type: 'out', qty: 4, date: today }).success && S.stockRows(db.getProducts(), db.getStockMoves())[0].qty === 6, 'sortie de 4 : il reste 6');

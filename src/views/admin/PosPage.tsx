@@ -111,7 +111,11 @@ export const PosPage: React.FC = () => {
   });
 
   const onSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') { const first = hits.find(h => !h.empty || belowZero); if (first) { add(first.product.id); setQuery(''); } else if (query.trim()) setMsg(t('Aucun produit disponible pour cette recherche.', 'No available product for this search.')); }
+    if (e.key === 'Enter') {
+      // Scanner (C7) : un code exact désigne UN produit. S'il est épuisé, on le dit : on n'ajoute jamais un autre produit à sa place.
+      const scanned = hits[0]?.byCode ? hits[0] : null;
+      if (scanned && scanned.empty && !belowZero) { setMsg(t(`« ${scanned.product.name} » est épuisé.`, `“${scanned.product.name}” is out of stock.`)); setQuery(''); return; }
+      const first = scanned || hits.find(h => !h.empty || belowZero); if (first) { add(first.product.id); setQuery(''); } else if (query.trim()) setMsg(t('Aucun produit disponible pour cette recherche.', 'No available product for this search.')); }
     else if (e.key === 'Escape') setQuery('');
   };
 
@@ -152,7 +156,7 @@ export const PosPage: React.FC = () => {
         <section className="space-y-3 min-w-0">
           <div className="sticky z-10 top-[calc(var(--hdr,65px)+0.5rem)] -mx-1 px-1 py-1 rounded-xl bg-[#0b1220]/95 backdrop-blur-sm" data-pos-search>
             <Search className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
-            <input ref={searchRef} autoFocus value={query} onChange={e => { setQuery(e.target.value); setMsg(''); }} onKeyDown={onSearchKey} placeholder={t('Nom du produit…', 'Product name…')} aria-label={t('Chercher un produit', 'Search a product')} autoComplete="off" className="w-full min-h-[56px] rounded-xl border border-slate-600 bg-slate-900/60 pl-11 pr-11 text-lg text-white" />
+            <input ref={searchRef} autoFocus value={query} onChange={e => { setQuery(e.target.value); setMsg(''); }} onKeyDown={onSearchKey} placeholder={t('Nom ou code du produit…', 'Product name or code…')} aria-label={t('Chercher un produit par nom ou par code', 'Search a product by name or code')} autoComplete="off" className="w-full min-h-[56px] rounded-xl border border-slate-600 bg-slate-900/60 pl-11 pr-11 text-lg text-white" />
             {query && <button type="button" onClick={() => { setQuery(''); focusSearch(); }} aria-label={t('Vider la recherche', 'Clear search')} className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>}
           </div>
           {msg && <p role="alert" className="text-sm text-amber-300">{msg}</p>}

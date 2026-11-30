@@ -54,7 +54,7 @@ export const ImportDialog: React.FC<{ kind: ImportKind; onClose: () => void; onS
 
   const preview = useMemo(() => {
     if (!matrix || kind === 'sheet') return null;
-    const existing = { clients: db.getClients().map(c => c.name), products: db.getProducts().filter(p => !storageId || (p.storage_id || 'main') === storageId).map(p => p.name), usernames: db.getUsers().map(u => u.username) };
+    const existing = { clients: db.getClients().map(c => c.name), products: db.getProducts().filter(p => !storageId || (p.storage_id || 'main') === storageId).map(p => p.name), product_codes: db.getProducts().map(p => p.code || ''), usernames: db.getUsers().map(u => u.username) };
     return (buildPreview as any)(kind, matrix, existing) as any;
   }, [matrix, kind]);
   const mergePrev = useMemo(() => (matrix && kind === 'sheet' && into ? mergeMatrixIntoSheet(into, matrix, new Date().toISOString(), en ? 'en' : 'fr') : null), [matrix, kind, into, en]);

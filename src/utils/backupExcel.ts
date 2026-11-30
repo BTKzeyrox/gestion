@@ -47,7 +47,7 @@ export async function downloadBackupExcel(): Promise<void> {
 
   const names = new Map(db.getProducts().map(p => [p.id, p.name]));
   add('Produits', db.getProducts().map(p => ({
-    Produit: p.name, Catégorie: p.category, Unité: p.unit, "Prix d'achat (Ar)": p.buy_price_ar, 'Prix de vente (Ar)': p.sell_price_ar, "Seuil d'alerte": p.alert_threshold,
+    Produit: p.name, Catégorie: p.category, Unité: p.unit, "Prix d'achat (Ar)": p.buy_price_ar, 'Prix de vente (Ar)': p.sell_price_ar, "Seuil d'alerte": p.alert_threshold, 'Code produit': p.code || '',
   })));
   add('Mouvements de stock', db.getStockMoves().map(m => ({
     Date: m.date, Produit: names.get(m.product_id) || m.product_id, Type: m.type === 'in' ? 'Entrée' : m.type === 'out' ? 'Sortie' : 'Ajustement', Quantité: m.qty, 'Prix payé par unité (Ar)': m.unit_cost_ar ?? '', Note: m.note || '',

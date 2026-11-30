@@ -452,10 +452,13 @@ function cleanProduct(rec: any, existing: any, meId: string, now: string): { ok:
   const photo = typeof rec.photo_url === "string" ? rec.photo_url.trim() : "";
   if (photo && (photo.length > 500 || !(photo.startsWith(CLD_PREFIX) || photo.includes(`/object/public/${BUCKET}/`)))) return { ok: false, reason: "photo" };
   const sid = typeof rec.storage_id === "string" && /^[a-z0-9_-]{1,32}$/.test(rec.storage_id) ? rec.storage_id : ""; // le stockage du produit (vide = le premier)
+  // Code produit (C7) : 32 caractères au plus, sans espace ni caractère de contrôle ; vide = pas de code (même règle que `cleanProductCode` du site)
+  const code = typeof rec.code === "string" ? rec.code.trim() : rec.code === undefined || rec.code === null ? "" : null;
+  if (code === null || code.length > 32 || /[\s\u0000-\u001f\u007f]/.test(code)) return { ok: false, reason: "code" };
   return {
     ok: true,
     save: {
-      id: rec.id, name, photo_url: photo, storage_id: sid, category: String(rec.category || "").trim().slice(0, 40), unit: String(rec.unit || "").trim().slice(0, 16) || "unité",
+      id: rec.id, name, photo_url: photo, code, storage_id: sid, category: String(rec.category || "").trim().slice(0, 40), unit: String(rec.unit || "").trim().slice(0, 16) || "unité",
       buy_price_ar: Math.round(buy), sell_price_ar: Math.round(sell), alert_threshold: round2s(thr),
       created_by: existing?.created_by || meId, created_at: existing?.created_at || now, updated_at: now,
     },

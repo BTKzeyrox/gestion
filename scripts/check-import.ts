@@ -137,6 +137,16 @@ eq(codes.every(c => { const t = (IMPORT_ERROR_TEXT as any)[c] || (IMPORT_PROBLEM
   // un CSV jamais d\'accord avec un faux .xlsx
   eq(await matrixFromWorkbookData(new TextEncoder().encode('ceci n\'est pas un classeur')).then(x => x.length >= 0).catch(() => true), true, 'Excel : un faux fichier ne plante pas le site');
 
+  // ---------- C7 : colonne « Code produit » ----------
+  eq((mapColumns(['Produit', 'Code barre', 'Prix de vente'], 'products').map as any).code, 1, 'produits : « Code barre » reconnu comme code produit');
+  eq((mapColumns(['Nom', 'EAN'], 'products').map as any).code, 1, 'produits : « EAN » reconnu');
+  eq(mapColumns(['Nom', 'Prix vente'], 'products').missing, [], 'produits : la colonne Code est facultative');
+  const pc = buildPreview('products', parseCsv('Produit;Code\nPapier;PAP-1\nStylo;PAP-1\nColle;pap-2\nCrayon;ab cd\nGomme;'), { ...NONE, product_codes: ['PAP-2'] });
+  eq(pc.rows.map(r => r.status + ':' + (r.code || '')), ['ok:', 'error:code_exists', 'error:code_exists', 'error:code', 'ok:'], 'produits : code en double (dans le fichier ou déjà au stock) refusé, code invalide refusé, sans code accepté');
+  eq((pc.rows[0].draft as any).code, 'PAP-1', 'produits : le code est gardé dans le brouillon');
+  eq(IMPORT_ERROR_TEXT.code_exists.fr.length > 5 && IMPORT_ERROR_TEXT.code.en.length > 5, true, 'produits : messages FR et EN pour les erreurs de code');
+  eq(templateMatrix('products', 'fr')[0].length, templateMatrix('products', 'fr')[1].length, 'modèle produits : en-tête et lignes ont autant de colonnes (avec Code)');
+
   console.log(`\n${n - fails}/${n} contrôles réussis`);
   if (fails) {   console.log(`${fails} ÉCHEC(S)`); process.exit(1); }
 })();

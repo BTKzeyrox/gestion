@@ -3,7 +3,7 @@
 // Utilisé par : db/store.ts. Pour modifier : changer ici ; une nouvelle méthode s'ajoute dans ce fichier, rien d'autre à toucher.
 import type { AppStore } from '../store';
 import { defineMethods } from './define';
-import { categoryKey, categoryOptions, checkMoveDraft, checkProductDraft, cleanCategoryList, cleanCategoryName, cleanSpaceList, DEFAULT_STOCK_CATEGORIES, DEFAULT_STOCK_SPACES, newSpaceId, productStorage, purchaseAmount, quantities, STOCK_SPACE_MAX, type MoveDraft, type ProductDraft, type StockSpace } from '../../utils/stock';
+import { categoryKey, categoryOptions, checkMoveDraft, checkProductDraft, codeTaken, cleanCategoryList, cleanCategoryName, cleanSpaceList, DEFAULT_STOCK_CATEGORIES, DEFAULT_STOCK_SPACES, newSpaceId, productStorage, purchaseAmount, quantities, STOCK_SPACE_MAX, type MoveDraft, type ProductDraft, type StockSpace } from '../../utils/stock';
 import { isMoneyRole } from '../../utils/roles';
 import { workStockMove, findWorkTypeById } from '../../utils/workStock';
 import { allowsDecimal, buildReturn, buildSale, listSales, nextSaleNumber, type Cart, type CartLine } from '../../utils/pos';
@@ -80,6 +80,7 @@ export const stockMethods = defineMethods({
     if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
     const v = checkProductDraft(d);
     if (!v.ok) return { success: false, error: v.error };
+    if (codeTaken(this.products, v.clean.code)) return { success: false, error: 'code_exists' };
     const now = new Date().toISOString();
     const id = `prod-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
     const spaces = this.getStockSpaces();
@@ -94,6 +95,7 @@ export const stockMethods = defineMethods({
     if (!this.products.some(x => x.id === id)) return { success: false, error: 'missing' };
     const v = checkProductDraft(d);
     if (!v.ok) return { success: false, error: v.error };
+    if (codeTaken(this.products, v.clean.code, id)) return { success: false, error: 'code_exists' };
     this.products = this.products.map(x => x.id === id ? { ...x, ...v.clean, updated_at: new Date().toISOString() } : x);
     this.notify();
     return { success: true };

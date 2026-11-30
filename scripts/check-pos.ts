@@ -253,5 +253,24 @@ ok(P.calcToAmount(run('5÷0=')) === null && P.calcToAmount(run('3-5=')) === null
 ok(P.calcFormat(NaN) === null && P.calcFormat(Infinity) === null && P.calcFormat(1e15) === null && P.calcFormat(-0) === '0' && P.calcFormat(1234.5) === '1234,5', 'calculatrice : formatage sûr (NaN, Infinity, trop grand, -0)');
 for (const [keys, expect] of [['0,1+0,7=', '0,8'], ['19,99×3=', '59,97'], ['100-33,3=', '66,7'], ['7÷2=', '3,5']] as const) ok(shown(keys) === expect, `calculatrice : ${keys} = ${expect}`);
 
+// ---------- C7 : recherche par code produit (scanner) ----------
+const CODED: Product[] = [
+  { ...prod('c1', 'Lait concentré', 3500, 'boîte'), code: '3760123456789' },
+  { ...prod('c2', 'Riz', 2800, 'kg'), code: 'RIZ-01' },
+  { ...prod('c3', 'Savon 3760123456789', 1500), code: '' },
+  prod('c4', 'Stylo', 500),
+];
+const cq = new Map<string, number>([['c1', 5], ['c2', 0], ['c3', 3], ['c4', 9]]);
+const byCode = (q: string) => P.searchProducts(CODED, cq, q);
+ok(byCode('3760123456789')[0].product.id === 'c1' && byCode('3760123456789')[0].byCode === true, 'code exact : le produit du code passe en premier (byCode)');
+ok(byCode('3760123456789')[1]?.product.id === 'c3' && !byCode('3760123456789')[1].byCode, 'code exact : un produit dont le NOM contient ce texte vient après');
+ok(byCode('riz-01')[0].product.id === 'c2' && byCode('RIZ-01')[0].product.id === 'c2', 'code exact : majuscules ignorées');
+ok(byCode('  RIZ-01  ')[0].product.id === 'c2', 'code exact : espaces autour ignorés (le scanner peut en ajouter)');
+ok(byCode('RIZ-0').every(h => !h.byCode), 'code partiel : jamais pris pour un code (seul le code EXACT compte)');
+ok(byCode('RIZ-01')[0].empty === true && byCode('RIZ-01')[0].byCode === true, 'code exact : un produit épuisé reste trouvé et marqué épuisé');
+ok(byCode('riz').some(h => h.product.id === 'c2' && !h.byCode), 'le nom continue de marcher pour un produit qui a un code');
+ok(P.searchProducts(CODED, cq, 'stylo')[0].product.id === 'c4', 'un produit sans code se cherche toujours par son nom');
+ok(P.searchProducts([{ ...prod('z', 'Zèbre', 100) }], new Map(), '')[0].byCode === undefined, 'recherche vide : pas de byCode');
+
 console.log(`\n${n - fails}/${n} contrôles OK`);
 if (fails) { console.log(`${fails} ÉCHEC(S)`); process.exit(1); }

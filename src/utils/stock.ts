@@ -7,11 +7,24 @@ export const MAX_QTY = 1_000_000_000;
 export const DEFAULT_UNIT = 'unité';
 export const round2 = (n: number): number => Math.round(n * 100) / 100;
 
-export interface ProductDraft { name: string; category?: string; unit?: string; buy_price?: string | number; sell_price?: string | number; alert_threshold?: string | number; photo_url?: string; storage_id?: string }
-export type ProductError = 'name' | 'buy' | 'sell' | 'threshold' | 'photo';
+export interface ProductDraft { name: string; category?: string; unit?: string; buy_price?: string | number; sell_price?: string | number; alert_threshold?: string | number; photo_url?: string; code?: string; storage_id?: string }
+export type ProductError = 'name' | 'buy' | 'sell' | 'threshold' | 'photo' | 'code';
 export type ProductResult =
-  | { ok: true; clean: { name: string; category: string; unit: string; buy_price_ar: number; sell_price_ar: number; alert_threshold: number; photo_url: string } }
+  | { ok: true; clean: { name: string; category: string; unit: string; buy_price_ar: number; sell_price_ar: number; alert_threshold: number; photo_url: string; code: string } }
   | { ok: false; error: ProductError };
+
+export const MAX_CODE_LENGTH = 32;
+/** Code produit (C7) : espaces autour retirés ; 32 caractères au plus, sans espace ni caractère de contrôle à l'intérieur ; vide = pas de code. null = refusé. Même règle que le serveur (`cleanProduct`). */
+export function cleanProductCode(v: unknown): string | null {
+  const c = typeof v === 'string' ? v.trim() : v === undefined || v === null ? '' : null;
+  if (c === null || c.length > MAX_CODE_LENGTH || /[\s\u0000-\u001f\u007f]/.test(c)) return null;
+  return c;
+}
+/** Un autre produit a déjà ce code (majuscules ignorées) ? Un code vide ne gêne jamais. */
+export function codeTaken(products: Pick<Product, 'id' | 'code'>[], code: string, exceptId?: string): boolean {
+  const k = code.trim().toLowerCase();
+  return !!k && products.some(p => p.id !== exceptId && (p.code || '').trim().toLowerCase() === k);
+}
 
 /** Vide = 0. Sinon un nombre ≥ 0. */
 const money = (v: string | number | undefined): number => (v === undefined || String(v).trim() === '' ? 0 : parseAmount(v));
@@ -25,7 +38,9 @@ export function checkProductDraft(d: ProductDraft): ProductResult {
   if (!Number.isFinite(thr) || thr < 0 || thr > MAX_QTY) return { ok: false, error: 'threshold' };
   const photo = String(d.photo_url || '').trim();
   if (photo && (photo.length > 500 || !/^https:\/\//i.test(photo))) return { ok: false, error: 'photo' }; // le serveur vérifie en plus que l'adresse vient de notre Cloudinary
-  return { ok: true, clean: { name, category: String(d.category || '').trim().slice(0, 40), unit: String(d.unit || '').trim().slice(0, 16) || DEFAULT_UNIT, buy_price_ar: Math.round(buy), sell_price_ar: Math.round(sell), alert_threshold: round2(thr), photo_url: photo } };
+  const code = cleanProductCode(d.code);
+  if (code === null) return { ok: false, error: 'code' };
+  return { ok: true, clean: { name, category: String(d.category || '').trim().slice(0, 40), unit: String(d.unit || '').trim().slice(0, 16) || DEFAULT_UNIT, buy_price_ar: Math.round(buy), sell_price_ar: Math.round(sell), alert_threshold: round2(thr), photo_url: photo, code } };
 }
 
 export interface MoveDraft { product_id: string; type: StockMoveType; qty: string | number; date: string; note?: string; unit_cost?: string | number; supplier_id?: string; work_post_id?: string }

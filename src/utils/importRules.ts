@@ -82,6 +82,7 @@ export const IMPORT_FIELDS: Record<FieldKind, FieldSpec[]> = {
     { key: 'buy_price', aliases: ['prix achat', 'prix d achat', 'achat', 'buy price', 'cost', 'cout'], fr: "Prix d'achat (Ar)", en: 'Buy price (Ar)' },
     { key: 'sell_price', aliases: ['prix vente', 'prix de vente', 'vente', 'sell price', 'price', 'prix'], fr: 'Prix de vente (Ar)', en: 'Sell price (Ar)' },
     { key: 'alert_threshold', aliases: ['seuil', 'seuil alerte', 'seuil d alerte', 'alert', 'threshold', 'alert threshold'], fr: "Seuil d'alerte", en: 'Alert threshold' },
+    { key: 'code', aliases: ['code', 'code produit', 'code barre', 'code barres', 'codebarre', 'barcode', 'ean', 'sku', 'reference', 'ref'], fr: 'Code produit', en: 'Product code' },
   ],
   employees: [
     { key: 'username', required: true, aliases: ['identifiant', 'login', 'pseudo', 'username', 'user'], fr: 'Identifiant', en: 'Username' },
@@ -122,7 +123,7 @@ export function mapColumns(header: string[], kind: FieldKind): ColumnMap {
 export type RowStatus = 'ok' | 'error' | 'duplicate';
 export type ImportErrorCode =
   | 'name' | 'email' | 'terms' | 'price' | 'buy' | 'sell' | 'threshold' | 'username' | 'phone' | 'shift'
-  | 'exists' | 'in_file';
+  | 'exists' | 'in_file' | 'code' | 'code_exists';
 
 export interface PreviewRow<D> { line: number; status: RowStatus; code?: ImportErrorCode; draft?: D; label: string }
 export type PreviewProblem = 'empty' | 'no_header' | 'missing_columns' | 'no_rows' | 'too_many_rows';
@@ -134,7 +135,7 @@ export interface Preview<D> {
 }
 
 export interface EmployeeDraft { username: string; name: string; phone: string; shift: 'day' | 'night'; team: string }
-export interface ExistingNames { clients: string[]; products: string[]; usernames: string[] }
+export interface ExistingNames { clients: string[]; products: string[]; usernames: string[]; product_codes?: string[] }
 
 const cell = (r: string[], map: Record<string, number>, key: string): string => (map[key] === undefined ? '' : String(r[map[key]] ?? '').trim());
 const blank = (r: string[]) => r.every(c => String(c ?? '').trim() === '');
@@ -158,6 +159,8 @@ export function buildPreview(kind: FieldKind, m: Matrix, ex: ExistingNames): Pre
   if (body.length > IMPORT_LIMITS.rows[kind]) return emptyPreview('too_many_rows', cols);
 
   const seen = new Set<string>();
+  const seenCodes = new Set<string>(); // codes produit déjà vus dans le fichier (C7)
+  const takenCodes = new Set((ex.product_codes || []).map(c => String(c).trim().toLowerCase()).filter(Boolean));
   const taken = new Set((kind === 'clients' ? ex.clients : kind === 'products' ? ex.products : ex.usernames).map(s => kind === 'employees' ? String(s).toLowerCase() : normalizeName(s)));
   const rows: PreviewRow<any>[] = [];
   for (const { r, line } of body) {
@@ -169,10 +172,15 @@ export function buildPreview(kind: FieldKind, m: Matrix, ex: ExistingNames): Pre
       row = v.ok ? { line, status: 'ok', draft, label: v.clean.name } : { line, status: 'error', code: v.error === 'price_by_type' ? 'price' : v.error, draft, label: draft.name };
       if (row.status === 'ok') { const key = normalizeName(row.label); row = dupCheck(row, key, taken, seen); }
     } else if (kind === 'products') {
-      const draft: ProductDraft = { name: g('name'), category: g('category'), unit: g('unit'), buy_price: g('buy_price'), sell_price: g('sell_price'), alert_threshold: g('alert_threshold') };
+      const draft: ProductDraft = { name: g('name'), category: g('category'), unit: g('unit'), buy_price: g('buy_price'), sell_price: g('sell_price'), alert_threshold: g('alert_threshold'), code: g('code') };
       const v = checkProductDraft(draft);
-      row = v.ok ? { line, status: 'ok', draft, label: v.clean.name } : { line, status: 'error', code: v.error === 'buy' ? 'buy' : v.error === 'sell' ? 'sell' : v.error === 'threshold' ? 'threshold' : 'name', draft, label: draft.name };
+      row = v.ok ? { line, status: 'ok', draft, label: v.clean.name } : { line, status: 'error', code: v.error === 'buy' ? 'buy' : v.error === 'sell' ? 'sell' : v.error === 'threshold' ? 'threshold' : v.error === 'code' ? 'code' : 'name', draft, label: draft.name };
       if (row.status === 'ok') { const key = normalizeName(row.label); row = dupCheck(row, key, taken, seen); }
+      // Un code déjà pris (autre produit ou ligne précédente du fichier) rend la ligne refusée : deux produits ne partagent jamais un code (le scanner ne saurait pas lequel ajouter).
+      if (row.status === 'ok' && v.ok && v.clean.code) {
+        const ck = v.clean.code.toLowerCase();
+        if (takenCodes.has(ck) || seenCodes.has(ck)) row = { ...row, status: 'error', code: 'code_exists' }; else seenCodes.add(ck);
+      }
     } else {
       const username = g('username').toLowerCase();
       const name = g('name');
@@ -275,8 +283,8 @@ export function templateMatrix(kind: FieldKind, lang: Lang): Matrix {
       ? [['Aina Company', 'Aina Rakoto', '261 34 12 345 67', 'contact@aina.example', 'Toliara', 'Pays on time', '30', '5000'], ['Vola Shop', '', '', '', '', '', '', '']]
       : [['Société Aina', 'Aina Rakoto', '261 34 12 345 67', 'contact@aina.example', 'Toliara', 'Paie à l\'heure', '30', '5000'], ['Boutique Vola', '', '', '', '', '', '', '']],
     products: lang === 'en'
-      ? [['Paper ream', 'Office', 'ream', '9000', '12000', '5'], ['Pen', 'Office', 'unit', '500', '800', '20']]
-      : [['Ramette de papier', 'Bureau', 'ramette', '9000', '12000', '5'], ['Stylo', 'Bureau', 'unité', '500', '800', '20']],
+      ? [['Paper ream', 'Office', 'ream', '9000', '12000', '5', 'PAP-001'], ['Pen', 'Office', 'unit', '500', '800', '20', '3760123456789']]
+      : [['Ramette de papier', 'Bureau', 'ramette', '9000', '12000', '5', 'PAP-001'], ['Stylo', 'Bureau', 'unité', '500', '800', '20', '3760123456789']],
     employees: lang === 'en'
       ? [['rakoto.jean', 'Jean Rakoto', '261 34 12 345 67', 'Day', 'Team A'], ['rasoa.marie', 'Marie Rasoa', '', 'Night', 'Team B']]
       : [['rakoto.jean', 'Jean Rakoto', '261 34 12 345 67', 'Jour', 'Équipe A'], ['rasoa.marie', 'Marie Rasoa', '', 'Nuit', 'Équipe B']],
@@ -314,6 +322,8 @@ export const IMPORT_ERROR_TEXT: Record<ImportErrorCode, { fr: string; en: string
   shift: { fr: 'Vacation inconnue (Jour ou Nuit)', en: 'Unknown shift (Day or Night)' },
   exists: { fr: 'Existe déjà : ignoré', en: 'Already exists: skipped' },
   in_file: { fr: 'En double dans le fichier : ignoré', en: 'Duplicate in the file: skipped' },
+  code: { fr: 'Code produit invalide (32 caractères au plus, sans espace)', en: 'Invalid product code (32 characters at most, no spaces)' },
+  code_exists: { fr: 'Code déjà utilisé par un autre produit : ligne refusée', en: 'Code already used by another product: row rejected' },
 };
 
 export const IMPORT_PROBLEM_TEXT: Record<PreviewProblem | SheetImportProblem, { fr: string; en: string }> = {

@@ -230,6 +230,7 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
   - Une boîte ou une pièce ne se rend jamais en morceaux ; un kilo ou un litre, oui (par demi).
   - Clôture du jour : ventes, retours rendus et espèces attendues (ventes − retours), avec « Copier le récapitulatif ». Un retour compte le jour où il est fait.
   - Les graphiques de ventes sont prévus (C5), pas encore là.
+  - Code produit (Stockage > fiche produit, ou colonne « Code » à l'import) : la recherche trouve un produit par son nom OU par son code exact. Un scanner clavier (USB ou Bluetooth) écrit le code puis envoie Entrée : le produit s'ajoute au ticket. Un produit épuisé n'est jamais remplacé par un autre ; deux produits ne partagent jamais un code.
 - **Chiffres et formules** :
   - Total d'une vente : Somme des lignes ; chaque ligne = quantité × prix de vente, arrondie à l'Ar.
   - À rendre : Montant reçu − total (refusé si le reçu est plus petit).

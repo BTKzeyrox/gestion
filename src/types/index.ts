@@ -503,6 +503,7 @@ export interface Product {
   sell_price_ar: number; // prix de vente par unité
   alert_threshold: number; // voyant rouge quand la quantité est à ce nombre ou en dessous (0 = pas d'alerte)
   photo_url?: string; // photo du produit (Cloudinary), vide = pas de photo
+  code?: string; // code produit (code-barres, référence) : 32 caractères au plus, sans espace ; vide = pas de code (C7)
   storage_id?: string; // stockage où se trouve le produit (absent = le premier stockage) ; un produit n'est que dans un stockage
   created_by?: string;
   created_at?: string;

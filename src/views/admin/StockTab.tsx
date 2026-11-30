@@ -21,7 +21,7 @@ import { fb } from '../../utils/actionFeedback';
 // Onglet « Stock » (responsable seulement) : produits, quantités calculées avec les mouvements, voyant rouge sous le seuil.
 // La quantité n'est JAMAIS saisie : on ajoute une entrée, une sortie ou un ajustement, et le total se recalcule.
 interface Props { lang: 'fr' | 'en'; initialFilter?: StockFilter; spaceId?: string }
-interface ProductEditor { id?: string; name: string; category: string; unit: string; buy: string; sell: string; threshold: string; qty: string; photo: string }
+interface ProductEditor { id?: string; name: string; category: string; unit: string; buy: string; sell: string; threshold: string; qty: string; photo: string; code: string }
 export type StockFilter = 'all' | 'low' | 'empty';
 const NEW_CAT = '__new__';
 const NONE_CAT = '__none__';
@@ -64,7 +64,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
   const catValue = pEdit ? (catOptions.find(c => categoryKey(c) === categoryKey(pEdit.category)) ?? '') : '';
   const shown = useMemo(() => {
     const k = norm(query);
-    const list = rows.filter(r => (filter === 'all' || (filter === 'empty' ? r.empty : r.low && !r.empty)) && (!catFilter || (catFilter === NONE_CAT ? !r.product.category.trim() : categoryKey(r.product.category) === categoryKey(catFilter))) && (!k || norm(r.product.name).includes(k) || norm(r.product.category).includes(k)));
+    const list = rows.filter(r => (filter === 'all' || (filter === 'empty' ? r.empty : r.low && !r.empty)) && (!catFilter || (catFilter === NONE_CAT ? !r.product.category.trim() : categoryKey(r.product.category) === categoryKey(catFilter))) && (!k || norm(r.product.name).includes(k) || norm(r.product.category).includes(k) || norm(r.product.code || '').includes(k)));
     return sortBy === 'qty' ? [...list].sort((a, b) => a.qty - b.qty || a.product.name.localeCompare(b.product.name)) : list;
   }, [rows, query, filter, sortBy, catFilter]);
   const soon = useMemo(() => runOutSoon(rows, moves, today), [rows, moves, today]);
@@ -73,7 +73,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
   const errors: Record<string, [string, string]> = {
     name: ['Écris le nom du produit.', 'Enter the product name.'], buy: ['Prix d\'achat invalide.', 'Invalid purchase price.'], sell: ['Prix de vente invalide.', 'Invalid selling price.'],
     category: ['Écris un nom de catégorie.', 'Enter a category name.'], category_exists: ['Cette catégorie existe déjà.', 'This category already exists.'],
-    photo: ['Photo refusée : renvoie-la.', 'Photo rejected: send it again.'], threshold: ['Seuil d\'alerte invalide.', 'Invalid alert threshold.'], type: ['Type inconnu.', 'Unknown type.'],
+    photo: ['Photo refusée : renvoie-la.', 'Photo rejected: send it again.'], code: ['Code invalide : 32 caractères au plus, sans espace.', 'Invalid code: 32 characters at most, no spaces.'], code_exists: ['Ce code est déjà utilisé par un autre produit.', 'This code is already used by another product.'], threshold: ['Seuil d\'alerte invalide.', 'Invalid alert threshold.'], type: ['Type inconnu.', 'Unknown type.'],
     qty: ['Entre une quantité (pas 0 ; une entrée et une sortie sont positives).', 'Enter a quantity (not 0; entries and exits are positive).'],
     date: ['Choisis une date valide.', 'Choose a valid date.'], cost: ['Prix payé invalide, ou à remplir pour créer la dépense.', 'Invalid price paid, or fill it in to create the expense.'],
     product: ['Ce produit n\'existe plus.', 'This product no longer exists.'], stock: ['Il n\'y a pas assez en stock pour cela.', 'There is not enough in stock for that.'],
@@ -81,12 +81,12 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
   };
   const say = (code?: string) => { const m = errors[code || ''] || ['Impossible d\'enregistrer.', 'Could not save.']; return t(m[0], m[1]); };
 
-  const newProduct = () => { setError(''); setAdded(''); setCatMode('list'); setPEdit({ name: '', category: '', unit: '', buy: '', sell: '', threshold: '', qty: '', photo: '' }); };
-  const editProduct = (p: Product) => { setError(''); setCatMode('list'); setConfirmId(null); setPEdit({ id: p.id, name: p.name, category: p.category, unit: p.unit, buy: p.buy_price_ar ? String(p.buy_price_ar) : '', sell: p.sell_price_ar ? String(p.sell_price_ar) : '', threshold: p.alert_threshold ? String(p.alert_threshold) : '', qty: '', photo: p.photo_url || '' }); };
+  const newProduct = () => { setError(''); setAdded(''); setCatMode('list'); setPEdit({ name: '', category: '', unit: '', buy: '', sell: '', threshold: '', qty: '', photo: '', code: '' }); };
+  const editProduct = (p: Product) => { setError(''); setCatMode('list'); setConfirmId(null); setPEdit({ id: p.id, name: p.name, category: p.category, unit: p.unit, buy: p.buy_price_ar ? String(p.buy_price_ar) : '', sell: p.sell_price_ar ? String(p.sell_price_ar) : '', threshold: p.alert_threshold ? String(p.alert_threshold) : '', qty: '', photo: p.photo_url || '', code: p.code || '' }); };
   const rememberCategory = (raw: string) => { const name = cleanCategoryName(raw); const list = db.getStockCategories(); if (name && list.length < 30 && !list.some(c => categoryKey(c) === categoryKey(name))) db.setStockCategories([...list, name]); };
   const saveProduct = (another = false) => {
     if (!pEdit) return;
-    const draft = { name: pEdit.name, category: pEdit.category, unit: pEdit.unit, buy_price: pEdit.buy, sell_price: pEdit.sell, alert_threshold: pEdit.threshold, photo_url: pEdit.photo, storage_id: spaceId };
+    const draft = { name: pEdit.name, category: pEdit.category, unit: pEdit.unit, buy_price: pEdit.buy, sell_price: pEdit.sell, alert_threshold: pEdit.threshold, photo_url: pEdit.photo, code: pEdit.code, storage_id: spaceId };
     if (pEdit.id) {
       const r = db.updateProduct(pEdit.id, draft);
       if (!r.success) { setError(say(r.error)); return; }
@@ -108,7 +108,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
       const m = db.addStockMove({ product_id: r.id, type: 'in', qty: startQty, date: today, note: t('Stock de départ', 'Starting stock') });
       if (!m.success) { setPEdit(null); setError(t('Produit créé, mais la quantité n\'a pas été ajoutée : utilise « Entrée ».', 'Product created, but the quantity was not added: use “Entry”.')); return; }
     }
-    if (another) { setAdded(pEdit.name.trim()); setError(''); setPEdit({ name: '', category: pEdit.category, unit: pEdit.unit, buy: '', sell: '', threshold: '', qty: '', photo: '' }); return; }
+    if (another) { setAdded(pEdit.name.trim()); setError(''); setPEdit({ name: '', category: pEdit.category, unit: pEdit.unit, buy: '', sell: '', threshold: '', qty: '', photo: '', code: '' }); return; }
     setPEdit(null);
   };
   const pickPhoto = async (file: File | undefined) => {
@@ -173,7 +173,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
           )}
           <div className="relative">
             <Search aria-hidden="true" className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={t('Rechercher un produit ou une catégorie', 'Search a product or category')} aria-label={t('Rechercher un produit', 'Search a product')} className={`${field} pl-9`} />
+            <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={t('Rechercher un produit, une catégorie ou un code', 'Search a product, category or code')} aria-label={t('Rechercher un produit', 'Search a product')} className={`${field} pl-9`} />
           </div>
           <select value={catFilter} onChange={e => setCatFilter(e.target.value)} aria-label={t('Catégorie', 'Category')} className={field}>
             <option value="">{t('Toutes les catégories', 'All categories')}</option>
@@ -203,7 +203,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
                     <span aria-hidden="true" className={`w-3 h-3 rounded-full flex-shrink-0 ${r.low ? 'bg-rose-500' : 'bg-emerald-500'}`} />
                     {p.photo_url && <button type="button" onClick={() => setZoom({ url: p.photo_url || '', name: p.name })} aria-label={t(`Agrandir la photo de ${p.name}`, `Enlarge photo of ${p.name}`)} className="flex-shrink-0"><SafeImage src={p.photo_url} alt="" loading="lazy" className="w-12 h-12 rounded-lg object-cover border border-slate-700" /></button>}
                     <div className="min-w-0 flex-1">
-                      <div className="text-sm text-white truncate">{p.name}{p.category ? <span className="text-slate-500"> · {p.category}</span> : null}</div>
+                      <div className="text-sm text-white truncate">{p.name}{p.category ? <span className="text-slate-500"> · {p.category}</span> : null}{p.code ? <span className="text-slate-500"> · #{p.code}</span> : null}</div>
                       <div className="text-[11px] text-slate-400 truncate">
                         {t('Valeur', 'Value')} {ar(r.value)}{p.alert_threshold > 0 ? ` · ${t('seuil', 'threshold')} ${num(p.alert_threshold)}` : ''}
                         {r.low && <span className="text-rose-400 font-semibold"> · {r.empty ? t('en rupture', 'out of stock') : t('stock bas', 'low stock')}</span>}
@@ -319,6 +319,9 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
                     <input value={pEdit.unit} maxLength={16} placeholder={t('unité', 'unit')} onChange={e => setPEdit({ ...pEdit, unit: e.target.value })} className={`${field} mt-1`} />
                   </label>
                 </div>
+                <label className="block text-xs text-slate-400">{t('Code produit (facultatif : code-barres ou référence)', 'Product code (optional: barcode or reference)')}
+                  <input value={pEdit.code} maxLength={32} autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder={t('Un scanner peut l\'écrire ici', 'A scanner can type it here')} onChange={e => setPEdit({ ...pEdit, code: e.target.value })} className={`${field} mt-1`} />
+                </label>
                 <div className="grid grid-cols-2 gap-2">
                   <label className="block text-xs text-slate-400">{t('Prix d\'achat (Ar)', 'Purchase price (Ar)')}
                     <input inputMode="numeric" value={pEdit.buy} onChange={e => setPEdit({ ...pEdit, buy: e.target.value })} className={`${field} mt-1`} />

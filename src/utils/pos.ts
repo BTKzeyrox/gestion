@@ -16,10 +16,11 @@ export const RETURN_CATEGORY = 'Retour client';
 export const normalize = (s: unknown): string =>
   String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
-export interface PosHit { product: Product; qty: number; empty: boolean; rank: number }
+export interface PosHit { product: Product; qty: number; empty: boolean; rank: number; byCode?: boolean }
 
 /**
  * Cherche dans le nom (et la catégorie, en dernier recours). Ignore majuscules et accents, ne dépend pas de l'ordre des mots.
+ * Rang -1 (`byCode`) = la recherche est EXACTEMENT le code du produit (C7 : un scanner écrit le code puis envoie Entrée) ; ce produit passe toujours en premier.
  * Rang 0 = le nom commence par la recherche ; 1 = chaque mot tapé commence un mot du nom ; 2 = le nom contient chaque mot tapé ; 3 = seulement la catégorie.
  * Les produits épuisés sont gardés (marqués `empty`) mais passent après les autres du même rang. Recherche vide = tous les produits.
  */
@@ -33,6 +34,7 @@ export function searchProducts(products: Product[], qty: Map<string, number>, qu
     if (!tokens.length) { hits.push({ ...base, rank: 0 }); continue; }
     const name = normalize(p.name);
     const words = name.split(' ');
+    if (p.code && normalize(p.code) === q) { hits.push({ ...base, rank: -1, byCode: true }); continue; }
     let rank = -1;
     if (name.startsWith(q)) rank = 0;
     else if (tokens.every(t => words.some(w => w.startsWith(t)))) rank = 1;

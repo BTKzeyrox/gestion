@@ -27,14 +27,14 @@ const view = (lang: 'fr' | 'en') => { mem.delta_lang = lang; return renderToStri
 db.enterDemo('admin');
 const fr = view('fr'), en = view('en');
 ok(fr.length > 1500 && !bad(fr) && !bad(en), 'démo admin : la page Caisse s\'affiche en FR et EN sans NaN ni undefined');
-ok(fr.includes('Caisse') && fr.includes('Nom du produit') && fr.includes('Le ticket est vide') && fr.includes('Encaisser') && fr.includes('Annuler la vente en cours'), 'FR : titre, recherche, ticket vide, boutons Encaisser et Annuler');
-ok(en.includes('Cash register') && en.includes('Product name') && en.includes('The ticket is empty') && en.includes('Charge') && en.includes('Cancel current sale'), 'EN : mêmes éléments en anglais');
+ok(fr.includes('Caisse') && fr.includes('Nom ou code du produit') && fr.includes('Le ticket est vide') && fr.includes('Encaisser') && fr.includes('Annuler la vente en cours'), 'FR : titre, recherche, ticket vide, boutons Encaisser et Annuler');
+ok(en.includes('Cash register') && en.includes('Product name or code') && en.includes('The ticket is empty') && en.includes('Charge') && en.includes('Cancel current sale'), 'EN : mêmes éléments en anglais');
 ok(!/Nom du produit|Le ticket est vide|Encaisser|Annuler la vente/.test(en), 'EN : aucun libellé français');
 ok(!/Cash register|Product name|The ticket is empty/.test(fr), 'FR : aucun libellé anglais');
 const names = db.getProducts().map(p => p.name);
 ok(names.length >= 5 && names.every(x => fr.includes(x.replace(/&/g, '&amp;').replace(/'/g, '&#x27;'))), 'tous les produits de la démo sont proposés (recherche vide = tous)');
 ok((fr.match(/data-pos-product=/g) || []).length === names.length, 'une carte par produit');
-ok(fr.includes('autofocus') || fr.includes('autoFocus') || /<input[^>]*aria-label="Chercher un produit"/.test(fr), 'la recherche est le premier champ de la page');
+ok(fr.includes('autofocus') || fr.includes('autoFocus') || /<input[^>]*aria-label="Chercher un produit par nom ou par code"/.test(fr), 'la recherche est le premier champ de la page');
 ok((fr.match(/min-h-\[44px\]/g) || []).length + (fr.match(/min-h-\[56px\]/g) || []).length >= 3, 'cibles tactiles de 44 px minimum');
 ok(fr.includes('data-pos-total') && fr.includes('0 Ar'), 'total affiché à 0 Ar quand le ticket est vide');
 
