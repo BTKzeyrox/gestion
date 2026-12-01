@@ -1,4 +1,4 @@
-// Caisse : panneau flottant qu'on DÉPLACE comme on veut (la calculatrice). On le saisit par sa barre de titre (doigt ou souris) ; au clavier : flèches (Maj = plus loin). Il reste toujours entièrement visible, sous la barre du site.
+// Caisse : panneau flottant qu'on DÉPLACE comme on veut (la calculatrice). On le saisit par toute sa barre du haut (doigt ou souris) ; au clavier : flèches (Maj = plus loin). Il reste toujours entièrement visible, sous la barre du site.
 // Utilisé par : views/admin/PosPage.tsx. Contrôlé par : npm run check:pos-float. Règles de position : utils/posFloat.ts.
 // Pour modifier : l'affichage et les gestes seulement. La position est retenue sur CET appareil (localStorage, avec try/catch) ; sans position retenue, le panneau est au coin en bas à droite (en bas sur téléphone), comme avant.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -65,27 +65,31 @@ export const PosFloatingPanel: React.FC<Props> = ({ title, icon, onClose, closeL
   const panelCls = `fixed z-[60] rounded-2xl border border-slate-600 bg-[#0f1722] p-3 shadow-2xl max-h-[80vh] overflow-y-auto ${moved ? '' : 'left-2 right-2 sm:left-auto sm:w-80 sm:right-4 bottom-[calc(var(--bnh,0px)+0.5rem)]'}`;
   return (
     <div ref={ref} className={panelCls} style={moved ? { left: pos!.x, top: pos!.y, width: 'min(20rem, calc(100vw - 1rem))' } : undefined} data-pos-float {...(moved ? { 'data-pos-float-moved': true } : {})} {...extra}>
-      <div className="sticky top-0 z-10 bg-[#0f1722] -mx-3 -mt-3 px-3 pt-3 pb-2 flex items-center gap-1">
+      <div
+        className="sticky top-0 z-10 bg-[#0f1722] -mx-3 -mt-3 px-3 pt-3 pb-2 flex items-center gap-1 touch-none select-none cursor-grab active:cursor-grabbing"
+        data-pos-float-header
+        onPointerDown={e => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          if ((e.target as Element).closest('[data-pos-float-reset],[data-pos-float-close]')) return; // ↺ et ✕ sont de vrais boutons, pas la poignée
+          const start = currentPos();
+          drag.current = { id: e.pointerId, start, from: { x: e.clientX, y: e.clientY } };
+          try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* sans capture le glissement marche quand même */ }
+          setPos(place(start));
+        }}
+        onPointerMove={e => {
+          const d = drag.current;
+          if (!d || e.pointerId !== d.id) return;
+          setPos(place(dragPos(d.start, d.from, { x: e.clientX, y: e.clientY })));
+        }}
+        onPointerUp={end}
+        onPointerCancel={end}
+      >
         <button
           type="button"
           aria-label={moveLabel}
           title={moveLabel}
           data-pos-float-handle
-          className="touch-none select-none cursor-grab active:cursor-grabbing flex-1 min-h-[44px] flex items-center gap-2 rounded-lg text-left text-sm font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400"
-          onPointerDown={e => {
-            if (e.pointerType === 'mouse' && e.button !== 0) return;
-            const start = currentPos();
-            drag.current = { id: e.pointerId, start, from: { x: e.clientX, y: e.clientY } };
-            try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* sans capture le glissement marche quand même sur le bouton */ }
-            setPos(place(start));
-          }}
-          onPointerMove={e => {
-            const d = drag.current;
-            if (!d || e.pointerId !== d.id) return;
-            setPos(place(dragPos(d.start, d.from, { x: e.clientX, y: e.clientY })));
-          }}
-          onPointerUp={end}
-          onPointerCancel={end}
+          className="flex-1 min-h-[44px] flex items-center gap-2 rounded-lg text-left text-sm font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400"
           onKeyDown={e => {
             const next = stepPos(currentPos(), e.key, e.shiftKey ? FLOAT_KEY_STEP_BIG : FLOAT_KEY_STEP);
             if (!next) return;
@@ -100,7 +104,7 @@ export const PosFloatingPanel: React.FC<Props> = ({ title, icon, onClose, closeL
         {moved && (
           <button type="button" onClick={() => { setPos(null); save(null); }} aria-label={resetLabel} title={resetLabel} data-pos-float-reset className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><RotateCcw className="w-4 h-4" /></button>
         )}
-        <button type="button" onClick={onClose} aria-label={closeLabel} className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>
+        <button type="button" onClick={onClose} aria-label={closeLabel} data-pos-float-close className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>
       </div>
       {children}
     </div>
