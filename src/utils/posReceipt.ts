@@ -11,6 +11,7 @@ export interface Receipt {
   shop: ReceiptShop; no: string; date: string; lines: ReceiptLine[];
   total: number; returned: number; net: number; state: SaleView['state'];
   received?: number; change?: number; // seulement pour une vente qu'on vient de faire (le reçu et la monnaie ne sont pas gardés après)
+  pay?: { cash: number; mobile: number; card: number; other?: number }; // comment la vente a été payée (réglage « Moyens de paiement ») : affiché seulement s'il y a une part autre qu'en espèces
 }
 
 /** Largeur en signes d'un ticket : 32 pour une imprimante 58 mm, 42 pour une feuille A6. */
@@ -20,7 +21,7 @@ const fmtAr = (n: number): string => `${Math.round(n)}`.replace(/\B(?=(\d{3})+(?
 const fmtQty = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
 
 /** Les lignes affichées sont celles de la VENTE (quantité vendue, prix du jour de la vente) ; ce qui a été rendu est dit à part (Rendu, Net). */
-export function buildReceipt(sale: SaleView, products: Product[], shop: ReceiptShop, deletedName: string, paid?: { received: number; change: number }): Receipt {
+export function buildReceipt(sale: SaleView, products: Product[], shop: ReceiptShop, deletedName: string, paid?: { received: number; change: number }, pay?: { cash: number; mobile: number; card: number; other?: number }): Receipt {
   const byId = new Map(products.map(p => [p.id, p]));
   const lines: ReceiptLine[] = sale.lines.map(l => {
     const p = byId.get(l.product_id);
@@ -29,12 +30,13 @@ export function buildReceipt(sale: SaleView, products: Product[], shop: ReceiptS
   return {
     shop, no: sale.no, date: sale.date, lines, total: sale.total, returned: sale.returnedAmount, net: sale.total - sale.returnedAmount, state: sale.state,
     ...(paid ? { received: paid.received, change: paid.change } : {}),
+    ...(pay && (pay.mobile > 0 || pay.card > 0 || (pay.other ?? 0) > 0) ? { pay } : {}),
   };
 }
 
 const WORDS = {
-  fr: { sale: 'Vente', total: 'TOTAL', returned: 'Rendu', net: 'NET', received: 'Reçu', change: 'Monnaie rendue', cancelled: 'VENTE ANNULÉE', thanks: 'Merci de votre visite', tax: 'NIF' },
-  en: { sale: 'Sale', total: 'TOTAL', returned: 'Refunded', net: 'NET', received: 'Received', change: 'Change given', cancelled: 'SALE CANCELLED', thanks: 'Thank you for your visit', tax: 'Tax ID' },
+  fr: { sale: 'Vente', total: 'TOTAL', returned: 'Rendu', net: 'NET', received: 'Reçu', change: 'Monnaie rendue', cash: 'Espèces', mobile: 'Mobile money', card: 'Carte', other: 'Autre', cancelled: 'VENTE ANNULÉE', thanks: 'Merci de votre visite', tax: 'NIF' },
+  en: { sale: 'Sale', total: 'TOTAL', returned: 'Refunded', net: 'NET', received: 'Received', change: 'Change given', cash: 'Cash', mobile: 'Mobile money', card: 'Card', other: 'Other', cancelled: 'SALE CANCELLED', thanks: 'Thank you for your visit', tax: 'Tax ID' },
 } as const;
 
 const cut = (s: string, w: number): string => (s.length > w ? s.slice(0, Math.max(1, w - 1)) + '…' : s);
@@ -59,6 +61,12 @@ export function receiptText(r: Receipt, lang: 'fr' | 'en', width: number): strin
     out.push(row(`  ${fmtQty(l.qty)}${l.unit ? ` ${l.unit}` : ''} x ${fmtAr(l.price)}`, fmtAr(l.total), W));
   }
   out.push(rule, row(w.total, fmtAr(r.total), W));
+  if (r.pay) { // payé autrement qu'en espèces seules : une ligne par moyen utilisé
+    if (r.pay.cash > 0) out.push(row(w.cash, fmtAr(r.pay.cash), W));
+    if (r.pay.mobile > 0) out.push(row(w.mobile, fmtAr(r.pay.mobile), W));
+    if (r.pay.card > 0) out.push(row(w.card, fmtAr(r.pay.card), W));
+    if ((r.pay.other ?? 0) > 0) out.push(row(w.other, fmtAr(r.pay.other ?? 0), W));
+  }
   if (r.returned > 0) out.push(row(w.returned, `-${fmtAr(r.returned)}`, W), row(w.net, fmtAr(r.net), W));
   if (r.received !== undefined && r.change !== undefined && r.returned === 0) out.push(row(w.received, fmtAr(r.received), W), row(w.change, fmtAr(r.change), W));
   if (r.state === 'cancelled') out.push(rule, center(w.cancelled, W));

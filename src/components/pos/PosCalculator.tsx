@@ -1,7 +1,11 @@
-// Caisse : calculatrice à touches (0-9, virgule, + − × ÷, %, C, ⌫, =), pour calculer sans quitter le site. Utilisé par : views/admin/PosPage.tsx et PosPaySheet.tsx. Plan : TODO_CAISSE.md (calculatrice).
-// Pour modifier : l'affichage seulement ; les calculs sont dans utils/pos.ts (calcPress, calcToAmount). L'état vit dans le parent : il reste quand on masque puis réaffiche la calculatrice.
-import React from 'react';
-import { calcPress, calcToAmount, type CalcKey, type CalcState } from '../../utils/pos';
+// Caisse : calculatrice à touches (0-9, virgule, + − × ÷, %, C, ⌫, =) avec résultat EN DIRECT (affiché avant « = ») et historique effacé après 1 h. Utilisé par : views/admin/PosPage.tsx (panneau déplaçable) et PosPaySheet.tsx. Plan : TODO_CAISSE.md (calculatrice).
+// Un seul champ : l'expression à gauche (2 + 3 × 4), le résultat à droite (= 20) ; plus de ligne vide au-dessus. Pour modifier : l'affichage seulement ; le moteur est dans utils/pos.ts, l'expression et le direct dans utils/posCalc.ts, l'historique dans utils/posCalcHistory.ts.
+// L'état de la calculatrice vit dans le parent : il reste quand on masque puis réaffiche la calculatrice. L'historique est partagé (panneau et fenêtre « Encaisser » voient la même liste).
+import React, { useState, useSyncExternalStore } from 'react';
+import { ChevronDown, ChevronUp, History } from 'lucide-react';
+import { type CalcKey, type CalcState } from '../../utils/pos';
+import { calcFinish, calcLive, calcLiveAmount, calcPressX, calcRecall, tailExpr, type CalcXState } from '../../utils/posCalc';
+import { calcHistory } from '../../utils/posCalcHistory';
 
 interface Props {
   state: CalcState;
@@ -13,21 +17,38 @@ interface Props {
 const ROWS: CalcKey[][] = [['C', '⌫', '%', '÷'], ['7', '8', '9', '×'], ['4', '5', '6', '-'], ['1', '2', '3', '+'], ['0', ',', '=']];
 const isOp = (k: string): boolean => k === '÷' || k === '×' || k === '-' || k === '+';
 const shownOp = (k: string): string => (k === '-' ? '−' : k);
+const sizeCls = (value: string): string => (value.length <= 9 ? 'text-3xl' : value.length <= 13 ? 'text-2xl' : 'text-xl');
 
 export const PosCalculator: React.FC<Props> = ({ state, onChange, onUse, useLabel, t }) => {
-  const amount = calcToAmount(state);
+  const st = state as CalcXState;
+  const live = calcLive(st);
+  const amount = calcLiveAmount(st);
+  const history = useSyncExternalStore(calcHistory.subscribe, calcHistory.getSnapshot, calcHistory.getServerSnapshot);
+  const [showHistory, setShowHistory] = useState(false);
+
+  const press = (k: CalcKey) => {
+    const next = calcPressX(st, k);
+    const done = calcFinish(st, k, next);
+    if (done) calcHistory.add(done); // un calcul terminé avec « = » entre dans l'historique
+    onChange(next);
+  };
   return (
     <div className="space-y-2" data-pos-calc role="group" aria-label={t('Calculatrice', 'Calculator')}>
-      <div className="rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-right" aria-live="polite">
-        <div className="text-[11px] text-slate-400 min-h-[16px]">{state.acc !== null && state.op ? `${String(state.acc).replace('.', ',')} ${shownOp(state.op)}` : ''}</div>
-        <div className={`text-3xl font-extrabold break-all ${state.error ? 'text-red-300' : 'text-white'}`} data-pos-calc-display>{state.error ? t('Erreur', 'Error') : state.display}</div>
+      <div className="rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2" data-pos-calc-field>
+        <div className="flex items-baseline gap-2">
+          <span className="flex-1 min-w-0 truncate text-left text-xs text-slate-400" data-pos-calc-expr title={live.expr}>{tailExpr(live.expr)}</span>
+          <span className={`shrink-0 max-w-[75%] text-right font-extrabold break-all leading-tight ${sizeCls(live.value)} ${live.error ? 'text-red-300' : 'text-white'}`} aria-live="polite" data-pos-calc-result>
+            {live.preview && <span className="text-slate-400 text-lg font-bold mr-1" aria-hidden="true">=</span>}
+            <span data-pos-calc-display>{live.error ? t('Erreur', 'Error') : live.value}</span>
+          </span>
+        </div>
       </div>
       <div className="grid grid-cols-4 gap-1.5">
         {ROWS.flat().map(k => (
           <button
             key={k}
             type="button"
-            onClick={() => onChange(calcPress(state, k))}
+            onClick={() => press(k)}
             aria-label={k === '⌫' ? t('Effacer un chiffre', 'Delete a digit') : k === 'C' ? t('Tout effacer', 'Clear all') : k === '-' ? t('Moins', 'Minus') : k === '+' ? t('Plus', 'Plus') : k === '×' ? t('Multiplier', 'Multiply') : k === '÷' ? t('Diviser', 'Divide') : k === '=' ? t('Égale', 'Equals') : k === '%' ? t('Pourcentage', 'Percent') : k === ',' ? t('Virgule', 'Decimal comma') : k}
             className={`min-h-[52px] rounded-lg text-xl font-bold active:scale-95 ${k === '0' ? 'col-span-2' : ''} ${k === '=' ? 'bg-emerald-600 text-white' : isOp(k) ? 'bg-sky-700 text-white' : k === 'C' ? 'bg-red-900/60 text-red-200 border border-red-500/50' : 'bg-slate-800 text-white border border-slate-600'}`}
           >{shownOp(k)}</button>
@@ -36,6 +57,34 @@ export const PosCalculator: React.FC<Props> = ({ state, onChange, onUse, useLabe
       {onUse && (
         <button type="button" disabled={amount === null} onClick={() => amount !== null && onUse(amount)} className="w-full min-h-[48px] rounded-lg border border-emerald-500 text-emerald-200 disabled:opacity-40 text-sm font-semibold">{useLabel || t('Utiliser ce résultat', 'Use this result')}{amount !== null ? ` (${Number(amount).toLocaleString('fr-FR')} Ar)` : ''}</button>
       )}
+      <div data-pos-calc-history-box>
+        <button type="button" aria-expanded={showHistory} onClick={() => setShowHistory(v => !v)} data-pos-calc-history-toggle className="w-full min-h-[44px] rounded-lg border border-slate-600 text-slate-200 text-sm font-semibold flex items-center justify-center gap-2">
+          <History className="w-4 h-4" aria-hidden="true" />{t('Historique', 'History')}{history.length > 0 ? ` (${history.length})` : ''}
+          {showHistory ? <ChevronUp className="w-4 h-4" aria-hidden="true" /> : <ChevronDown className="w-4 h-4" aria-hidden="true" />}
+        </button>
+        {showHistory && (
+          <div className="mt-2 space-y-1.5" data-pos-calc-history>
+            {history.length === 0 ? (
+              <p className="text-xs text-slate-400 text-center py-2" data-pos-calc-history-empty>{t('Aucun calcul pour l\'instant.', 'No calculation yet.')}</p>
+            ) : (
+              <ul className="space-y-1 max-h-44 overflow-y-auto overscroll-contain">
+                {history.map(h => (
+                  <li key={h.id}>
+                    <button type="button" onClick={() => onChange(calcRecall(h.result))} data-pos-calc-history-item aria-label={`${t('Reprendre', 'Reuse')} ${h.result} (${h.expr})`} className="w-full min-h-[44px] rounded-lg bg-slate-800/70 border border-slate-700 px-3 py-1 flex items-baseline gap-2 text-left active:scale-[0.99]">
+                      <span className="flex-1 min-w-0 truncate text-xs text-slate-300" title={h.expr}>{tailExpr(h.expr, 30)}</span>
+                      <span className="shrink-0 text-base font-extrabold text-white">= {h.result}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex items-center gap-2">
+              <p className="flex-1 text-[11px] text-slate-400">{t('Effacé automatiquement après 1 h', 'Automatically deleted after 1 hour')}</p>
+              {history.length > 0 && <button type="button" onClick={() => calcHistory.clear()} data-pos-calc-history-clear className="min-h-[44px] px-3 rounded-lg border border-slate-600 text-xs text-slate-200">{t('Vider l\'historique', 'Clear history')}</button>}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

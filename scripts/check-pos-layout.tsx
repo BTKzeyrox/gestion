@@ -53,5 +53,6 @@ ok(/--hdr: 65px/.test(css) && /--hdr: 77px/.test(css), 'la variable --hdr (haute
 ok(/body \{ overflow-x: clip; \}/.test(css), 'le corps n\'est pas un conteneur de défilement (overflow-x: clip) : le « sticky » fonctionne');
 ok(!/ImageOff/.test(cardSrc) && /tileOf\(product\.name\)/.test(cardSrc), 'carte produit : plus d\'ImageOff, pastille par tileOf');
 ok(/min-h-\[56px\]/.test(ticket) && /text-3xl sm:text-4xl/.test(ticket), 'le gros total et le grand bouton « Encaisser » (56 px) sont conservés');
+ok(!/backdrop-blur|backdrop-filter/.test(page) && !/backdrop-blur|backdrop-filter/.test(ticket) && !/backdrop-blur/.test(cardSrc), 'caisse : aucun flou d\'arrière-plan (coûteux sur une petite tablette) : fonds unis seulement');
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 process.exit(fails ? 1 : 0);

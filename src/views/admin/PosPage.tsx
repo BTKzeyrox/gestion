@@ -16,6 +16,7 @@ import { PosFloatingPanel } from '../../components/pos/PosFloatingPanel';
 import { PosSales } from '../../components/pos/PosSales';
 import { PosReceiptSheet } from '../../components/pos/PosReceiptSheet';
 import { buildReceipt } from '../../utils/posReceipt';
+import type { PayParts, SalePay } from '../../utils/posPay';
 import { readCompany } from '../../utils/companyRules';
 import { playBeep } from '../../utils/posSound';
 import { calcInitial, cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, listSales, searchProducts, stockProblems, type CalcState, type Cart } from '../../utils/pos';
@@ -25,7 +26,7 @@ import { tap } from '../../utils/haptic';
 
 const SPACE_KEY = 'df_pos_space'; // le stockage qui vend, gardé sur l'appareil
 const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
-interface Done { no: string; total: number; received: number; change: number; count: number }
+interface Done { no: string; total: number; received: number; change: number; count: number; pay?: PayParts }
 
 export const PosPage: React.FC = () => {
   const { lang } = useApp();
@@ -93,14 +94,14 @@ export const PosPage: React.FC = () => {
     }
   };
 
-  const confirmSale = (received: string) => {
+  const confirmSale = (received: string, pay?: SalePay) => {
     if (!lock.take()) return; // double toucher : une seule vente
     setBusy(true); setPayError('');
     try {
-      const r = db.sellCart(cart, received);
+      const r = db.sellCart(cart, received, pay);
       if (r.success && r.sale) {
         tap('success'); if (posSet.sound) playBeep();
-        setDone({ no: r.sale.no, total: r.sale.total, received: r.sale.received, change: r.sale.change, count: r.sale.count });
+        setDone({ no: r.sale.no, total: r.sale.total, received: r.sale.received, change: r.sale.change, count: r.sale.count, pay: r.sale.pay });
         showToast(t(`Vente ${r.sale.no} enregistrée · À rendre ${formatCurrencyAr(r.sale.change)}`, `Sale ${r.sale.no} saved · Change ${formatCurrencyAr(r.sale.change)}`), 'success');
         setCart([]); setPaying(false); setDrawer(false); setQuery(''); setMsg('');
         setTimeout(focusSearch, 50);
@@ -160,7 +161,7 @@ export const PosPage: React.FC = () => {
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-4 items-start">
         <section className="space-y-3 min-w-0">
-          <div className="sticky z-10 top-[calc(var(--hdr,65px)+0.5rem)] -mx-1 px-1 py-1 rounded-xl bg-[#0b1220]/95 backdrop-blur-sm" data-pos-search>
+          <div className="sticky z-10 top-[calc(var(--hdr,65px)+0.5rem)] -mx-1 px-1 py-1 rounded-xl bg-[#0b1220]" data-pos-search>
             <Search className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
             <input ref={searchRef} autoFocus value={query} onChange={e => { setQuery(e.target.value); setMsg(''); }} onKeyDown={onSearchKey} placeholder={t('Nom ou code du produit…', 'Product name or code…')} aria-label={t('Chercher un produit par nom ou par code', 'Search a product by name or code')} autoComplete="off" className="w-full min-h-[56px] rounded-xl border border-slate-600 bg-slate-900/60 pl-11 pr-11 text-lg text-white" />
             {query && <button type="button" onClick={() => { setQuery(''); focusSearch(); }} aria-label={t('Vider la recherche', 'Clear search')} className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>}
@@ -213,9 +214,9 @@ export const PosPage: React.FC = () => {
         if (!sale) return null;
         const id = readCompany(db.getSettings().company).identity;
         const shop = { name: id.name, address: id.address, phone: id.phone, tax_id: readCompany(db.getSettings().company).legal.tax_id };
-        return <PosReceiptSheet receipt={buildReceipt(sale, db.getProducts(), shop, t('Produit supprimé', 'Deleted product'), { received: done.received, change: done.change })} lang={l} onClose={() => setReceiptOpen(false)} t={t} />;
+        return <PosReceiptSheet receipt={buildReceipt(sale, db.getProducts(), shop, t('Produit supprimé', 'Deleted product'), { received: done.received, change: done.change }, done.pay)} lang={l} onClose={() => setReceiptOpen(false)} t={t} />;
       })()}
-      {paying && <PosPaySheet total={total} busy={busy} error={payError} calc={calc} onCalc={setCalc} onClose={() => setPaying(false)} onConfirm={confirmSale} t={t} />}
+      {paying && <PosPaySheet methods={posSet.payments === true} total={total} busy={busy} error={payError} calc={calc} onCalc={setCalc} onClose={() => setPaying(false)} onConfirm={confirmSale} t={t} />}
       </>
       )}
     </div>

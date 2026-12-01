@@ -48,6 +48,11 @@ ok(!cleanCash(null, undefined, 'a', NOW).ok, 'ligne vide (null) refusée sans er
 const long = cleanCash({ ...good, note: 'x'.repeat(900), client_name: 'y'.repeat(300), category: 'z'.repeat(90) }, undefined, 'a', NOW).save;
 ok(long.note.length === 300 && long.client_name.length === 80 && long.category.length === 40, 'textes trop longs coupés (note 300, client 80, catégorie 40)');
 ok(!('password_hash' in cleanCash({ ...good, password_hash: 'x', role: 'admin' }, undefined, 'a', NOW).save), 'champs inconnus non copiés');
+// --- moyen de paiement d'une vente de la Caisse (C9) ---
+ok(cleanCash({ ...good, payment_method: '  mobile money ' }, undefined, 'a', NOW).save.payment_method === 'mobile money', 'moyen de paiement gardé (nettoyé)');
+ok(!('payment_method' in cleanCash(good, undefined, 'a', NOW).save), 'sans moyen : aucune clé payment_method');
+ok(!('payment_method' in cleanCash({ ...good, payment_method: '   ' }, undefined, 'a', NOW).save) && !('payment_method' in cleanCash({ ...good, payment_method: 12 }, undefined, 'a', NOW).save), 'moyen vide ou pas du texte : ignoré');
+ok(cleanCash({ ...good, payment_method: 'x'.repeat(90) }, undefined, 'a', NOW).save.payment_method.length === 40, 'moyen coupé à 40 signes');
 
 // --- lecture du code : les protections sont bien branchées ---
 const stateFn = /async function state\([\s\S]*?\n}\n/.exec(src)?.[0] || '';

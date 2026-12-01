@@ -30,7 +30,7 @@ ok(bad.every(b => parsePos(b) === null) && parsePos(undefined) === null && parse
 // ---------- rendu ----------
 const html = renderToString(<PosFloatingPanel title="Calculatrice" onClose={() => {}} closeLabel="Masquer la calculatrice" moveLabel="Déplacer la calculatrice" resetLabel="Remettre" extra={{ 'data-pos-calc-panel': true }}><p>contenu</p></PosFloatingPanel>);
 ok(html.includes('data-pos-float') && html.includes('data-pos-calc-panel') && html.includes('contenu') && html.includes('Calculatrice'), 'le panneau s\'affiche avec son titre, son contenu et l\'attribut de test');
-ok(/<button[^>]*aria-label="Déplacer la calculatrice"[^>]*data-pos-float-handle/.test(html) && /touch-none/.test(html) && /cursor-grab/.test(html), 'la barre de titre est un vrai bouton-poignée (touch-none pour que le doigt ne fasse pas défiler la page)');
+ok(/<button[^>]*aria-label="Déplacer la calculatrice"[^>]*data-pos-float-handle/.test(html) && /<div[^>]*touch-none[^>]*cursor-grab[^>]*data-pos-float-header/.test(html), 'TOUTE la barre du haut est la zone de déplacement (touch-none : le doigt ne fait pas défiler la page) ; le titre reste un bouton pour le clavier');
 ok(!html.includes('data-pos-float-reset') && !html.includes('data-pos-float-moved'), 'avant tout déplacement : pas de bouton « remettre »');
 ok(/left-2 right-2 sm:left-auto sm:w-80 sm:right-4 bottom-\[calc\(var\(--bnh,0px\)\+0\.5rem\)\]/.test(html), 'avant tout déplacement : mêmes classes de coin qu\'avant (rien ne change tant qu\'on ne la bouge pas)');
 ok(/aria-label="Masquer la calculatrice"/.test(html), '« Masquer la calculatrice » conservé');
@@ -40,9 +40,22 @@ ok(!/NaN|undefined|\[object/.test(html), 'aucun NaN ni undefined');
 const page = fs.readFileSync('src/views/admin/PosPage.tsx', 'utf8'), panel = fs.readFileSync('src/components/pos/PosFloatingPanel.tsx', 'utf8');
 ok(/<PosFloatingPanel[\s\S]*?data-pos-calc-panel[\s\S]*?<PosCalculator state=\{calc\}/.test(page) && !/className="fixed z-\[60\] left-2 right-2/.test(page), 'PosPage : la calculatrice est dans le panneau déplaçable (plus de bloc fixe)');
 ok(/calcOpen && !paying/.test(page) && /setCalcOpen\(false\)/.test(page), 'PosPage : la calculatrice se masque et se réaffiche comme avant (son état reste)');
-ok(/setPointerCapture/.test(panel) && /onPointerCancel/.test(panel) && /stepPos\(/.test(panel) && /parsePos\(/.test(panel), 'panneau : glisser avec capture du doigt, geste interrompu géré, flèches, mémoire relue');
+ok(/data-pos-float-header/.test(panel) && /closest\('\[data-pos-float-reset\],\[data-pos-float-close\]'\)/.test(panel) && /setPointerCapture/.test(panel) && /onPointerCancel/.test(panel) && /stepPos\(/.test(panel) && /parsePos\(/.test(panel), 'panneau : glisser avec capture du doigt, geste interrompu géré, flèches, mémoire relue');
 ok(/try \{[^}]*localStorage\.getItem/.test(panel) && /try \{ if \(p\) localStorage\.setItem/.test(panel), 'panneau : le stockage est toujours dans un try/catch (stockage refusé = pas d\'erreur)');
 ok(/window\.addEventListener\('resize'/.test(panel) && /visualViewport\?\.addEventListener\('resize'/.test(panel), 'panneau : se remet dans l\'écran quand la fenêtre change de taille');
 ok(/cssPx\('--hdr', 65\) \+ 4/.test(panel), 'panneau : ne passe jamais sous la barre du site (--hdr)');
+// ---------- performance (tablette de 2 Go) ----------
+const moveStart = panel.indexOf('onPointerMove={e => {'), moveEnd = panel.indexOf('onPointerUp={end}');
+const moveHandler = panel.slice(moveStart, moveEnd);
+ok(moveStart > 0 && moveEnd > moveStart, 'le gestionnaire de mouvement est trouvé');
+ok(!/setPos|place\(|getBoundingClientRect|getComputedStyle|cssPx|localStorage|clampPos/.test(moveHandler), 'à CHAQUE mouvement du doigt : aucun rendu React, aucune mesure de la page, aucun stockage, aucun calcul lourd');
+ok(/requestAnimationFrame\(\(\) => applyDrag\(d\)\)/.test(moveHandler) && /d\.raf === null/.test(moveHandler), 'le dessin est demandé au plus UNE fois par image (les autres mouvements ne font que noter le dernier point)');
+ok(/translate3d\(/.test(panel) && /el\.style\.transform =/.test(panel), 'pendant le glissement : `transform` (le navigateur déplace sans refaire la mise en page)');
+ok(/willChange = 'transform'/.test(panel) && /el\.style\.willChange = ''/.test(panel), 'couche graphique dédiée SEULEMENT pendant le glissement, rendue ensuite');
+const downStart = panel.indexOf('onPointerDown={e => {'), downEnd = panel.indexOf('onPointerMove={e => {');
+const downHandler = panel.slice(downStart, downEnd);
+ok((downHandler.match(/getBoundingClientRect\(\)/g) || []).length === 1 && (downHandler.match(/cssPx\(/g) || []).length === 1 && !/setPos/.test(downHandler), 'les mesures (taille du panneau, de l\'écran, barre du haut) sont faites UNE seule fois, au début du glissement');
+ok(/flushSync\(\(\) => setPos\(d\.cur\)\)/.test(panel) && /movedNow/.test(panel), 'au relâchement : UNE seule écriture de la position (et seulement si on a bougé : un simple appui ne fait rien)');
+ok(/cancelAnimationFrame/.test(panel) && /useEffect\(\(\) => \(\) => \{ const d = drag\.current/.test(panel), 'image en attente annulée au relâchement et quand le panneau se ferme');
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 process.exit(fails ? 1 : 0);
