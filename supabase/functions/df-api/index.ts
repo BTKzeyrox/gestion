@@ -2559,12 +2559,14 @@ const withoutClientPrice = (rec: any, me: any) => {
 // ===== BEGIN POSSETTINGS (réglages de la Caisse, C6 : copie exacte de src/utils/posSettings.ts ; contrôlée par scripts/check-pos-settings.ts) =====
 const POS_KEYS = ["below_zero", "sound", "server_sales", "scanner", "payments", "discounts", "receipt", "client_link", "round_50"] as const;
 type PosFlag = (typeof POS_KEYS)[number];
-type PosSettings = Partial<Record<PosFlag, boolean>>;
+type PosSettings = Partial<Record<PosFlag, boolean>> & { discount_max_pct?: number };
 /** Seules les clés connues, seulement des vrais/faux. Jamais d'erreur : ce qui est faux est ignoré ; vrai est gardé, le reste = éteint. */
 function cleanPosSettings(v: unknown): PosSettings {
   const out: PosSettings = {};
   if (!v || typeof v !== "object" || Array.isArray(v)) return out;
   for (const k of POS_KEYS) if (Object.prototype.hasOwnProperty.call(v, k) && (v as Record<string, unknown>)[k] === true) out[k] = true;
+  const pct = Object.prototype.hasOwnProperty.call(v, "discount_max_pct") ? (v as Record<string, unknown>).discount_max_pct : undefined;
+  if (typeof pct === "number" && Number.isInteger(pct) && pct >= 1 && pct <= 100) out.discount_max_pct = pct; // plafond des remises, en % de la vente
   return out;
 }
 // ===== END POSSETTINGS =====

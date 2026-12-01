@@ -4,7 +4,7 @@
 import type { MethodClosing } from './posClosing';
 import type { StockMove } from '../types';
 import { hmMada } from './dayDetail';
-import { lineTotal, parseSaleNote, type CartLine, type DayClosing, type SaleView } from './pos';
+import { buildReturn, lineTotal, parseSaleNote, type CartLine, type DayClosing, type SaleView } from './pos';
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 const fmtAr = (n: number): string => `${Math.round(n).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} Ar`;
@@ -42,6 +42,10 @@ export const saleItems = (s: SaleView): number => round2(s.lines.reduce((t, l) =
 
 /** Montant rendu au client pour ces quantités (une ligne = quantité × prix de la vente, arrondie à l'Ar comme le serveur). Quantité invalide ou trop grande : plafonnée au reste. */
 export function pickAmount(sale: SaleView, picks: Record<string, number>): number {
+  if (sale.discount > 0) { // vente avec remise : le montant rendu est celui que `buildReturn` écrira (au prorata de ce qui a été payé)
+    const r = buildReturn({ sale, picks: picksToLines(picks), date: '2026-01-01', kind: 'return' });
+    return r.ok ? r.amount : 0;
+  }
   let amount = 0;
   for (const l of sale.lines) {
     const q = Number(picks[l.product_id]);

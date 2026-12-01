@@ -6,12 +6,15 @@ import { ShoppingCart } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { db } from '../db/store';
 import { POS_FLAGS_SHOWN, type PosFlag } from '../utils/posSettings';
+import { DEFAULT_MAX_PCT } from '../utils/posDiscount';
 
 export const PosSettingsSection: React.FC = () => {
   const { lang } = useApp();
   const t = (fr: string, en: string) => (lang === 'en' ? en : fr);
   const [, force] = useState(0);
   const [err, setErr] = useState('');
+  const [cap, setCap] = useState('');
+  const [capSaved, setCapSaved] = useState(false);
   const on = db.getPosSettings();
   const flip = (id: PosFlag) => {
     const r = db.setPosFlag(id, !on[id]);
@@ -36,6 +39,15 @@ export const PosSettingsSection: React.FC = () => {
           </li>
         ))}
       </ul>
+      {on.discounts && (
+        <div className="rounded-lg border border-slate-700 p-3 space-y-2" data-pos-cap>
+          <label className="block"><span className="text-sm font-bold text-white">{t('Remise maximale (% de la vente)', 'Maximum discount (% of the sale)')}</span>
+            <span className="block text-[11px] text-slate-300">{t(`Une remise plus grande est refusée à la Caisse. ${DEFAULT_MAX_PCT} % tant que rien n'est réglé.`, `A larger discount is refused at the register. ${DEFAULT_MAX_PCT} % until set.`)}</span>
+            <input value={cap} onChange={e => { setCap(e.target.value); setCapSaved(false); }} inputMode="numeric" placeholder={String(on.discount_max_pct ?? DEFAULT_MAX_PCT)} aria-label={t('Remise maximale en pourcentage', 'Maximum discount in percent')} data-pos-cap-input className="mt-1 w-full min-h-[44px] rounded-lg bg-white/5 border border-slate-600 px-3 text-white" /></label>
+          <button type="button" data-pos-cap-save onClick={() => { const n = Number(cap.trim()); const r = db.setDiscountCap(n); if (!r.success) { setErr(r.error || t('Refusé.', 'Refused.')); return; } setErr(''); setCapSaved(true); setCap(''); force(x => x + 1); }} className="min-h-[44px] px-4 rounded-lg border border-slate-600 text-slate-100 text-sm font-bold cursor-pointer">{t('Enregistrer le plafond', 'Save the ceiling')}</button>
+          {capSaved && <span role="status" className="ml-2 text-xs text-emerald-300">{t('Enregistré', 'Saved')}</span>}
+        </div>
+      )}
       {err && <div role="alert" className="text-rose-300 text-xs">{err}</div>}
     </section>
   );

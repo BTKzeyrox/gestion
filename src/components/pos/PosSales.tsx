@@ -142,7 +142,7 @@ export const PosSales: React.FC<Props> = ({ t, lang }) => {
                 <button type="button" aria-expanded={isOpen} onClick={() => open(s.no)} className="w-full min-h-[56px] px-3 py-2 flex items-center gap-3 text-left">
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-bold text-white truncate">{s.no}{time ? ` · ${time}` : ''}</div>
-                    <div className="text-[11px] text-slate-400">{num(items)} {items > 1 ? t('articles', 'items') : t('article', 'item')}{s.returnedAmount > 0 ? ` · ${t('rendu', 'refunded')} ${formatCurrencyAr(s.returnedAmount)}` : ''}</div>
+                    <div className="text-[11px] text-slate-400">{num(items)} {items > 1 ? t('articles', 'items') : t('article', 'item')}{s.discount > 0 ? ` · ${t('remise', 'discount')} −${formatCurrencyAr(s.discount)}` : ''}{s.returnedAmount > 0 ? ` · ${t('rendu', 'refunded')} ${formatCurrencyAr(s.returnedAmount)}` : ''}</div>
                   </div>
                   {label && <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${stateCls(s)}`}>{label}</span>}
                   <div className="text-base font-extrabold text-white">{formatCurrencyAr(s.total)}</div>

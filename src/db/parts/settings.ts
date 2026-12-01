@@ -58,6 +58,14 @@ export const settingsMethods = defineMethods({
   /** Réglages de la Caisse (C6) : tous éteints au départ. */
   getPosSettings(): PosSettings { return cleanPosSettings((this.getSettings() as any).pos); },
 
+  /** Plafond des remises de la Caisse, en % de la vente (entier de 1 à 100). Admin seulement. */
+  setDiscountCap(pct: number): { success: boolean; error?: string } {
+    if (this.currentUser?.role !== 'admin') return { success: false, error: 'Réservé au responsable.' };
+    if (!Number.isInteger(pct) || pct < 1 || pct > 100) return { success: false, error: 'Un nombre entier de 1 à 100.' };
+    this.updateSettings({ pos: { ...this.getPosSettings(), discount_max_pct: pct } } as any);
+    return { success: true };
+  },
+
   /** Allume ou éteint un réglage de la Caisse. Admin seulement. */
   setPosFlag(flag: PosFlag, on: boolean): { success: boolean; error?: string } {
     if (this.currentUser?.role !== 'admin') return { success: false, error: 'Réservé au responsable.' };

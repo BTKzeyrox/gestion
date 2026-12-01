@@ -32,13 +32,17 @@ export function soldProducts(sales: SaleView[], products: Product[], start: stri
   const acc = new Map<string, { qty: number; amount: number }>();
   for (const s of sales) {
     if (s.date < start || s.date > end) continue;
-    for (const l of s.lines) {
-      if (l.remaining <= 0 || !byId.has(l.product_id)) continue;
+    const live = s.lines.filter(l => l.remaining > 0);
+    // Argent de chaque ligne : prix du catalogue moins ce qui a été rendu ; avec une remise sur la vente, l'argent net de la vente (payé − rendu) est réparti entre les lignes au prorata (plus grand reste), jamais perdu ni inventé
+    const gross = live.map(l => lineTotal(l.qty, l.price) - lineTotal(l.returned, l.price));
+    const money = s.discount > 0 ? spread(s.total - s.returnedAmount, gross) : gross;
+    live.forEach((l, i) => {
+      if (!byId.has(l.product_id)) return;
       const cur = acc.get(l.product_id) ?? { qty: 0, amount: 0 };
       cur.qty = round2(cur.qty + l.remaining);
-      cur.amount += lineTotal(l.qty, l.price) - lineTotal(l.returned, l.price); // même arrondi que l'argent écrit à la vente et au retour
+      cur.amount += money[i]; // même arrondi que l'argent écrit à la vente et au retour
       acc.set(l.product_id, cur);
-    }
+    });
   }
   return [...acc].map(([id, v]) => {
     const p = byId.get(id)!;
@@ -50,8 +54,21 @@ export function soldProducts(sales: SaleView[], products: Product[], start: stri
 /** Argent net vendu sur la période (jour de la vente, retours déduits), même pour un produit disparu : sert à comparer avec l'argent de la caisse. */
 export function soldAmount(sales: SaleView[], start: string, end: string): number {
   let t = 0;
-  for (const s of sales) if (s.date >= start && s.date <= end) for (const l of s.lines) t += lineTotal(l.qty, l.price) - lineTotal(l.returned, l.price);
+  for (const s of sales) if (s.date >= start && s.date <= end) t += s.total - s.returnedAmount; // payé − rendu (sans remise : prix du catalogue moins ce qui a été rendu, comme avant)
   return t;
+}
+
+/** Répartit `amount` (Ar entiers) entre des lignes au prorata de `weights`, au plus grand reste : la somme des parts fait exactement `amount`. Poids tous nuls : tout sur la première ligne. */
+export function spread(amount: number, weights: number[]): number[] {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  if (!weights.length) return [];
+  if (sum <= 0) return weights.map((_, i) => (i === 0 ? amount : 0));
+  const exact = weights.map(w => (amount * w) / sum);
+  const out = exact.map(Math.floor);
+  let left = amount - out.reduce((a, b) => a + b, 0);
+  const order = exact.map((x, i) => ({ i, r: x - Math.floor(x) })).sort((a, b) => b.r - a.r || a.i - b.i);
+  for (let k = 0; left > 0 && k < order.length; k++, left--) out[order[k].i] += 1;
+  return out;
 }
 
 /** Les plus vendus : par argent (puis par quantité, puis par nom). */
