@@ -26,6 +26,7 @@ let closed = 0;
 const mount = async () => { const root = createRoot(el); await act(async () => { root.render(<PosFloatingPanel title="Calculatrice" onClose={() => { closed++; }} closeLabel="Masquer" moveLabel="Déplacer" resetLabel="Remettre" extra={{ 'data-pos-calc-panel': true }}><p>contenu</p></PosFloatingPanel>); }); return root; };
 const panel = () => el.querySelector('[data-pos-float]') as HTMLElement;
 const handle = () => el.querySelector('[data-pos-float-handle]') as HTMLElement;
+const header = () => el.querySelector('[data-pos-float-header]') as HTMLElement;
 const pos = () => ({ x: parseFloat(panel().style.left), y: parseFloat(panel().style.top) });
 const ptr = (type: string, o: any = {}) => new g.window.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: 0, ...o });
 const fire = async (target: Element, ev: Event) => { await act(async () => { target.dispatchEvent(ev); }); };
@@ -40,7 +41,7 @@ localStorage.clear();
 let root = await mount();
 ok(panel().hasAttribute('data-pos-calc-panel') && !panel().hasAttribute('data-pos-float-moved') && !el.querySelector('[data-pos-float-reset]'), 'au départ : à sa place par défaut (coin), pas de bouton « remettre », attribut de test présent');
 ok(/left-2 right-2/.test(panel().className) && /bottom-\[calc/.test(panel().className) && panel().style.left === '', 'au départ : mêmes classes de coin qu\'avant (aucun changement visible tant qu\'on ne la bouge pas)');
-ok(handle().getAttribute('aria-label') === 'Déplacer' && handle().className.includes('touch-none') && handle().className.includes('cursor-grab'), 'la barre de titre est la poignée (touch-none : le doigt ne fait pas défiler la page)');
+ok(handle().getAttribute('aria-label') === 'Déplacer' && header().className.includes('touch-none') && header().className.includes('cursor-grab'), 'toute la barre du haut est la poignée (touch-none : le doigt ne fait pas défiler la page)');
 
 // --- glisser à la souris ---
 await drag([800, 400], [500, 300]);
@@ -56,9 +57,28 @@ p = pos(); ok(p.x === 8 && p.y === 69, `tirée très loin en haut à gauche : bl
 await drag([100, 100], [9000, 9000]);
 p = pos(); ok(p.x === W - PW - 8 && p.y === H - PH - 8, `tirée très loin en bas à droite : reste entièrement visible (${p.x}, ${p.y})`);
 
+// --- la bande vide au-dessus du titre (la barre elle-même) déplace aussi ---
+{
+  const b0 = pos();
+  await fire(header(), ptr('pointerdown', { clientX: 400, clientY: 5 }));
+  await fire(header(), ptr('pointermove', { clientX: 380, clientY: 5 }));
+  await fire(header(), ptr('pointerup', { clientX: 380, clientY: 5 }));
+  ok(pos().x === b0.x - 20 && pos().y === b0.y, 'saisir la barre ailleurs que sur le titre (bande du haut) : déplace aussi');
+  const b1 = JSON.stringify(pos());
+  const resetBtn = el.querySelector('[data-pos-float-reset]') as HTMLElement, closeBtn = el.querySelector('[data-pos-float-close]') as HTMLElement;
+  await fire(closeBtn, ptr('pointerdown', { clientX: 400, clientY: 20 }));
+  await fire(header(), ptr('pointermove', { clientX: 100, clientY: 20 }));
+  await fire(header(), ptr('pointerup', { clientX: 100, clientY: 20 }));
+  ok(JSON.stringify(pos()) === b1, 'appuyer sur ✕ ne déclenche pas de déplacement');
+  await fire(resetBtn, ptr('pointerdown', { clientX: 380, clientY: 20 }));
+  await fire(header(), ptr('pointermove', { clientX: 100, clientY: 20 }));
+  await fire(header(), ptr('pointerup', { clientX: 100, clientY: 20 }));
+  ok(JSON.stringify(pos()) === b1, 'appuyer sur ↺ ne déclenche pas de déplacement');
+}
 // --- doigt (tactile) ---
+const pT = pos();
 await drag([300, 300], [250, 200], { pointerType: 'touch', pointerId: 7 });
-const p2 = pos(); ok(p2.x === p.x - 50 && p2.y === p.y - 100, 'au doigt (tactile) : même résultat');
+const p2 = pos(); ok(p2.x === pT.x - 50 && p2.y === pT.y - 100, 'au doigt (tactile) : même résultat');
 
 // --- gestes ignorés ---
 const before = JSON.stringify(pos());
