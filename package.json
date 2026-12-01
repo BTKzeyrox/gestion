@@ -191,6 +191,7 @@
     "check:pos-calc": "esbuild scripts/check-pos-calc.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos-calc.mjs && node node_modules/.cache/check-pos-calc.mjs",
     "check:pos-float": "esbuild scripts/check-pos-float.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos-float.mjs && node node_modules/.cache/check-pos-float.mjs",
     "test:dom:pos-calc": "npm i --no-save --no-audit --no-fund jsdom && node scripts/manual/run-dom.mjs pos-calc-dom",
+    "test:dom:pos-page-perf": "npm i --no-save --no-audit --no-fund jsdom && node scripts/manual/run-dom.mjs pos-page-perf-dom",
     "test:dom:pos-float": "npm i --no-save --no-audit --no-fund jsdom && node scripts/manual/run-dom.mjs pos-float-dom",
     "check:pos-sales": "esbuild scripts/check-pos-sales.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos-sales.mjs && node node_modules/.cache/check-pos-sales.mjs",
     "check:pos-stats": "npx --yes tsx scripts/check-pos-stats.ts",

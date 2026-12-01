@@ -7,6 +7,7 @@ import { calcInitial, calcPress, type CalcKey } from '../src/utils/pos';
 import { calcFinish, calcLive, calcLiveAmount, calcPressX, calcRecall, tailExpr, type CalcXState } from '../src/utils/posCalc';
 import { HISTORY_MAX, HISTORY_TTL_MS, addEntry, createHistoryStore, minutesLeft, parseHistory, pruneHistory, serializeHistory, type HistoryEntry } from '../src/utils/posCalcHistory';
 import { PosCalculator } from '../src/components/pos/PosCalculator';
+import { calcSession, createCalcSession } from '../src/utils/posCalcSession';
 
 let fails = 0, n = 0;
 const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.log(`ECHEC ${m}`); } else console.log(`OK    ${m}`); };
@@ -171,6 +172,27 @@ none.add({ expr: '1 + 1', result: '2' });
 ok(none.getSnapshot().length === 1, 'sans stockage du tout : marche en mémoire');
 ok(st.getSnapshot() === st.getSnapshot(), 'la liste ne change pas de référence tant que rien ne change (nécessaire à React)');
 
+// ---------- 6bis) État partagé de la calculatrice (hors de la page) ----------
+{
+  const sess = createCalcSession();
+  let hits = 0; const un = sess.subscribe(() => { hits++; });
+  ok(JSON.stringify(sess.get()) === JSON.stringify(calcInitial()) && sess.getServer() === sess.getServer(), 'session neuve : calculatrice à 0 ; instantané serveur stable');
+  const s1 = calcPressX(sess.get() as CalcXState, '7' as CalcKey);
+  sess.set(s1); ok(sess.get() === s1 && hits === 1, 'écrire un état : lu tout de suite, abonnés prévenus une fois');
+  sess.set(s1); ok(hits === 1, 'écrire le MÊME état : personne n\'est dérangé');
+  ok(sess.get() === sess.get(), 'la référence ne change pas tant que rien ne change (nécessaire à React)');
+  sess.reset(); ok(JSON.stringify(sess.get()) === JSON.stringify(calcInitial()) && hits === 2, 'remise à zéro : prévient une fois');
+  sess.reset(); ok(hits === 2, 'remise à zéro d\'une session déjà à 0 : personne n\'est dérangé');
+  const second = createCalcSession(); let hits2 = 0; second.subscribe(() => { hits2++; });
+  sess.set(s1); ok(hits2 === 0 && JSON.stringify(second.get()) === JSON.stringify(calcInitial()), 'deux sessions sont indépendantes');
+  un(); sess.set(calcInitial()); ok(hits === 3 && sess._subs() === 0, 'après désabonnement : plus de notification, plus d\'abonné');
+  ok(calcSession.get() === calcSession.get() && typeof calcSession.subscribe === 'function', 'la session partagée du site existe');
+  // simulation de 40 touches : seuls les abonnés sont prévenus, une fois par touche qui change quelque chose
+  const s3 = createCalcSession(); let rend = 0; s3.subscribe(() => { rend++; });
+  let cur = s3.get() as CalcXState; for (const k of '12+34×5=C') { cur = calcPressX(s3.get() as CalcXState, k as CalcKey); s3.set(cur); }
+  ok(rend > 0 && rend <= 9, `9 touches : au plus 9 notifications (${rend}), toutes pour la calculatrice seule`);
+}
+
 // ---------- 7) Écran : un seul champ fusionné ----------
 const tFr = (fr: string, _en: string) => fr, tEn = (_fr: string, en: string) => en;
 const strip = (html: string) => html.replace(/<!-- -->/g, '');
@@ -199,7 +221,9 @@ ok(!/NaN|undefined|\[object/.test(fr + en + withExpr + err + big), 'aucun NaN ni
 // ---------- 8) Câblage ----------
 const src = fs.readFileSync('src/components/pos/PosCalculator.tsx', 'utf8'), page = fs.readFileSync('src/views/admin/PosPage.tsx', 'utf8'), pay = fs.readFileSync('src/components/pos/PosPaySheet.tsx', 'utf8');
 ok(/calcPressX\(/.test(src) && /calcLive\(/.test(src) && /calcLiveAmount\(/.test(src) && /calcFinish\(/.test(src) && /calcHistory\.add\(/.test(src) && /useSyncExternalStore\(/.test(src), 'calculatrice : expression, direct, montant en direct, fin de calcul et historique branchés');
-ok(/<PosCalculator state=\{calc\} onChange=\{setCalc\}/.test(page) && /<PosCalculator state=\{calc\} onChange=\{onCalc\}/.test(pay), 'la page et la fenêtre « Encaisser » utilisent la même calculatrice (même historique)');
+ok(/<PosCalculator t=\{t\} \/>/.test(page) && /<PosCalculator state=\{calc\} onChange=\{onCalc\}/.test(pay) && !/PosPaySheet[^\n]*calc=\{calc\}/.test(page), 'la page et la fenêtre « Encaisser » utilisent la même calculatrice (même historique, même état partagé)');
+ok(!/useState<CalcState>|calcInitial|setCalc\b/.test(page) && /calcSession\.reset\(\)/.test(page), 'PosPage ne garde plus l\'état de la calculatrice (chaque touche ne refait plus la page entière) ; quitter la Caisse le remet à 0');
+ok(/useSyncExternalStore\(calcSession\.subscribe/.test(src) && /calcSession\.get\(\)/.test(src) && /controlled/.test(src), 'calculatrice : lit et écrit l\'état partagé, toujours à partir de la valeur la plus récente');
 ok(!/state\.acc !== null && state\.op \? /.test(src), 'l\'ancienne ligne « acc op » (souvent vide) n\'existe plus');
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 process.exit(fails ? 1 : 0);

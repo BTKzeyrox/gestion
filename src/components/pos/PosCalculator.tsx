@@ -6,10 +6,11 @@ import { ChevronDown, ChevronUp, History } from 'lucide-react';
 import { type CalcKey, type CalcState } from '../../utils/pos';
 import { calcFinish, calcLive, calcLiveAmount, calcPressX, calcRecall, tailExpr, type CalcXState } from '../../utils/posCalc';
 import { calcHistory } from '../../utils/posCalcHistory';
+import { calcSession } from '../../utils/posCalcSession';
 
 interface Props {
-  state: CalcState;
-  onChange: (next: CalcState) => void;
+  state?: CalcState; // absent = la session partagée (utils/posCalcSession.ts) : seule la calculatrice est redessinée à chaque touche
+  onChange?: (next: CalcState) => void;
   onUse?: (amount: string) => void; // « Utiliser comme montant reçu » (fenêtre de paiement)
   useLabel?: string;
   t: (fr: string, en: string) => string;
@@ -20,17 +21,21 @@ const shownOp = (k: string): string => (k === '-' ? '−' : k);
 const sizeCls = (value: string): string => (value.length <= 9 ? 'text-3xl' : value.length <= 13 ? 'text-2xl' : 'text-xl');
 
 export const PosCalculator: React.FC<Props> = ({ state, onChange, onUse, useLabel, t }) => {
-  const st = state as CalcXState;
+  const session = useSyncExternalStore(calcSession.subscribe, calcSession.get, calcSession.getServer);
+  const controlled = state !== undefined; // un état donné (essais, ancien usage) est respecté tel quel
+  const st = (controlled ? state : session) as CalcXState;
   const live = calcLive(st);
   const amount = calcLiveAmount(st);
   const history = useSyncExternalStore(calcHistory.subscribe, calcHistory.getSnapshot, calcHistory.getServerSnapshot);
   const [showHistory, setShowHistory] = useState(false);
 
+  const change = (next: CalcState) => { if (controlled) onChange?.(next); else calcSession.set(next); };
   const press = (k: CalcKey) => {
-    const next = calcPressX(st, k);
-    const done = calcFinish(st, k, next);
+    const base = (controlled ? st : calcSession.get()) as CalcXState; // l'état le plus récent (pas celui du dernier affichage)
+    const next = calcPressX(base, k);
+    const done = calcFinish(base, k, next);
     if (done) calcHistory.add(done); // un calcul terminé avec « = » entre dans l'historique
-    onChange(next);
+    change(next);
   };
   return (
     <div className="space-y-2" data-pos-calc role="group" aria-label={t('Calculatrice', 'Calculator')}>
@@ -70,7 +75,7 @@ export const PosCalculator: React.FC<Props> = ({ state, onChange, onUse, useLabe
               <ul className="space-y-1 max-h-44 overflow-y-auto overscroll-contain">
                 {history.map(h => (
                   <li key={h.id}>
-                    <button type="button" onClick={() => onChange(calcRecall(h.result))} data-pos-calc-history-item aria-label={`${t('Reprendre', 'Reuse')} ${h.result} (${h.expr})`} className="w-full min-h-[44px] rounded-lg bg-slate-800/70 border border-slate-700 px-3 py-1 flex items-baseline gap-2 text-left active:scale-[0.99]">
+                    <button type="button" onClick={() => change(calcRecall(h.result))} data-pos-calc-history-item aria-label={`${t('Reprendre', 'Reuse')} ${h.result} (${h.expr})`} className="w-full min-h-[44px] rounded-lg bg-slate-800/70 border border-slate-700 px-3 py-1 flex items-baseline gap-2 text-left active:scale-[0.99]">
                       <span className="flex-1 min-w-0 truncate text-xs text-slate-300" title={h.expr}>{tailExpr(h.expr, 30)}</span>
                       <span className="shrink-0 text-base font-extrabold text-white">= {h.result}</span>
                     </button>

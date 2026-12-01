@@ -11,7 +11,7 @@ import { PosCalculator } from './PosCalculator';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { useLockBodyScroll } from '../../utils/useLockBodyScroll';
 
-interface Props { total: number; busy: boolean; error: string; calc: CalcState; onCalc: (next: CalcState) => void; onClose: () => void; onConfirm: (received: string, pay?: SalePay, discount?: DiscountInput) => void; methods?: boolean; discountOn?: boolean; maxPct?: number; round50?: boolean; t: (fr: string, en: string) => string }
+interface Props { total: number; busy: boolean; error: string; calc?: CalcState; onCalc?: (next: CalcState) => void; onClose: () => void; onConfirm: (received: string, pay?: SalePay, discount?: DiscountInput) => void; methods?: boolean; discountOn?: boolean; maxPct?: number; round50?: boolean; t: (fr: string, en: string) => string }
 
 export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc, onClose, onConfirm, methods = false, discountOn = false, maxPct = 20, round50 = false, t }) => {
   const [received, setReceived] = useState('');

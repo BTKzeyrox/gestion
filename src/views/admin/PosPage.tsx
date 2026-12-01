@@ -13,6 +13,7 @@ import { PosTicket } from '../../components/pos/PosTicket';
 import { PosPaySheet } from '../../components/pos/PosPaySheet';
 import { PosCalculator } from '../../components/pos/PosCalculator';
 import { PosFloatingPanel } from '../../components/pos/PosFloatingPanel';
+import { calcSession } from '../../utils/posCalcSession';
 import { PosSales } from '../../components/pos/PosSales';
 import { PosReceiptSheet } from '../../components/pos/PosReceiptSheet';
 import { buildReceipt } from '../../utils/posReceipt';
@@ -20,7 +21,7 @@ import type { PayParts, SalePay } from '../../utils/posPay';
 import { DEFAULT_MAX_PCT, type DiscountInput } from '../../utils/posDiscount';
 import { readCompany } from '../../utils/companyRules';
 import { playBeep } from '../../utils/posSound';
-import { calcInitial, cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, listSales, searchProducts, stockProblems, type CalcState, type Cart } from '../../utils/pos';
+import { cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, listSales, searchProducts, stockProblems, type Cart } from '../../utils/pos';
 import { inSpace, quantities } from '../../utils/stock';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { tap } from '../../utils/haptic';
@@ -47,7 +48,7 @@ export const PosPage: React.FC = () => {
   const [receiptOpen, setReceiptOpen] = useState(false); // fenêtre « Ticket » de la vente qu'on vient de faire (réglage « Ticket », C9)
   const [tab, setTab] = useState<'sell' | 'sales'>('sell'); // « Vente » (ticket) ou « Ventes du jour » (retours, annulations, clôture) ; le ticket reste en place quand on change d'onglet
   const [calcOpen, setCalcOpen] = useState(false); // la calculatrice se masque / s'affiche ; son état reste quand on la masque
-  const [calc, setCalc] = useState<CalcState>(calcInitial);
+  useEffect(() => () => calcSession.reset(), []); // quitter la Caisse remet la calculatrice à 0 (comme avant) ; son état vit hors de la page (utils/posCalcSession.ts)
   const searchRef = useRef<HTMLInputElement>(null);
   const lock = useMemo(() => createSaleLock(), []);
 
@@ -208,7 +209,7 @@ export const PosPage: React.FC = () => {
           resetLabel={t('Remettre la calculatrice à sa place', 'Put the calculator back in place')}
           extra={{ 'data-pos-calc-panel': true }}
         >
-          <PosCalculator state={calc} onChange={setCalc} t={t} />
+          <PosCalculator t={t} />
         </PosFloatingPanel>
       )}
       {receiptOpen && done && (() => {
@@ -218,7 +219,7 @@ export const PosPage: React.FC = () => {
         const shop = { name: id.name, address: id.address, phone: id.phone, tax_id: readCompany(db.getSettings().company).legal.tax_id };
         return <PosReceiptSheet receipt={buildReceipt(sale, db.getProducts(), shop, t('Produit supprimé', 'Deleted product'), { received: done.received, change: done.change }, done.pay)} lang={l} onClose={() => setReceiptOpen(false)} t={t} />;
       })()}
-      {paying && <PosPaySheet methods={posSet.payments === true} discountOn={posSet.discounts === true} maxPct={posSet.discount_max_pct ?? DEFAULT_MAX_PCT} round50={posSet.round_50 === true} total={total} busy={busy} error={payError} calc={calc} onCalc={setCalc} onClose={() => setPaying(false)} onConfirm={confirmSale} t={t} />}
+      {paying && <PosPaySheet methods={posSet.payments === true} discountOn={posSet.discounts === true} maxPct={posSet.discount_max_pct ?? DEFAULT_MAX_PCT} round50={posSet.round_50 === true} total={total} busy={busy} error={payError} onClose={() => setPaying(false)} onConfirm={confirmSale} t={t} />}
       </>
       )}
     </div>
