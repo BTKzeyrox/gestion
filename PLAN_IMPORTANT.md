@@ -194,3 +194,19 @@ Ce qui a changé (en mots) :
 - Sans entreprise connue, le serveur prend « c1 » par défaut.
 - Déployé sur Supabase ; login superadmin vérifié OK.
 Reste : étape 4 (comptes/login par entreprise), 5 (choix d'entreprise pour Bugs/Santé/Activité), 6 (test espion final).
+
+## Multi-entreprise — étape 4 faite (Nprojet, commit 2f5bb0a)
+Ce qui a changé (en mots) :
+- Page Contrôle : bouton « Créer l'admin » par entreprise. Le mot de passe est choisi au hasard et montré une seule fois.
+- Entreprise suspendue : plus de connexion, et les sessions déjà ouvertes sont coupées (délai max ~15 s).
+- Les pages cachées choisies dans Contrôle sont écrites dans les réglages de CETTE entreprise (ce que voient ses utilisateurs).
+- Testé en vrai : entreprise de test, admin, il ne voit que lui, pages cachées, suspension. Tout nettoyé.
+Reste : étape 5 (choix d'entreprise pour Bugs/Santé/Activité), étape 6 (test espion final). Inscription publique par entreprise : pas faite.
+
+## Multi-entreprise — étape 5 faite (Nprojet, commit 080f910)
+Ce qui a changé (en mots) :
+- Page Contrôle : une liste « Entreprise regardée » sur Bugs, Santé et Activité. Le maître choisit l'entreprise, les données de la page changent.
+- Le serveur accepte ce choix seulement pour le maître, et seulement sur les routes de lecture (état, bugs, activité, sauvegardes). Un identifiant inconnu est ignoré.
+- Au changement, les données gardées sur l'écran sont vidées puis rechargées (pas de mélange).
+- Testé en vrai avec une entreprise de test (0 ligne chez elle, 58 chez l'entreprise 1). Nettoyé.
+Reste : étape 6 (test espion final avant d'ouvrir à une vraie 2e entreprise). Inscription publique par entreprise : pas faite.
