@@ -40,6 +40,7 @@ import { OfflineUnlockView } from './components/OfflineUnlockView';
 import { ReportProblemModal } from './components/ReportProblemModal';
 import { setCurrentPage } from './utils/errorReport';
 import { isViewHidden } from './utils/moduleSwitch';
+import { isSeller, sellerViews } from './utils/posSeller';
 import { readCompany } from './utils/companyRules';
 import { countPending } from './utils/pendingCount';
 import { hideSplash } from './utils/splash';
@@ -85,6 +86,7 @@ const PerformancePage = lazy(() => import('./views/admin/PerformancePage').then(
 const InvoicesView = lazy(() => import('./views/admin/InvoicesView').then(m => ({ default: m.InvoicesView })));
 const PurchasingPage = lazy(() => import('./views/admin/PurchasingPage').then(m => ({ default: m.PurchasingPage })));
 const PosPage = lazy(() => import('./views/admin/PosPage').then(m => ({ default: m.PosPage })));
+const PosSellerPage = lazy(() => import('./views/PosSellerPage').then(m => ({ default: m.PosSellerPage }))); // Caisse du vendeur autorisé (C8) : lit et vend par le serveur
 const StoragePage = lazy(() => import('./views/admin/StoragePage').then(m => ({ default: m.StoragePage })));
 const ClientsPage = lazy(() => import('./views/admin/ClientsPage').then(m => ({ default: m.ClientsPage })));
 const StatsPage = lazy(() => import('./views/admin/StatsPage').then(m => ({ default: m.StatsPage })));
@@ -563,8 +565,9 @@ export default function App() {
   // Menu simplifié : où est la page ouverte (entrée + onglet) et la rangée d'onglets de cette entrée
   const merged = mergedFor(viewUser.role, menuMode);
   const hiddenCsv = readCompany(db.getSettings().company).modules.hidden;
-  const loc = merged ? locate(viewUser.role, activeView, hiddenCsv, getStatsTab()) : null;
-  const grp = loc ? menuFor(viewUser.role, hiddenCsv).find(g => g.id === loc.group) : undefined;
+  const sellerExtra = sellerViews(viewUser);
+  const loc = merged ? locate(viewUser.role, activeView, hiddenCsv, getStatsTab(), sellerExtra) : null;
+  const grp = loc ? menuFor(viewUser.role, hiddenCsv, sellerExtra).find(g => g.id === loc.group) : undefined;
   const showTabs = !!grp && grp.tabs.length > 1;
   if (loc) rememberTab(loc.group, loc.tab);
   const tabBadges: Record<string, number> = viewUser.role === 'admin' ? { validations: countPending().total } : {};
@@ -652,6 +655,7 @@ export default function App() {
             activeView === 'chat' ? <ChatView currentUser={viewUser} onOpenProfile={handleOpenEmployeeCV} onNavigate={view => setActiveView(view)} />
               : activeView === 'settings' ? <SettingsView personalOnly />
               : activeView === 'worksheet' && WORK_SETTINGS_LIVE ? <WorksheetView currentUser={viewUser} />
+              : activeView === 'pos' && isSeller(viewUser) && !isViewHidden(readCompany(db.getSettings().company).modules.hidden, 'pos') ? <PosSellerPage />
               : <TeamValidations currentUser={viewUser} onOpenProofLightbox={handleOpenProofLightbox} />
           ) : viewUser.role === 'accountant' ? (
             /* ================= COMPTABLE : factures, clients, achats, messages (toute autre page -> Facturation) ================= */
@@ -767,6 +771,8 @@ export default function App() {
                 <MySheets />
               ) : activeView === 'my-performance' ? (
                 <MyPerformance />
+              ) : activeView === 'pos' && isSeller(viewUser) && !isViewHidden(readCompany(db.getSettings().company).modules.hidden, 'pos') ? (
+                <PosSellerPage />
               ) : (
                 /* Employee Dashboard managing sub-pages: 'grid' (missions), 'active-post', 'advances', 'chat' */
                 <EmployeeDashboard

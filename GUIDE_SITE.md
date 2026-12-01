@@ -224,6 +224,7 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
   - Calculatrice : 0 à 9, virgule, + − × ÷, %, C, ⌫, =. Chaque opération part tout de suite (2 + 3 × 4 = 20). Elle ne touche jamais au stock.
   - Déplace la calculatrice où tu veux : attrape sa barre de titre (doigt ou souris) ou utilise les flèches du clavier (Maj = plus loin). Elle reste visible, retient sa place, et ↺ la remet au coin.
   - Dans « Encaisser », « Utiliser comme montant reçu » copie le résultat de la calculatrice (arrondi à l'Ar) dans « Reçu ».
+  - Vendeur : le responsable coche « Peut vendre » sur la fiche d'un opérateur ou chef d'équipe. Il voit la Caisse seulement : il vend et voit ses ventes du jour, sans prix d'achat ni argent.
   - Un double toucher sur « Valider la vente » ne vend qu'une fois.
   - Onglet « Ventes du jour » : les ventes du jour (numéro, heure, articles, total, état) ; un bouton change de jour ; toucher une vente ouvre son détail.
   - Retour : choisis les articles avec + et −, puis « Rendre … ». Le produit revient en stock, l'argent sort de la caisse (« Retour client »). Jamais plus que le reste, ni deux fois.
@@ -231,11 +232,12 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
   - Une boîte ou une pièce ne se rend jamais en morceaux ; un kilo ou un litre, oui (par demi).
   - Clôture du jour : ventes, retours rendus et espèces attendues (ventes − retours), avec « Copier le récapitulatif ». Un retour compte le jour où il est fait.
   - Les graphiques de ventes sont prévus (C5), pas encore là.
-  - Code produit (Stockage > fiche produit, ou colonne « Code » à l'import) : la recherche trouve un produit par son nom OU par son code exact. Un scanner clavier (USB ou Bluetooth) écrit le code puis envoie Entrée : le produit s'ajoute au ticket. Un produit épuisé n'est jamais remplacé par un autre ; deux produits ne partagent jamais un code.
+  - Code produit (fiche Stockage ou colonne « Code » à l'import) : la recherche trouve un produit par son nom ou son code exact. Un scanner clavier écrit le code puis Entrée : il s'ajoute au ticket.
+  - Un produit épuisé n'est jamais remplacé par un autre ; deux produits ne partagent jamais un code.
 - **Chiffres et formules** :
   - Total d'une vente : Somme des lignes ; chaque ligne = quantité × prix de vente, arrondie à l'Ar.
   - À rendre : Montant reçu − total (refusé si le reçu est plus petit).
-- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/components/pos/PosCalculator.tsx`, `src/components/pos/PosFloatingPanel.tsx`, `src/components/pos/PosSales.tsx`, `src/utils/pos.ts`, `src/utils/posSales.ts`, `src/utils/posFloat.ts`, `src/utils/posTile.ts`
+- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/views/PosSellerPage.tsx`, `src/utils/posSeller.ts`, `src/components/pos/PosCalculator.tsx`, `src/components/pos/PosFloatingPanel.tsx`, `src/components/pos/PosSales.tsx`, `src/utils/pos.ts`, `src/utils/posSales.ts`, `src/utils/posFloat.ts`, `src/utils/posTile.ts`
 
 ### Statistiques  `stats`
 - **Qui** : responsable
@@ -772,6 +774,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `posPrint.ts` | Caisse C9 : impression et partage du ticket (navigateur). Aucune donnée n'est envoyée nulle part : le ticket s'imprime dans une page cachée de l'appareil, ou se partage en texte (partage du téléphone, sinon copie). |
 | `posReceipt.ts` | Caisse C9 : ticket de vente imprimable (58 mm ou A6) ou à partager en texte. Règle PURE : aucun écran, aucun réseau, aucune horloge, aucune écriture. |
 | `posSales.ts` | Caisse C4 : aides pures pour l'onglet « Ventes du jour » (heure d'une vente, jour précédent/suivant, texte de la clôture à copier, choix de retour). |
+| `posSeller.ts` | Caisse du vendeur (C8, côté site) : règles pures, sans écran ni réseau. Plan : TODO_CAISSE.md (C8). Contrôlées par : npm run check:pos-seller. |
 | `posSettings.ts` | Réglages de la Caisse (C6, TODO_CAISSE.md) : des interrupteurs, TOUS éteints au départ. Éteint = la Caisse reste comme la version 1. |
 | `posSound.ts` | Son de validation de la Caisse (C6, réglage « Son de validation », éteint au départ) : un petit bip court quand une vente est enregistrée. |
 | `posStats.ts` | Caisse C5 : chiffres des graphiques de ventes (ventes par jour, produits les plus vendus, produits qui ne se vendent pas, marge). Règles pures : pas d'écran, pas de serveur, pas d'horloge cachée (`today` et les dates sont donnés). |
@@ -967,6 +970,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `FeedView.tsx` | Page Actualités : fil de publications avec images, fichiers, réactions, commentaires, épinglage, partage et validation des publications. |
 | `LoginView.tsx` | Écran de connexion : identifiant et mot de passe, code de sécurité en double étape, demande de compte et mot de passe oublié. |
 | `NotificationsPage.tsx` | Centre de notifications : liste filtrable (non lues, archivées), recherche, « tout marquer comme lu » et ouverture de l'écran concerné. |
+| `PosSellerPage.tsx` | Caisse du VENDEUR (C8, côté site) : un opérateur ou chef d'équipe que le responsable a autorisé (« Peut vendre ») cherche un produit, le touche, encaisse en espèces. |
 | `TeamValidations.tsx` | Page du chef d'équipe : valider ou refuser le début et la fin de session des opérateurs de son équipe, sans aucun montant affiché. |
 | `WorksheetView.tsx` | Feuille du jour (module 26, M26.5b) : le responsable ou le Chef d'équipe saisit présence, heures, quantité et refus des opérateurs sans réseau. |
 
@@ -1333,6 +1337,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:company-page` | Essai de l'écran des Conditions de l'entreprise (sans écran réel, sans réseau) : démo admin et opérateur, FR et EN. |
 | `npm run check:finance` | Contrôle des règles de l'onglet Finances (sans réseau). Lancer : npm run check:finance |
 | `npm run check:finance-stats` | Contrôle des chiffres financiers (sans réseau). Lancer : npm run check:finance-stats |
+| `npm run check:pos-seller` | Contrôle de la Caisse du vendeur (C8, côté site), sans réseau : règles pures, comparaison avec le serveur (bloc POS de df-api), appels au serveur avec une fausse réponse, |
 | `npm run check:pos-server` | Contrôle du serveur de la Caisse (C8) : le VRAI code du bloc POS et des routes pos-* de df-api est extrait et joué avec une fausse base (aucun réseau). |
 | `npm run check:pos-sql` | Contrôle de la migration SQL de la Caisse (C8, base de données) : lecture du fichier, sans réseau. Les essais « en vrai » (vente, doublon, refus, retour, annulation) ont été joués |
 | `npm run check:pos-page` | Essai de la page Caisse (C2, puis C3 pour le menu), sans écran réel ni réseau : démo admin, FR et EN, vente par le magasin, retour en arrière, rôles. |

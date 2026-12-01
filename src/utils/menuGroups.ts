@@ -41,27 +41,30 @@ export const NON_MENU_VIEWS = ['profile', 'login', 'notifications'];
 const clone = (g: MenuGroup, tabs: MenuTab[]): MenuGroup => ({ ...g, tabs });
 
 /** Le menu d'un rôle : entrées et onglets visibles, pages cachées par le responsable retirées. Une entrée sans onglet disparaît. Rôle inconnu = opérateur. */
-export function menuFor(role: unknown, hiddenCsv: unknown = ''): MenuGroup[] {
+/** `extraViews` : pages en plus qu'un rôle reçoit à titre personnel (aujourd'hui : « pos » pour un vendeur autorisé, voir utils/posSeller.ts). Vide = le menu d'avant, inchangé. */
+export function menuFor(role: unknown, hiddenCsv: unknown = '', extraViews: readonly string[] = []): MenuGroup[] {
   if (role !== 'admin' && role !== 'accountant' && role !== 'team_lead') {
-    return EMPLOYEE_VIEWS.filter(v => !parseHidden(hiddenCsv).includes(v)).map(v => ({ id: v, fr: EMPLOYEE_LABELS[v][0], en: EMPLOYEE_LABELS[v][1], tabs: [tab(v, EMPLOYEE_LABELS[v][0], EMPLOYEE_LABELS[v][1])] }));
+    const hid = parseHidden(hiddenCsv);
+    const extra = ADMIN_GROUPS.flatMap(g => g.tabs).filter(t => extraViews.includes(t.view) && !(t.hide && hid.includes(t.hide))).map(t => ({ id: t.view, fr: t.fr, en: t.en, tabs: [t] }));
+    return [...EMPLOYEE_VIEWS.filter(v => !hid.includes(v)).map(v => ({ id: v, fr: EMPLOYEE_LABELS[v][0], en: EMPLOYEE_LABELS[v][1], tabs: [tab(v, EMPLOYEE_LABELS[v][0], EMPLOYEE_LABELS[v][1])] })), ...extra];
   }
   const hidden = parseHidden(hiddenCsv); // comme aujourd'hui : une page cachée par le responsable l'est pour tous les rôles
   return ADMIN_GROUPS
-    .map(g => clone(g, g.tabs.filter(t => (WORK_SETTINGS_LIVE || t.view !== 'worksheet') && viewAllowedFor(role, t.view) && !(t.hide && hidden.includes(t.hide)) && !(t.hideIfAll && t.hideIfAll.every(h => hidden.includes(h))))))
+    .map(g => clone(g, g.tabs.filter(t => (WORK_SETTINGS_LIVE || t.view !== 'worksheet') && (viewAllowedFor(role, t.view) || extraViews.includes(t.view)) && !(t.hide && hidden.includes(t.hide)) && !(t.hideIfAll && t.hideIfAll.every(h => hidden.includes(h))))))
     .filter(g => g.tabs.length > 0);
 }
 
 /** Où vit une ancienne vue dans le menu d'un rôle ? `null` = pas accessible à ce rôle (ou vue inconnue). Un lien d'alerte, de l'assistant ou de la cloche passe par ici. */
-export function locate(role: unknown, view: string, hiddenCsv: unknown = '', statsTab?: string): { group: string; tab: string } | null {
+export function locate(role: unknown, view: string, hiddenCsv: unknown = '', statsTab?: string, extraViews: readonly string[] = []): { group: string; tab: string } | null {
   const v = VIEW_ALIASES[view] || view;
-  for (const g of menuFor(role, hiddenCsv)) {
+  for (const g of menuFor(role, hiddenCsv, extraViews)) {
     const hit = g.tabs.find(t => t.view === v && (v !== 'stats' || (statsTab === 'finance' ? t.statsTab === 'finance' : !t.statsTab))); // « stats » a deux onglets : chiffres (Missions) et Finances (Argent)
     if (hit) return { group: g.id, tab: hit.id };
   }
   return null;
 }
 /** Toutes les vues qu'un rôle peut ouvrir dans le nouveau menu. */
-export const reachableViews = (role: unknown, hiddenCsv: unknown = ''): string[] => [...new Set(menuFor(role, hiddenCsv).flatMap(g => g.tabs.map(t => t.view)))];
+export const reachableViews = (role: unknown, hiddenCsv: unknown = '', extraViews: readonly string[] = []): string[] => [...new Set(menuFor(role, hiddenCsv, extraViews).flatMap(g => g.tabs.map(t => t.view)))];
 /** Première page à ouvrir quand on touche une entrée (le dernier onglet retenu, s'il est encore permis, sinon le premier). */
 export const openView = (g: MenuGroup, lastTab?: string): { view: string; statsTab?: 'finance' } => { const t = g.tabs.find(x => x.id === lastTab) || g.tabs[0]; return { view: t.view, statsTab: t.statsTab }; };
 /** Toutes les anciennes vues du menu du responsable (pour vérifier que rien ne se perd). */

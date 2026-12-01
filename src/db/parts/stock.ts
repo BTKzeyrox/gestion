@@ -7,6 +7,7 @@ import { categoryKey, categoryOptions, checkMoveDraft, checkProductDraft, codeTa
 import { isMoneyRole } from '../../utils/roles';
 import { workStockMove, findWorkTypeById } from '../../utils/workStock';
 import { allowsDecimal, buildReturn, buildSale, listSales, nextSaleNumber, type Cart, type CartLine } from '../../utils/pos';
+import { cleanSellerProducts, cleanSellerSales, sellerSaleBody, type SellerProduct, type SellerSale } from '../../utils/posSeller';
 import { todayMada } from '../../utils/stats';
 import { Product, StockMove } from '../../types';
 
@@ -185,6 +186,28 @@ export const stockMethods = defineMethods({
     const c = this.addCash(built.cash);
     if (!c.success) return undo(c.error || 'error');
     return { success: true, amount: built.amount, no: built.no };
+  },
+
+  // ---------- Caisse du vendeur (C8, côté site) : produits, vente et ventes du jour passent par le SERVEUR (routes pos-*), jamais par la copie locale ----------
+  /** Produits vendables avec leur stock, sans prix d'achat (le vendeur ne reçoit jamais la collection « products »). */
+  async posSellerProducts(): Promise<{ ok: boolean; status: number; products: SellerProduct[]; error?: string }> {
+    const r = await this.api('pos-products');
+    return r.ok ? { ok: true, status: r.status, products: cleanSellerProducts(r.data?.products) } : { ok: false, status: r.status, products: [], error: typeof r.data?.error === 'string' ? r.data.error : 'Erreur.' };
+  },
+  /** Vend le ticket par le serveur. `saleId` identifie la vente : renvoyée après une coupure, elle ne s'écrit qu'une fois. Rien n'est écrit sur l'appareil. */
+  async posSellerSale(saleId: string, cart: Cart, products: Product[], received: string | number): Promise<{ ok: boolean; status: number; code?: string; ids?: string[]; error?: string; duplicate?: boolean; sale?: SellerSale; change?: number }> {
+    const b = sellerSaleBody(saleId, cart, products, received);
+    if (!b.ok) return { ok: false, status: 400, code: b.error };
+    const r = await this.api('pos-sale', { method: 'POST', body: JSON.stringify(b.body) });
+    if (!r.ok) return { ok: false, status: r.status, code: typeof r.data?.code === 'string' ? r.data.code : undefined, ids: typeof r.data?.id === 'string' ? [r.data.id] : undefined, error: typeof r.data?.error === 'string' ? r.data.error : undefined };
+    const sale = cleanSellerSales([r.data?.sale])[0];
+    if (!sale) return { ok: false, status: 502, code: 'bad_answer' };
+    return { ok: true, status: r.status, duplicate: r.data?.duplicate === true, sale, change: sale.change };
+  },
+  /** Ventes d'aujourd'hui du vendeur (le serveur ne donne que les siennes et que ce jour-là). */
+  async posSellerSales(): Promise<{ ok: boolean; status: number; sales: SellerSale[]; date?: string }> {
+    const r = await this.api('pos-sales');
+    return r.ok ? { ok: true, status: r.status, sales: cleanSellerSales(r.data?.sales), date: typeof r.data?.date === 'string' ? r.data.date : undefined } : { ok: false, status: r.status, sales: [] };
   },
 
   /**

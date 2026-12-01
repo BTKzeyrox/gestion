@@ -18,7 +18,7 @@ ok(bottomEntriesOf('employee').length === 0 && bottomEntriesOf(undefined).length
 ok(!bottomEntriesOf('admin').includes('home'), 'barre du bas : plus de « Tableau de bord » (il est dans le menu latéral, première ligne)');
 ok(menuFor('admin')[0].id === 'home' && !bottomEntriesOf('admin').includes('home'), 'menu latéral : « Tableau de bord » en premier, visible aussi sur téléphone');
 // branchements
-ok(/menuFor\(currentUser\.role, hiddenCsv\)/.test(sb) && /locate\(currentUser\.role, activeView, hiddenCsv, getStatsTab\(\)\)/.test(sb) && /goToEntry\(g, getLastTabs\(\)\[g\.id\], onNavigate\)/.test(sb), 'menu latéral : entrées, entrée active et clic viennent des règles');
+ok(/menuFor\(currentUser\.role, hiddenCsv(?:, sellerExtra)?\)/.test(sb) && /locate\(currentUser\.role, activeView, hiddenCsv, getStatsTab\(\)(?:, sellerExtra)?\)/.test(sb) && /goToEntry\(g, getLastTabs\(\)\[g\.id\], onNavigate\)/.test(sb), 'menu latéral : entrées, entrée active et clic viennent des règles');
 ok(/const listItems = mergedItems \|\| navItems/.test(sb), 'menu latéral : l\'ancien menu reste intact (navItems)');
 ok(!/inBottomBar/.test(sb) && /MOVED_TO_HEADER\.includes\(item\.id\) \? '!hidden'/.test(sb), 'menu latéral : plus de barre du bas ; seules Actualités et Messages (dans l\'en-tête) en sont absentes, sur tous les écrans');
 ok(/<BottomNav/.test(app), 'App : la barre du bas (téléphone) est affichée (2026-11-24 : Accueil, Dashboard, Messages, Calendrier, Menu)');

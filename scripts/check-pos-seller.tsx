@@ -1,0 +1,182 @@
+// Contrôle de la Caisse du vendeur (C8, côté site), sans réseau : règles pures, comparaison avec le serveur (bloc POS de df-api), appels au serveur avec une fausse réponse,
+// menu par rôle, écran (FR et EN) et branchement. Garantie testée : le vendeur ne lit JAMAIS la copie locale des produits, du stock ni de l'argent. Lancer : npm run check:pos-seller
+import React from 'react';
+import { renderToString } from 'react-dom/server';
+import fs from 'node:fs';
+import { transformSync } from 'esbuild';
+
+const mem: Record<string, string> = {};
+const g = globalThis as any;
+g.localStorage = { getItem: (k: string) => mem[k] ?? null, setItem: (k: string, v: string) => { mem[k] = v; }, removeItem: (k: string) => { delete mem[k]; } };
+g.window = g; g.document = { hidden: false, documentElement: {}, addEventListener() {}, removeEventListener() {} };
+let netCalls = 0; g.fetch = async () => { netCalls++; throw new Error('RESEAU'); };
+
+const { db } = await import('../src/db/store');
+const { AppProvider } = await import('../src/context/AppContext');
+const { PosSellerPage } = await import('../src/views/PosSellerPage');
+const S = await import('../src/utils/posSeller');
+const { menuFor, locate, reachableViews } = await import('../src/utils/menuGroups');
+const { viewAllowedFor } = await import('../src/utils/roles');
+type Cart = import('../src/utils/pos').Cart;
+
+let fails = 0, n = 0;
+const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.log(`ECHEC ${m}`); } else console.log(`OK    ${m}`); };
+const bad = (html: string) => /NaN|Infinity|undefined|\[object|\bnull\b/.test(html);
+const read = (p: string) => fs.readFileSync(p, 'utf8');
+const tFr = (fr: string, _en: string) => fr, tEn = (_fr: string, en: string) => en;
+
+// ---------- 1) Qui peut vendre (et le serveur dit pareil) ----------
+const src = read('supabase/functions/df-api/index.ts');
+const blockStart = src.indexOf('// ===== BEGIN POS'), blockEnd = src.indexOf('// ===== END POS =====');
+const server = new Function(`${transformSync(src.slice(blockStart, blockEnd), { loader: 'ts' }).code}\nreturn { posCanSell, posCleanSale };`)() as { posCanSell: (me: any) => boolean; posCleanSale: (b: any) => any };
+const users: any[] = [
+  null, undefined, {}, { role: 'admin' }, { role: 'admin', can_sell: false }, { role: 'accountant', can_sell: true }, { role: 'employee' }, { role: 'employee', can_sell: true }, { role: 'employee', can_sell: false },
+  { role: 'team_lead', can_sell: true }, { role: 'team_lead' }, { role: 'employee', can_sell: true, entry_only: true }, { role: 'employee', can_sell: 'true' }, { role: 'employee', can_sell: 1 },
+  { role: 'inconnu', can_sell: true }, { role: 'employee', can_sell: true, entry_only: false }, { role: 'team_lead', can_sell: true, entry_only: true },
+];
+ok(users.every(u => S.canSellUser(u) === server.posCanSell(u)), `canSellUser = posCanSell du serveur sur ${users.length} cas (rien d'écart)`);
+ok(S.isSeller({ role: 'employee', can_sell: true }) && S.isSeller({ role: 'team_lead', can_sell: true }) && !S.isSeller({ role: 'admin' }) && !S.isSeller({ role: 'employee' }) && !S.isSeller(null), 'vendeur = autorisé et pas le responsable');
+ok(JSON.stringify(S.sellerViews({ role: 'employee', can_sell: true })) === '["pos"]' && S.sellerViews({ role: 'employee' }).length === 0 && S.sellerViews({ role: 'admin' }).length === 0 && S.sellerViews({ role: 'accountant', can_sell: true }).length === 0, 'pages en plus d\'un vendeur : « pos » seulement ; rien pour les autres');
+
+// ---------- 2) Produits reçus ----------
+const raw = [
+  { id: 'p1', name: 'Lait', category: 'Épicerie', unit: 'boîte', sell_price_ar: 3500.4, photo_url: 'https://x/y.jpg', storage_id: 's1', alert_threshold: 3, qty: 18.004, buy_price_ar: 2000, supplier_id: 'sup' },
+  { id: 'p2', name: 'Sans prix', sell_price_ar: 0, qty: 5 }, { id: 'p3', name: 'Prix texte', sell_price_ar: '2800', qty: 5 }, { id: '', name: 'Sans id', sell_price_ar: 10 }, null, 'x', 7, { name: 'Pas d\'id', sell_price_ar: 5 },
+  { id: 'p4', name: 5, unit: '', sell_price_ar: 100, qty: NaN, alert_threshold: -4 },
+];
+const sp = S.cleanSellerProducts(raw);
+ok(sp.length === 2 && sp[0].id === 'p1' && sp[1].id === 'p4', 'produits : seuls ceux qui ont un identifiant et un prix de vente > 0 sont gardés');
+ok(Object.keys(sp[0]).sort().join() === 'alert_threshold,category,id,name,photo_url,qty,sell_price_ar,storage_id,unit' && sp[0].sell_price_ar === 3500 && sp[0].qty === 18, 'produit : seulement les champs de vente (jamais de prix d\'achat ni de fournisseur), prix arrondi, stock à 2 décimales');
+ok(sp[1].name === '' && sp[1].unit === 'unité' && sp[1].qty === 0 && sp[1].alert_threshold === 0 && !bad(JSON.stringify(sp)), 'produit abîmé : valeurs sûres (nom vide, « unité », 0), jamais NaN');
+ok(S.cleanSellerProducts(null).length === 0 && S.cleanSellerProducts('x').length === 0 && S.cleanSellerProducts({}).length === 0, 'réponse qui n\'est pas une liste : liste vide');
+const asP = S.sellerAsProducts(sp);
+ok(asP.every(p => p.buy_price_ar === 0) && asP[0].sell_price_ar === 3500 && S.sellerQty(sp).get('p1') === 18, 'forme « produit » pour les composants : prix d\'achat à 0 ; stock lu avec le produit');
+
+// ---------- 3) Identifiant de vente ----------
+const ID_RE = /^[A-Za-z0-9_.-]{1,80}$/;
+const ids = new Set<string>();
+for (let i = 0; i < 2000; i++) ids.add(S.newSaleId());
+ok([...ids].every(x => ID_RE.test(x)) && ids.size === 2000, 'identifiants : 2 000 identifiants valides pour le serveur, tous différents');
+ok(ID_RE.test(S.newSaleId(() => 0, () => 0)) && ID_RE.test(S.newSaleId(() => 0.9999999999, () => 9_999_999_999_999)) && ID_RE.test(S.newSaleId(() => 0.5, () => 1_700_000_000_000)), 'identifiants : valides aussi aux valeurs extrêmes');
+let k = 0; const keeper = S.createSaleIdKeeper(() => `id-${++k}`);
+const c1: Cart = [{ product_id: 'p1', qty: 2 }, { product_id: 'p2', qty: 1 }];
+const a = keeper.idFor(c1, '20000'), b = keeper.idFor(c1, '20000'), c = keeper.idFor([...c1].reverse(), ' 20000 ');
+ok(a === b && a === c, 'même ticket et même montant (même ordre ou non, avec espaces) : MÊME identifiant (retour après une coupure)');
+ok(keeper.idFor([{ product_id: 'p1', qty: 3 }, c1[1]], '20000') !== a && keeper.idFor(c1, '25000') !== keeper.idFor(c1, '20000'), 'ticket ou montant différent : nouvel identifiant');
+const before = keeper.idFor(c1, '1'); keeper.clear();
+ok(keeper.idFor(c1, '1') !== before, 'après une vente réussie (clear) : nouvel identifiant');
+
+// ---------- 4) Corps de la demande ----------
+const pr = S.sellerAsProducts([{ id: 'p1', name: 'Lait', category: '', unit: 'boîte', sell_price_ar: 3500, photo_url: '', storage_id: '', alert_threshold: 0, qty: 20 }, { id: 'p2', name: 'Riz', category: '', unit: 'kg', sell_price_ar: 2800, photo_url: '', storage_id: '', alert_threshold: 0, qty: 50 }]);
+const cart2: Cart = [{ product_id: 'p1', qty: 2 }, { product_id: 'p2', qty: 1.5 }];
+const body = S.sellerSaleBody('sale-1', cart2, pr, '20 000');
+ok(body.ok && body.total === 11200 && body.change === 8800 && body.body.received === 20000, 'corps : total 11 200, monnaie 8 800, reçu 20 000 (« 20 000 » avec espace lu)');
+ok(body.ok && Object.keys(body.body).sort().join() === 'lines,received,sale_id' && body.body.lines.every(l => Object.keys(l).sort().join() === 'product_id,qty'), 'corps : seulement identifiant, lignes (produit + quantité) et montant reçu');
+ok(body.ok && !/price|total|date|by|sell|amount/.test(JSON.stringify(body.body).replace('sale_id', '')), 'corps : jamais de prix, de total, de date ni d\'auteur');
+ok(body.ok && server.posCleanSale(body.body).ok === true, 'le serveur accepte ce que le site envoie (même règles)');
+ok(!S.sellerSaleBody('s', [], pr, 100).ok && (S.sellerSaleBody('s', [], pr, 100) as any).error === 'empty', 'ticket vide : refusé avant le réseau');
+ok((S.sellerSaleBody('s', cart2, pr, 100) as any).error === 'short' && (S.sellerSaleBody('s', cart2, pr, 'abc') as any).error === 'received' && (S.sellerSaleBody('s', cart2, pr, '') as any).error === 'received', 'reçu trop petit : short ; illisible ou vide : received');
+const rnd = S.sellerSaleBody('s', cart2, pr, '11200,4');
+ok(rnd.ok && Number.isInteger(rnd.body.received) && rnd.body.received === 11200, 'montant reçu toujours entier (11 200,4 → 11 200)');
+
+// ---------- 5) Messages d'erreur ----------
+const codes = ['stock', 'short', 'price_missing', 'product_missing', 'qty_decimal', 'forbidden', 'bad_received', 'received', 'empty', 'too_many', 'inconnu', undefined];
+ok(codes.every(code => { const f = S.sellerErrorText(code, 409, ['Lait'], tFr), e = S.sellerErrorText(code, 409, ['Milk'], tEn); return f.length > 12 && e.length > 12 && f !== e && !/df_|sql|exception|undefined|null|\bNaN\b/i.test(f + e); }), 'messages FR et EN pour chaque refus, sans mot technique');
+ok(/Lait/.test(S.sellerErrorText('stock', 409, ['Lait'], tFr)) && /Milk/.test(S.sellerErrorText('price_missing', 409, ['Milk'], tEn)), 'le produit en cause est nommé');
+const off = S.sellerErrorText('whatever', 0, [], tFr);
+ok(/PAS enregistrée/.test(off) && /qu'une fois/.test(off) && /NOT saved/.test(S.sellerErrorText(undefined, 0, [], tEn)), 'sans réseau : « PAS enregistrée », et on peut renvoyer (elle ne sera écrite qu\'une fois)');
+ok(/PAS enregistrée/.test(S.sellerErrorText('x', 500, [], tFr)) && !/PAS enregistrée/.test(S.sellerErrorText('x', 422, [], tFr)), 'erreur du serveur (500) : « PAS enregistrée » ; autre refus : message général');
+
+// ---------- 6) Ventes du jour ----------
+const rawSales = [
+  { id: 's1', no: 'V-20261130-001', date: '2026-11-30', time: '08:10', total: 7000, received: 10000, change: 3000, count: 2, by: 'u1', state: 'ok', returns: [], lines: [{ product_id: 'p1', name: 'Lait', qty: 2, price: 3500 }] },
+  { id: 's2', no: 'V-20261130-002', date: '2026-11-30', time: '09:30', total: 5000, received: 5000, change: 0, count: 1, by: 'u1', state: 'partial', returns: [{ amount: 1500 }, { amount: 'x' }], lines: [{ product_id: 'p3', name: 'Savon', qty: 1, price: 5000 }, null] },
+  { id: '', no: 'sans id' }, null, 'x', { id: 's3' },
+];
+const ss = S.cleanSellerSales(rawSales);
+ok(ss.length === 2 && ss[0].no === 'V-20261130-002' && ss[1].no === 'V-20261130-001', 'ventes : les plus récentes d\'abord ; les lignes abîmées sont ignorées');
+ok(ss[0].returned === 1500 && ss[0].state === 'partial' && ss[0].lines.length === 1 && !bad(JSON.stringify(ss)), 'ventes : montant rendu additionné (le texte ignoré), lignes saines, jamais NaN');
+const dt = S.sellerDayTotal(ss);
+ok(dt.count === 2 && dt.total === 12000 && dt.returned === 1500 && dt.net === 10500 && S.sellerDayTotal([]).net === 0, 'total du jour : 12 000 − 1 500 rendus = 10 500');
+ok(S.cleanSellerSales(null).length === 0 && S.cleanSellerSales({}).length === 0, 'réponse qui n\'est pas une liste : liste vide');
+
+// ---------- 7) Menu par rôle ----------
+const ids2 = (role: string, hidden = '', extra: string[] = []) => menuFor(role, hidden, extra).map(x => x.id).join();
+ok(ids2('employee') === menuFor('employee').map(x => x.id).join() && !ids2('employee').split(',').includes('pos'), 'opérateur sans autorisation : menu inchangé, pas de Caisse');
+ok(ids2('employee', '', ['pos']).endsWith('pos') && menuFor('employee', '', ['pos']).find(x => x.id === 'pos')!.tabs[0].view === 'pos', 'opérateur vendeur : une entrée « Caisse » en plus');
+ok(JSON.stringify(menuFor('team_lead')) === JSON.stringify(menuFor('team_lead', '', [])) && !reachableViews('team_lead').includes('pos'), 'chef d\'équipe sans autorisation : menu inchangé, pas de Caisse');
+const tl = menuFor('team_lead', '', ['pos']);
+ok(tl.some(x => x.id === 'stock' && x.tabs.length === 1 && x.tabs[0].view === 'pos') && reachableViews('team_lead', '', ['pos']).includes('pos') && !reachableViews('team_lead', '', ['pos']).includes('storage'), 'chef d\'équipe vendeur : « Stock » ne contient que la Caisse (jamais Stockage ni Achats)');
+ok(!reachableViews('accountant', '', []).includes('pos') && JSON.stringify(menuFor('admin')) === JSON.stringify(menuFor('admin', '', [])), 'Comptable : pas de Caisse ; responsable : menu inchangé');
+ok(!menuFor('employee', 'pos', ['pos']).some(x => x.id === 'pos') && !reachableViews('team_lead', 'pos', ['pos']).includes('pos'), 'le responsable peut cacher la Caisse (module « Caisse ») : elle disparaît aussi pour les vendeurs');
+ok(locate('employee', 'pos', '', undefined, ['pos'])?.tab === 'pos' && locate('employee', 'pos') === null && locate('team_lead', 'pos') === null, '« où est la Caisse ? » : trouvée pour un vendeur, introuvable sinon');
+ok(viewAllowedFor('team_lead', 'pos') === false && viewAllowedFor('accountant', 'pos') === false, 'roles.ts inchangé : le chef d\'équipe et le Comptable n\'ouvrent toujours pas « pos » par défaut');
+
+// ---------- 8) Appels au serveur (fausse réponse) ----------
+db.enterDemo('employee');
+const calls: { path: string; init?: any }[] = [];
+let reply: { ok: boolean; status: number; data: any } = { ok: true, status: 200, data: {} };
+(db as any).api = async (path: string, init?: any) => { calls.push({ path, init }); return reply; };
+reply = { ok: true, status: 200, data: { products: raw } };
+let pp = await db.posSellerProducts();
+ok(pp.ok && pp.products.length === 2 && calls[0].path === 'pos-products' && !calls[0].init, 'produits : appelle pos-products (lecture), liste nettoyée');
+reply = { ok: false, status: 403, data: { error: 'x', code: 'forbidden' } }; pp = await db.posSellerProducts();
+ok(!pp.ok && pp.status === 403 && pp.products.length === 0, 'produits : 403 → refusé, liste vide');
+reply = { ok: false, status: 0, data: { error: 'Réseau indisponible.' } }; pp = await db.posSellerProducts();
+ok(!pp.ok && pp.status === 0, 'produits : sans réseau → status 0');
+calls.length = 0;
+reply = { ok: true, status: 200, data: { ok: true, duplicate: false, sale: rawSales[0] } };
+let sr = await db.posSellerSale('sale-1', cart2, pr, 20000);
+const sent = JSON.parse(calls[0].init.body);
+ok(sr.ok && sr.sale?.no === 'V-20261130-001' && sr.change === 3000 && calls[0].path === 'pos-sale' && calls[0].init.method === 'POST', 'vente : POST pos-sale, vente et monnaie lues dans la réponse du serveur');
+ok(Object.keys(sent).sort().join() === 'lines,received,sale_id' && sent.sale_id === 'sale-1' && sent.received === 20000, 'vente : le corps envoyé ne contient que identifiant, lignes et reçu');
+calls.length = 0; reply = { ok: true, status: 200, data: { ok: true, duplicate: true, sale: rawSales[0] } };
+sr = await db.posSellerSale('sale-1', cart2, pr, 20000);
+ok(sr.ok && sr.duplicate === true, 'même vente renvoyée : réponse « duplicate », traitée comme réussie');
+reply = { ok: false, status: 409, data: { error: 'Stock insuffisant.', code: 'stock', id: 'p1', have: 1 } };
+sr = await db.posSellerSale('sale-2', cart2, pr, 20000);
+ok(!sr.ok && sr.code === 'stock' && sr.ids?.[0] === 'p1' && sr.status === 409, 'stock insuffisant : code et produit transmis à l\'écran');
+reply = { ok: false, status: 0, data: { error: 'Réseau indisponible.' } };
+sr = await db.posSellerSale('sale-3', cart2, pr, 20000);
+ok(!sr.ok && sr.status === 0, 'sans réseau : échec status 0 (l\'écran dira « pas enregistrée »)');
+reply = { ok: true, status: 200, data: { ok: true, sale: { id: '', no: '' } } };
+sr = await db.posSellerSale('sale-4', cart2, pr, 20000);
+ok(!sr.ok && sr.code === 'bad_answer', 'réponse du serveur illisible : échec, jamais de faux succès');
+calls.length = 0;
+const bad1 = await db.posSellerSale('s', [], pr, 100), bad2 = await db.posSellerSale('s', cart2, pr, 5);
+ok(!bad1.ok && !bad2.ok && bad2.code === 'short' && calls.length === 0, 'ticket vide ou reçu trop petit : refusé SANS appeler le serveur');
+reply = { ok: true, status: 200, data: { date: '2026-11-30', sales: rawSales } };
+const sl = await db.posSellerSales();
+ok(sl.ok && sl.sales.length === 2 && sl.date === '2026-11-30' && calls[0].path === 'pos-sales', 'ventes du jour : appelle pos-sales, liste nettoyée');
+reply = { ok: false, status: 500, data: {} }; ok(!(await db.posSellerSales()).ok, 'ventes du jour : erreur 500 → échec propre');
+
+// ---------- 9) Écran ----------
+mem.delta_lang = 'fr';
+const html = renderToString(<AppProvider><PosSellerPage /></AppProvider>).replace(/<!-- -->/g, '');
+mem.delta_lang = 'en';
+const htmlEn = renderToString(<AppProvider><PosSellerPage /></AppProvider>).replace(/<!-- -->/g, '');
+ok(!bad(html) && !bad(htmlEn) && html.length > 800, 'écran vendeur : s\'affiche en FR et EN sans NaN ni undefined');
+ok(html.includes('Caisse') && html.includes('Mes ventes du jour') && html.includes('Nom du produit') && html.includes('Chargement des produits') && html.includes('data-pos-seller-page'), 'FR : titre, onglets, recherche, chargement');
+ok(htmlEn.includes('Cash register') && htmlEn.includes('My sales today') && htmlEn.includes('Product name') && htmlEn.includes('Loading products') && !/Mes ventes|Nom du produit|Chargement/.test(htmlEn), 'EN : mêmes éléments en anglais, aucun libellé français');
+ok(html.includes('Il faut du réseau') && htmlEn.includes('A network is needed'), 'l\'écran dit qu\'il faut du réseau');
+ok(html.includes('data-pos-calc-toggle') && !html.includes('data-pos-calc-panel'), 'calculatrice : bouton présent, masquée au départ');
+// Garantie : jamais la copie locale
+const page = read('src/views/PosSellerPage.tsx');
+ok(!/db\.(getProducts|getStockMoves|getCash|getStockSpaces|sellCart|getPosSettings|getUsers|getInvoices|getClients|getSuppliers)\b/.test(page) && !/buy_price|supplier/.test(page.replace(/\/\/.*$/gm, '')), 'le vendeur ne lit JAMAIS la copie locale (produits, stock, argent, clients, fournisseurs) et ne touche à aucun prix d\'achat');
+ok(/db\.posSellerProducts\(\)/.test(page) && /db\.posSellerSale\(/.test(page) && /db\.posSellerSales\(\)/.test(page), 'tout passe par les trois appels au serveur');
+ok(/createSaleIdKeeper/.test(page) && /keeper\.idFor\(cart, received\)/.test(page) && /keeper\.clear\(\)/.test(page) && /createSaleLock\(\)/.test(page) && /lock\.take\(\)/.test(page), 'identifiant de vente gardé après une coupure, double toucher bloqué');
+ok(!/localStorage|sessionStorage|indexedDB/.test(page), 'aucune vente n\'est gardée sur l\'appareil (sans réseau : pas enregistrée)');
+
+// ---------- 10) Branchement ----------
+const app = read('src/App.tsx'), side = read('src/components/Sidebar.tsx'), emp = read('src/views/admin/EmployeesManagement.tsx'), types = read('src/types/index.ts');
+const guarded = (app.match(/activeView === 'pos' && isSeller\(viewUser\) && !isViewHidden\(readCompany\(db\.getSettings\(\)\.company\)\.modules\.hidden, 'pos'\)/g) || []).length;
+ok(guarded === 2 && /const PosSellerPage = lazy\(\(\) => import\('\.\/views\/PosSellerPage'\)/.test(app), 'App : la page vendeur n\'est montrée que pour un vendeur et si la Caisse n\'est pas cachée (opérateur ET chef d\'équipe)');
+ok(app.indexOf("<PosSellerPage />") > app.indexOf("viewUser.role === 'team_lead' ? (") && !/viewUser\.role === 'admin' \? \([\s\S]{0,40}PosSellerPage/.test(app), 'App : jamais dans la partie du responsable (qui garde sa Caisse complète)');
+ok(/sellerViews\(viewUser\)/.test(app) && /locate\(viewUser\.role, activeView, hiddenCsv, getStatsTab\(\), sellerExtra\)/.test(app), 'App : le menu fusionné connaît les pages du vendeur');
+ok(/isAdmin \|\| isSeller\(currentUser\)/.test(side) && /it\.id === 'pos' && isSeller\(currentUser\)/.test(side) && (side.match(/sellerExtra/g) || []).length >= 5, 'menu latéral : entrée « Caisse » pour le vendeur (mode liste et mode fusionné)');
+ok(/data-employee-can-sell/.test(emp) && /Peut vendre \(Caisse\)/.test(emp) && /\(editingUser\.role === 'employee' \|\| editingUser\.role === 'team_lead'\) && !\(editingUser as any\)\.entry_only/.test(emp), 'fiche employé : interrupteur « Peut vendre (Caisse) » seulement pour opérateur / chef d\'équipe avec compte');
+ok(/\.\.\.\(\(editingUser\.role === 'employee' \|\| editingUser\.role === 'team_lead'\) && !\(editingUser as any\)\.entry_only \? \{ can_sell: editCanSell \} : \{\}\)/.test(emp) && /can_sell\?: boolean/.test(types), 'fiche employé : la valeur est enregistrée avec l\'employé ; type User.can_sell');
+ok(netCalls === 0, `aucun appel réseau réel (${netCalls})`);
+
+console.log(`\n${n - fails}/${n} contrôles réussis`);
+process.exit(fails ? 1 : 0);

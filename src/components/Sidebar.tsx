@@ -7,6 +7,7 @@ import { PageHelp } from './PageHelp';
 import { SidebarProfile } from './ConnectionBanner';
 import { db } from '../db/store';
 import { viewAllowedFor } from '../utils/roles';
+import { isSeller, sellerViews } from '../utils/posSeller';
 import { isViewHidden } from '../utils/moduleSwitch';
 import { readCompany } from '../utils/companyRules';
 import { teamPendingPosts } from '../utils/teamLead';
@@ -106,6 +107,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const isAdmin = currentUser.role === 'admin';
   const isAccountant = currentUser.role === 'accountant';
   const isTeamLead = currentUser.role === 'team_lead';
+  const sellerExtra = sellerViews(currentUser); // Caisse du vendeur autorisé (C8) : la Caisse seulement, jamais le reste du stock
   const teamPending = isTeamLead ? teamPendingPosts(currentUser, db.getUsers(), db.getPosts()).length : 0; // sessions de SON équipe seulement
   const isLight = theme === 'light';
   const pending = countPending().total;
@@ -125,7 +127,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           { id: 'accounting', label: 'Comptabilité', icon: BookOpen },
           ...(isAccountant || isAdmin ? [{ id: 'treasury', label: 'Trésorerie', icon: Landmark }] : []),
           { id: 'purchasing', label: 'Achats', icon: Truck },
-          ...(isAdmin ? [{ id: 'pos', label: lang === 'en' ? 'Cash register' : 'Caisse', icon: ShoppingCart }] : []),
+          ...(isAdmin || isSeller(currentUser) ? [{ id: 'pos', label: lang === 'en' ? 'Cash register' : 'Caisse', icon: ShoppingCart }] : []),
           ...(isAdmin ? [{ id: 'storage', label: 'Stockage', icon: Package }] : []),
           { id: 'performance', label: 'Performance', icon: BarChart3 },
           { id: 'stats', label: 'Statistiques', icon: TrendingUp, badge: alertCount > 0 ? String(alertCount) : undefined, tone: 'alert' as const },
@@ -150,19 +152,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
     ...(isAdmin ? [{ id: 'health', label: 'Santé du site', icon: HeartPulse, badge: health.total > 0 ? String(health.total) : undefined, tone: 'alert' as const }] : []),
     ...(isAdmin ? [{ id: 'errors', label: 'Journal des erreurs', icon: Bug }] : []),
     { id: 'settings', label: 'Réglages', icon: Settings },
-  ].filter(it => viewAllowedFor(currentUser.role, it.id) && !isViewHidden(readCompany(db.getSettings().company).modules.hidden, it.id)).map(it => (isAdmin && !it.badge && health.byItem[it.id] ? { ...it, badge: String(health.byItem[it.id].count), tone: 'alert' as const } : it));
+  ].filter(it => (viewAllowedFor(currentUser.role, it.id) || (it.id === 'pos' && isSeller(currentUser))) && !isViewHidden(readCompany(db.getSettings().company).modules.hidden, it.id)).map(it => (isAdmin && !it.badge && health.byItem[it.id] ? { ...it, badge: String(health.byItem[it.id].count), tone: 'alert' as const } : it));
 
   // Menu simplifié (M22.6) : 12 entrées au lieu de 25 ; les anciennes pages sont les onglets de chaque entrée (règles dans utils/menuGroups.ts)
   const merged = mergedFor(currentUser.role, useMenuMode());
   const hiddenCsv = readCompany(db.getSettings().company).modules.hidden;
   const GROUP_ICON: Record<string, React.ElementType> = { home: Home, feed: Newspaper, missions: ClipboardCheck, team: Users, clients: Building2, money: Wallet, stock: Package, charts: LayoutGrid, messages: MessageSquare, calendar: Calendar, control: ShieldCheck, settings: Settings };
   const sumHealth = (views: string[]) => views.reduce((n, v) => n + (health.byItem[v]?.count || 0), 0);
-  const mergedItems = merged ? menuFor(currentUser.role, hiddenCsv).map(g => {
+  const mergedItems = merged ? menuFor(currentUser.role, hiddenCsv, sellerExtra).map(g => {
     const views = g.tabs.map(x => (x.statsTab ? 'stats' : x.view));
     const n = g.id === 'missions' ? (isTeamLead ? teamPending : pending) : g.id === 'messages' ? chatUnread : g.id === 'feed' ? newsPending : g.id === 'home' ? alertCount : g.id === 'control' ? (isAdmin ? health.total : 0) : isAdmin ? sumHealth(g.id === 'money' ? ['stats'] : views.filter(v => v !== 'stats')) : 0;
     return { id: g.id, label: lang === 'en' ? g.en : g.fr, icon: GROUP_ICON[g.id] || Settings, badge: n > 0 ? String(n) : undefined, tone: 'alert' as const };
   }) : null;
-  const activeGroup = merged ? locate(currentUser.role, activeView, hiddenCsv, getStatsTab())?.group : undefined;
+  const activeGroup = merged ? locate(currentUser.role, activeView, hiddenCsv, getStatsTab(), sellerExtra)?.group : undefined;
   const listItems = mergedItems || navItems;
 
   // Déjà dans la barre du bas (téléphone) : on ne les répète pas dans le menu
@@ -175,7 +177,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       if (onCloseMobile) onCloseMobile();
       return;
     }
-    if (merged) { const g = menuFor(currentUser.role, hiddenCsv).find(x => x.id === id); if (g) { goToEntry(g, getLastTabs()[g.id], onNavigate); if (onCloseMobile) onCloseMobile(); return; } }
+    if (merged) { const g = menuFor(currentUser.role, hiddenCsv, sellerExtra).find(x => x.id === id); if (g) { goToEntry(g, getLastTabs()[g.id], onNavigate); if (onCloseMobile) onCloseMobile(); return; } }
     onNavigate(id);
     if (onCloseMobile) onCloseMobile();
   };
@@ -250,7 +252,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               return (
                 <button
                   key={item.id}
-                  data-tour={`nav-${merged ? (menuFor(currentUser.role, hiddenCsv).find(g => g.id === item.id)?.tabs[0].view || item.id) : item.id}`}
+                  data-tour={`nav-${merged ? (menuFor(currentUser.role, hiddenCsv, sellerExtra).find(g => g.id === item.id)?.tabs[0].view || item.id) : item.id}`}
                   title={compact ? item.label : undefined}
                   onClick={() => handleItemClick(item.id)}
                                     aria-current={isActive ? 'page' : undefined}

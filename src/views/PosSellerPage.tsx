@@ -1,0 +1,238 @@
+// Caisse du VENDEUR (C8, côté site) : un opérateur ou chef d'équipe que le responsable a autorisé (« Peut vendre ») cherche un produit, le touche, encaisse en espèces.
+// Utilisé par : App.tsx (page « pos » du vendeur). Plan : TODO_CAISSE.md (C8). Contrôlé par : npm run check:pos-seller.
+// Différences avec la Caisse du responsable (views/admin/PosPage.tsx) : le vendeur ne reçoit JAMAIS la copie locale des produits, du stock ni de l'argent.
+// Les produits (sans prix d'achat) et leur stock viennent du serveur (`pos-products`), la vente part au serveur (`pos-sale`, qui recalcule prix, total, monnaie, date et numéro),
+// et « Mes ventes » liste ses ventes d'aujourd'hui (`pos-sales`). Sans réseau, la vente n'est PAS enregistrée (on le dit) ; l'identifiant de vente est gardé : renvoyée, elle ne s'écrit qu'une fois.
+// Les règles sont dans utils/posSeller.ts et utils/pos.ts ; les composants (carte produit, ticket, paiement, calculatrice) sont ceux de la Caisse du responsable. FR/EN avec t(fr, en).
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Calculator, CheckCircle2, RefreshCw, Search, ShoppingCart, X } from 'lucide-react';
+import { db } from '../db/store';
+import { useApp } from '../context/AppContext';
+import { askConfirm } from '../components/ConfirmModal';
+import { showToast } from '../components/ToastHost';
+import { PosProductCard } from '../components/pos/PosProductCard';
+import { PosTicket } from '../components/pos/PosTicket';
+import { PosPaySheet } from '../components/pos/PosPaySheet';
+import { PosCalculator } from '../components/pos/PosCalculator';
+import { PosFloatingPanel } from '../components/pos/PosFloatingPanel';
+import { calcInitial, cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type CalcState, type Cart } from '../utils/pos';
+import { cleanSellerProducts, createSaleIdKeeper, sellerAsProducts, sellerDayTotal, sellerErrorText, sellerQty, type SellerProduct, type SellerSale } from '../utils/posSeller';
+import { formatCurrencyAr } from '../utils/formatUtils';
+import { tap } from '../utils/haptic';
+
+const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
+interface Done { no: string; total: number; change: number; count: number }
+const STATE_LABEL: Record<string, [string, string]> = { ok: ['', ''], partial: ['Retour partiel', 'Partly returned'], returned: ['Rendue', 'Returned'], cancelled: ['Annulée', 'Cancelled'] };
+
+export const PosSellerPage: React.FC = () => {
+  const { lang } = useApp();
+  const l = lang === 'en' ? 'en' : 'fr';
+  const t = (fr: string, en: string) => (l === 'en' ? en : fr);
+  const [list, setList] = useState<SellerProduct[]>(() => cleanSellerProducts([]));
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [query, setQuery] = useState('');
+  const [cart, setCart] = useState<Cart>([]);
+  const [paying, setPaying] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [payError, setPayError] = useState('');
+  const [msg, setMsg] = useState('');
+  const [done, setDone] = useState<Done | null>(null);
+  const [tab, setTab] = useState<'sell' | 'sales'>('sell');
+  const [sales, setSales] = useState<SellerSale[]>([]);
+  const [salesState, setSalesState] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [calcOpen, setCalcOpen] = useState(false);
+  const [calc, setCalc] = useState<CalcState>(calcInitial);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const lock = useMemo(() => createSaleLock(), []);
+  const keeper = useMemo(() => createSaleIdKeeper(), []);
+
+  const products = useMemo(() => sellerAsProducts(list), [list]);
+  const qty = useMemo(() => sellerQty(list), [list]);
+  const hits = useMemo(() => searchProducts(products, qty, query), [products, qty, query]);
+  const total = cartTotal(cart, products);
+  const count = cartCount(cart);
+  const inCart = (id: string): number => cart.find(x => x.product_id === id)?.qty ?? 0;
+  const focusSearch = () => { try { searchRef.current?.focus(); } catch { /* ignore */ } };
+
+  const loadProducts = useCallback(async () => {
+    setLoading(true);
+    const r = await db.posSellerProducts();
+    if (r.ok) { setList(r.products); setLoadError(''); }
+    else setLoadError(r.status === 0 ? t('Pas de réseau : la liste des produits n\'a pas pu être chargée.', 'No network: the product list could not be loaded.') : r.status === 403 ? t('Vous n\'avez pas (ou plus) le droit de vendre. Prévenez le responsable.', 'You are not (or no longer) allowed to sell. Tell the manager.') : t('La liste des produits n\'a pas pu être chargée.', 'The product list could not be loaded.'));
+    setLoading(false);
+  }, [l]); // eslint-disable-line react-hooks/exhaustive-deps
+  const loadSales = useCallback(async () => {
+    setSalesState('loading');
+    const r = await db.posSellerSales();
+    if (r.ok) { setSales(r.sales); setSalesState('idle'); } else setSalesState('error');
+  }, []);
+  useEffect(() => { void loadProducts(); }, [loadProducts]);
+  useEffect(() => { if (tab === 'sales') void loadSales(); }, [tab, loadSales]);
+
+  /** Applique un changement de panier seulement si la quantité est valable ET que le stock suffit. Sinon : message, panier inchangé. */
+  const apply = (r: ReturnType<typeof cartAdd>, name: string): boolean => {
+    if (!r.ok) { setMsg(t(`Quantité refusée pour « ${name} ».`, `Quantity refused for “${name}”.`)); return false; }
+    const bad = stockProblems(r.cart, qty)[0];
+    if (bad) { setMsg(t(`« ${name} » : il n'en reste que ${num(bad.have)}.`, `“${name}”: only ${num(bad.have)} left.`)); return false; }
+    setMsg(''); setCart(r.cart); setDone(null); return true;
+  };
+  const add = (id: string) => {
+    const p = products.find(x => x.id === id); if (!p) return;
+    if ((qty.get(id) ?? 0) <= 0) { setMsg(t(`« ${p.name} » est épuisé.`, `“${p.name}” is out of stock.`)); return; }
+    if (apply(cartAdd(cart, p, 1), p.name)) tap('light');
+  };
+  const step = (id: string, d: 1 | -1) => { const p = products.find(x => x.id === id); if (p) apply(cartStep(cart, p, d), p.name); };
+  const setQty = (id: string, v: string): boolean => { const p = products.find(x => x.id === id); return p ? apply(cartSetQty(cart, p, v), p.name) : false; };
+  const remove = (id: string) => { const r = cartRemove(cart, id); if (r.ok) { setCart(r.cart); setMsg(''); } };
+
+  const confirmSale = async (received: string) => {
+    if (!lock.take()) return; // double toucher : une seule vente
+    setBusy(true); setPayError('');
+    try {
+      const id = keeper.idFor(cart, received); // même ticket + même montant = même identifiant : une vente renvoyée après une coupure ne s'écrit qu'une fois
+      const r = await db.posSellerSale(id, cart, products, received);
+      if (r.ok && r.sale) {
+        keeper.clear();
+        tap('success');
+        setDone({ no: r.sale.no, total: r.sale.total, change: r.sale.change, count: r.sale.count });
+        showToast(t(`Vente ${r.sale.no} enregistrée · À rendre ${formatCurrencyAr(r.sale.change)}`, `Sale ${r.sale.no} saved · Change ${formatCurrencyAr(r.sale.change)}`), 'success');
+        setCart([]); setPaying(false); setDrawer(false); setQuery(''); setMsg('');
+        void loadProducts(); // le stock a changé
+        setTimeout(focusSearch, 50);
+      } else {
+        const names = (r.ids || []).map(pid => products.find(p => p.id === pid)?.name || '');
+        setPayError(sellerErrorText(r.code, r.status, names, t));
+        if (r.code === 'stock' || r.code === 'product_missing' || r.code === 'price_missing') void loadProducts(); // la liste n'est plus à jour : on la recharge, le ticket reste
+      }
+    } finally { lock.release(); setBusy(false); }
+  };
+
+  const cancelSale = () => askConfirm({
+    title: t('Annuler la vente en cours ?', 'Cancel the current sale?'),
+    message: t('Le ticket sera vidé. Rien n\'est enregistré.', 'The ticket will be emptied. Nothing is saved.'),
+    confirmLabel: t('Vider le ticket', 'Empty the ticket'), danger: true,
+    onConfirm: () => { setCart([]); setDrawer(false); setMsg(''); keeper.clear(); focusSearch(); },
+  });
+
+  const onSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') { const first = hits.find(h => !h.empty); if (first) { add(first.product.id); setQuery(''); } else if (query.trim()) setMsg(t('Aucun produit disponible pour cette recherche.', 'No available product for this search.')); }
+    else if (e.key === 'Escape') setQuery('');
+  };
+
+  const ticket = <PosTicket cart={cart} products={products} total={total} count={count} busy={busy} onStep={step} onSetQty={setQty} onRemove={remove} onPay={() => { setPayError(''); setPaying(true); }} onCancel={cancelSale} t={t} />;
+  const day = sellerDayTotal(sales);
+
+  return (
+    <div className="space-y-3 max-w-3xl lg:max-w-none lg:px-4 mx-auto pb-24 lg:pb-4" {...(l === 'en' ? { 'data-notranslate': '' } : {})} data-pos-seller-page>
+      <div className="bg-[#0f1722] border rounded-xl border-slate-700 p-3 sm:p-4 space-y-2">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-base sm:text-lg font-bold text-white flex items-center gap-2"><ShoppingCart className="w-5 h-5 text-emerald-300" aria-hidden="true" />{t('Caisse', 'Cash register')}</h1>
+            <p className="text-[11px] text-slate-400">{t('Tapez le nom du produit, touchez-le, encaissez en espèces. Il faut du réseau : la vente est enregistrée par le serveur.', 'Type the product name, tap it, take cash. A network is needed: the sale is saved by the server.')}</p>
+          </div>
+          <button type="button" aria-pressed={calcOpen} onClick={() => setCalcOpen(v => !v)} data-pos-calc-toggle className={`shrink-0 min-h-[44px] px-3 rounded-lg border text-sm font-semibold flex items-center gap-1.5 ${calcOpen ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-200'}`}><Calculator className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{calcOpen ? t('Masquer la calculatrice', 'Hide calculator') : t('Calculatrice', 'Calculator')}</span></button>
+        </div>
+        <div className="flex gap-1.5" role="tablist" aria-label={t('Caisse', 'Cash register')}>
+          {([['sell', t('Vente', 'Sale')], ['sales', t('Mes ventes du jour', 'My sales today')]] as const).map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`min-h-[44px] px-3 rounded-lg text-sm font-semibold border ${tab === id ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-300'}`}>{label}</button>
+          ))}
+        </div>
+      </div>
+
+      {done && tab === 'sell' && (
+        <div role="status" className="bg-emerald-900/30 border border-emerald-500 rounded-xl p-3 flex items-start gap-2" data-pos-done>
+          <CheckCircle2 className="w-6 h-6 text-emerald-300 shrink-0" aria-hidden="true" />
+          <div className="flex-1 text-sm text-white"><b>{t('Vente', 'Sale')} {done.no}</b> {t('enregistrée', 'saved')} · {formatCurrencyAr(done.total)} · <b>{t('À rendre', 'Change')} {formatCurrencyAr(done.change)}</b></div>
+          <button type="button" onClick={() => setDone(null)} aria-label={t('Fermer', 'Close')} className="min-h-[44px] min-w-[44px] -mt-2 -mr-2 flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>
+        </div>
+      )}
+
+      {tab === 'sales' ? (
+        <section className="space-y-2" data-pos-seller-sales>
+          <div className="bg-[#0f1722] border rounded-xl border-slate-700 p-3 flex items-center gap-3">
+            <div className="flex-1 min-w-0">
+              <div className="text-xs text-slate-400">{t('Total de mes ventes d\'aujourd\'hui', 'Total of my sales today')}</div>
+              <div className="text-2xl font-extrabold text-white" data-pos-seller-day-total>{formatCurrencyAr(day.net)}</div>
+              <div className="text-[11px] text-slate-400">{day.count} {day.count > 1 ? t('ventes', 'sales') : t('vente', 'sale')}{day.returned > 0 ? ` · ${t('rendu par le responsable', 'returned by the manager')} ${formatCurrencyAr(day.returned)}` : ''}</div>
+            </div>
+            <button type="button" onClick={() => void loadSales()} disabled={salesState === 'loading'} aria-label={t('Actualiser', 'Refresh')} className="min-h-[44px] min-w-[44px] rounded-lg border border-slate-600 text-slate-200 flex items-center justify-center disabled:opacity-50"><RefreshCw className={`w-5 h-5 ${salesState === 'loading' ? 'animate-spin' : ''}`} /></button>
+          </div>
+          {salesState === 'error' && <p role="alert" className="text-sm text-amber-300">{t('Les ventes n\'ont pas pu être chargées (pas de réseau ?).', 'Sales could not be loaded (no network?).')}</p>}
+          {sales.length === 0 && salesState !== 'loading' && salesState !== 'error' && <p className="text-sm text-slate-400 py-8 text-center">{t('Aucune vente aujourd\'hui.', 'No sale today.')}</p>}
+          <ul className="space-y-2">
+            {sales.map(s => (
+              <li key={s.id} className="bg-[#0f1722] border rounded-xl border-slate-700 p-3" data-pos-seller-sale={s.no}>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-white">{s.no}</span>
+                  <span className="text-xs text-slate-400">{s.time}</span>
+                  {s.state !== 'ok' && STATE_LABEL[s.state] && <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-900/40 text-amber-200 border border-amber-500/40">{t(STATE_LABEL[s.state][0], STATE_LABEL[s.state][1])}</span>}
+                  <span className="ml-auto text-base font-bold text-emerald-300">{formatCurrencyAr(s.total)}</span>
+                </div>
+                <div className="text-[11px] text-slate-400 mt-1">{s.lines.map(x => `${num(x.qty)} × ${x.name}`).join(' · ')}</div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : (
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-4 items-start">
+          <section className="space-y-3 min-w-0">
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                <input ref={searchRef} autoFocus value={query} onChange={e => { setQuery(e.target.value); setMsg(''); }} onKeyDown={onSearchKey} placeholder={t('Nom du produit…', 'Product name…')} aria-label={t('Chercher un produit', 'Search a product')} autoComplete="off" className="w-full min-h-[56px] rounded-xl border border-slate-600 bg-slate-900/60 pl-11 pr-11 text-lg text-white" />
+                {query && <button type="button" onClick={() => { setQuery(''); focusSearch(); }} aria-label={t('Vider la recherche', 'Clear search')} className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>}
+              </div>
+              <button type="button" onClick={() => void loadProducts()} disabled={loading} aria-label={t('Actualiser les produits et le stock', 'Refresh products and stock')} className="min-h-[56px] min-w-[56px] rounded-xl border border-slate-600 text-slate-200 flex items-center justify-center disabled:opacity-50"><RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} /></button>
+            </div>
+            {msg && <p role="alert" className="text-sm text-amber-300">{msg}</p>}
+            {loadError && <p role="alert" className="text-sm text-amber-300" data-pos-seller-error>{loadError}</p>}
+            {loading && list.length === 0 && !loadError ? (
+              <p className="text-sm text-slate-400 py-8 text-center">{t('Chargement des produits…', 'Loading products…')}</p>
+            ) : list.length === 0 ? (
+              !loadError && <p className="text-sm text-slate-400 py-8 text-center">{t('Aucun produit à vendre pour le moment (il faut un prix de vente). Prévenez le responsable.', 'No product to sell for now (a selling price is needed). Tell the manager.')}</p>
+            ) : hits.length === 0 ? (
+              <p className="text-sm text-slate-400 py-8 text-center">{t('Aucun produit ne correspond.', 'No product matches.')}</p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2">
+                {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} t={t} />)}
+              </div>
+            )}
+          </section>
+          <aside className="hidden lg:block lg:sticky lg:top-2">{ticket}</aside>
+        </div>
+      )}
+
+      {cart.length > 0 && tab === 'sell' && (
+        <div className="lg:hidden fixed left-0 right-0 z-20 bottom-[var(--bnh,0px)] bg-[#0f1e3a] border-t border-slate-600 p-2 flex items-center gap-2" style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }} data-pos-bar>
+          <button type="button" onClick={() => setDrawer(true)} className="flex-1 min-h-[52px] text-left px-2 rounded-lg" aria-label={t('Ouvrir le ticket', 'Open the ticket')}>
+            <div className="text-[11px] text-slate-300">{num(count)} {count > 1 ? t('articles', 'items') : t('article', 'item')} · {t('voir le ticket', 'view ticket')}</div>
+            <div className="text-xl font-extrabold text-white">{formatCurrencyAr(total)}</div>
+          </button>
+          <button type="button" disabled={busy} onClick={() => { setPayError(''); setPaying(true); }} className="min-h-[52px] px-5 rounded-xl bg-emerald-600 text-white text-base font-bold active:scale-95">{t('Encaisser', 'Charge')}</button>
+        </div>
+      )}
+      {drawer && tab === 'sell' && (
+        <div className="lg:hidden fixed inset-0 z-[90] bg-black/70 flex items-end" role="dialog" aria-modal="true" aria-label={t('Ticket', 'Ticket')} onClick={() => setDrawer(false)}>
+          <div className="w-full max-h-[90vh] overflow-y-auto rounded-t-2xl bg-[#0b1220] p-2" onClick={e => e.stopPropagation()}>
+            <button type="button" onClick={() => setDrawer(false)} className="w-full min-h-[44px] text-sm text-slate-300">{t('Fermer le ticket', 'Close ticket')}</button>
+            {ticket}
+          </div>
+        </div>
+      )}
+      {calcOpen && !paying && (
+        <PosFloatingPanel
+          title={t('Calculatrice', 'Calculator')} icon={<Calculator className="w-4 h-4" aria-hidden="true" />}
+          onClose={() => setCalcOpen(false)} closeLabel={t('Masquer la calculatrice', 'Hide calculator')}
+          moveLabel={t('Déplacer la calculatrice (glisser avec le doigt ou la souris, ou flèches du clavier)', 'Move the calculator (drag with finger or mouse, or keyboard arrows)')}
+          resetLabel={t('Remettre la calculatrice à sa place', 'Put the calculator back in place')}
+          extra={{ 'data-pos-calc-panel': true }}
+        >
+          <PosCalculator state={calc} onChange={setCalc} t={t} />
+        </PosFloatingPanel>
+      )}
+      {paying && <PosPaySheet total={total} busy={busy} error={payError} calc={calc} onCalc={setCalc} onClose={() => setPaying(false)} onConfirm={r => { void confirmSale(r); }} t={t} />}
+    </div>
+  );
+};
