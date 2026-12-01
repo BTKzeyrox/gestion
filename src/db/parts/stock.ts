@@ -6,7 +6,8 @@ import { defineMethods } from './define';
 import { categoryKey, categoryOptions, checkMoveDraft, checkProductDraft, codeTaken, cleanCategoryList, cleanCategoryName, cleanSpaceList, DEFAULT_STOCK_CATEGORIES, DEFAULT_STOCK_SPACES, newSpaceId, productStorage, purchaseAmount, quantities, STOCK_SPACE_MAX, type MoveDraft, type ProductDraft, type StockSpace } from '../../utils/stock';
 import { isMoneyRole } from '../../utils/roles';
 import { workStockMove, findWorkTypeById } from '../../utils/workStock';
-import { allowsDecimal, buildReturn, buildSale, listSales, nextSaleNumber, type Cart, type CartLine } from '../../utils/pos';
+import { allowsDecimal, buildReturn, buildSale, cartTotal, listSales, nextSaleNumber, type Cart, type CartLine } from '../../utils/pos';
+import { computeDiscount, DEFAULT_MAX_PCT, totalCap, type DiscountInput } from '../../utils/posDiscount';
 import { cleanSellerProducts, cleanSellerSales, sellerSaleBody, type SellerProduct, type SellerSale } from '../../utils/posSeller';
 import { refundMethodFor } from '../../utils/posClosing';
 import type { PayParts, SalePay } from '../../utils/posPay';
@@ -148,10 +149,14 @@ export const stockMethods = defineMethods({
    * un mouvement « sortie » par ligne + UNE entrée d'argent « Ventes ». Tout est écrit dans la même synchronisation, ou RIEN (retour en arrière si une écriture est refusée).
    * Refus : code d'erreur de `buildSale` ('empty' | 'price' | 'product' | 'stock' | 'received' | 'short' | 'date' | 'total'), `ids` = produits en cause ; 'admin' si ce n'est pas le responsable.
    */
-  sellCart(cart: Cart, received: string | number, pay?: SalePay): { success: boolean; error?: string; ids?: string[]; sale?: { no: string; total: number; received: number; change: number; count: number; pay: PayParts } } {
+  sellCart(cart: Cart, received: string | number, pay?: SalePay, discount?: DiscountInput): { success: boolean; error?: string; ids?: string[]; sale?: { no: string; total: number; gross: number; discount: number; received: number; change: number; count: number; pay: PayParts } } {
     if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
     const date = todayMada();
-    const built = buildSale({ cart, products: this.products, qty: quantities(this.products, this.stockMoves), date, no: nextSaleNumber(date, this.stockMoves, this.cash), received, allowBelowZero: this.getPosSettings().below_zero === true, ...(pay && this.getPosSettings().payments === true ? { pay } : {}) }); // C6 : réglage « Vendre sous zéro », éteint au départ
+    const ps = this.getPosSettings(); // C9 : remises (plafond réglable, 20 % si non réglé) et arrondi à 50 Ar, éteints au départ
+    const maxPct = ps.discount_max_pct ?? DEFAULT_MAX_PCT, gross = cartTotal(cart, this.products);
+    const dr = computeDiscount(gross, discount, { enabled: ps.discounts === true, maxPct, round50: ps.round_50 === true });
+    if (!dr.ok) return { success: false, error: 'discount' };
+    const built = buildSale({ cart, products: this.products, qty: quantities(this.products, this.stockMoves), date, no: nextSaleNumber(date, this.stockMoves, this.cash), received, allowBelowZero: this.getPosSettings().below_zero === true, ...(pay && ps.payments === true ? { pay } : {}), ...(dr.discount > 0 ? { discount: dr.discount, discountCap: totalCap(gross, maxPct, ps.round_50 === true) } : {}) }); // C6 : réglage « Vendre sous zéro », éteint au départ
     if (!built.ok) return { success: false, error: built.error, ...(built.ids ? { ids: built.ids } : {}) };
     const savedMoves = this.stockMoves, savedCash = this.cash;
     const undo = (error: string) => { this.stockMoves = savedMoves; this.cash = savedCash; this.notify(); return { success: false, error }; };
@@ -161,7 +166,7 @@ export const stockMethods = defineMethods({
     }
     const c = this.addCash(built.cash);
     if (!c.success) return undo(c.error || 'error');
-    return { success: true, sale: { no: built.no, total: built.total, received: built.received, change: built.change, count: built.count, pay: built.pay } };
+    return { success: true, sale: { no: built.no, total: built.total, gross: built.gross, discount: built.discount, received: built.received, change: built.change, count: built.count, pay: built.pay } };
   },
 
   /**

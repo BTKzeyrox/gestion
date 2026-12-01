@@ -18,8 +18,12 @@ eq(cleanPosSettings({ hack: true, __proto__: { sound: true }, constructor: true 
 eq(Object.keys(cleanPosSettings(Object.fromEntries(POS_KEYS.map(k => [k, true])))), [...POS_KEYS], 'toutes les clés connues peuvent être allumées, dans l\'ordre');
 ok(posOn({ sound: true }, 'sound') && !posOn({ sound: true }, 'below_zero') && !posOn(undefined, 'sound'), 'posOn : allumé seulement si la clé est vraie');
 ok(POS_FLAGS_SHOWN.every(f => (POS_KEYS as readonly string[]).includes(f.id) && f.fr && f.en && f.hintFr && f.hintEn), 'chaque réglage affiché est connu et a ses textes FR et EN');
-eq(POS_FLAGS_SHOWN.map(f => f.id), ['below_zero', 'sound', 'payments', 'receipt', 'server_sales'], 'l\'écran n\'affiche que les réglages qui existent déjà (paiements, remises, client lié, arrondi arrivent avec leur étape)');
+eq(POS_FLAGS_SHOWN.map(f => f.id), ['below_zero', 'sound', 'payments', 'discounts', 'round_50', 'receipt', 'server_sales'], 'l\'écran n\'affiche que les réglages qui existent déjà (paiements, remises, client lié, arrondi arrivent avec leur étape)');
 eq(cleanPosSettings(cleanPosSettings({ below_zero: true, sound: true })), { below_zero: true, sound: true }, 'nettoyer deux fois ne change rien');
+eq(cleanPosSettings({ discount_max_pct: 15 }), { discount_max_pct: 15 }, 'plafond des remises : un entier de 1 à 100 est gardé');
+for (const bad of [0, 101, 15.5, '15', NaN, Infinity, -3, null, true, [15]]) eq(cleanPosSettings({ discount_max_pct: bad }), {}, `plafond des remises ${JSON.stringify(bad)} : ignoré`);
+eq(cleanPosSettings({ discount_max_pct: 100 }), { discount_max_pct: 100 }, 'plafond 100 % : gardé');
+eq(cleanPosSettings({ __proto__: { discount_max_pct: 15 } }), {}, 'plafond hérité (pas une propriété propre) : ignoré');
 
 // 2) le serveur garde une copie exacte (même résultat sur les mêmes cas)
 const src = readFileSync('supabase/functions/df-api/index.ts', 'utf8');
@@ -29,7 +33,7 @@ if (m) {
   new Function(transformSync(m[1] + '\n;globalThis.__p = { cleanPosSettings, POS_KEYS };', { loader: 'ts' }).code)();
   const S = (globalThis as any).__p;
   eq(S.POS_KEYS, [...POS_KEYS], 'serveur : mêmes clés, même ordre');
-  const cases: unknown[] = [undefined, null, 'x', [], [true], {}, { below_zero: true }, { below_zero: 'true' }, { sound: 1, server_sales: true }, { hack: true, sound: true }, Object.fromEntries(POS_KEYS.map(k => [k, true])), { below_zero: false }];
+  const cases: unknown[] = [undefined, null, 'x', [], [true], {}, { below_zero: true }, { below_zero: 'true' }, { sound: 1, server_sales: true }, { hack: true, sound: true }, Object.fromEntries(POS_KEYS.map(k => [k, true])), { below_zero: false }, { discount_max_pct: 15 }, { discount_max_pct: 0 }, { discount_max_pct: 101 }, { discount_max_pct: 15.5 }, { discount_max_pct: '15' }, { sound: true, discount_max_pct: 30 }];
   ok(cases.every(c => JSON.stringify(S.cleanPosSettings(c)) === JSON.stringify(cleanPosSettings(c))), 'serveur et site : même résultat sur ' + cases.length + ' cas');
   const norm = (t: string) => t.replace(/export /g, '').replace(/\s+/g, ' ').trim();
   const site = readFileSync('src/utils/posSettings.ts', 'utf8');

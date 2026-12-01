@@ -10,6 +10,7 @@ export interface ReceiptLine { name: string; qty: number; unit: string; price: n
 export interface Receipt {
   shop: ReceiptShop; no: string; date: string; lines: ReceiptLine[];
   total: number; returned: number; net: number; state: SaleView['state'];
+  subtotal: number; discount: number; // total des lignes aux prix du catalogue et remise accordée (0 = aucune) ; `total` est ce que le client a payé
   received?: number; change?: number; // seulement pour une vente qu'on vient de faire (le reçu et la monnaie ne sont pas gardés après)
   pay?: { cash: number; mobile: number; card: number; other?: number }; // comment la vente a été payée (réglage « Moyens de paiement ») : affiché seulement s'il y a une part autre qu'en espèces
 }
@@ -28,15 +29,15 @@ export function buildReceipt(sale: SaleView, products: Product[], shop: ReceiptS
     return { name: p?.name || deletedName, qty: l.qty, unit: p?.unit || '', price: l.price, total: lineTotal(l.qty, l.price) };
   });
   return {
-    shop, no: sale.no, date: sale.date, lines, total: sale.total, returned: sale.returnedAmount, net: sale.total - sale.returnedAmount, state: sale.state,
+    shop, no: sale.no, date: sale.date, lines, total: sale.total, returned: sale.returnedAmount, net: sale.total - sale.returnedAmount, state: sale.state, subtotal: sale.gross, discount: sale.discount,
     ...(paid ? { received: paid.received, change: paid.change } : {}),
     ...(pay && (pay.mobile > 0 || pay.card > 0 || (pay.other ?? 0) > 0) ? { pay } : {}),
   };
 }
 
 const WORDS = {
-  fr: { sale: 'Vente', total: 'TOTAL', returned: 'Rendu', net: 'NET', received: 'Reçu', change: 'Monnaie rendue', cash: 'Espèces', mobile: 'Mobile money', card: 'Carte', other: 'Autre', cancelled: 'VENTE ANNULÉE', thanks: 'Merci de votre visite', tax: 'NIF' },
-  en: { sale: 'Sale', total: 'TOTAL', returned: 'Refunded', net: 'NET', received: 'Received', change: 'Change given', cash: 'Cash', mobile: 'Mobile money', card: 'Card', other: 'Other', cancelled: 'SALE CANCELLED', thanks: 'Thank you for your visit', tax: 'Tax ID' },
+  fr: { sale: 'Vente', total: 'TOTAL', returned: 'Rendu', net: 'NET', received: 'Reçu', change: 'Monnaie rendue', cash: 'Espèces', mobile: 'Mobile money', card: 'Carte', other: 'Autre', cancelled: 'VENTE ANNULÉE', thanks: 'Merci de votre visite', tax: 'NIF', subtotal: 'Sous-total', discount: 'Remise' },
+  en: { sale: 'Sale', total: 'TOTAL', returned: 'Refunded', net: 'NET', received: 'Received', change: 'Change given', cash: 'Cash', mobile: 'Mobile money', card: 'Card', other: 'Other', cancelled: 'SALE CANCELLED', thanks: 'Thank you for your visit', tax: 'Tax ID', subtotal: 'Subtotal', discount: 'Discount' },
 } as const;
 
 const cut = (s: string, w: number): string => (s.length > w ? s.slice(0, Math.max(1, w - 1)) + '…' : s);
@@ -60,7 +61,9 @@ export function receiptText(r: Receipt, lang: 'fr' | 'en', width: number): strin
     out.push(cut(l.name, W));
     out.push(row(`  ${fmtQty(l.qty)}${l.unit ? ` ${l.unit}` : ''} x ${fmtAr(l.price)}`, fmtAr(l.total), W));
   }
-  out.push(rule, row(w.total, fmtAr(r.total), W));
+  out.push(rule);
+  if (r.discount > 0) out.push(row(w.subtotal, fmtAr(r.subtotal), W), row(w.discount, `-${fmtAr(r.discount)}`, W)); // remise sur la vente : sous-total, remise, puis ce qui a été payé
+  out.push(row(w.total, fmtAr(r.total), W));
   if (r.pay) { // payé autrement qu'en espèces seules : une ligne par moyen utilisé
     if (r.pay.cash > 0) out.push(row(w.cash, fmtAr(r.pay.cash), W));
     if (r.pay.mobile > 0) out.push(row(w.mobile, fmtAr(r.pay.mobile), W));

@@ -4,13 +4,15 @@
 // Utilisé par : db/parts/settings.ts, components/PosSettingsSection.tsx, views/admin/PosPage.tsx.
 export const POS_KEYS = ["below_zero", "sound", "server_sales", "scanner", "payments", "discounts", "receipt", "client_link", "round_50"] as const;
 export type PosFlag = (typeof POS_KEYS)[number];
-export type PosSettings = Partial<Record<PosFlag, boolean>>;
+export type PosSettings = Partial<Record<PosFlag, boolean>> & { discount_max_pct?: number };
 
 /** Seules les clés connues, seulement des vrais/faux. Jamais d'erreur : ce qui est faux est ignoré ; vrai est gardé, le reste = éteint. */
 export function cleanPosSettings(v: unknown): PosSettings {
   const out: PosSettings = {};
   if (!v || typeof v !== "object" || Array.isArray(v)) return out;
   for (const k of POS_KEYS) if (Object.prototype.hasOwnProperty.call(v, k) && (v as Record<string, unknown>)[k] === true) out[k] = true;
+  const pct = Object.prototype.hasOwnProperty.call(v, "discount_max_pct") ? (v as Record<string, unknown>).discount_max_pct : undefined;
+  if (typeof pct === "number" && Number.isInteger(pct) && pct >= 1 && pct <= 100) out.discount_max_pct = pct; // plafond des remises, en % de la vente
   return out;
 }
 
@@ -20,6 +22,8 @@ export const POS_FLAGS_SHOWN: PosFlagDef[] = [
   { id: 'below_zero', fr: 'Vendre sous zéro', en: 'Sell below zero', hintFr: 'Accepte une vente même si le stock du produit est insuffisant (le stock devient négatif). Éteint : la vente est refusée.', hintEn: 'Accepts a sale even when the product stock is too low (stock goes negative). Off: the sale is refused.' },
   { id: 'sound', fr: 'Son de validation', en: 'Confirmation sound', hintFr: 'Un petit bip quand une vente est enregistrée.', hintEn: 'A short beep when a sale is saved.' },
   { id: 'payments', fr: 'Moyens de paiement', en: 'Payment methods', hintFr: 'Au paiement : Espèces, Mobile money, Carte ou Mixte (une référence facultative). La clôture sépare les espèces du tiroir de ce qui est payé autrement ; un retour d\'une vente mobile money ou carte est rendu de la même façon. Ne marche pas avec « Ventes par le serveur ».', hintEn: 'At payment: Cash, Mobile money, Card or Mixed (an optional reference). The closing separates drawer cash from other payments; a refund of a mobile money or card sale is given back the same way. Does not work with "Sales through the server".' },
+  { id: 'discounts', fr: 'Remises', en: 'Discounts', hintFr: 'Au paiement, une remise sur toute la vente, en Ar ou en %, jusqu\'au plafond « Remise maximale ». Elle est écrite dans la vente ; un retour est rendu au prorata de ce qui a été payé. Ne marche pas avec « Ventes par le serveur ».', hintEn: 'At payment, a discount on the whole sale, in Ar or %, up to the "Maximum discount" ceiling. It is written in the sale; a return is refunded in proportion to what was paid. Does not work with "Sales through the server".' },
+  { id: 'round_50', fr: 'Arrondi à 50 Ar', en: 'Round to 50 Ar', hintFr: 'Le total à payer est arrondi vers le BAS au multiple de 50 Ar (jusqu\'à 49 Ar de moins). L\'arrondi est écrit comme une remise. Ne marche pas avec « Ventes par le serveur ».', hintEn: 'The total to pay is rounded DOWN to a multiple of 50 Ar (up to 49 Ar less). The rounding is written as a discount. Does not work with "Sales through the server".' },
   { id: 'receipt', fr: 'Ticket imprimable', en: 'Printable receipt', hintFr: 'Après une vente, et dans « Ventes du jour », un bouton « Ticket » : aperçu, impression 58 mm ou A6, partage ou copie du texte.', hintEn: 'After a sale, and in "Sales of the day", a "Receipt" button: preview, 58 mm or A6 printing, sharing or copying the text.' },
   { id: 'server_sales', fr: 'Ventes par le serveur', en: 'Sales through the server', hintFr: 'La vente est calculée et écrite d\'un seul coup par le serveur (prix relus, stock recontrôlé, tout ou rien). À allumer seulement après la mise à jour du serveur.', hintEn: 'The sale is computed and written in one go by the server (prices re-read, stock re-checked, all or nothing). Turn on only after the server has been updated.' },
 ];
