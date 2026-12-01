@@ -44,5 +44,18 @@ ok(/data-pos-float-header/.test(panel) && /closest\('\[data-pos-float-reset\],\[
 ok(/try \{[^}]*localStorage\.getItem/.test(panel) && /try \{ if \(p\) localStorage\.setItem/.test(panel), 'panneau : le stockage est toujours dans un try/catch (stockage refusé = pas d\'erreur)');
 ok(/window\.addEventListener\('resize'/.test(panel) && /visualViewport\?\.addEventListener\('resize'/.test(panel), 'panneau : se remet dans l\'écran quand la fenêtre change de taille');
 ok(/cssPx\('--hdr', 65\) \+ 4/.test(panel), 'panneau : ne passe jamais sous la barre du site (--hdr)');
+// ---------- performance (tablette de 2 Go) ----------
+const moveStart = panel.indexOf('onPointerMove={e => {'), moveEnd = panel.indexOf('onPointerUp={end}');
+const moveHandler = panel.slice(moveStart, moveEnd);
+ok(moveStart > 0 && moveEnd > moveStart, 'le gestionnaire de mouvement est trouvé');
+ok(!/setPos|place\(|getBoundingClientRect|getComputedStyle|cssPx|localStorage|clampPos/.test(moveHandler), 'à CHAQUE mouvement du doigt : aucun rendu React, aucune mesure de la page, aucun stockage, aucun calcul lourd');
+ok(/requestAnimationFrame\(\(\) => applyDrag\(d\)\)/.test(moveHandler) && /d\.raf === null/.test(moveHandler), 'le dessin est demandé au plus UNE fois par image (les autres mouvements ne font que noter le dernier point)');
+ok(/translate3d\(/.test(panel) && /el\.style\.transform =/.test(panel), 'pendant le glissement : `transform` (le navigateur déplace sans refaire la mise en page)');
+ok(/willChange = 'transform'/.test(panel) && /el\.style\.willChange = ''/.test(panel), 'couche graphique dédiée SEULEMENT pendant le glissement, rendue ensuite');
+const downStart = panel.indexOf('onPointerDown={e => {'), downEnd = panel.indexOf('onPointerMove={e => {');
+const downHandler = panel.slice(downStart, downEnd);
+ok((downHandler.match(/getBoundingClientRect\(\)/g) || []).length === 1 && (downHandler.match(/cssPx\(/g) || []).length === 1 && !/setPos/.test(downHandler), 'les mesures (taille du panneau, de l\'écran, barre du haut) sont faites UNE seule fois, au début du glissement');
+ok(/flushSync\(\(\) => setPos\(d\.cur\)\)/.test(panel) && /movedNow/.test(panel), 'au relâchement : UNE seule écriture de la position (et seulement si on a bougé : un simple appui ne fait rien)');
+ok(/cancelAnimationFrame/.test(panel) && /useEffect\(\(\) => \(\) => \{ const d = drag\.current/.test(panel), 'image en attente annulée au relâchement et quand le panneau se ferme');
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 process.exit(fails ? 1 : 0);

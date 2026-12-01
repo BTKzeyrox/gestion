@@ -161,7 +161,7 @@ export const PosPage: React.FC = () => {
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-4 items-start">
         <section className="space-y-3 min-w-0">
-          <div className="sticky z-10 top-[calc(var(--hdr,65px)+0.5rem)] -mx-1 px-1 py-1 rounded-xl bg-[#0b1220]/95 backdrop-blur-sm" data-pos-search>
+          <div className="sticky z-10 top-[calc(var(--hdr,65px)+0.5rem)] -mx-1 px-1 py-1 rounded-xl bg-[#0b1220]" data-pos-search>
             <Search className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
             <input ref={searchRef} autoFocus value={query} onChange={e => { setQuery(e.target.value); setMsg(''); }} onKeyDown={onSearchKey} placeholder={t('Nom ou code du produit…', 'Product name or code…')} aria-label={t('Chercher un produit par nom ou par code', 'Search a product by name or code')} autoComplete="off" className="w-full min-h-[56px] rounded-xl border border-slate-600 bg-slate-900/60 pl-11 pr-11 text-lg text-white" />
             {query && <button type="button" onClick={() => { setQuery(''); focusSearch(); }} aria-label={t('Vider la recherche', 'Clear search')} className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>}

@@ -1,7 +1,7 @@
 // ESSAI MANUEL du glissement de la calculatrice dans un DOM simulé (jsdom) : souris, doigt, clavier, écran redimensionné, mémoire de position, données cassées, stockage refusé.
 // Pas dans `check:all` : il faut jsdom, qui n'est pas une dépendance du projet. Lancer : npm run test:dom:pos-float   (installe jsdom sans l'ajouter au projet : `npm i --no-save jsdom` est fait par le script)
 // Le contrôle toujours actif est `npm run check:pos-float` (règles pures, rendu, câblage). Validé le 30/11 : 33/33, et le test échoue bien (5 échecs) quand on casse volontairement dragPos.
-import React, { act } from 'react';
+import React, { act, Profiler } from 'react';
 import { createRoot } from 'react-dom/client';
 import { PosFloatingPanel } from '../../src/components/pos/PosFloatingPanel';
 
@@ -28,6 +28,7 @@ const panel = () => el.querySelector('[data-pos-float]') as HTMLElement;
 const handle = () => el.querySelector('[data-pos-float-handle]') as HTMLElement;
 const header = () => el.querySelector('[data-pos-float-header]') as HTMLElement;
 const pos = () => ({ x: parseFloat(panel().style.left), y: parseFloat(panel().style.top) });
+const tf = (): number[] => ((panel().style.transform.match(/\(([^)]*)\)/) || [])[1] || '').split(',').slice(0, 2).map(v => parseFloat(v)); // translate3d(x, y, 0) : jsdom écrit « 0px », un navigateur « 0 »
 const ptr = (type: string, o: any = {}) => new g.window.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: 0, ...o });
 const fire = async (target: Element, ev: Event) => { await act(async () => { target.dispatchEvent(ev); }); };
 const drag = async (from: [number, number], to: [number, number], o: any = {}) => {
@@ -75,7 +76,82 @@ p = pos(); ok(p.x === W - PW - 8 && p.y === H - PH - 8, `tirée très loin en ba
   await fire(header(), ptr('pointerup', { clientX: 100, clientY: 20 }));
   ok(JSON.stringify(pos()) === b1, 'appuyer sur ↺ ne déclenche pas de déplacement');
 }
+// --- PERFORMANCE : pendant le glissement, presque rien ne travaille ---
+{
+  // rAF à la main (pour compter et contrôler les « images »), et compteurs sur les lectures de mise en page
+  let queue: ((t: number) => void)[] = [], rafCalls = 0, cancels = 0;
+  const realRaf = g.requestAnimationFrame, realCancel = g.cancelAnimationFrame;
+  g.requestAnimationFrame = (cb: (t: number) => void) => { rafCalls++; queue.push(cb); return queue.length; };
+  g.cancelAnimationFrame = (id: number) => { cancels++; queue[id - 1] = () => {}; };
+  const flushFrame = async () => { const q = queue; queue = []; await act(async () => { q.forEach(f => f(0)); }); };
+  const proto = g.window.Element.prototype as any;
+  const realRect = proto.getBoundingClientRect; let rects = 0;
+  proto.getBoundingClientRect = function (...a: any[]) { rects++; return realRect.apply(this, a); };
+  const realCS = g.window.getComputedStyle; let styles = 0;
+  g.window.getComputedStyle = (...a: any[]) => { styles++; return realCS.apply(g.window, a); };
+  g.getComputedStyle = g.window.getComputedStyle;
+  const realSet = g.window.Storage.prototype.setItem; let writes = 0;
+  g.window.Storage.prototype.setItem = function (...a: any[]) { writes++; return realSet.apply(this, a); };
+  // on remplace le panneau monté par un panneau mesuré (Profiler = nombre de rendus)
+  await act(async () => { root.unmount(); });
+  localStorage.clear();
+  let commits = 0;
+  const root2 = createRoot(el);
+  await act(async () => { root2.render(<Profiler id="p" onRender={() => { commits++; }}><PosFloatingPanel title="Calculatrice" onClose={() => {}} closeLabel="Masquer" moveLabel="Déplacer" resetLabel="Remettre"><p>contenu</p></PosFloatingPanel></Profiler>); });
+  const c0 = commits;
+  const start = pos0();
+  function pos0() { const r = panel().getBoundingClientRect(); return { x: r.left, y: r.top }; }
+  rects = 0; styles = 0; rafCalls = 0; writes = 0;
+
+  await fire(header(), ptr('pointerdown', { clientX: 500, clientY: 400 }));
+  const afterDownRects = rects, afterDownStyles = styles;
+  ok(afterDownRects === 1 && afterDownStyles <= 1, `au début du glissement : une seule mesure du panneau (${afterDownRects}) et au plus une de la barre du haut (${afterDownStyles})`);
+  ok(panel().style.willChange === 'transform' && commits === c0, 'couche graphique dédiée, et aucun rendu React pour le début du glissement');
+  for (let i = 1; i <= 200; i++) await fire(header(), ptr('pointermove', { clientX: 500 - i, clientY: 400 - Math.floor(i / 2) }));
+  ok(rects === afterDownRects && styles === afterDownStyles, `200 mouvements du doigt : AUCUNE mesure de la page de plus (${rects - afterDownRects} lecture de mise en page, ${styles - afterDownStyles} de style)`);
+  ok(commits === c0, '200 mouvements du doigt : AUCUN rendu React (0 commit)');
+  ok(rafCalls === 1, `200 mouvements du doigt : UNE seule image demandée (${rafCalls})`);
+  ok(panel().style.left === '' && panel().style.transform === '', 'pendant le glissement : left/top ne sont pas touchés ; aucune image dessinée tant que le navigateur n\'en demande pas');
+  await flushFrame();
+  ok(/^translate3d\(/.test(panel().style.transform) && JSON.stringify(tf()) === '[-200,-100]', `à l'image suivante : le panneau suit le DERNIER point (${panel().style.transform})`);
+  ok(commits === c0 && panel().style.left === '', 'toujours aucun rendu, left/top toujours intacts');
+  // beaucoup d'images de suite : chacune ne fait qu'écrire le transform
+  for (let f = 0; f < 60; f++) { await fire(header(), ptr('pointermove', { clientX: 300 - f, clientY: 300 })); await flushFrame(); }
+  ok(commits === c0 && rects === afterDownRects && styles === afterDownStyles, '60 images de suite : toujours 0 rendu et 0 mesure');
+  // toujours visible pendant le glissement
+  await fire(header(), ptr('pointermove', { clientX: -9999, clientY: -9999 })); await flushFrame();
+  ok(JSON.stringify(tf()) === JSON.stringify([8 - start.x, 69 - start.y]), `tiré très loin : le transform est borné (marge 8, sous la barre du site) : ${panel().style.transform}`);
+  // image en attente au moment du relâchement : le dernier point compte quand même
+  await fire(header(), ptr('pointermove', { clientX: 450, clientY: 380 }));
+  const cancelsBefore = cancels;
+  await fire(header(), ptr('pointerup', { clientX: 450, clientY: 380 }));
+  ok(cancels === cancelsBefore + 1, 'relâcher avec une image en attente : elle est annulée');
+  const endPos = pos();
+  ok(endPos.x === start.x - 50 && endPos.y === start.y - 20, `relâcher : la position finale = le dernier point du doigt (${endPos.x}, ${endPos.y})`);
+  ok(commits === c0 + 1, `au relâchement : UN seul rendu React (${commits - c0})`);
+  ok(panel().style.transform === '' && panel().style.willChange === '', 'au relâchement : transform et couche graphique retirés (rien n\'est gardé en mémoire)');
+  ok(writes === 1, `au relâchement : UNE seule écriture dans le stockage (${writes})`);
+  ok(panel().hasAttribute('data-pos-float-moved'), 'la position est écrite en left/top (le bouton ↺ apparaît)');
+  // un simple appui (sans bouger) ne fait rien
+  const c1 = commits, w1 = writes;
+  await fire(header(), ptr('pointerdown', { clientX: 400, clientY: 300 }));
+  await fire(header(), ptr('pointerup', { clientX: 400, clientY: 300 }));
+  ok(commits === c1 && writes === w1 && JSON.stringify(pos()) === JSON.stringify(endPos), 'un simple appui sur la barre (sans bouger) : aucun rendu, aucune écriture, rien ne bouge');
+  ok(panel().style.transform === '' && panel().style.willChange === '', 'un simple appui : rien ne reste sur le panneau');
+  // fermé en plein glissement : l'image en attente est annulée
+  await fire(header(), ptr('pointerdown', { clientX: 400, clientY: 300 }));
+  await fire(header(), ptr('pointermove', { clientX: 350, clientY: 300 }));
+  const cancelsB = cancels;
+  await act(async () => { root2.unmount(); });
+  ok(cancels === cancelsB + 1, 'panneau fermé en plein glissement : l\'image en attente est annulée (pas de fuite)');
+  g.requestAnimationFrame = realRaf; g.cancelAnimationFrame = realCancel; proto.getBoundingClientRect = realRect; g.window.getComputedStyle = realCS; g.getComputedStyle = realCS; g.window.Storage.prototype.setItem = realSet;
+  root = createRoot(el);
+  await act(async () => { root.render(<PosFloatingPanel title="Calculatrice" onClose={() => { closed++; }} closeLabel="Masquer" moveLabel="Déplacer" resetLabel="Remettre" extra={{ 'data-pos-calc-panel': true }}><p>contenu</p></PosFloatingPanel>); });
+  localStorage.clear();
+  await act(async () => { (el.querySelector('[data-pos-float-reset]') as HTMLElement)?.click(); });
+}
 // --- doigt (tactile) ---
+await drag([800, 400], [700, 300]); // repart d'un panneau déplacé
 const pT = pos();
 await drag([300, 300], [250, 200], { pointerType: 'touch', pointerId: 7 });
 const p2 = pos(); ok(p2.x === pT.x - 50 && p2.y === pT.y - 100, 'au doigt (tactile) : même résultat');
