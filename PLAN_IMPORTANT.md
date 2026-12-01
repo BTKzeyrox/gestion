@@ -210,3 +210,10 @@ Ce qui a changé (en mots) :
 - Au changement, les données gardées sur l'écran sont vidées puis rechargées (pas de mélange).
 - Testé en vrai avec une entreprise de test (0 ligne chez elle, 58 chez l'entreprise 1). Nettoyé.
 Reste : étape 6 (test espion final avant d'ouvrir à une vraie 2e entreprise). Inscription publique par entreprise : pas faite.
+
+## Multi-entreprise — étape 6 (test espion) faite (Nprojet, commit de954c4)
+Ce qui a changé (en mots) :
+- Test espion en vrai avec 2 entreprises de test : même identifiant de client dans les deux = 2 fiches séparées ; B ne supprime ni ne voit rien de A ; l'état de B ne contient aucune donnée de A.
+- Trou trouvé et corrigé : un admin d'une entreprise pouvait changer le mot de passe ou supprimer un compte d'une autre entreprise (identifiant deviné). Maintenant : « compte introuvable » / refusé.
+- Déployé. Nettoyage des données de test : à finir (voir TODO).
+Reste : inscription publique par entreprise (pas faite).
