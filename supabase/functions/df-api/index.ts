@@ -419,6 +419,7 @@ function cleanCash(rec: any, existing: any, meId: string, now: string): { ok: tr
     save: {
       id: rec.id, kind, category, amount_ar: Math.round(amount), date,
       note: String(rec.note || "").slice(0, 300), client_name: String(rec.client_name || "").slice(0, 80),
+      ...(typeof rec.payment_method === "string" && rec.payment_method.trim() ? { payment_method: rec.payment_method.trim().slice(0, 40) } : {}), // moyen de paiement d'une vente de la Caisse (C9) : espèces, mobile money, carte, mixte
       ...(rec.mission_id ? { mission_id: String(rec.mission_id).slice(0, 80) } : {}),
       ...(typeof rec.supplier_id === "string" && rec.supplier_id ? { supplier_id: rec.supplier_id.slice(0, 80) } : {}), // fournisseur d'un achat (module 4) : l'existence est contrôlée dans sync
       ...(typeof rec.po_id === "string" && rec.po_id ? { po_id: rec.po_id.slice(0, 80) } : {}),

@@ -1,6 +1,7 @@
 // Caisse C4 : aides pures pour l'onglet « Ventes du jour » (heure d'une vente, jour précédent/suivant, texte de la clôture à copier, choix de retour).
 // Utilisé par : components/pos/PosSales.tsx. Contrôlé par : npm run check:pos-sales. Les règles de retour et de clôture sont dans utils/pos.ts (buildReturn, dayClosing) : ne pas les refaire ici.
 // Pour modifier : l'heure est celle de Madagascar (UTC+3, hmMada) ; un horodatage absent ou faux donne une heure vide, jamais une erreur.
+import type { MethodClosing } from './posClosing';
 import type { StockMove } from '../types';
 import { hmMada } from './dayDetail';
 import { lineTotal, parseSaleNote, type CartLine, type DayClosing, type SaleView } from './pos';
@@ -55,12 +56,14 @@ export function picksToLines(picks: Record<string, number>): CartLine[] {
 }
 
 /** Texte de la clôture du jour, prêt à copier (WhatsApp, cahier…). Même chiffres que la carte affichée. */
-export function closingText(c: DayClosing, lang: 'fr' | 'en' = 'fr'): string {
+export function closingText(c: DayClosing, lang: 'fr' | 'en' = 'fr', byMethod?: MethodClosing): string {
   const fr = lang !== 'en';
+  const split = byMethod && byMethod.nonCash ? byMethod : undefined; // C9 : seulement s'il y a eu un paiement autre qu'en espèces
   return [
     fr ? `Clôture de la caisse du ${fmtDay(c.date)}` : `Cash register closing for ${fmtDay(c.date)}`,
     `${fr ? 'Ventes' : 'Sales'} : ${c.sales} · ${fmtAr(c.total)}`,
+    ...(split ? [`${fr ? 'Dont' : 'Of which'} : ${[`${fr ? 'espèces' : 'cash'} ${fmtAr(split.cash)}`, `mobile money ${fmtAr(split.mobile)}`, `${fr ? 'carte' : 'card'} ${fmtAr(split.card)}`, ...(split.other > 0 ? [`${fr ? 'autre' : 'other'} ${fmtAr(split.other)}`] : [])].join(' · ')}`] : []),
     `${fr ? 'Retours rendus' : 'Refunds given'} : ${fmtAr(c.returns)}`,
-    `${fr ? 'Espèces attendues en caisse' : 'Cash expected in the drawer'} : ${fmtAr(c.expectedCash)}`,
+    `${fr ? 'Espèces attendues en caisse' : 'Cash expected in the drawer'} : ${fmtAr(split ? split.expectedCash : c.expectedCash)}`,
   ].join('\n');
 }

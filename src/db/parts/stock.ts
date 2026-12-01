@@ -7,6 +7,8 @@ import { categoryKey, categoryOptions, checkMoveDraft, checkProductDraft, codeTa
 import { isMoneyRole } from '../../utils/roles';
 import { workStockMove, findWorkTypeById } from '../../utils/workStock';
 import { allowsDecimal, buildReturn, buildSale, listSales, nextSaleNumber, type Cart, type CartLine } from '../../utils/pos';
+import { refundMethodFor } from '../../utils/posClosing';
+import type { PayParts, SalePay } from '../../utils/posPay';
 import { todayMada } from '../../utils/stats';
 import { Product, StockMove } from '../../types';
 
@@ -145,10 +147,10 @@ export const stockMethods = defineMethods({
    * un mouvement « sortie » par ligne + UNE entrée d'argent « Ventes ». Tout est écrit dans la même synchronisation, ou RIEN (retour en arrière si une écriture est refusée).
    * Refus : code d'erreur de `buildSale` ('empty' | 'price' | 'product' | 'stock' | 'received' | 'short' | 'date' | 'total'), `ids` = produits en cause ; 'admin' si ce n'est pas le responsable.
    */
-  sellCart(cart: Cart, received: string | number): { success: boolean; error?: string; ids?: string[]; sale?: { no: string; total: number; received: number; change: number; count: number } } {
+  sellCart(cart: Cart, received: string | number, pay?: SalePay): { success: boolean; error?: string; ids?: string[]; sale?: { no: string; total: number; received: number; change: number; count: number; pay: PayParts } } {
     if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
     const date = todayMada();
-    const built = buildSale({ cart, products: this.products, qty: quantities(this.products, this.stockMoves), date, no: nextSaleNumber(date, this.stockMoves, this.cash), received, allowBelowZero: this.getPosSettings().below_zero === true }); // C6 : réglage « Vendre sous zéro », éteint au départ
+    const built = buildSale({ cart, products: this.products, qty: quantities(this.products, this.stockMoves), date, no: nextSaleNumber(date, this.stockMoves, this.cash), received, allowBelowZero: this.getPosSettings().below_zero === true, ...(pay && this.getPosSettings().payments === true ? { pay } : {}) }); // C6 : réglage « Vendre sous zéro », éteint au départ
     if (!built.ok) return { success: false, error: built.error, ...(built.ids ? { ids: built.ids } : {}) };
     const savedMoves = this.stockMoves, savedCash = this.cash;
     const undo = (error: string) => { this.stockMoves = savedMoves; this.cash = savedCash; this.notify(); return { success: false, error }; };
@@ -158,7 +160,7 @@ export const stockMethods = defineMethods({
     }
     const c = this.addCash(built.cash);
     if (!c.success) return undo(c.error || 'error');
-    return { success: true, sale: { no: built.no, total: built.total, received: built.received, change: built.change, count: built.count } };
+    return { success: true, sale: { no: built.no, total: built.total, received: built.received, change: built.change, count: built.count, pay: built.pay } };
   },
 
   /**
@@ -174,7 +176,8 @@ export const stockMethods = defineMethods({
       const pr = this.products.find(x => x.id === p.product_id);
       if (pr && !allowsDecimal(pr.unit) && !Number.isInteger(Number(p.qty))) return { success: false, error: 'qty' };
     }
-    const built = buildReturn({ sale, picks, date: todayMada(), kind });
+    const refundMethod = this.getPosSettings().payments === true ? refundMethodFor(no, this.cash) : undefined; // C9 : un retour d'une vente payée par mobile money ou carte est rendu de la même façon (ne sort pas du tiroir)
+    const built = buildReturn({ sale, picks, date: todayMada(), kind, ...(refundMethod ? { method: refundMethod } : {}) });
     if (!built.ok) return { success: false, error: built.error };
     const savedMoves = this.stockMoves, savedCash = this.cash;
     const undo = (error: string) => { this.stockMoves = savedMoves; this.cash = savedCash; this.notify(); return { success: false, error }; };

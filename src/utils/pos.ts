@@ -5,6 +5,7 @@
 // La quantité en stock n'est jamais écrite par la caisse : seulement des mouvements. Rien n'est jamais supprimé : une correction est une nouvelle ligne.
 import type { CashEntry, Product, StockMove } from '../types';
 import { MAX_AMOUNT, parseAmount, type CashDraft } from './finance';
+import { payNote, splitPay, storedMethod, type PayParts, type SalePay } from './posPay';
 import { MAX_QTY, round2, type MoveDraft } from './stock';
 
 export const SALES_CATEGORY = 'Ventes';
@@ -176,10 +177,10 @@ export function nextSaleNumber(date: string, moves: Pick<StockMove, 'note'>[], c
 
 // ---------- 6) Fabrication des écritures d'une vente ----------
 
-export type SaleError = 'empty' | 'price' | 'product' | 'stock' | 'received' | 'short' | 'date' | 'total';
-export interface SaleInput { cart: Cart; products: Product[]; qty: Map<string, number>; date: string; no: string; received: string | number; allowBelowZero?: boolean }
+export type SaleError = 'empty' | 'price' | 'product' | 'stock' | 'received' | 'short' | 'date' | 'total' | 'parts' | 'ref';
+export interface SaleInput { cart: Cart; products: Product[]; qty: Map<string, number>; date: string; no: string; received: string | number; allowBelowZero?: boolean; pay?: SalePay }
 export type SaleResult =
-  | { ok: true; no: string; total: number; received: number; change: number; count: number; moves: MoveDraft[]; cash: CashDraft }
+  | { ok: true; no: string; total: number; received: number; change: number; count: number; moves: MoveDraft[]; cash: CashDraft; pay: PayParts }
   | { ok: false; error: SaleError; ids?: string[] };
 
 const isRealDate = (d: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
@@ -201,12 +202,20 @@ export function buildSale(i: SaleInput): SaleResult {
   if (short.length) return { ok: false, error: 'stock', ids: short.map(s => s.product_id) };
   const total = cartTotal(i.cart, i.products);
   if (total < 1) return { ok: false, error: 'total' };
-  const c = changeDue(total, i.received);
-  if (!c.ok) return { ok: false, error: c.error };
+  const sp = splitPay(total, i.pay); // C9 : espèces seules (comme avant), mobile money, carte ou mixte
+  if (!sp.ok) return { ok: false, error: sp.error };
+  let change = 0, received = total;
+  if (sp.parts.cash > 0) { // la monnaie ne se calcule que sur la part payée en espèces
+    const c = changeDue(sp.parts.cash, i.received);
+    if (!c.ok) return { ok: false, error: c.error };
+    change = c.change; received = Math.round(parseAmount(i.received));
+  }
   const count = cartCount(i.cart);
   const moves: MoveDraft[] = i.cart.map(l => ({ product_id: l.product_id, type: 'out', qty: l.qty, date: i.date, note: lineNote('sale', i.no, byId.get(l.product_id)!.sell_price_ar) }));
-  const cash: CashDraft = { kind: 'in', category: SALES_CATEGORY, amount: total, date: i.date, note: headNote('sale', i.no, `${count} article${count > 1 ? 's' : ''}`) };
-  return { ok: true, no: i.no, total, received: Math.round(parseAmount(i.received)), change: c.change, count, moves, cash };
+  const pn = payNote(i.pay, sp.parts);
+  const method = storedMethod(i.pay, sp.parts);
+  const cash: CashDraft = { kind: 'in', category: SALES_CATEGORY, amount: total, date: i.date, note: headNote('sale', i.no, `${count} article${count > 1 ? 's' : ''}${pn ? ` · ${pn}` : ''}`), ...(method !== 'espèces' ? { payment_method: method } : {}) };
+  return { ok: true, no: i.no, total, received, change, count, moves, cash, pay: sp.parts };
 }
 
 // ---------- 7) Ventes reconstruites, retours, annulations ----------
@@ -251,7 +260,7 @@ export function listSales(moves: StockMove[]): SaleView[] {
 }
 
 export type ReturnError = 'empty' | 'sale' | 'qty' | 'date' | 'already';
-export interface ReturnInput { sale: SaleView; picks: CartLine[]; date: string; kind: 'return' | 'cancel' }
+export interface ReturnInput { sale: SaleView; picks: CartLine[]; date: string; kind: 'return' | 'cancel'; method?: string }
 export type ReturnResult =
   | { ok: true; no: string; amount: number; moves: MoveDraft[]; cash: CashDraft }
   | { ok: false; error: ReturnError };
@@ -282,7 +291,7 @@ export function buildReturn(i: ReturnInput): ReturnResult {
     moves.push({ product_id: p.product_id, type: 'in', qty: q, date: i.date, note: lineNote(i.kind, i.sale.no, l.price) });
   }
   if (amount < 1) return { ok: false, error: 'qty' };
-  const cash: CashDraft = { kind: 'out', category: RETURN_CATEGORY, amount, date: i.date, note: headNote(i.kind, i.sale.no, `${moves.length} ligne${moves.length > 1 ? 's' : ''}`) };
+  const cash: CashDraft = { kind: 'out', category: RETURN_CATEGORY, amount, date: i.date, note: headNote(i.kind, i.sale.no, `${moves.length} ligne${moves.length > 1 ? 's' : ''}`), ...(i.method ? { payment_method: i.method } : {}) };
   return { ok: true, no: i.sale.no, amount, moves, cash };
 }
 

@@ -9,6 +9,7 @@ import { askConfirm } from '../ConfirmModal';
 import { showToast } from '../ToastHost';
 import { allowsDecimal, createSaleLock, dayClosing, listSales, type SaleView } from '../../utils/pos';
 import { PosReceiptSheet } from './PosReceiptSheet';
+import { closingByMethod, payOfSale } from '../../utils/posClosing';
 import { buildReceipt } from '../../utils/posReceipt';
 import { readCompany } from '../../utils/companyRules';
 import { closingText, fmtDay, pickAmount, picksToLines, saleItems, saleTimes, salesOfDay, shiftDate } from '../../utils/posSales';
@@ -36,6 +37,8 @@ export const PosSales: React.FC<Props> = ({ t, lang }) => {
   const sales = salesOfDay(all, date);
   const times = saleTimes(moves);
   const closing = dayClosing(cash, date);
+  const byMethod = closingByMethod(cash, date); // C9 : seulement affiché si le réglage « Moyens de paiement » est allumé ET qu'il y a eu un paiement autre qu'en espèces
+  const showMethods = db.getPosSettings().payments === true && byMethod.nonCash;
   const nameOf = (id: string): string => products.find(p => p.id === id)?.name || t('Produit supprimé', 'Deleted product');
   const unitOf = (id: string): string => products.find(p => p.id === id)?.unit || '';
 
@@ -91,7 +94,7 @@ export const PosSales: React.FC<Props> = ({ t, lang }) => {
     });
   };
   const copy = async () => {
-    const text = closingText(closing, lang);
+    const text = closingText(closing, lang, showMethods ? byMethod : undefined);
     try { await navigator.clipboard.writeText(text); showToast(t('Récapitulatif copié', 'Summary copied'), 'success'); }
     catch { showToast(t('Copie impossible sur cet appareil', 'Copy not possible on this device'), 'error'); }
   };
@@ -112,8 +115,15 @@ export const PosSales: React.FC<Props> = ({ t, lang }) => {
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="rounded-lg bg-white/5 p-2"><div className="text-[11px] text-slate-400">{t('Ventes', 'Sales')} ({closing.sales})</div><div className="text-sm font-bold text-white">{formatCurrencyAr(closing.total)}</div></div>
           <div className="rounded-lg bg-white/5 p-2"><div className="text-[11px] text-slate-400">{t('Retours rendus', 'Refunds given')}</div><div className="text-sm font-bold text-white">{formatCurrencyAr(closing.returns)}</div></div>
-          <div className="rounded-lg bg-emerald-900/30 border border-emerald-600 p-2"><div className="text-[11px] text-emerald-200">{t('Espèces attendues', 'Cash expected')}</div><div className="text-base font-extrabold text-emerald-200" data-pos-expected>{formatCurrencyAr(closing.expectedCash)}</div></div>
+          <div className="rounded-lg bg-emerald-900/30 border border-emerald-600 p-2"><div className="text-[11px] text-emerald-200">{t('Espèces attendues', 'Cash expected')}</div><div className="text-base font-extrabold text-emerald-200" data-pos-expected>{formatCurrencyAr(showMethods ? byMethod.expectedCash : closing.expectedCash)}</div></div>
         </div>
+        {showMethods && (
+          <div className="grid grid-cols-3 gap-2 text-center" data-pos-closing-methods aria-label={t('Ventes par moyen de paiement', 'Sales by payment method')}>
+            <div className="rounded-lg bg-white/5 p-2"><div className="text-[11px] text-slate-400">{t('Espèces', 'Cash')}</div><div className="text-sm font-bold text-white">{formatCurrencyAr(byMethod.cash)}</div></div>
+            <div className="rounded-lg bg-white/5 p-2"><div className="text-[11px] text-slate-400">Mobile money</div><div className="text-sm font-bold text-white">{formatCurrencyAr(byMethod.mobile)}</div></div>
+            <div className="rounded-lg bg-white/5 p-2"><div className="text-[11px] text-slate-400">{t('Carte', 'Card')}</div><div className="text-sm font-bold text-white">{formatCurrencyAr(byMethod.card)}</div></div>
+          </div>
+        )}
         <button type="button" onClick={copy} className="w-full min-h-[44px] rounded-lg border border-slate-600 text-sm font-semibold text-slate-100 flex items-center justify-center gap-2"><ClipboardCopy className="w-4 h-4" aria-hidden="true" />{t('Copier le récapitulatif', 'Copy the summary')}</button>
       </section>
 
@@ -174,7 +184,7 @@ export const PosSales: React.FC<Props> = ({ t, lang }) => {
         const sale = all.find(x => x.no === receiptNo);
         if (!sale) return null;
         const co = readCompany(db.getSettings().company);
-        return <PosReceiptSheet receipt={buildReceipt(sale, products, { name: co.identity.name, address: co.identity.address, phone: co.identity.phone, tax_id: co.legal.tax_id }, t('Produit supprimé', 'Deleted product'))} lang={lang} onClose={() => setReceiptNo('')} t={t} />;
+        return <PosReceiptSheet receipt={buildReceipt(sale, products, { name: co.identity.name, address: co.identity.address, phone: co.identity.phone, tax_id: co.legal.tax_id }, t('Produit supprimé', 'Deleted product'), undefined, db.getPosSettings().payments === true ? payOfSale(sale.no, cash) : undefined)} lang={lang} onClose={() => setReceiptNo('')} t={t} />;
       })()}
     </div>
   );

@@ -18,7 +18,7 @@ eq(cleanPosSettings({ hack: true, __proto__: { sound: true }, constructor: true 
 eq(Object.keys(cleanPosSettings(Object.fromEntries(POS_KEYS.map(k => [k, true])))), [...POS_KEYS], 'toutes les clés connues peuvent être allumées, dans l\'ordre');
 ok(posOn({ sound: true }, 'sound') && !posOn({ sound: true }, 'below_zero') && !posOn(undefined, 'sound'), 'posOn : allumé seulement si la clé est vraie');
 ok(POS_FLAGS_SHOWN.every(f => (POS_KEYS as readonly string[]).includes(f.id) && f.fr && f.en && f.hintFr && f.hintEn), 'chaque réglage affiché est connu et a ses textes FR et EN');
-eq(POS_FLAGS_SHOWN.map(f => f.id), ['below_zero', 'sound', 'receipt', 'server_sales'], 'l\'écran n\'affiche que les réglages qui existent déjà (paiements, remises, client lié, arrondi arrivent avec leur étape)');
+eq(POS_FLAGS_SHOWN.map(f => f.id), ['below_zero', 'sound', 'payments', 'receipt', 'server_sales'], 'l\'écran n\'affiche que les réglages qui existent déjà (paiements, remises, client lié, arrondi arrivent avec leur étape)');
 eq(cleanPosSettings(cleanPosSettings({ below_zero: true, sound: true })), { below_zero: true, sound: true }, 'nettoyer deux fois ne change rien');
 
 // 2) le serveur garde une copie exacte (même résultat sur les mêmes cas)
