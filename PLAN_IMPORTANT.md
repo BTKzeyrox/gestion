@@ -186,3 +186,11 @@ Puis lire dans l'ordre : `LIRE_EN_PREMIER.md` → `GUIDE_SITE.md` → ce fichier
 - Test d’espion fait avec une entreprise de test (supprimée ensuite) : lecture séparée, écriture et suppression sur les identifiants de l’autre sans effet.
 - Pas encore prêt pour une vraie 2e entreprise : mot de passe oublié, inscription, erreurs avant connexion et les 4 tâches planifiées (rappels, récurrents, rapports, notifications) ne tiennent pas encore compte de l’entreprise (étapes 3-4).
 - Plan seulement : code non copié ici.
+
+## Multi-entreprise — étape 3 faite (Nprojet, commit 843cbfb)
+Ce qui a changé (en mots) :
+- Les 4 tâches automatiques (cron) tournent maintenant entreprise par entreprise.
+- « Mot de passe oublié », « demande d'accès », alertes de connexion et « signaler une erreur » utilisent l'entreprise de la personne.
+- Sans entreprise connue, le serveur prend « c1 » par défaut.
+- Déployé sur Supabase ; login superadmin vérifié OK.
+Reste : étape 4 (comptes/login par entreprise), 5 (choix d'entreprise pour Bugs/Santé/Activité), 6 (test espion final).
