@@ -239,7 +239,7 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
 - **Chiffres et formules** :
   - Total d'une vente : Somme des lignes ; chaque ligne = quantité × prix de vente, arrondie à l'Ar.
   - À rendre : Montant reçu − total (refusé si le reçu est plus petit).
-- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/views/PosSellerPage.tsx`, `src/utils/posSeller.ts`, `src/components/pos/PosCalculator.tsx`, `src/components/pos/PosFloatingPanel.tsx`, `src/components/pos/PosSales.tsx`, `src/utils/pos.ts`, `src/utils/posSales.ts`, `src/utils/posFloat.ts`, `src/utils/posTile.ts`, `src/utils/posCalc.ts`, `src/utils/posCalcHistory.ts`
+- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/views/PosSellerPage.tsx`, `src/utils/posSeller.ts`, `src/components/pos/PosCalculator.tsx`, `src/components/pos/PosFloatingPanel.tsx`, `src/components/pos/PosSales.tsx`, `src/utils/pos.ts`, `src/utils/posSales.ts`, `src/utils/posFloat.ts`, `src/utils/posTile.ts`, `src/utils/posCalc.ts`, `src/utils/posCalcHistory.ts`, `src/utils/posCalcSession.ts`
 
 ### Statistiques  `stats`
 - **Qui** : responsable
@@ -774,6 +774,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `pos.ts` | Caisse (point de vente) : règles pures, sans écran, sans réseau et sans serveur. Plan : TODO_CAISSE.md (étape C1). |
 | `posCalc.ts` | Caisse : calculatrice « en direct » : l'expression tapée (2 + 3 × 4) et le RÉSULTAT affiché tout de suite, sans appuyer sur « = ». Ajoute aussi le texte à garder dans l'historique. |
 | `posCalcHistory.ts` | Caisse : historique de la calculatrice, EFFACÉ AUTOMATIQUEMENT après 1 heure (même si le site est fermé : l'heure de chaque calcul est retenue, et le vieux est retiré à l'ouverture, toutes les 30 s et au retour sur l'onglet). |
+| `posCalcSession.ts` | Caisse : l'ÉTAT de la calculatrice (nombre en cours, opérateur, expression) vit ICI, hors de la page. Plan : TODO_CAISSE.md (calculatrice, tablette 2 Go). |
 | `posClosing.ts` | Caisse C9 : clôture du jour PAR MOYEN DE PAIEMENT (espèces, mobile money, carte, autre) et espèces attendues dans le tiroir. Règle PURE : lit seulement les lignes d'argent. |
 | `posDiscount.ts` | Caisse C9 : remise sur toute la vente (en Ar ou en %), plafond réglable, et arrondi à 50 Ar vers le bas. Règle PURE : aucun écran, aucun réseau, aucune horloge. |
 | `posFloat.ts` | Caisse : règles pures d'un panneau flottant qu'on DÉPLACE comme on veut (la calculatrice) : garder le panneau visible, coin par défaut, position retenue sur l'appareil, flèches du clavier, glisser. |

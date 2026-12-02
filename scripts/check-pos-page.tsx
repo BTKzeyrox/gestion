@@ -150,7 +150,8 @@ ok(errHtml.includes('Erreur') && /<button[^>]*disabled[^>]*>Utiliser/.test(errHt
 const src = fs.readFileSync('src/components/pos/PosPaySheet.tsx', 'utf8');
 ok(/PosCalculator/.test(src) && /setReceived\(a\)/.test(src), 'fenêtre de paiement : la calculatrice peut remplir « Reçu »');
 const pageSrc = fs.readFileSync('src/views/admin/PosPage.tsx', 'utf8');
-ok(/useState<CalcState>\(calcInitial\)/.test(pageSrc) && !/db\.\w+\([^)]*calc/i.test(pageSrc), 'l\'état de la calculatrice reste dans la page et ne touche jamais au stock ni à l\'argent');
+const calcFiles = ['src/utils/posCalcSession.ts', 'src/utils/posCalc.ts', 'src/utils/posCalcHistory.ts', 'src/components/pos/PosCalculator.tsx'].map(f => fs.readFileSync(f, 'utf8')).join('\n');
+ok(!/useState<CalcState>/.test(pageSrc) && /calcSession\.reset\(\)/.test(pageSrc) && !/\bdb\b/.test(calcFiles.replace(/\/\/[^\n]*/g, '')), 'l\'état de la calculatrice vit hors de la page (session partagée, remise à 0 en quittant la Caisse) et ne touche jamais au stock ni à l\'argent (aucun accès à db)');
 
 ok(calls === 0, `aucun appel réseau (${calls})`);
 console.log(`\n${n - fails}/${n} contrôles réussis`);
