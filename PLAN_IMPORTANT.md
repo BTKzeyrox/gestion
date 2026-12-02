@@ -247,3 +247,10 @@ Décision de BTK : pas de lien à usage unique ; pas d'inscription du tout hors 
 - Le serveur refuse aussi : si un admin d'entreprise envoie un autre choix de pages, l'ancien est gardé. Testé en vrai (entreprise de test, nettoyée).
 - Fichier renommé : MenuPagesCard.tsx -> MenuModeCard.tsx ; PagesPicker.tsx n'est plus utilisé que dans Contrôle.
 - Note : check-boutique a 5 anciens échecs (préréglage Boutique/liste des pages), déjà présents avant ce changement.
+
+## Contrôle des admins par le maître (Nprojet, commit 170984b)
+- Nouvel onglet « Admins » dans Contrôle : liste des admins de toutes les entreprises (nom, pseudo, Bloqué / En ligne).
+- Par admin : « Nouveau mot de passe » (mot de passe au hasard montré une seule fois, sessions de cet admin coupées), « Bloquer / Débloquer » (le blocage coupe la session et refuse le login ; les autres comptes ne changent pas), « Ce qu'il a fait » (60 dernières actions du journal).
+- Le serveur n'accepte que de vrais admins d'entreprise (jamais le compte maître). Le mot de passe n'est jamais écrit dans le journal.
+- Testé en vrai (entreprise de test, nettoyée). Note : deux actions envoyées EN MÊME TEMPS sur le même admin peuvent s'écraser ; l'écran les envoie l'une après l'autre.
+- Pas encore décidé : quels réglages de l'admin passent au maître seulement (BTK n'a pas encore choisi).
