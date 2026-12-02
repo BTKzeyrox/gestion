@@ -76,7 +76,7 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
   - Connexion hors horaires : la personne écrit une raison ; tu autorises (fin de vacation, 1 à 12 h ou heure précise) ou tu refuses avec un motif.
   - Un refus demande un motif si le réglage « motif de refus obligatoire » est activé.
   - Le prix de la mission est figé au moment de la validation.
-  - Chef d'équipe (E9) : sous ses validations, la page « Validations de mon équipe » montre la fiche de suivi de SON équipe seulement (présents, absences, retards, heures ou quantités, validations en attente). Jamais de salaire ni de montant de paie ; sans équipe, un message l'invite à en demander une au responsable.
+  - Chef d'équipe (E9) : « Validations de mon équipe » montre le suivi de SON équipe seulement (présents, absences, retards, heures ou quantités, validations en attente). Jamais de salaire ni de paie.
   - La Santé du site signale une mission en attente depuis plus de 24 h (réglable).
   - « Feuilles du jour à valider » : « Tout valider » valide en une fois les lignes d'un chef d'équipe (2 touches). Le refus reste ligne par ligne, avec un motif.
 - **Chiffres et formules** :
@@ -329,8 +329,8 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
   - Un clic sur un jour (calendrier global ou d'un seul employé) ouvre une fenêtre avec le détail de ce jour (flèches jour précédent / suivant) ; on reste sur le mois.
   - Dans cette fenêtre : heures d'arrivée et de départ, temps en ligne, et chaque mission (heures, durée, score, paie).
   - Filtre Congés : « Acceptés » ou « En attente » ne garde que les employés concernés ce mois-ci. Les demandes refusées ne comptent jamais.
-  - Onglet « Suivi » (E9) du calendrier global : une fiche par employé (les filtres s'appliquent) avec présents, absences, retards, congés, missions, validations en attente (tous mois confondus, la feuille du jour à part), heures / quantités / refusées / montant vendu des lignes de feuille VALIDÉES type par type, dernier envoi et dernière validation. Le responsable y voit aussi la paie du mois.
-  - Mot du statut (E3) : « Objectif atteint » seulement pour une personne payée à la mission ; pour les autres types de paie (heure, jour, pièce, commission, fixe) la légende, le filtre et les pastilles du calendrier personnel disent « Présent » ; types mélangés : « Présent / objectif atteint ». « Objectif » reste écrit là où il s'agit du score cible d'une mission.
+  - Onglet « Suivi » (E9) : une fiche par employé (filtres appliqués) : présents, absences, retards, congés, missions, validations en attente. Paie du mois : responsable seulement.
+  - Statut (E3) : « Objectif atteint » seulement pour la paie à la mission ; les autres types (heure, jour, pièce, commission, fixe) disent « Présent ». « Objectif » = score cible d'une mission.
   - Le résumé du mois additionne jours travaillés, absences, retards, congés (sans les dimanches), missions et paie de tous les employés affichés.
   - Vue du jour : une ligne par employé avec son statut, sa 1re mission, sa dernière fin, son arrivée et son départ. Le retard se mesure sur la 1re mission.
   - Arrivée = 1re connexion du jour. Départ = déconnexion, ou « estimé » (dernier signe de vie) si l'appli est fermée. Chef d'équipe et comptable sont suivis aussi.
