@@ -142,3 +142,6 @@ Plan détaillé et décisions : `TODO_MODULES.md` ; journal : `TODO.md` ; vue d'
 
 ## 12. Rangement du magasin de données (2026-11-19)
 `src/db/store.ts` (826 lignes) garde les données, la synchro, la connexion et le hors ligne. Les actions sont rangées par sujet dans `src/db/parts/*.ts` (stock, factures, messagerie, missions, actualités, comptes, réglages, outils admin…) et ajoutées à la classe `AppStore` (voir la fin de `store.ts`). Dans ces fichiers, `this` est le magasin. Les constantes partagées sont dans `src/db/storeShared.ts`. Pour ajouter une action : l'écrire dans le fichier du bon sujet (`defineMethods({ ... })`). Les contrôles `check:*` qui lisent le code du magasin passent par `scripts/lib/storeSource.mjs` (lit `store.ts` + `parts/*`).
+
+## Déploiements du site (Vercel) : commits de texte sautés (02/12/2026)
+`vercel.json` contient `ignoreCommand` : Vercel ne construit pas le site si, depuis le dernier déploiement réussi, seuls des `*.md`, `supabase/` ou `scripts/` ont changé. Pour FORCER un déploiement : bouton « Redeploy » dans Vercel (un commit vide est sauté). Contrôle : `npm run check:vercel-ignore`.

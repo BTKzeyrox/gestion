@@ -1345,6 +1345,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:company-page` | Essai de l'écran des Conditions de l'entreprise (sans écran réel, sans réseau) : démo admin et opérateur, FR et EN. |
 | `npm run check:finance` | Contrôle des règles de l'onglet Finances (sans réseau). Lancer : npm run check:finance |
 | `npm run check:finance-stats` | Contrôle des chiffres financiers (sans réseau). Lancer : npm run check:finance-stats |
+| `npm run check:vercel-ignore` | Contrôle du réglage « ignorer les commits de texte » de Vercel (vercel.json, clé ignoreCommand), sans réseau : la VRAIE commande est jouée dans de vrais dépôts git temporaires. |
 | `npm run check:pos-seller` | Contrôle de la Caisse du vendeur (C8, côté site), sans réseau : règles pures, comparaison avec le serveur (bloc POS de df-api), appels au serveur avec une fausse réponse, |
 | `npm run check:pos-server` | Contrôle du serveur de la Caisse (C8) : le VRAI code du bloc POS et des routes pos-* de df-api est extrait et joué avec une fausse base (aucun réseau). |
 | `npm run check:pos-sql` | Contrôle de la migration SQL de la Caisse (C8, base de données) : lecture du fichier, sans réseau. Les essais « en vrai » (vente, doublon, refus, retour, annulation) ont été joués |

@@ -26,7 +26,8 @@ interface ProfileModalProps {
   /** Responsable, sur son propre profil : passer en vue opérateur et revenir. */
   canSwitchMode?: boolean;
   viewAs?: ViewAs;
-  onViewAs?: (r: ViewAs) => void;
+  sellerPreview?: boolean; // « Voir comme » Vendeur actif (l'écran de la Caisse du vendeur autorisé)
+  onViewAs?: (r: ViewAs, seller?: boolean) => void;
 }
 
 /** Mon statut : AUTOMATIQUE (plus de choix Disponible / Occupé / Absent). En ligne dès que l'appli est ouverte ; le responsable le voit en direct. */
@@ -96,7 +97,7 @@ const ProfileBadges: React.FC<{ userId: string; self: boolean }> = ({ userId, se
 };
 
 // Fenêtre « Profil » : photo, nom, shift, téléphone (plus de CV ni de pièce d'identité)
-export const CVViewerModal: React.FC<ProfileModalProps> = ({ isOpen, onClose, user, onMessage, canSwitchMode = false, viewAs = 'admin', onViewAs }) => {
+export const CVViewerModal: React.FC<ProfileModalProps> = ({ isOpen, onClose, user, onMessage, canSwitchMode = false, viewAs = 'admin', sellerPreview = false, onViewAs }) => {
   useLockBodyScroll(isOpen);
   const [, force] = useState(0);
   const [error, setError] = useState('');
@@ -324,13 +325,17 @@ export const CVViewerModal: React.FC<ProfileModalProps> = ({ isOpen, onClose, us
                 <div className="text-xs text-slate-300 uppercase font-mono inline-flex items-center gap-1.5"><Eye className="w-4 h-4 text-slate-400" aria-hidden="true" />Voir comme</div>
                 <div className="grid grid-cols-2 gap-2">
                   {(['admin', 'employee', 'accountant', 'team_lead'] as ViewAs[]).map(r => (
-                    <button key={r} type="button" data-view-as-role={r} aria-pressed={viewAs === r} onClick={() => onViewAs(r)}
-                      className={`min-h-[44px] rounded-lg border text-xs font-bold cursor-pointer ${viewAs === r ? (r === 'admin' ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200' : 'border-amber-500 bg-amber-500/10 text-amber-200') : 'border-slate-600 bg-[#141e2a] text-slate-300'}`}>
+                    <button key={r} type="button" data-view-as-role={r} aria-pressed={viewAs === r && !(r === 'employee' && sellerPreview)} onClick={() => onViewAs(r)}
+                      className={`min-h-[44px] rounded-lg border text-xs font-bold cursor-pointer ${viewAs === r && !(r === 'employee' && sellerPreview) ? (r === 'admin' ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200' : 'border-amber-500 bg-amber-500/10 text-amber-200') : 'border-slate-600 bg-[#141e2a] text-slate-300'}`}>
                       {ROLE_NAMES[r][0]}
                     </button>
                   ))}
                 </div>
-                <p className="text-[11px] text-slate-400">Affichage seulement : tes droits ne changent pas. Choisis « Responsable » pour revenir.</p>
+                <button type="button" data-view-as-seller aria-pressed={viewAs === 'employee' && sellerPreview} onClick={() => onViewAs('employee', true)}
+                  className={`w-full min-h-[44px] rounded-lg border text-xs font-bold cursor-pointer ${viewAs === 'employee' && sellerPreview ? 'border-amber-500 bg-amber-500/10 text-amber-200' : 'border-slate-600 bg-[#141e2a] text-slate-300'}`}>
+                  Vendeur (écran de la Caisse du vendeur)
+                </button>
+                <p className="text-[11px] text-slate-400">Affichage seulement : tes droits ne changent pas. Choisis « Responsable » pour revenir. Attention : en « Vendeur », une vente faite est une vraie vente (avec ton compte).</p>
               </div>
             )}
           </div>

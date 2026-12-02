@@ -176,6 +176,17 @@ ok(/sellerViews\(viewUser\)/.test(app) && /locate\(viewUser\.role, activeView, h
 ok(/isAdmin \|\| isSeller\(currentUser\)/.test(side) && /it\.id === 'pos' && isSeller\(currentUser\)/.test(side) && (side.match(/sellerExtra/g) || []).length >= 5, 'menu latéral : entrée « Caisse » pour le vendeur (mode liste et mode fusionné)');
 ok(/data-employee-can-sell/.test(emp) && /Peut vendre \(Caisse\)/.test(emp) && /\(editingUser\.role === 'employee' \|\| editingUser\.role === 'team_lead'\) && !\(editingUser as any\)\.entry_only/.test(emp), 'fiche employé : interrupteur « Peut vendre (Caisse) » seulement pour opérateur / chef d\'équipe avec compte');
 ok(/\.\.\.\(\(editingUser\.role === 'employee' \|\| editingUser\.role === 'team_lead'\) && !\(editingUser as any\)\.entry_only \? \{ can_sell: editCanSell \} : \{\}\)/.test(emp) && /can_sell\?: boolean/.test(types), 'fiche employé : la valeur est enregistrée avec l\'employé ; type User.can_sell');
+// ---------- 11) « Voir comme » Vendeur (aperçu depuis le compte du responsable) ----------
+const modal = read('src/components/CVViewerModal.tsx');
+ok(/const \[sellerPreview, setSellerPreview\] = useState\(false\)/.test(app) && /\.\.\.\(sellerPreview && viewAs === 'employee' \? \{ can_sell: true \} : \{\}\)/.test(app), 'aperçu : « can_sell » n\'est ajouté à la vue QUE pour « Voir comme » Opérateur en mode Vendeur (jamais pour le Comptable, le Chef d\'équipe ni le Responsable)');
+ok(/const asSeller = seller && r === 'employee';/.test(app) && /setActiveView\(asSeller \? 'pos' : 'feed'\)/.test(app) && /setSellerPreview\(asSeller\)/.test(app), 'aperçu : choisir « Vendeur » arrive directement sur la Caisse du vendeur ; tout autre choix remet l\'aperçu à zéro');
+ok(/setSellerPreview\(false\);\n\s*try \{ await Promise\.race/.test(app), 'aperçu : la déconnexion remet l\'aperçu à zéro');
+ok(/data-view-as-seller/.test(modal) && /onViewAs\('employee', true\)/.test(modal) && /une vente faite est une vraie vente/.test(modal), 'fiche du responsable : bouton « Vendeur » dans « Voir comme », avec l\'avertissement que la vente est réelle');
+ok(/aria-pressed=\{viewAs === r && !\(r === 'employee' && sellerPreview\)\}/.test(modal) && /sellerPreview=\{sellerPreview\}/.test(app), 'fiche du responsable : « Opérateur » et « Vendeur » ne sont jamais allumés ensemble');
+const asView = (admin: any, preview: boolean, viewAs: string) => (admin.role === 'admin' && viewAs !== 'admin' ? { ...admin, role: viewAs, ...(preview && viewAs === 'employee' ? { can_sell: true } : {}) } : admin);
+ok(S.isSeller(asView({ id: 'a', role: 'admin' }, true, 'employee')) && !S.isSeller(asView({ id: 'a', role: 'admin' }, false, 'employee')) && !S.isSeller(asView({ id: 'a', role: 'admin' }, true, 'accountant')) && !S.isSeller(asView({ id: 'a', role: 'admin' }, true, 'team_lead')) && !S.isSeller(asView({ id: 'a', role: 'admin' }, true, 'admin')), 'aperçu : avec la règle de l\'écran, seul « Opérateur + Vendeur » donne la Caisse du vendeur');
+ok(JSON.stringify(menuFor('employee', '', S.sellerViews(asView({ id: 'a', role: 'admin' }, true, 'employee')))).includes('"pos"') && !JSON.stringify(menuFor('employee', '', S.sellerViews(asView({ id: 'a', role: 'admin' }, false, 'employee')))).includes('"id":"pos"'), 'aperçu : le menu de l\'aperçu Vendeur contient la Caisse, celui de l\'aperçu Opérateur non');
+
 ok(netCalls === 0, `aucun appel réseau réel (${netCalls})`);
 
 console.log(`\n${n - fails}/${n} contrôles réussis`);
