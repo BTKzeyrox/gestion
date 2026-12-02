@@ -237,6 +237,7 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
   - Code produit (fiche Stockage ou colonne « Code » à l'import) : la recherche trouve un produit par son nom ou son code exact. Un scanner clavier écrit le code puis Entrée : il s'ajoute au ticket.
   - Un produit épuisé n'est jamais remplacé par un autre ; deux produits ne partagent jamais un code.
   - Trier la grille : Nom, Prix, Quantité ; « Tous » = ordre habituel, ou 1 à 2 critères (le 2e départage). Un appui change le sens, un 3e retire. Gardé sur l'appareil ; sans effet pendant une recherche.
+  - Colonnes : Auto (2 sur téléphone, 3 sur tablette, 4 sur grand écran) ou 2 à 6 colonnes, sur tous les écrans. Le choix est gardé sur l'appareil : un téléphone et un grand écran n'ont pas le même.
 - **Chiffres et formules** :
   - Total d'une vente : Somme des lignes ; chaque ligne = quantité × prix de vente, arrondie à l'Ar.
   - À rendre : Montant reçu − total (refusé si le reçu est plus petit).
@@ -777,6 +778,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `posCalcHistory.ts` | Caisse : historique de la calculatrice, EFFACÉ AUTOMATIQUEMENT après 1 heure (même si le site est fermé : l'heure de chaque calcul est retenue, et le vieux est retiré à l'ouverture, toutes les 30 s et au retour sur l'onglet). |
 | `posCalcSession.ts` | Caisse : l'ÉTAT de la calculatrice (nombre en cours, opérateur, expression) vit ICI, hors de la page. Plan : TODO_CAISSE.md (calculatrice, tablette 2 Go). |
 | `posClosing.ts` | Caisse C9 : clôture du jour PAR MOYEN DE PAIEMENT (espèces, mobile money, carte, autre) et espèces attendues dans le tiroir. Règle PURE : lit seulement les lignes d'argent. |
+| `posCols.ts` | Nombre de colonnes de la grille de la Caisse (C10, étape P2) : règles pures, sans écran ni réseau. |
 | `posDiscount.ts` | Caisse C9 : remise sur toute la vente (en Ar ou en %), plafond réglable, et arrondi à 50 Ar vers le bas. Règle PURE : aucun écran, aucun réseau, aucune horloge. |
 | `posFloat.ts` | Caisse : règles pures d'un panneau flottant qu'on DÉPLACE comme on veut (la calculatrice) : garder le panneau visible, coin par défaut, position retenue sur l'appareil, flèches du clavier, glisser. |
 | `posPay.ts` | Caisse C9 : moyens de paiement d'une vente (espèces, mobile money, carte, mixte). Règle PURE : aucun écran, aucun réseau, aucune horloge. |
@@ -1360,6 +1362,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:pos-stats` | Caisse C5 : graphiques de ventes. Les totaux des graphiques = les écritures de la caisse (ventes par jour, produits, marge). Lancer : npm run check:pos-stats |
 | `npm run check:pos-settings` | Caisse C6 : réglages de la Caisse. Tous éteints au départ ; le serveur garde une copie exacte du nettoyage ; l'écran n'affiche que ce qui existe ; la Caisse suit les interrupteurs. Lancer : npm run check:pos-settings |
 | `npm run check:pos-sort` | Contrôle du tri de la grille de la Caisse (C10 / P1) : règles pures (src/utils/posSort.ts), branchement dans searchProducts et dans PosPage. |
+| `npm run check:pos-cols` | Contrôle des colonnes de la grille de la Caisse (C10 / P2) : règles pures (src/utils/posCols.ts), branchement dans PosPage, classes Tailwind réellement fabriquées. |
 | `npm run check:pos-receipt` | Caisse C9 : ticket de vente imprimable. Règles pures (texte 58 mm / A6, HTML échappé), branchement dans la Caisse, réglage « Ticket » éteint au départ. Lancer : npm run check:pos-receipt |
 | `npm run check:pos-pay` | Caisse C9 : moyens de paiement (espèces, mobile money, carte, mixte) et clôture par moyen. Lancer : npm run check:pos-pay |
 | `npm run check:pos-discount` | Caisse C9 : remises (en Ar ou en %), plafond, arrondi à 50 Ar, retours au prorata. L'argent ne se perd jamais. Lancer : npm run check:pos-discount |

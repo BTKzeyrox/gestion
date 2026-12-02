@@ -198,6 +198,7 @@
     "check:pos-stats": "npx --yes tsx scripts/check-pos-stats.ts",
     "check:pos-settings": "npx --yes tsx scripts/check-pos-settings.ts",
     "check:pos-sort": "npx --yes tsx scripts/check-pos-sort.ts",
+    "check:pos-cols": "npx --yes tsx scripts/check-pos-cols.ts",
     "check:pos-receipt": "npx --yes tsx scripts/check-pos-receipt.ts",
     "check:pos-pay": "npx --yes tsx scripts/check-pos-pay.ts",
     "check:pos-discount": "npx --yes tsx scripts/check-pos-discount.ts",
