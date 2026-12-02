@@ -14,8 +14,9 @@ import { PosProductCard } from '../components/pos/PosProductCard';
 import { PosTicket } from '../components/pos/PosTicket';
 import { PosPaySheet } from '../components/pos/PosPaySheet';
 import { PosCalculator } from '../components/pos/PosCalculator';
+import { calcSession } from '../utils/posCalcSession';
 import { PosFloatingPanel } from '../components/pos/PosFloatingPanel';
-import { calcInitial, cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type CalcState, type Cart } from '../utils/pos';
+import { cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type Cart } from '../utils/pos';
 import { cleanSellerProducts, createSaleIdKeeper, sellerAsProducts, sellerDayTotal, sellerErrorText, sellerQty, type SellerProduct, type SellerSale } from '../utils/posSeller';
 import { formatCurrencyAr } from '../utils/formatUtils';
 import { tap } from '../utils/haptic';
@@ -43,7 +44,7 @@ export const PosSellerPage: React.FC = () => {
   const [sales, setSales] = useState<SellerSale[]>([]);
   const [salesState, setSalesState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [calcOpen, setCalcOpen] = useState(false);
-  const [calc, setCalc] = useState<CalcState>(calcInitial);
+  useEffect(() => () => calcSession.reset(), []); // quitter la Caisse remet la calculatrice à 0 ; son état vit hors de la page (utils/posCalcSession.ts) : appuyer sur une touche ne redessine plus la page
   const searchRef = useRef<HTMLInputElement>(null);
   const lock = useMemo(() => createSaleLock(), []);
   const keeper = useMemo(() => createSaleIdKeeper(), []);
@@ -229,10 +230,10 @@ export const PosSellerPage: React.FC = () => {
           resetLabel={t('Remettre la calculatrice à sa place', 'Put the calculator back in place')}
           extra={{ 'data-pos-calc-panel': true }}
         >
-          <PosCalculator state={calc} onChange={setCalc} t={t} />
+          <PosCalculator t={t} />
         </PosFloatingPanel>
       )}
-      {paying && <PosPaySheet total={total} busy={busy} error={payError} calc={calc} onCalc={setCalc} onClose={() => setPaying(false)} onConfirm={r => { void confirmSale(r); }} t={t} />}
+      {paying && <PosPaySheet total={total} busy={busy} error={payError} onClose={() => setPaying(false)} onConfirm={r => { void confirmSale(r); }} t={t} />}
     </div>
   );
 };

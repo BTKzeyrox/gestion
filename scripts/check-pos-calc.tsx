@@ -223,6 +223,8 @@ const src = fs.readFileSync('src/components/pos/PosCalculator.tsx', 'utf8'), pag
 ok(/calcPressX\(/.test(src) && /calcLive\(/.test(src) && /calcLiveAmount\(/.test(src) && /calcFinish\(/.test(src) && /calcHistory\.add\(/.test(src) && /useSyncExternalStore\(/.test(src), 'calculatrice : expression, direct, montant en direct, fin de calcul et historique branchés');
 ok(/<PosCalculator t=\{t\} \/>/.test(page) && /<PosCalculator state=\{calc\} onChange=\{onCalc\}/.test(pay) && !/PosPaySheet[^\n]*calc=\{calc\}/.test(page), 'la page et la fenêtre « Encaisser » utilisent la même calculatrice (même historique, même état partagé)');
 ok(!/useState<CalcState>|calcInitial|setCalc\b/.test(page) && /calcSession\.reset\(\)/.test(page), 'PosPage ne garde plus l\'état de la calculatrice (chaque touche ne refait plus la page entière) ; quitter la Caisse le remet à 0');
+const seller = fs.readFileSync('src/views/PosSellerPage.tsx', 'utf8');
+ok(/<PosCalculator t=\{t\} \/>/.test(seller) && !/useState<CalcState>|calcInitial|setCalc\b/.test(seller) && /calcSession\.reset\(\)/.test(seller) && !/PosPaySheet[^\n]*calc=\{calc\}/.test(seller), 'écran vendeur : même correction (l\'état de la calculatrice hors de la page, remis à 0 en quittant)');
 ok(/useSyncExternalStore\(calcSession\.subscribe/.test(src) && /calcSession\.get\(\)/.test(src) && /controlled/.test(src), 'calculatrice : lit et écrit l\'état partagé, toujours à partir de la valeur la plus récente');
 ok(!/state\.acc !== null && state\.op \? /.test(src), 'l\'ancienne ligne « acc op » (souvent vide) n\'existe plus');
 console.log(`\n${n - fails}/${n} contrôles réussis`);
