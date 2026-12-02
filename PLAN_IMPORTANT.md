@@ -230,3 +230,9 @@ Reste : rien d'obligatoire. Idée : changer le mot de passe superadmin.
 - Une nouvelle entreprise est créée avec l'inscription FERMÉE : son admin crée lui-même ses comptes (il peut ouvrir l'inscription dans Réglages si besoin).
 - Entreprise 1 : l'inscription est déjà fermée (réglage actuel).
 - Le code d'entreprise ne sert que si l'admin ouvre l'inscription.
+
+## Multi-entreprise — inscription supprimée pour les autres entreprises (Nprojet, commit 3196353)
+Décision de BTK : pas de lien à usage unique ; pas d'inscription du tout hors Entreprise 1.
+- Le serveur refuse toute inscription vers une autre entreprise ; chaque admin crée lui-même ses comptes.
+- Le champ « Code de l'entreprise » est retiré de l'écran d'inscription et de la page Contrôle.
+- Entreprise 1 : l'inscription reste possible seulement si son admin l'ouvre (elle est fermée aujourd'hui).
