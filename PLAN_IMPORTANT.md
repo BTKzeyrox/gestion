@@ -217,3 +217,11 @@ Ce qui a changé (en mots) :
 - Trou trouvé et corrigé : un admin d'une entreprise pouvait changer le mot de passe ou supprimer un compte d'une autre entreprise (identifiant deviné). Maintenant : « compte introuvable » / refusé.
 - Déployé. Nettoyage des données de test : à finir (voir TODO).
 Reste : inscription publique par entreprise (pas faite).
+
+## Multi-entreprise — inscription par code (Nprojet, commit c2c78bb)
+Ce qui a changé (en mots) :
+- Chaque entreprise a un code à 6 signes (visible dans Contrôle, avec « Copier le lien » et « Nouveau code »).
+- L'écran d'inscription a un champ « Code de l'entreprise » (rempli seul si le lien contient ?code=XXXXXX) et affiche le nom de l'entreprise trouvée.
+- La demande va chez l'admin de CETTE entreprise. Code inconnu = refus. Entreprise suspendue = refus. Sans code = Entreprise 1 (comme avant).
+- Testé en vrai avec une entreprise de test, nettoyée.
+Reste : rien d'obligatoire. Idée : changer le mot de passe superadmin.
