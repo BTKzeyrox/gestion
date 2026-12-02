@@ -25,6 +25,8 @@ import { readCompany } from '../../utils/companyRules';
 import { playBeep } from '../../utils/posSound';
 import { readPosSort, writePosSort, type PosSort } from '../../utils/posSort';
 import { gridClass, readPosCols, writePosCols, type PosCols } from '../../utils/posCols';
+import { bestKind, bestSellers } from '../../utils/posBest';
+import { todayMada } from '../../utils/stats';
 import { cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, listSales, searchProducts, stockProblems, type Cart } from '../../utils/pos';
 import { inSpace, quantities } from '../../utils/stock';
 import { formatCurrencyAr } from '../../utils/formatUtils';
@@ -66,7 +68,8 @@ export const PosPage: React.FC = () => {
   const current = spaces.find(s => s.id === spaceId) ?? spaces[0]; // un stockage supprimé ou inconnu = le premier
   const { products, moves } = inSpace(db.getProducts(), db.getStockMoves(), current.id);
   const qty = useMemo(() => quantities(products, moves), [products, moves]);
-  const hits = useMemo(() => searchProducts(products, qty, query, 60, sort), [products, qty, query, sort]);
+  const best = useMemo(() => bestSellers(listSales(moves), products, todayMada()), [products, moves]); // « plus vendu » de la semaine et du mois (C10 / P3), du stockage qui vend, retours déduits
+  const hits = useMemo(() => searchProducts(products, qty, query, 60, sort, { week: best.weekAmount, month: best.monthAmount }), [products, qty, query, sort, best]);
   const total = cartTotal(cart, products);
   const count = cartCount(cart);
   const inCart = (id: string): number => cart.find(x => x.product_id === id)?.qty ?? 0;
@@ -191,7 +194,7 @@ export const PosPage: React.FC = () => {
             <p className="text-sm text-slate-400 py-8 text-center">{t('Aucun produit ne correspond.', 'No product matches.')}</p>
           ) : (
             <div className={gridClass(cols)} data-pos-grid>
-              {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} t={t} belowZero={belowZero} />)}
+              {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} t={t} belowZero={belowZero} best={bestKind(best, h.product.id)} />)}
             </div>
           )}
         </section>

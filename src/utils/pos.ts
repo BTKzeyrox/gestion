@@ -18,22 +18,23 @@ export const RETURN_CATEGORY = 'Retour client';
 export const normalize = (s: unknown): string =>
   String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
-export interface PosHit { product: Product; qty: number; empty: boolean; rank: number; byCode?: boolean }
+export interface PosHit { product: Product; qty: number; empty: boolean; rank: number; byCode?: boolean; soldWeek?: number; soldMonth?: number }
 
 /**
  * Cherche dans le nom (et la catégorie, en dernier recours). Ignore majuscules et accents, ne dépend pas de l'ordre des mots.
  * Rang -1 (`byCode`) = la recherche est EXACTEMENT le code du produit (C7 : un scanner écrit le code puis envoie Entrée) ; ce produit passe toujours en premier.
  * Rang 0 = le nom commence par la recherche ; 1 = chaque mot tapé commence un mot du nom ; 2 = le nom contient chaque mot tapé ; 3 = seulement la catégorie.
  * Les produits épuisés sont gardés (marqués `empty`) mais passent après les autres du même rang. Recherche vide = tous les produits.
+ * `sold` (C10 / P3, utils/posBest.ts) : argent net vendu par produit sur 7 et 30 jours, seulement pour le tri « Plus vendus ».
  * `sort` (C10 / P1, utils/posSort.ts) : tri choisi par la personne, appliqué SEULEMENT quand la recherche est vide ; quand on tape, la pertinence garde la main (le scanner et « Entrée » ne changent pas).
  */
-export function searchProducts(products: Product[], qty: Map<string, number>, query: string, limit = 60, sort: PosSort = []): PosHit[] {
+export function searchProducts(products: Product[], qty: Map<string, number>, query: string, limit = 60, sort: PosSort = [], sold: { week: Map<string, number>; month: Map<string, number> } | null = null): PosHit[] {
   const q = normalize(query);
   const tokens = q ? q.split(' ') : [];
   const hits: PosHit[] = [];
   for (const p of products) {
     const have = qty.get(p.id) ?? 0;
-    const base = { product: p, qty: have, empty: have <= 0 };
+    const base = { product: p, qty: have, empty: have <= 0, soldWeek: sold?.week.get(p.id) ?? 0, soldMonth: sold?.month.get(p.id) ?? 0 };
     if (!tokens.length) { hits.push({ ...base, rank: 0 }); continue; }
     const name = normalize(p.name);
     const words = name.split(' ');

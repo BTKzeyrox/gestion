@@ -77,7 +77,7 @@ ok(J(readPosSort(null)) === '[]' && (() => { try { writePosSort(null, [{ key: 'n
 // ---------- branchement dans l'écran ----------
 const page = fs.readFileSync('src/views/admin/PosPage.tsx', 'utf8');
 const bar = fs.readFileSync('src/components/pos/PosSortBar.tsx', 'utf8');
-ok(/readPosSort\(/.test(page) && /writePosSort\(/.test(page) && /searchProducts\(products, qty, query, 60, sort\)/.test(page), 'PosPage : tri lu au départ, écrit au changement, donné à la recherche');
+ok(/readPosSort\(/.test(page) && /writePosSort\(/.test(page) && /searchProducts\(products, qty, query, 60, sort[,)]/.test(page), 'PosPage : tri lu au départ, écrit au changement, donné à la recherche');
 ok(/<PosSortBar sort=\{sort\} onChange=\{setSort\}/.test(page) && /products\.length > 1/.test(page), 'PosPage : puces affichées seulement s\'il y a au moins 2 produits');
 ok(/if \(!query\.trim\(\)\) return;/.test(page), 'PosPage : « Entrée » dans une recherche vide n\'ajoute rien (le tri rendrait le « premier » produit arbitraire)');
 ok(/data-pos-sort-all/.test(bar) && /data-pos-sort-key=\{c\.key\}/.test(bar) && /aria-pressed/.test(bar) && /role="group"/.test(bar), 'puces : « Tous » + 3 critères, état annoncé aux lecteurs d\'écran');

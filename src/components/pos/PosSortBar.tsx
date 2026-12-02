@@ -2,7 +2,7 @@
 // Utilisé par : views/admin/PosPage.tsx. Règles (choix, sens, 2 au plus) : utils/posSort.ts. Contrôlé par : npm run check:pos-sort et npm run check:pos-page.
 import React from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
-import { toggleSortKey, type PosSort, type PosSortKey } from '../../utils/posSort';
+import { startsDesc, toggleSortKey, type PosSort, type PosSortKey } from '../../utils/posSort';
 
 interface Props { sort: PosSort; onChange: (s: PosSort) => void; t: (fr: string, en: string) => string }
 
@@ -10,6 +10,8 @@ const CHIPS: { key: PosSortKey; fr: string; en: string }[] = [
   { key: 'name', fr: 'Nom', en: 'Name' },
   { key: 'price', fr: 'Prix', en: 'Price' },
   { key: 'qty', fr: 'Quantité', en: 'Quantity' },
+  { key: 'week', fr: 'Plus vendus 7 j', en: 'Best sellers 7 d' },
+  { key: 'month', fr: 'Plus vendus 30 j', en: 'Best sellers 30 d' },
 ];
 const base = 'min-h-[44px] px-3 rounded-xl border text-sm font-bold inline-flex items-center gap-1 cursor-pointer';
 const on = 'bg-emerald-600 border-emerald-500 text-white';
@@ -26,7 +28,7 @@ export const PosSortBar: React.FC<Props> = ({ sort, onChange, t }) => (
       const dir = item ? (item.desc ? t('décroissant', 'descending') : t('croissant', 'ascending')) : '';
       return (
         <button key={c.key} type="button" aria-pressed={!!item} onClick={() => onChange(toggleSortKey(sort, c.key))} data-pos-sort-key={c.key}
-          title={item ? t(`${label} (${dir}) : appuyer pour changer le sens, puis pour retirer`, `${label} (${dir}): press to reverse, then to remove`) : t(`Trier par ${label.toLowerCase()}`, `Sort by ${label.toLowerCase()}`)}
+          title={item ? t(`${label} (${dir}) : appuyer pour changer le sens, puis pour retirer`, `${label} (${dir}): press to reverse, then to remove`) : startsDesc(c.key) ? t(`${label} : les plus vendus d\'abord (argent net vendu, retours déduits)`, `${label}: best sellers first (net money sold, returns deducted)`) : t(`Trier par ${label.toLowerCase()}`, `Sort by ${label.toLowerCase()}`)}
           className={`${base} ${item ? on : off}`}>
           {label}
           {item && (item.desc ? <ArrowDown className="w-4 h-4" aria-hidden="true" /> : <ArrowUp className="w-4 h-4" aria-hidden="true" />)}
