@@ -225,3 +225,8 @@ Ce qui a changé (en mots) :
 - La demande va chez l'admin de CETTE entreprise. Code inconnu = refus. Entreprise suspendue = refus. Sans code = Entreprise 1 (comme avant).
 - Testé en vrai avec une entreprise de test, nettoyée.
 Reste : rien d'obligatoire. Idée : changer le mot de passe superadmin.
+
+## Multi-entreprise — inscription fermée au départ (Nprojet, commit 0e25625)
+- Une nouvelle entreprise est créée avec l'inscription FERMÉE : son admin crée lui-même ses comptes (il peut ouvrir l'inscription dans Réglages si besoin).
+- Entreprise 1 : l'inscription est déjà fermée (réglage actuel).
+- Le code d'entreprise ne sert que si l'admin ouvre l'inscription.
