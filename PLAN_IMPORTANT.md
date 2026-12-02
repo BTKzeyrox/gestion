@@ -236,3 +236,8 @@ Décision de BTK : pas de lien à usage unique ; pas d'inscription du tout hors 
 - Le serveur refuse toute inscription vers une autre entreprise ; chaque admin crée lui-même ses comptes.
 - Le champ « Code de l'entreprise » est retiré de l'écran d'inscription et de la page Contrôle.
 - Entreprise 1 : l'inscription reste possible seulement si son admin l'ouvre (elle est fermée aujourd'hui).
+
+## Bouton « Mettre à jour » recouvert par la recherche (Nprojet)
+- Cause : sur écran de 1280 à 1440 px, la barre de recherche (centrée) passait par-dessus le bouton.
+- Changé : le bouton est maintenant avec les icônes de droite (messages, aide, cloche). Sur téléphone étroit, seulement l'icône (le nom « Gestion Pro » ne se coupe plus).
+- Vérifié en vrai avec un navigateur de test : le bouton reste cliquable à 360, 390, 768, 1100, 1280, 1440 et 1920 px.
