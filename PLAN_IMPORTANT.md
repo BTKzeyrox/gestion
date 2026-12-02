@@ -225,3 +225,19 @@ Ce qui a changé (en mots) :
 - La demande va chez l'admin de CETTE entreprise. Code inconnu = refus. Entreprise suspendue = refus. Sans code = Entreprise 1 (comme avant).
 - Testé en vrai avec une entreprise de test, nettoyée.
 Reste : rien d'obligatoire. Idée : changer le mot de passe superadmin.
+
+## Multi-entreprise — inscription fermée au départ (Nprojet, commit 0e25625)
+- Une nouvelle entreprise est créée avec l'inscription FERMÉE : son admin crée lui-même ses comptes (il peut ouvrir l'inscription dans Réglages si besoin).
+- Entreprise 1 : l'inscription est déjà fermée (réglage actuel).
+- Le code d'entreprise ne sert que si l'admin ouvre l'inscription.
+
+## Multi-entreprise — inscription supprimée pour les autres entreprises (Nprojet, commit 3196353)
+Décision de BTK : pas de lien à usage unique ; pas d'inscription du tout hors Entreprise 1.
+- Le serveur refuse toute inscription vers une autre entreprise ; chaque admin crée lui-même ses comptes.
+- Le champ « Code de l'entreprise » est retiré de l'écran d'inscription et de la page Contrôle.
+- Entreprise 1 : l'inscription reste possible seulement si son admin l'ouvre (elle est fermée aujourd'hui).
+
+## Bouton « Mettre à jour » recouvert par la recherche (Nprojet)
+- Cause : sur écran de 1280 à 1440 px, la barre de recherche (centrée) passait par-dessus le bouton.
+- Changé : le bouton est maintenant avec les icônes de droite (messages, aide, cloche). Sur téléphone étroit, seulement l'icône (le nom « Gestion Pro » ne se coupe plus).
+- Vérifié en vrai avec un navigateur de test : le bouton reste cliquable à 360, 390, 768, 1100, 1280, 1440 et 1920 px.
