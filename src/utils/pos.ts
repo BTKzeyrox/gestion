@@ -6,6 +6,7 @@
 import type { CashEntry, Product, StockMove } from '../types';
 import { MAX_AMOUNT, parseAmount, type CashDraft } from './finance';
 import { payNote, splitPay, storedMethod, type PayParts, type SalePay } from './posPay';
+import { sortHits, type PosSort } from './posSort';
 import { MAX_QTY, round2, type MoveDraft } from './stock';
 
 export const SALES_CATEGORY = 'Ventes';
@@ -24,8 +25,9 @@ export interface PosHit { product: Product; qty: number; empty: boolean; rank: n
  * Rang -1 (`byCode`) = la recherche est EXACTEMENT le code du produit (C7 : un scanner écrit le code puis envoie Entrée) ; ce produit passe toujours en premier.
  * Rang 0 = le nom commence par la recherche ; 1 = chaque mot tapé commence un mot du nom ; 2 = le nom contient chaque mot tapé ; 3 = seulement la catégorie.
  * Les produits épuisés sont gardés (marqués `empty`) mais passent après les autres du même rang. Recherche vide = tous les produits.
+ * `sort` (C10 / P1, utils/posSort.ts) : tri choisi par la personne, appliqué SEULEMENT quand la recherche est vide ; quand on tape, la pertinence garde la main (le scanner et « Entrée » ne changent pas).
  */
-export function searchProducts(products: Product[], qty: Map<string, number>, query: string, limit = 60): PosHit[] {
+export function searchProducts(products: Product[], qty: Map<string, number>, query: string, limit = 60, sort: PosSort = []): PosHit[] {
   const q = normalize(query);
   const tokens = q ? q.split(' ') : [];
   const hits: PosHit[] = [];
@@ -44,7 +46,7 @@ export function searchProducts(products: Product[], qty: Map<string, number>, qu
     if (rank >= 0) hits.push({ ...base, rank });
   }
   hits.sort((a, b) => a.rank - b.rank || Number(a.empty) - Number(b.empty) || a.product.name.localeCompare(b.product.name));
-  return hits.slice(0, limit);
+  return (tokens.length ? hits : sortHits(hits, sort)).slice(0, limit); // le tri choisi passe AVANT la coupe à `limit` : « le plus cher » est bien le plus cher de tous
 }
 
 // ---------- 2) Panier ----------
