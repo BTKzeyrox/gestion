@@ -241,3 +241,9 @@ Décision de BTK : pas de lien à usage unique ; pas d'inscription du tout hors 
 - Cause : sur écran de 1280 à 1440 px, la barre de recherche (centrée) passait par-dessus le bouton.
 - Changé : le bouton est maintenant avec les icônes de droite (messages, aide, cloche). Sur téléphone étroit, seulement l'icône (le nom « Gestion Pro » ne se coupe plus).
 - Vérifié en vrai avec un navigateur de test : le bouton reste cliquable à 360, 390, 768, 1100, 1280, 1440 et 1920 px.
+
+## Pages affichées : seulement le maître de contrôle (Nprojet, commit b2b08ac)
+- Retiré des Réglages de l'admin : le choix des pages (cartes, interrupteurs, « Boutique », « Tout montrer »). Il reste dans Réglages > Général seulement « Forme du menu » (menu simplifié / ancien menu, pour cet appareil).
+- Le serveur refuse aussi : si un admin d'entreprise envoie un autre choix de pages, l'ancien est gardé. Testé en vrai (entreprise de test, nettoyée).
+- Fichier renommé : MenuPagesCard.tsx -> MenuModeCard.tsx ; PagesPicker.tsx n'est plus utilisé que dans Contrôle.
+- Note : check-boutique a 5 anciens échecs (préréglage Boutique/liste des pages), déjà présents avant ce changement.
