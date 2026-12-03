@@ -240,7 +240,7 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
   - Trier la grille : Nom, Prix, Quantité ; « Tous » = ordre habituel, ou 1 à 2 critères (le 2e départage). Un appui change le sens, un 3e retire. Gardé sur l'appareil ; sans effet pendant une recherche.
   - Colonnes : Auto (2 sur téléphone, 3 sur tablette, 4 sur grand écran) ou 2 à 6 colonnes, sur tous les écrans. Le choix est gardé sur l'appareil : un téléphone et un grand écran n'ont pas le même.
   - Plus vendu : un badge « Top sem. » ou « Top mois » marque le produit le plus vendu des 7 ou 30 derniers jours (argent net, retours déduits, 2 produits vendus au moins). Tri « Plus vendus 7 j / 30 j ».
-  - Favoris : l'étoile de la carte (ou la case de la fiche Stockage) marque un produit favori, partagé avec tous. Tri « Favoris » = les favoris d'abord. Seul le responsable peut marquer.
+  - Favoris : l'étoile de la carte (ou la case de la fiche Stockage) marque un produit favori, vu par tous (vendeur compris). Tri « Favoris » = favoris d'abord. Seul le responsable marque.
 - **Chiffres et formules** :
   - Total d'une vente : Somme des lignes ; chaque ligne = quantité × prix de vente, arrondie à l'Ar.
   - À rendre : Montant reçu − total (refusé si le reçu est plus petit).
@@ -785,6 +785,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `posClosing.ts` | Caisse C9 : clôture du jour PAR MOYEN DE PAIEMENT (espèces, mobile money, carte, autre) et espèces attendues dans le tiroir. Règle PURE : lit seulement les lignes d'argent. |
 | `posCols.ts` | Nombre de colonnes de la grille de la Caisse (C10, étape P2) : règles pures, sans écran ni réseau. |
 | `posCredit.ts` | Caisse C9-crédit : vente à crédit liée à une fiche client, HORS LIGNE. Règle PURE : aucun écran, aucun réseau, aucune horloge, aucune écriture. |
+| `posDevice.ts` | Réglages de la Caisse gardés SUR L'APPAREIL (tri, colonnes de la grille) : l'unique porte d'accès au stockage local pour la Caisse du vendeur. |
 | `posDiscount.ts` | Caisse C9 : remise sur toute la vente (en Ar ou en %), plafond réglable, et arrondi à 50 Ar vers le bas. Règle PURE : aucun écran, aucun réseau, aucune horloge. |
 | `posFloat.ts` | Caisse : règles pures d'un panneau flottant qu'on DÉPLACE comme on veut (la calculatrice) : garder le panneau visible, coin par défaut, position retenue sur l'appareil, flèches du clavier, glisser. |
 | `posPay.ts` | Caisse C9 : moyens de paiement d'une vente (espèces, mobile money, carte, mixte). Règle PURE : aucun écran, aucun réseau, aucune horloge. |

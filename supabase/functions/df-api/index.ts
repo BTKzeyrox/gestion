@@ -694,6 +694,7 @@ function posSellerProduct(p: any, qty: number): any {
     id: String(p.id), name: String(p.name || ""), category: String(p.category || ""), unit: String(p.unit || "unité"),
     sell_price_ar: Math.round(Number(p.sell_price_ar) || 0), photo_url: typeof p.photo_url === "string" ? p.photo_url : "",
     storage_id: typeof p.storage_id === "string" ? p.storage_id : "", alert_threshold: Number(p.alert_threshold) || 0, qty: posRound2(qty),
+    favorite: p.favorite === true, // favori de la Caisse (C10 / P5) : partagé, rien de secret ; seul le vrai booléen true compte
   };
 }
 const posDelta = (m: any): number => (m && m.type === "out" ? -Math.abs(Number(m.qty) || 0) : m && m.type === "in" ? Math.abs(Number(m.qty) || 0) : Number(m && m.qty) || 0);

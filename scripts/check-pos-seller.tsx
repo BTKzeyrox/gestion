@@ -46,7 +46,20 @@ const raw = [
 ];
 const sp = S.cleanSellerProducts(raw);
 ok(sp.length === 2 && sp[0].id === 'p1' && sp[1].id === 'p4', 'produits : seuls ceux qui ont un identifiant et un prix de vente > 0 sont gardés');
-ok(Object.keys(sp[0]).sort().join() === 'alert_threshold,category,id,name,photo_url,qty,sell_price_ar,storage_id,unit' && sp[0].sell_price_ar === 3500 && sp[0].qty === 18, 'produit : seulement les champs de vente (jamais de prix d\'achat ni de fournisseur), prix arrondi, stock à 2 décimales');
+ok(Object.keys(sp[0]).sort().join() === 'alert_threshold,category,favorite,id,name,photo_url,qty,sell_price_ar,storage_id,unit' && sp[0].sell_price_ar === 3500 && sp[0].qty === 18, 'produit : seulement les champs de vente (jamais de prix d\'achat ni de fournisseur), prix arrondi, stock à 2 décimales');
+// C10 / P5 : favori du vendeur
+const fav = S.cleanSellerProducts([{ id: 'f1', sell_price_ar: 100, favorite: true }, { id: 'f2', sell_price_ar: 100, favorite: 'oui' }, { id: 'f3', sell_price_ar: 100 }, { id: 'f4', sell_price_ar: 100, favorite: 1 }]);
+ok(fav[0].favorite === true && fav.slice(1).every(x => x.favorite === false), 'vendeur : seul le vrai booléen true fait un favori (« oui », 1, absent = pas favori)');
+ok(S.sellerAsProducts(fav)[0].favorite === true && S.sellerAsProducts(fav)[1].favorite === false, 'vendeur : le favori suit jusqu\'à la carte produit');
+const sellerPage = fs.readFileSync('src/views/PosSellerPage.tsx', 'utf8');
+ok(/<PosSortBar sort=\{sort\} onChange=\{setSort\} t=\{t\} hide=\{\['week', 'month'\]\} \/>/.test(sellerPage), 'page vendeur : puces de tri, SANS « Plus vendus » (il n\'a pas les chiffres de vente)');
+ok(/<PosColsPicker cols=\{cols\} onChange=\{setCols\}/.test(sellerPage) && /className=\{gridClass\(cols\)\}/.test(sellerPage) && !/grid-cols-2 sm:grid-cols-3 xl:grid-cols-4/.test(sellerPage), 'page vendeur : colonnes réglables, plus de grille écrite en dur');
+ok(/searchProducts\(products, qty, query, 60, sort\)/.test(sellerPage) && /noSold\(loadPosSort\(\)\)/.test(sellerPage), 'page vendeur : le tri est donné à la recherche ; un tri « Plus vendus » gardé sur l\'appareil par le responsable est ignoré');
+const dev = fs.readFileSync('src/utils/posDevice.ts', 'utf8');
+ok(/loadPosSort/.test(sellerPage) && /savePosSort/.test(sellerPage) && /loadPosCols/.test(sellerPage) && /savePosCols/.test(sellerPage), 'page vendeur : les réglages d\'affichage passent par utils/posDevice.ts');
+ok(!/sale|cart|panier|vente|amount|total/i.test(dev.replace(/\/\/.*$/gm, '')), 'posDevice.ts : aucun mot de vente, de panier ou de montant dans le code (seulement tri et colonnes)');
+ok(/if \(!query\.trim\(\)\) return;/.test(sellerPage), 'page vendeur : « Entrée » dans une recherche vide n\'ajoute rien');
+ok(!/onToggleFavorite/.test(sellerPage), 'page vendeur : aucune étoile cliquable (marquer un favori est réservé au responsable)');
 ok(sp[1].name === '' && sp[1].unit === 'unité' && sp[1].qty === 0 && sp[1].alert_threshold === 0 && !bad(JSON.stringify(sp)), 'produit abîmé : valeurs sûres (nom vide, « unité », 0), jamais NaN');
 ok(S.cleanSellerProducts(null).length === 0 && S.cleanSellerProducts('x').length === 0 && S.cleanSellerProducts({}).length === 0, 'réponse qui n\'est pas une liste : liste vide');
 const asP = S.sellerAsProducts(sp);
@@ -67,7 +80,7 @@ const before = keeper.idFor(c1, '1'); keeper.clear();
 ok(keeper.idFor(c1, '1') !== before, 'après une vente réussie (clear) : nouvel identifiant');
 
 // ---------- 4) Corps de la demande ----------
-const pr = S.sellerAsProducts([{ id: 'p1', name: 'Lait', category: '', unit: 'boîte', sell_price_ar: 3500, photo_url: '', storage_id: '', alert_threshold: 0, qty: 20 }, { id: 'p2', name: 'Riz', category: '', unit: 'kg', sell_price_ar: 2800, photo_url: '', storage_id: '', alert_threshold: 0, qty: 50 }]);
+const pr = S.sellerAsProducts([{ id: 'p1', name: 'Lait', category: '', unit: 'boîte', sell_price_ar: 3500, photo_url: '', storage_id: '', alert_threshold: 0, qty: 20, favorite: false }, { id: 'p2', name: 'Riz', category: '', unit: 'kg', sell_price_ar: 2800, photo_url: '', storage_id: '', alert_threshold: 0, qty: 50, favorite: true }]);
 const cart2: Cart = [{ product_id: 'p1', qty: 2 }, { product_id: 'p2', qty: 1.5 }];
 const body = S.sellerSaleBody('sale-1', cart2, pr, '20 000');
 ok(body.ok && body.total === 11200 && body.change === 8800 && body.body.received === 20000, 'corps : total 11 200, monnaie 8 800, reçu 20 000 (« 20 000 » avec espace lu)');

@@ -15,7 +15,7 @@ export const isSeller = (u: SellerUser | null | undefined): boolean => !!u && u.
 export const sellerViews = (u: SellerUser | null | undefined): string[] => (isSeller(u) ? ['pos'] : []);
 
 /** Un produit tel que le serveur le donne au vendeur : seulement ce qui sert à vendre (jamais de prix d'achat ni de fournisseur). */
-export interface SellerProduct { id: string; name: string; category: string; unit: string; sell_price_ar: number; photo_url: string; storage_id: string; alert_threshold: number; qty: number }
+export interface SellerProduct { id: string; name: string; category: string; unit: string; sell_price_ar: number; photo_url: string; storage_id: string; alert_threshold: number; qty: number; favorite: boolean }
 
 /** Lecture prudente de la réponse de `pos-products` : tout ce qui n'est pas du bon type est ignoré ou remis à une valeur sûre. Jamais NaN. */
 export function cleanSellerProducts(raw: unknown): SellerProduct[] {
@@ -31,13 +31,14 @@ export function cleanSellerProducts(raw: unknown): SellerProduct[] {
       unit: typeof (p as any).unit === 'string' && (p as any).unit ? (p as any).unit : 'unité', sell_price_ar: price,
       photo_url: typeof (p as any).photo_url === 'string' ? (p as any).photo_url : '', storage_id: typeof (p as any).storage_id === 'string' ? (p as any).storage_id : '',
       alert_threshold: Math.max(0, num((p as any).alert_threshold)), qty: Math.round(num((p as any).qty) * 100) / 100,
+      favorite: (p as any).favorite === true,
     });
   }
   return out;
 }
 /** Les mêmes produits dans la forme que les composants de la Caisse attendent (prix d'achat à 0 : le vendeur ne le connaît pas). */
 export const sellerAsProducts = (list: SellerProduct[]): Product[] =>
-  list.map(p => ({ id: p.id, name: p.name, category: p.category, unit: p.unit, buy_price_ar: 0, sell_price_ar: p.sell_price_ar, alert_threshold: p.alert_threshold, photo_url: p.photo_url, storage_id: p.storage_id }));
+  list.map(p => ({ id: p.id, name: p.name, category: p.category, unit: p.unit, buy_price_ar: 0, sell_price_ar: p.sell_price_ar, alert_threshold: p.alert_threshold, photo_url: p.photo_url, storage_id: p.storage_id, favorite: p.favorite }));
 export const sellerQty = (list: SellerProduct[]): Map<string, number> => new Map(list.map(p => [p.id, p.qty]));
 
 /** Identifiant de vente choisi par l'appareil (lettres, chiffres, _ . -, 80 au plus). Une même vente renvoyée avec le MÊME identifiant ne s'écrit qu'une fois. */

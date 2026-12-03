@@ -4,7 +4,7 @@ import React from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { startsDesc, toggleSortKey, type PosSort, type PosSortKey } from '../../utils/posSort';
 
-interface Props { sort: PosSort; onChange: (s: PosSort) => void; t: (fr: string, en: string) => string }
+interface Props { sort: PosSort; onChange: (s: PosSort) => void; t: (fr: string, en: string) => string; hide?: PosSortKey[] } // `hide` : critères non proposés (le vendeur n'a pas les chiffres de vente)
 
 const CHIPS: { key: PosSortKey; fr: string; en: string }[] = [
   { key: 'favorite', fr: 'Favoris', en: 'Favorites' },
@@ -18,11 +18,11 @@ const base = 'min-h-[44px] px-3 rounded-xl border text-sm font-bold inline-flex 
 const on = 'bg-emerald-600 border-emerald-500 text-white';
 const off = 'bg-[#0f1722] border-slate-700 text-slate-200';
 
-export const PosSortBar: React.FC<Props> = ({ sort, onChange, t }) => (
+export const PosSortBar: React.FC<Props> = ({ sort, onChange, t, hide = [] }) => (
   <div role="group" aria-label={t('Trier les produits', 'Sort products')} className="flex flex-wrap items-center gap-2" data-pos-sort>
     <span className="text-xs text-slate-400">{t('Trier', 'Sort')}</span>
     <button type="button" aria-pressed={sort.length === 0} onClick={() => onChange([])} data-pos-sort-all className={`${base} ${sort.length === 0 ? on : off}`}>{t('Tous', 'All')}</button>
-    {CHIPS.map(c => {
+    {CHIPS.filter(c => !hide.includes(c.key)).map(c => {
       const at = sort.findIndex(x => x.key === c.key);
       const item = at >= 0 ? sort[at] : null;
       const label = t(c.fr, c.en);
