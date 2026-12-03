@@ -83,7 +83,30 @@ ok(/if \(!query\.trim\(\)\) return;/.test(page), 'PosPage : « Entrée » dans u
 ok(/data-pos-sort-all/.test(bar) && /data-pos-sort-key=\{c\.key\}/.test(bar) && /aria-pressed/.test(bar) && /role="group"/.test(bar), 'puces : « Tous » + 3 critères, état annoncé aux lecteurs d\'écran');
 ok(/min-h-\[44px\]/.test(bar), 'puces : cible tactile de 44 px');
 ok(/Nom/.test(bar) && /Name/.test(bar) && /Quantité/.test(bar) && /Quantity/.test(bar) && /Price/.test(bar), 'puces : textes FR et EN');
-ok(!/Favori|Favorite/.test(bar), 'pas de puce « Favori » avant P4 (les favoris n\'existent pas encore)');
+ok(/key: 'favorite'/.test(bar) && /Favoris/.test(bar) && /Favorites/.test(bar), 'puces : « Favoris » (FR et EN), première puce après « Tous »');
+ok(bar.indexOf("key: 'favorite'") < bar.indexOf("key: 'name'"), 'puces : « Favoris » avant « Nom »');
+
+// ---------- C10 / P4 : tri par favori ----------
+const FP = [{ ...prod('a', 'Riz', 2800), favorite: false }, { ...prod('b', 'Éponge', 500), favorite: true }, { ...prod('c', 'Lait', 3500) }, { ...prod('d', 'Savon', 1500), favorite: true }];
+const FQ = new Map<string, number>([['a', 10], ['b', 3], ['c', 4], ['d', 25]]);
+const fnames = (sort: PosSort, q = '') => searchProducts(FP, FQ, q, 60, sort).map(h => h.product.name).join(',');
+ok(J(toggleSortKey([], 'favorite')) === '[{"key":"favorite","desc":true}]', '« Favoris » : le 1er appui met les favoris EN PREMIER (décroissant)');
+ok(fnames([{ key: 'favorite', desc: true }]) === 'Éponge,Savon,Lait,Riz', 'tri favoris ↓ : Éponge et Savon d\'abord, puis les autres (ordre habituel gardé dans chaque groupe)');
+ok(fnames([{ key: 'favorite', desc: false }]) === 'Lait,Riz,Éponge,Savon', 'tri favoris ↑ : les non-favoris d\'abord');
+ok(fnames([{ key: 'favorite', desc: true }, { key: 'price', desc: false }]) === 'Éponge,Savon,Riz,Lait', '2 critères : favoris ↓ puis prix ↑ (Éponge 500 avant Savon 1 500 ; Riz 2 800 avant Lait 3 500)');
+ok(fnames([{ key: 'favorite', desc: true }], 'riz') === fnames([], 'riz'), 'recherche tapée : le tri « Favoris » ne change rien (pertinence)');
+ok(J(searchProducts(FP, FQ, '', 60, []).map(h => [h.product.id, h.favorite]).sort()) === '[["a",false],["b",true],["c",false],["d",true]]', 'chaque résultat porte son favori (champ absent = faux)');
+ok(J(cleanPosSort([{ key: 'favorite', desc: true }])) === '[{"key":"favorite","desc":true}]', '« favorite » est un critère connu (relu depuis l\'appareil)');
+
+// ---------- C10 / P4 : étoile sur la carte et dans la fiche ----------
+const card = fs.readFileSync('src/components/pos/PosProductCard.tsx', 'utf8');
+const stock = fs.readFileSync('src/views/admin/StockTab.tsx', 'utf8');
+ok(/onToggleFavorite=\{\(\) => db\.setProductFavorite\(h\.product\.id, h\.product\.favorite !== true\)\}/.test(page), 'PosPage : l\'étoile marque ou démarque le produit (partagé)');
+ok(/data-pos-fav=\{fav \? 'on' : 'off'\}/.test(card) && /aria-pressed=\{fav\}/.test(card) && /w-9 h-9/.test(card), 'carte : l\'étoile est un vrai bouton (état annoncé), de 36 px, à côté de la carte (pas dedans)');
+ok(/<div className="relative h-full" data-pos-card>/.test(card) && /<\/button>\n    \{onToggleFavorite \?/.test(card), 'carte : l\'étoile est un frère du bouton de la carte (un bouton ne contient jamais un bouton)');
+ok(/data-pos-fav-badge/.test(card) && /pointer-events-none/.test(card), 'carte : sans droit de marquer, un favori montre une étoile simple (non cliquable)');
+ok(/aria-label=\{fav \? t\(`Retirer/.test(card) && /Make \$\{product\.name\} a favorite/.test(card) && /partagé avec tous/.test(card), 'carte : textes FR et EN, « partagé avec tous » dit');
+ok(/favorite: pEdit\.favorite/.test(stock) && /data-stock-fav/.test(stock) && /Favori de la Caisse/.test(stock), 'Stockage : case « Favori de la Caisse » dans la fiche produit, envoyée avec le produit');
 
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 process.exit(fails ? 1 : 0);

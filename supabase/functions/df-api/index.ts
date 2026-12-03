@@ -456,10 +456,12 @@ function cleanProduct(rec: any, existing: any, meId: string, now: string): { ok:
   // Code produit (C7) : 32 caractères au plus, sans espace ni caractère de contrôle ; vide = pas de code (même règle que `cleanProductCode` du site)
   const code = typeof rec.code === "string" ? rec.code.trim() : rec.code === undefined || rec.code === null ? "" : null;
   if (code === null || code.length > 32 || /[\s\u0000-\u001f\u007f]/.test(code)) return { ok: false, reason: "code" };
+  // Favori de la Caisse (C10 / P4) : partagé. Si l'envoi n'en parle pas (ancienne version du site), on garde ce qui est déjà enregistré : jamais effacé par oubli.
+  const favorite = rec.favorite === undefined || rec.favorite === null ? existing?.favorite === true : rec.favorite === true;
   return {
     ok: true,
     save: {
-      id: rec.id, name, photo_url: photo, code, storage_id: sid, category: String(rec.category || "").trim().slice(0, 40), unit: String(rec.unit || "").trim().slice(0, 16) || "unité",
+      id: rec.id, name, photo_url: photo, code, favorite, storage_id: sid, category: String(rec.category || "").trim().slice(0, 40), unit: String(rec.unit || "").trim().slice(0, 16) || "unité",
       buy_price_ar: Math.round(buy), sell_price_ar: Math.round(sell), alert_threshold: round2s(thr),
       created_by: existing?.created_by || meId, created_at: existing?.created_at || now, updated_at: now,
     },

@@ -18,7 +18,7 @@ export const RETURN_CATEGORY = 'Retour client';
 export const normalize = (s: unknown): string =>
   String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
-export interface PosHit { product: Product; qty: number; empty: boolean; rank: number; byCode?: boolean; soldWeek?: number; soldMonth?: number }
+export interface PosHit { product: Product; qty: number; empty: boolean; rank: number; byCode?: boolean; soldWeek?: number; soldMonth?: number; favorite?: boolean }
 
 /**
  * Cherche dans le nom (et la catégorie, en dernier recours). Ignore majuscules et accents, ne dépend pas de l'ordre des mots.
@@ -34,7 +34,7 @@ export function searchProducts(products: Product[], qty: Map<string, number>, qu
   const hits: PosHit[] = [];
   for (const p of products) {
     const have = qty.get(p.id) ?? 0;
-    const base = { product: p, qty: have, empty: have <= 0, soldWeek: sold?.week.get(p.id) ?? 0, soldMonth: sold?.month.get(p.id) ?? 0 };
+    const base = { product: p, qty: have, empty: have <= 0, soldWeek: sold?.week.get(p.id) ?? 0, soldMonth: sold?.month.get(p.id) ?? 0, favorite: p.favorite === true };
     if (!tokens.length) { hits.push({ ...base, rank: 0 }); continue; }
     const name = normalize(p.name);
     const words = name.split(' ');

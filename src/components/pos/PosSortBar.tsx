@@ -7,6 +7,7 @@ import { startsDesc, toggleSortKey, type PosSort, type PosSortKey } from '../../
 interface Props { sort: PosSort; onChange: (s: PosSort) => void; t: (fr: string, en: string) => string }
 
 const CHIPS: { key: PosSortKey; fr: string; en: string }[] = [
+  { key: 'favorite', fr: 'Favoris', en: 'Favorites' },
   { key: 'name', fr: 'Nom', en: 'Name' },
   { key: 'price', fr: 'Prix', en: 'Price' },
   { key: 'qty', fr: 'Quantité', en: 'Quantity' },
@@ -28,7 +29,7 @@ export const PosSortBar: React.FC<Props> = ({ sort, onChange, t }) => (
       const dir = item ? (item.desc ? t('décroissant', 'descending') : t('croissant', 'ascending')) : '';
       return (
         <button key={c.key} type="button" aria-pressed={!!item} onClick={() => onChange(toggleSortKey(sort, c.key))} data-pos-sort-key={c.key}
-          title={item ? t(`${label} (${dir}) : appuyer pour changer le sens, puis pour retirer`, `${label} (${dir}): press to reverse, then to remove`) : startsDesc(c.key) ? t(`${label} : les plus vendus d\'abord (argent net vendu, retours déduits)`, `${label}: best sellers first (net money sold, returns deducted)`) : t(`Trier par ${label.toLowerCase()}`, `Sort by ${label.toLowerCase()}`)}
+          title={item ? t(`${label} (${dir}) : appuyer pour changer le sens, puis pour retirer`, `${label} (${dir}): press to reverse, then to remove`) : c.key === 'favorite' ? t('Favoris : les produits marqués d\'une étoile d\'abord', 'Favorites: starred products first') : startsDesc(c.key) ? t(`${label} : les plus vendus d\'abord (argent net vendu, retours déduits)`, `${label}: best sellers first (net money sold, returns deducted)`) : t(`Trier par ${label.toLowerCase()}`, `Sort by ${label.toLowerCase()}`)}
           className={`${base} ${item ? on : off}`}>
           {label}
           {item && (item.desc ? <ArrowDown className="w-4 h-4" aria-hidden="true" /> : <ArrowUp className="w-4 h-4" aria-hidden="true" />)}
