@@ -31,7 +31,6 @@ export const HeaderPath: React.FC<{ role: unknown; activeView?: string; onNaviga
       {onToggleSidebar && <button type="button" onClick={onToggleSidebar} title={lang === 'en' ? 'Menu' : 'Menu'} aria-label={lang === 'en' ? 'Open or close the side menu' : 'Ouvrir ou fermer le menu de côté'} data-header-menu-toggle className={`shrink-0 w-10 h-10 flex items-center justify-center rounded-full border cursor-pointer ${L ? 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100' : 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'}`}><Menu className="w-5 h-5" /></button>}
       {tabs.length > 0 ? (
         <nav aria-label={lang === 'en' ? `${groupLabel} submenu` : `Sous-menu ${groupLabel}`} className="flex items-center gap-1 min-w-0 overflow-x-auto ml-1 text-sm font-semibold [scrollbar-width:none]" data-header-submenu>
-          <span className={`shrink-0 px-1.5 text-xs uppercase tracking-wide ${L ? 'text-slate-500' : 'text-slate-400'}`} data-header-submenu-group>{groupLabel}</span>
           {tabs.map(tb => {
             const selected = tb.view === activeView && (tb.view !== 'stats' || (tb.statsTab === 'finance') === (statsTab === 'finance'));
             return <button key={tb.id} type="button" onClick={() => goToTab(tb, onNavigate)} aria-current={selected ? 'page' : undefined} data-header-submenu-item={tb.id}
