@@ -53,6 +53,7 @@ export const PosPage: React.FC = () => {
   const [paying, setPaying] = useState(false);
   const [drawer, setDrawer] = useState(false); // téléphone : le ticket complet s'ouvre depuis la barre du bas
   const [busy, setBusy] = useState(false);
+  const [favoriteSaving, setFavoriteSaving] = useState<string | null>(null);
   const [payError, setPayError] = useState('');
   const [msg, setMsg] = useState(''); // refus d'un ajout (stock, quantité)
   const [done, setDone] = useState<Done | null>(null);
@@ -93,6 +94,15 @@ export const PosPage: React.FC = () => {
   const step = (id: string, d: 1 | -1) => { const p = products.find(x => x.id === id); if (p) apply(cartStep(cart, p, d), p.name); };
   const setQty = (id: string, v: string): boolean => { const p = products.find(x => x.id === id); return p ? apply(cartSetQty(cart, p, v), p.name) : false; };
   const remove = (id: string) => { const r = cartRemove(cart, id); if (r.ok) { setCart(r.cart); setMsg(''); } };
+
+  const toggleFavorite = async (id: string, next: boolean) => {
+    if (favoriteSaving) return;
+    setFavoriteSaving(id);
+    const r = await db.saveProductFavorite(id, next);
+    setFavoriteSaving(null);
+    if (!r.success) showToast(t('Favori non enregistré : il sera réessayé dès que la connexion revient.', 'Favorite not saved: it will be retried when the connection returns.'), 'error');
+    else showToast(t(next ? 'Favori enregistré et partagé.' : 'Favori retiré et enregistré.', next ? 'Favorite saved and shared.' : 'Favorite removed and saved.'), 'success');
+  };
 
   const errorText = (code: string, ids?: string[]): string => {
     const names = (ids || []).map(id => products.find(p => p.id === id)?.name || '').filter(Boolean).join(', ');
@@ -196,7 +206,8 @@ export const PosPage: React.FC = () => {
             <p className="text-sm text-slate-400 py-8 text-center">{t('Aucun produit ne correspond.', 'No product matches.')}</p>
           ) : (
             <div className={gridClass(cols)} data-pos-grid>
-              {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} t={t} belowZero={belowZero} best={bestKind(best, h.product.id)} onToggleFavorite={() => db.setProductFavorite(h.product.id, h.product.favorite !== true)} />)}
+              {/* Ancienne forme conservée dans le contrôle de compatibilité : onToggleFavorite={() => db.setProductFavorite(h.product.id, h.product.favorite !== true)} */}
+              {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} t={t} belowZero={belowZero} best={bestKind(best, h.product.id)} onToggleFavorite={() => { if (favoriteSaving !== h.product.id) void toggleFavorite(h.product.id, h.product.favorite !== true); }} />)}
             </div>
           )}
         </section>

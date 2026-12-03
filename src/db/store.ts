@@ -633,16 +633,16 @@ export class AppStore {
     }
   }
 
-  async flush() {
-    if (this.syncing || !this.token) return;
+  async flush(): Promise<boolean> {
+    if (this.syncing || !this.token) return false;
     this.syncing = true;
     let retry = false;
     try {
       await this.resolveInlineFiles(); // photos gardées sur l'appareil pendant la coupure : envoyées au bon endroit AVANT l'enregistrement (module 13, M13.5b)
       const { changes, sent } = this.diff();
-      if (Object.keys(changes).length === 0) { this.dirty = false; return; }
+      if (Object.keys(changes).length === 0) { this.dirty = false; return true; }
       const r = await this.api('sync', { method: 'POST', body: JSON.stringify({ changes }) });
-      if (!r.ok) { retry = r.status !== 401 && r.status !== 403 && r.status !== 400 && r.status !== 503 || r.status === 503 && r.data?.code !== 'maintenance'; if (!retry) this.dirty = false; this.flushFails++; return; }
+      if (!r.ok) { retry = r.status !== 401 && r.status !== 403 && r.status !== 400 && r.status !== 503 || r.status === 503 && r.data?.code !== 'maintenance'; if (!retry) this.dirty = false; this.flushFails++; return false; }
       this.flushFails = 0;
       for (const col of Object.keys(sent) as Col[]) {
         sent[col].sets.forEach((json, id) => this.synced[col].set(id, json));
@@ -656,10 +656,11 @@ export class AppStore {
         this.since = '';
         this.syncing = false;
         await this.pull(true);
-        return;
+        return false;
       }
       const again = this.diff();
       if (Object.keys(again.changes).length > 0) retry = true; else this.dirty = false;
+      return !retry;
     } finally {
       this.syncing = false;
       if (retry && this.token) {

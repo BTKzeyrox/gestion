@@ -116,6 +116,16 @@ export const stockMethods = defineMethods({
     return { success: true };
   },
 
+  /** Marque un favori puis force son envoi immédiat ; hors ligne, la file durable prend le relais. */
+  async saveProductFavorite(id: string, favorite: boolean): Promise<{ success: boolean; error?: string }> {
+    const local = this.setProductFavorite(id, favorite);
+    if (!local.success) return local;
+    if (this.demo || !this.token) return local;
+    if (this.syncTimer) { clearTimeout(this.syncTimer); this.syncTimer = null; }
+    const sent = await this.flush();
+    return sent ? local : { success: false, error: 'sync' };
+  },
+
   /** Supprime le produit ET tous ses mouvements (le serveur fait pareil). */
   deleteProduct(id: string): { success: boolean; error?: string } {
     if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
