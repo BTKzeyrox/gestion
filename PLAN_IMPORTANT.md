@@ -254,3 +254,6 @@ Décision de BTK : pas de lien à usage unique ; pas d'inscription du tout hors 
 - Le serveur n'accepte que de vrais admins d'entreprise (jamais le compte maître). Le mot de passe n'est jamais écrit dans le journal.
 - Testé en vrai (entreprise de test, nettoyée). Note : deux actions envoyées EN MÊME TEMPS sur le même admin peuvent s'écraser ; l'écran les envoie l'une après l'autre.
 - Pas encore décidé : quels réglages de l'admin passent au maître seulement (BTK n'a pas encore choisi).
+
+## Note (2026-12-03) — Réservé au maître de contrôle (plan seulement, pas de code)
+Dans Nprojet, ces choses ne sont plus chez l'admin d'entreprise, seulement chez le maître (compte superadmin) : secours et maintenance (par entreprise), sauvegardes / import / restauration, surveillance, journal des erreurs (Bugs), journal d'activité. Le serveur refuse (403) les admins. Le maître les règle depuis la page Contrôle. Ne code ceci ici que si BTK le demande.
