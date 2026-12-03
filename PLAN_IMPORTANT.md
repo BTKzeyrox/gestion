@@ -260,3 +260,6 @@ Dans Nprojet, ces choses ne sont plus chez l'admin d'entreprise, seulement chez 
 
 ## Note (2026-12-03) — Bugs corrigés automatiquement (plan seulement, pas de code)
 Dans Nprojet, le Journal des erreurs compare chaque erreur à une liste de correctifs (`src/data/bugFixes.ts`, remplie à chaque correction). Erreur vue avant la correction = « Corrigée automatiquement » ; revue après = « Revenue après correction ». Plus besoin de cliquer « résolue ». Ne code ceci ici que si BTK le demande.
+
+## Note (2026-12-03) — Mode fantôme du maître (plan seulement, pas de code)
+Dans Nprojet, le maître de contrôle a un bouton « Accéder » par entreprise : il voit toute l'entreprise comme son admin, ses essais restent sur son écran (rien n'est envoyé, le serveur refuse toute écriture), sa visite est notée seulement dans son propre journal. Pas encore fait : l'« accès réel » (écrire pour de vrai sous un nom choisi, sans notification). Ne code ceci ici que si BTK le demande.
