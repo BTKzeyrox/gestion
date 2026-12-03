@@ -263,3 +263,6 @@ Dans Nprojet, le Journal des erreurs compare chaque erreur à une liste de corre
 
 ## Note (2026-12-03) — Mode fantôme du maître (plan seulement, pas de code)
 Dans Nprojet, le maître de contrôle a un bouton « Accéder » par entreprise : il voit toute l'entreprise comme son admin, ses essais restent sur son écran (rien n'est envoyé, le serveur refuse toute écriture), sa visite est notée seulement dans son propre journal. Pas encore fait : l'« accès réel » (écrire pour de vrai sous un nom choisi, sans notification). Ne code ceci ici que si BTK le demande.
+
+## Note (2026-12-03) — Accès réel et suppression d'une entreprise (plan seulement, pas de code)
+Dans Nprojet : (1) le maître peut passer du mode fantôme à l'« accès réel » : il agit comme admin d'une entreprise sous un nom choisi, sans notification ni trace chez elle (sa trace est dans son propre journal) ; (2) le maître peut supprimer définitivement une entreprise depuis Contrôle (nom à retaper, jamais l'Entreprise 1). Ne code ceci ici que si BTK le demande.
