@@ -179,6 +179,73 @@ Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les 
 - **Alertes voulues** : Sucre (8, seuil 10), Huile (6, seuil 8) et Papier A4 (3, seuil 3) sont au seuil ou en dessous pour montrer le voyant rouge.
 - [ ] **À faire par BTK** : sauvegarde, puis lancer le fichier dans l'éditeur SQL, puis ouvrir la Caisse. Je ne peux pas l'exécuter sur Supabase (aucun accès).
 
+### C11. Confort du vendeur : six petites fonctions (plan du 3/12, demande de BTK : « il faut ajouter des fonctionnalités qui facilitent au maximum pour vendre, pour que le vendeur soit satisfait »)
+
+**PLAN SEULEMENT : aucun code n'est écrit. On attend le « GO » de BTK (voir « Ordre et GO » plus bas).** BTK a choisi les points 2 à 7 de la liste proposée le 3/12.
+
+**Principes pour les six étapes**
+- **Aucun changement du serveur ni de la base, sauf si BTK le décide** (seule exception possible : la décision D1, annulation par le vendeur). Tout le reste vit dans le site, sur l'appareil, ou avec les routes et champs qui existent déjà.
+- **Tablette de 2 Go de RAM** (retour de BTK du 1/12 : le glissement de la calculatrice était trop lent) : aucune de ces fonctions ne doit ajouter de travail à chaque mouvement du doigt ni à chaque touche ; pas de nouvelle bibliothèque ; l'état propre à une fonction vit **dans son composant** (pas dans `PosPage` : sinon la page entière est redessinée, voir `posCalcSession.ts`). **Critère d'acceptation de chaque étape** : build, lint, contrôles, et — pour ce qui touche l'écran — un essai avec de vrais clics (jsdom) qui compte les rendus de la page (modèle : `scripts/manual/pos-page-perf-dom.tsx`).
+- **Les deux écrans** : la page du responsable (`PosPage.tsx`, qui écrit dans la base du site) et l'écran vendeur (`PosSellerPage.tsx`, qui passe par le serveur : `pos-sale`, `pos-sales`, sans prix d'achat). Chaque étape dit ce qui vaut pour l'un, pour l'autre, ou pour les deux. **Règle d'or du serveur à respecter** : le retour et l'annulation sont **réservés au responsable** (`pos-return`) ; le vendeur ne voit que SES ventes d'AUJOURD'HUI.
+- Chaque étape = un commit, avec ce fichier, le guide (`siteKnowledge.ts` puis `npm run guide`, textes courts : règle ≤ 200 caractères, mode d'emploi ≤ 130), un contrôle `check:*` qui **échoue bien quand on casse exprès** la règle, textes **FR et EN**, cibles tactiles ≥ 44 px.
+
+**C11.1. Annuler cette vente en un seul toucher** (point 2)
+- **Aujourd'hui** : après l'encaissement, annuler demande « Ventes du jour » → ouvrir la vente → « Annuler toute la vente » → confirmer (4 gestes).
+- **Demain** : dans la bannière verte « Vente V-… enregistrée » (`data-pos-done`), un bouton **« Annuler cette vente »**. Il apparaît seulement si : c'est **la dernière vente de cet appareil**, elle n'est pas déjà annulée ni retournée en partie, et il s'est écoulé moins de **N minutes** (proposé : **10**, voir D1). Un toucher ouvre la même confirmation que C4 (« Tout ce qui reste revient en stock et X Ar sortent de la caisse ») ; ensuite la bannière dit « Vente annulée · À rendre au client X Ar ». Écriture = `db.returnSale(no, [], 'cancel')` qui **existe déjà** (tout ou rien, rien n'est supprimé, le stock revient exactement) ; le verrou anti double toucher existe aussi (`createSaleLock`).
+- **Règle pure** (`utils/posUndo.ts`) : `canUndoLast(done, sales, now, windowMs)` ; refuse si la vente est inconnue, déjà annulée, retournée en partie, trop ancienne, ou si l'horloge est fausse.
+- **Écran vendeur** : le serveur refuse (`pos-return` = responsable seulement). **Décision D1** : (A, **conseillé**) rien pour le vendeur : il appelle le responsable ; (B) permettre au vendeur d'annuler **sa propre dernière vente dans les 10 minutes** : nouvelle règle serveur + redéploiement + trace dans le journal d'audit (`pos_cancel_own`). **Je ne fais pas B sans ton accord écrit.**
+- **Contrôles** : `check:pos-undo` (règle, cas limites 9 min 59 s / 10 min pile, vente déjà annulée, vente d'un autre appareil) ; essai manuel avec vrais clics : vente, bouton, confirmation, stock et argent exactement revenus, bouton disparu.
+
+**C11.2. Répéter la dernière vente** (point 3)
+- **But** : un client qui revient avec le même panier : un toucher et le ticket est prêt, sans rechercher chaque produit.
+- **Où** : bouton **« Refaire la même vente »** dans la bannière après une vente **et** dans le détail d'une vente de « Ventes du jour » (pour répéter une vente plus ancienne du jour).
+- **Règle** (`utils/posRepeat.ts`, pure) : `rebuildCart(sale, products, stock, belowZero)` remet les mêmes produits et quantités avec les **prix actuels** (pas ceux d'avant : voir D2) ; un produit **supprimé** ou **sans prix** est retiré ; un produit dont le stock ne suffit plus est **ajusté au stock** (ou retiré s'il est épuisé, sauf réglage « vendre sous zéro ») ; renvoie aussi la **liste de ce qui a changé**, affichée en clair (« 1 article ajusté, 1 retiré »). **Il ne vend jamais tout seul** : le vendeur contrôle le ticket puis encaisse comme d'habitude. Remise, moyen de paiement et client ne sont **pas** repris.
+- **Si le ticket n'est pas vide** : confirmation (« Remplacer le ticket en cours ? »), jamais d'écrasement silencieux.
+- **Écran vendeur** : possible avec les lignes de `pos-sales` (à vérifier : elles doivent porter l'identifiant du produit ; sinon seule la dernière vente de la session est répétable).
+- **Contrôles** : `check:pos-repeat` (stock insuffisant, produit supprimé, prix changé, produit épuisé, panier vide, doublons) ; essai manuel.
+
+**C11.3. Quantité rapide par appui long** (point 4)
+- **But** : 12 bouteilles en un geste au lieu de 12 appuis.
+- **Comment** : un appui **court** sur la carte ajoute 1 (comme aujourd'hui). Un appui **long** (~500 ms, doigt ou souris) ouvre un petit clavier **« Quantité »** : gros chiffres, virgule seulement pour kg et litre (`allowsDecimal`), rappel du **stock** disponible et du **total de la ligne**, bouton « Ajouter ». Le doigt qui **bouge** de plus de ~8 px (on fait défiler la grille) **annule** l'appui long : aucun clavier par accident. Petite vibration à l'ouverture (`tap`).
+- **Règle pure** (`utils/posHold.ts`) : machine d'états `down / move / up / timeout` (durée, distance), testable sans écran ; la validation de la quantité réutilise `cleanQty` et le contrôle de stock existants.
+- **Accessibilité** (obligatoire) : l'appui long ne doit pas être le **seul** chemin : la quantité reste modifiable dans le ticket (clavier de quantité qui existe) et une touche clavier (Maj + Entrée sur une carte) ouvre le même clavier. **Décision D3** : « Ajouter » **ajoute** à la ligne existante (conseillé) ou **fixe** la quantité ?
+- **Tablette 2 Go** : la détection n'utilise **qu'une seule minuterie** par appui et aucun rendu pendant que le doigt est posé.
+- **Les deux écrans.** **Contrôles** : `check:pos-hold` (appui court, long, doigt qui bouge, deux doigts, relâché trop tôt) ; essai manuel avec horloge simulée.
+
+**C11.4. Recherche qui pardonne les fautes** (point 5)
+- **But** : « sukre » trouve « Sucre », « lait concantré » trouve « Lait concentré » (clavier de tablette, doigts rapides).
+- **Règle** (dans `searchProducts`, `utils/pos.ts`, partagée par les deux écrans) : un **nouveau palier après** les paliers actuels (exact, début de mot, contient, catégorie) : chaque mot tapé d'**au moins 4 lettres** peut différer d'**1 faute** (**2 fautes à partir de 7 lettres**) d'un mot du nom (distance de Damerau-Levenshtein : une lettre en trop, en moins, changée, ou deux lettres échangées) ; **ces résultats passent toujours APRÈS les résultats exacts** et jamais avant ; les mots de moins de 4 lettres restent exacts (« sel » ne doit pas trouver « sol »). Le code produit exact reste prioritaire. Le tri choisi (favoris, plus vendu) ne change pas pour les résultats exacts.
+- **Tablette 2 Go** : coût borné (nombre de produits × mots du nom, jamais de recherche floue sans au moins 4 lettres tapées ; plafond de comparaisons) ; **contrôle de vitesse** sur 2 000 produits.
+- **Contrôles** : `check:pos-fuzzy` (liste d'exemples qui doivent trouver, liste de faux positifs qui ne doivent PAS trouver, ordre exact avant flou, accents et majuscules, mots dans le désordre, vitesse).
+
+**C11.5. Total du jour toujours visible** (point 6)
+- **But** : le vendeur voit son travail sans changer d'onglet : une petite pastille « **Aujourd'hui · 12 ventes · 184 500 Ar** » près du titre ; un toucher ouvre « Ventes du jour ».
+- **Règle** : la pastille montre le **total vendu net des retours** (D4) ; **jamais la marge ni le prix d'achat**. Responsable : calcul sur les écritures (`dayClosing`, caisse qui compte `getCashNet`). Vendeur : seulement **SES** ventes d'aujourd'hui, lues par la route `pos-sales` qui existe : **une lecture au chargement et une après chaque vente enregistrée**, pas de lecture à répétition ; hors ligne : dernière valeur connue avec la mention « (hors ligne) ».
+- **Tablette 2 Go** : la pastille est un petit composant **à part** (il s'abonne seul) : une vente ne redessine pas la page entière.
+- **Contrôles** : `check:pos-day-chip` (arrondis, un seul jour, retours déduits, vendeur sans marge, hors ligne) ; essai manuel.
+
+**C11.6. Fond de caisse et espèces comptées** (point 7)
+- **But** : le soir, compter les billets et voir l'**écart** avec ce qui est attendu : ça rassure le responsable et **protège le vendeur** d'un reproche injuste.
+- **Où** : dans la carte « Clôture du jour » de l'onglet « Ventes du jour » (responsable). Deux champs : **« Fond de caisse (matin) »** (argent déjà dans le tiroir) et **« Espèces comptées (soir) »**.
+- **Règle pure** (`utils/posCount.ts`) : **attendu en espèces = fond + ventes payées en espèces − retours rendus en espèces** (**seulement les espèces** : le mobile money, la carte et le crédit n'entrent pas dans le tiroir, la clôture par moyen de C9 donne ce chiffre) ; **écart = compté − attendu** : 0 = vert « Compte juste », négatif = rouge « Il manque X Ar », positif = orange « En trop X Ar ». Le récapitulatif à copier reprend fond, attendu, compté et écart.
+- **Stockage (D5)** : par défaut **sur l'appareil, un jour par ligne** (`delta_pos_count_AAAA-MM-JJ`, toujours dans un try/catch, purge au bout de 30 jours) : **aucune écriture dans la base ni dans l'argent** (un « fond de caisse » dans l'argent fausserait la trésorerie). Limite à dire clairement : un autre appareil ne voit pas ce comptage. **D5** : si le responsable veut le voir **depuis un autre appareil**, il faut un stockage serveur (réglage ou table) : **non prévu sans ton accord**.
+- **Écran vendeur** : pas de clôture aujourd'hui (le vendeur ne voit que ses ventes) ; à décider plus tard.
+- **Contrôles** : `check:pos-count` (écart juste, négatif, positif, espèces seulement avec une vente mixte, crédit exclu, montants invalides, jour sans vente) ; essai manuel.
+
+**Hors de ce lot** (non retenus par BTK le 3/12, gardés pour plus tard) : tickets en attente (mettre un ticket de côté pour servir un autre client), thème clair de la Caisse, scan par la caméra, interface en malgache (relecture nécessaire), vente d'un article libre sans produit du catalogue.
+
+**Décisions à prendre avec BTK (une réponse conseillée par ligne)**
+- **D1** : combien de minutes pour « Annuler cette vente » ? **10** (conseillé). Le **vendeur** peut-il annuler sa dernière vente ? **Non** (conseillé : le serveur le réserve au responsable) ; « oui » = changement du serveur + redéploiement.
+- **D2** : « Refaire la même vente » reprend les **prix actuels** (conseillé) ou ceux de l'ancienne vente ?
+- **D3** : en appui long, la quantité tapée **s'ajoute** à la ligne (conseillé) ou la **remplace** ?
+- **D4** : le total du jour = ventes **moins** retours, « net » (conseillé) ou ventes brutes ?
+- **D5** : fond de caisse et comptage **sur l'appareil seulement** (conseillé) ou partagés entre appareils (serveur) ?
+
+**Ordre et « GO »** (du plus utile et du plus simple au plus long ; chaque « GO » = une étape, un commit, un contrôle qui échoue bien quand on le casse) :
+1. **C11.1** annuler en un toucher → 2. **C11.5** total du jour → 3. **C11.4** recherche tolérante → 4. **C11.2** refaire la même vente → 5. **C11.3** quantité par appui long → 6. **C11.6** fond de caisse et comptage.
+- [ ] C11.1  - [ ] C11.5  - [ ] C11.4  - [ ] C11.2  - [ ] C11.3  - [ ] C11.6
+- BTK peut dire « GO C11 » (tout, dans cet ordre, avec les réponses conseillées aux décisions) ou « GO C11.4 » (une seule étape).
+
 ### Idées en plus pour le stock (à décider plus tard)
 
 - **Boutons rapides** : les produits les plus vendus en un seul geste en haut de la caisse.
