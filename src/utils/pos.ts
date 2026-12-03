@@ -130,15 +130,6 @@ export function changeDue(total: number, received: string | number): ChangeResul
   return { ok: true, change: rounded - total };
 }
 
-/** Boutons de montants ronds : le montant exact, puis les prochains paliers (1 000, 5 000, 10 000, 20 000, 50 000) au-dessus du total. Croissant, sans doublon. */
-export function quickAmounts(total: number): number[] {
-  if (!Number.isFinite(total) || total < 1) return [];
-  const out = new Set<number>([total]);
-  for (const step of [1000, 5000, 10000, 20000, 50000]) out.add(Math.ceil(total / step) * step);
-  for (const note of [1000, 2000, 5000, 10000, 20000]) if (note >= total) out.add(note);
-  return [...out].sort((a, b) => a - b).slice(0, 6);
-}
-
 // ---------- 4) Stock ----------
 
 export interface StockProblem { product_id: string; have: number; want: number }

@@ -92,9 +92,7 @@ ok(JSON.stringify(P.changeDue(12700, 20000)) === '{"ok":true,"change":7300}', 'm
 ok(JSON.stringify(P.changeDue(12700, '12 700')) === '{"ok":true,"change":0}', 'montant exact tapé avec espace : rien à rendre');
 ok(JSON.stringify(P.changeDue(12700, 12000)) === '{"ok":false,"error":"short"}', 'reçu plus petit que le total : refusé (short)');
 for (const bad of ['', 'abc', NaN, -5, Infinity]) ok(P.changeDue(100, bad as any).ok === false && (P.changeDue(100, bad as any) as any).error === 'received', `montant reçu invalide refusé : ${String(bad)}`);
-const qa = P.quickAmounts(12700);
-ok(qa[0] === 12700 && qa.includes(13000) && qa.includes(15000) && qa.includes(20000) && qa.every((v, i) => i === 0 || v > qa[i - 1]) && qa.every(v => v >= 12700), 'montants ronds : exact, puis 13 000, 15 000, 20 000… croissants, jamais sous le total');
-ok(JSON.stringify(P.quickAmounts(5000)) === '[5000,10000,20000,50000]' && P.quickAmounts(0).length === 0 && P.quickAmounts(NaN).length === 0, 'montants ronds : total rond sans doublon ; total 0 ou NaN : aucun bouton');
+ok(!('quickAmounts' in P), 'les anciens boutons « montants ronds » (39 000, 50 000…) n\'existent plus : remplacés par les vraies coupures (posCash.ts, check:pos-cash)');
 
 // ---------- 5) Stock ----------
 ok(P.stockProblems([{ product_id: 'p1', qty: 20 }], QTY).length === 0, 'vendre tout le stock (20 sur 20) : permis');

@@ -3,7 +3,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Calculator } from 'lucide-react';
-import { changeDue, quickAmounts, type CalcState } from '../../utils/pos';
+import { changeDue, type CalcState } from '../../utils/pos';
+import { addNote, cashStatus, MG_NOTES } from '../../utils/posCash';
 import { parseAmount } from '../../utils/finance';
 import { cleanRef, PAY_LABEL, PAY_REF_MAX, splitPay, type PayMethod, type SalePay } from '../../utils/posPay';
 import { computeDiscount, manualCap, type DiscountInput, type DiscountKind } from '../../utils/posDiscount';
@@ -33,6 +34,7 @@ export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc,
   const cashDue = sp.ok ? sp.parts.cash : 0; // ce qui se paie en espèces (tout le total pour « Espèces »)
   const showCash = method === 'cash' || (method === 'mixed' && sp.ok && cashDue > 0);
   const r = showCash && received.trim() !== '' ? changeDue(cashDue, received) : null;
+  const cs = showCash ? cashStatus(cashDue, received) : ({ kind: 'empty' } as const); // reçu / pas assez / à rendre
   const canValidate = !busy && dr.ok && (method === 'credit' ? creditClient !== '' : method === 'cash' ? !!r && r.ok : sp.ok && (cashDue === 0 || (!!r && r.ok)));
   const confirm = () => { if (!canValidate) return; if (method === 'credit') onConfirm('0', undefined, dInput, { client_id: creditClient }); else if (method === 'cash') onConfirm(received, undefined, dInput); else onConfirm(cashDue === 0 ? String(net) : received, pay, dInput); };
   const pick = (m: PayMethod | 'credit') => { setMethod(m); setReceived(''); };
@@ -98,16 +100,23 @@ export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc,
           <span className="text-sm text-slate-300">{t('Reçu (espèces)', 'Received (cash)')}</span>
           <input ref={ref} value={received} onChange={e => setReceived(e.target.value)} inputMode="numeric" placeholder="0" aria-label={t('Montant reçu', 'Amount received')} onKeyDown={e => { if (e.key === 'Enter') confirm(); }} className="mt-1 w-full min-h-[56px] rounded-xl border border-slate-600 bg-slate-900/60 px-3 text-2xl font-bold text-white text-right" />
         </label>
-        <div className="grid grid-cols-3 gap-2" role="group" aria-label={t('Montants ronds', 'Round amounts')}>
-          {quickAmounts(cashDue).map((a, i) => (
-            <button key={a} type="button" onClick={() => setReceived(String(a))} className="min-h-[48px] rounded-lg border border-slate-600 text-white text-sm font-semibold active:scale-95">{i === 0 ? t('Exact', 'Exact') : a.toLocaleString('fr-FR')}</button>
-          ))}
+        <div role="group" aria-label={t('Billets et pièces donnés par le client', 'Notes and coins given by the customer')} data-pos-notes>
+          <p className="text-xs text-slate-400 mb-1">{t('Touche chaque billet donné par le client : ils s\'additionnent.', 'Tap each note the customer gives: they add up.')}</p>
+          <div className="grid grid-cols-4 gap-2">
+            {MG_NOTES.map(n => (
+              <button key={n} type="button" onClick={() => setReceived(r0 => addNote(r0, n))} aria-label={`${t('Ajouter', 'Add')} ${n.toLocaleString('fr-FR')} Ar`} data-pos-note={n} className="min-h-[48px] rounded-lg border border-slate-600 text-white text-sm font-semibold active:scale-95">+{n.toLocaleString('fr-FR')}</button>
+            ))}
+            <button type="button" onClick={() => setReceived(String(cashDue))} data-pos-exact className="col-span-2 min-h-[48px] rounded-lg border border-emerald-500 text-emerald-200 text-sm font-bold active:scale-95">{t('Exact', 'Exact')} ({cashDue.toLocaleString('fr-FR')})</button>
+            <button type="button" onClick={() => setReceived('')} data-pos-clear className="col-span-2 min-h-[48px] rounded-lg border border-slate-600 text-slate-200 text-sm font-semibold active:scale-95">{t('Effacer', 'Clear')}</button>
+          </div>
         </div>
         <button type="button" aria-pressed={showCalc} onClick={() => setShowCalc(v => !v)} className="w-full min-h-[44px] rounded-lg border border-slate-600 text-slate-200 text-sm flex items-center justify-center gap-2"><Calculator className="w-4 h-4" aria-hidden="true" />{showCalc ? t('Masquer la calculatrice', 'Hide calculator') : t('Calculatrice', 'Calculator')}</button>
         {showCalc && <PosCalculator state={calc} onChange={onCalc} onUse={a => { setReceived(a); setShowCalc(false); }} useLabel={t('Utiliser comme montant reçu', 'Use as amount received')} t={t} />}
-        <div className={`rounded-xl border p-3 text-center ${r && r.ok ? 'border-emerald-500 bg-emerald-900/20' : r ? 'border-red-500/60 bg-red-900/20' : 'border-slate-700'}`} aria-live="polite">
-          <div className="text-xs text-slate-300">{t('À rendre', 'Change to give')}</div>
-          <div className="text-3xl font-extrabold text-white" data-pos-change>{r && r.ok ? formatCurrencyAr(r.change) : r ? t('Montant trop petit', 'Amount too small') : '—'}</div>
+        <div className={`rounded-xl border p-3 text-center ${cs.kind === 'ok' ? 'border-emerald-500 bg-emerald-900/20' : cs.kind === 'short' || cs.kind === 'invalid' ? 'border-red-500/60 bg-red-900/20' : 'border-slate-700'}`} aria-live="polite" data-pos-cash-box>
+          <div className="text-xs text-slate-300">{cs.kind === 'short' ? t('Pas assez', 'Not enough') : t('À rendre', 'Change to give')}</div>
+          {cs.kind === 'short'
+            ? <div className="text-3xl font-extrabold text-white" data-pos-missing>{t('Il manque', 'Missing')} {formatCurrencyAr(cs.missing)}</div>
+            : <div className="text-3xl font-extrabold text-white" data-pos-change>{cs.kind === 'ok' ? formatCurrencyAr(cs.change) : cs.kind === 'invalid' ? t('Montant invalide', 'Invalid amount') : '—'}</div>}
         </div>
         </>)}
         {error && <p role="alert" className="text-sm text-red-300 text-center">{error}</p>}

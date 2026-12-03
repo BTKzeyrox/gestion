@@ -214,7 +214,7 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
 ### Caisse  `pos`
 - **Qui** : responsable
 - **À quoi ça sert** : Vendre vite en espèces : taper le nom du produit, le toucher, encaisser. Le stock et l'argent se mettent à jour tout seuls.
-- **Comment l'utiliser** : 1. Chercher un produit, le toucher : il s'ajoute au ticket. + / − ou le clavier changent la quantité. 2. Encaisser : taper le montant reçu ou un montant rond, lire « À rendre », puis « Valider la vente ». 3. Le bouton Calculatrice (en haut) l'affiche ou la masque ; « Annuler la vente en cours » vide le ticket.
+- **Comment l'utiliser** : 1. Chercher un produit, le toucher : il s'ajoute au ticket. + / − ou le clavier changent la quantité. 2. Encaisser : touche les billets donnés par le client (ils s'additionnent), lis « À rendre », puis « Valider la vente ». 3. Le bouton Calculatrice (en haut) l'affiche ou la masque ; « Annuler la vente en cours » vide le ticket.
 - **Règles** :
   - Réservé au responsable : le serveur refuse le stock et l'argent à tout autre rôle.
   - Une vente = une sortie de stock par ligne + UNE entrée d'argent « Ventes », reliées par un numéro V-AAAAMMJJ-NNN. Tout est écrit, ou rien.
@@ -226,6 +226,7 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
   - Historique : chaque calcul fini avec « = » est gardé, puis effacé tout seul après 1 h (même site fermé). Toucher une ligne reprend son résultat ; « Vider l'historique » l'efface.
   - Déplace la calculatrice où tu veux : attrape sa barre du haut (doigt ou souris) ou utilise les flèches du clavier (Maj = plus loin). Elle reste visible, retient sa place ; ↺ la remet au coin.
   - Dans « Encaisser », « Utiliser comme montant reçu » copie le résultat de la calculatrice (arrondi à l'Ar) dans « Reçu ».
+  - Coupures : 100, 200, 500, 1 000, 2 000, 5 000, 10 000, 20 000 Ar. « Exact » met le total, « Effacer » repart à 0. Trop peu : « Il manque … » ; assez : « À rendre … », sans détail des billets.
   - Vendeur : le responsable coche « Peut vendre » sur la fiche d'un opérateur ou chef d'équipe. Il voit la Caisse seulement : il vend et voit ses ventes du jour, sans prix d'achat ni argent.
   - Un double toucher sur « Valider la vente » ne vend qu'une fois.
   - Onglet « Ventes du jour » : les ventes du jour (numéro, heure, articles, total, état) ; un bouton change de jour ; toucher une vente ouvre son détail.
@@ -242,7 +243,7 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
 - **Chiffres et formules** :
   - Total d'une vente : Somme des lignes ; chaque ligne = quantité × prix de vente, arrondie à l'Ar.
   - À rendre : Montant reçu − total (refusé si le reçu est plus petit).
-- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/views/PosSellerPage.tsx`, `src/utils/posSeller.ts`, `src/components/pos/PosCalculator.tsx`, `src/components/pos/PosFloatingPanel.tsx`, `src/components/pos/PosSales.tsx`, `src/utils/pos.ts`, `src/utils/posSales.ts`, `src/utils/posFloat.ts`, `src/utils/posTile.ts`, `src/utils/posCalc.ts`, `src/utils/posCalcHistory.ts`, `src/utils/posCalcSession.ts`
+- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/views/PosSellerPage.tsx`, `src/utils/posSeller.ts`, `src/components/pos/PosCalculator.tsx`, `src/components/pos/PosFloatingPanel.tsx`, `src/components/pos/PosSales.tsx`, `src/utils/pos.ts`, `src/utils/posSales.ts`, `src/utils/posFloat.ts`, `src/utils/posTile.ts`, `src/utils/posCalc.ts`, `src/utils/posCalcHistory.ts`, `src/utils/posCalcSession.ts`, `src/utils/posCash.ts`
 
 ### Statistiques  `stats`
 - **Qui** : responsable
@@ -779,6 +780,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `posCalc.ts` | Caisse : calculatrice « en direct » : l'expression tapée (2 + 3 × 4) et le RÉSULTAT affiché tout de suite, sans appuyer sur « = ». Ajoute aussi le texte à garder dans l'historique. |
 | `posCalcHistory.ts` | Caisse : historique de la calculatrice, EFFACÉ AUTOMATIQUEMENT après 1 heure (même si le site est fermé : l'heure de chaque calcul est retenue, et le vieux est retiré à l'ouverture, toutes les 30 s et au retour sur l'onglet). |
 | `posCalcSession.ts` | Caisse : l'ÉTAT de la calculatrice (nombre en cours, opérateur, expression) vit ICI, hors de la page. Plan : TODO_CAISSE.md (calculatrice, tablette 2 Go). |
+| `posCash.ts` | Caisse : paiement en ESPÈCES avec les vraies coupures de l'Ariary (100, 200, 500, 1 000, 2 000, 5 000, 10 000, 20 000 Ar) qui s'ADDITIONNENT : 20 000 + 20 000 = 40 000 reçus. Plan : TODO_CAISSE.md. |
 | `posClosing.ts` | Caisse C9 : clôture du jour PAR MOYEN DE PAIEMENT (espèces, mobile money, carte, autre) et espèces attendues dans le tiroir. Règle PURE : lit seulement les lignes d'argent. |
 | `posCols.ts` | Nombre de colonnes de la grille de la Caisse (C10, étape P2) : règles pures, sans écran ni réseau. |
 | `posCredit.ts` | Caisse C9-crédit : vente à crédit liée à une fiche client, HORS LIGNE. Règle PURE : aucun écran, aucun réseau, aucune horloge, aucune écriture. |
@@ -1359,6 +1361,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:pos-page` | Essai de la page Caisse (C2, puis C3 pour le menu), sans écran réel ni réseau : démo admin, FR et EN, vente par le magasin, retour en arrière, rôles. |
 | `npm run check:seed-products` | Contrôle du fichier supabase/seed_products.sql (produits d'exemple pour la Caisse) : chaque produit passe les VRAIES règles du site (stock.ts) et de la caisse (pos.ts), le stock de départ se calcule, les alertes sont voulues, et le SQL ne fait que des insertions sûres à relancer. |
 | `npm run check:pos-layout` | Contrôle de la MISE EN PAGE de la Caisse sur grand écran (capture du 29/11) : le ticket défile et garde « Encaisser » visible, la recherche reste en haut sous la barre, la pastille remplace l'icône « image cassée ». |
+| `npm run check:pos-cash` | Contrôle du paiement en ESPÈCES de la Caisse : les vraies coupures de l'Ariary qui s'additionnent, le « reçu » et le « à rendre » seulement. Reprend les exemples de BTK. |
 | `npm run check:pos-calc` | Contrôle de la calculatrice de la Caisse : résultat EN DIRECT (sans « = »), un seul champ fusionné (plus de ligne vide), historique EFFACÉ après 1 h (règles + magasin avec horloge et minuterie simulées). |
 | `npm run check:pos-float` | Contrôle de la calculatrice DÉPLAÇABLE (panneau flottant de la Caisse) : règles de position, rendu, câblage. Le glissement réel (souris, doigt, clavier) est dans scripts/manual/pos-float-dom.tsx (npm run test:dom:pos-float). |
 | `npm run check:pos-sales` | Essai de l'onglet « Ventes du jour » de la Caisse (C4), sans écran réel ni réseau : retour, annulation, clôture, rôles, retour en arrière, aides pures, FR et EN. |
