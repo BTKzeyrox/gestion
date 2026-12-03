@@ -257,3 +257,6 @@ Décision de BTK : pas de lien à usage unique ; pas d'inscription du tout hors 
 
 ## Note (2026-12-03) — Réservé au maître de contrôle (plan seulement, pas de code)
 Dans Nprojet, ces choses ne sont plus chez l'admin d'entreprise, seulement chez le maître (compte superadmin) : secours et maintenance (par entreprise), sauvegardes / import / restauration, surveillance, journal des erreurs (Bugs), journal d'activité. Le serveur refuse (403) les admins. Le maître les règle depuis la page Contrôle. Ne code ceci ici que si BTK le demande.
+
+## Note (2026-12-03) — Bugs corrigés automatiquement (plan seulement, pas de code)
+Dans Nprojet, le Journal des erreurs compare chaque erreur à une liste de correctifs (`src/data/bugFixes.ts`, remplie à chaque correction). Erreur vue avant la correction = « Corrigée automatiquement » ; revue après = « Revenue après correction ». Plus besoin de cliquer « résolue ». Ne code ceci ici que si BTK le demande.
