@@ -40,8 +40,8 @@ export const PosSales: React.FC<Props> = ({ t, lang }) => {
   const closing = dayClosing(cash, date);
   const byMethod = closingByMethod(cash, date); // C9 : seulement affiché si le réglage « Moyens de paiement » est allumé ET qu'il y a eu un paiement autre qu'en espèces
   const posSet = db.getPosSettings();
-  const showMethods = byMethod.nonCash && (posSet.payments === true || posSet.client_link === true); // C9 / C10 : détail par moyen et dettes encaissées
-  const credits = new Map(db.getCreditSales().map(c => [c.no, c])); // C10 : ventes à crédit (réglage « Vente à crédit »), avec ce qui reste à payer
+  const showMethods = byMethod.nonCash && (posSet.payments === true || posSet.client_link === true); // C9 / C9-crédit : détail par moyen et dettes encaissées
+  const credits = new Map(db.getCreditSales().map(c => [c.no, c])); // C9-crédit : ventes à crédit (réglage « Vente à crédit »), avec ce qui reste à payer
   const creditToday = posSet.client_link === true ? creditSoldOn(all, date) : { count: 0, total: 0 };
   const clientName = (id: string): string => db.getClients().find(c => c.id === id)?.name || t('Client supprimé', 'Deleted client');
   const creditPreview = (s: SaleView, pickLines: CartLine[], kind: 'return' | 'cancel') => { const c = credits.get(s.no); const r = buildReturn({ sale: s, picks: pickLines, date: today, kind, credit: { paid: c?.paid ?? 0, refunded: c?.refunded ?? 0 } }); return r.ok ? { value: r.value, refund: r.amount } : { value: 0, refund: 0 }; };

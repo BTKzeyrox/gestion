@@ -9,10 +9,13 @@ import { useApp } from '../../context/AppContext';
 import { askConfirm } from '../../components/ConfirmModal';
 import { showToast } from '../../components/ToastHost';
 import { PosProductCard } from '../../components/pos/PosProductCard';
+import { PosSortBar } from '../../components/pos/PosSortBar';
+import { PosColsPicker } from '../../components/pos/PosColsPicker';
 import { PosTicket } from '../../components/pos/PosTicket';
 import { PosPaySheet } from '../../components/pos/PosPaySheet';
 import { PosCalculator } from '../../components/pos/PosCalculator';
 import { PosFloatingPanel } from '../../components/pos/PosFloatingPanel';
+import { calcSession } from '../../utils/posCalcSession';
 import { PosSales } from '../../components/pos/PosSales';
 import { PosCredits } from '../../components/pos/PosCredits';
 import { PosReceiptSheet } from '../../components/pos/PosReceiptSheet';
@@ -21,7 +24,11 @@ import type { PayParts, SalePay } from '../../utils/posPay';
 import { DEFAULT_MAX_PCT, type DiscountInput } from '../../utils/posDiscount';
 import { readCompany } from '../../utils/companyRules';
 import { playBeep } from '../../utils/posSound';
-import { calcInitial, cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, listSales, searchProducts, stockProblems, type CalcState, type Cart } from '../../utils/pos';
+import { readPosSort, writePosSort, type PosSort } from '../../utils/posSort';
+import { gridClass, readPosCols, writePosCols, type PosCols } from '../../utils/posCols';
+import { bestKind, bestSellers } from '../../utils/posBest';
+import { todayMada } from '../../utils/stats';
+import { cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, listSales, searchProducts, stockProblems, type Cart } from '../../utils/pos';
 import { inSpace, quantities } from '../../utils/stock';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { tap } from '../../utils/haptic';
@@ -37,6 +44,10 @@ export const PosPage: React.FC = () => {
   const [, force] = useState(0);
   useEffect(() => db.subscribe(() => force(n => n + 1)), []);
   const [query, setQuery] = useState('');
+  const [sort, setSortState] = useState<PosSort>(() => readPosSort(typeof localStorage === 'undefined' ? null : localStorage)); // tri de la grille (C10 / P1), gardé sur l'appareil
+  const setSort = (s: PosSort) => { setSortState(s); writePosSort(typeof localStorage === 'undefined' ? null : localStorage, s); };
+  const [cols, setColsState] = useState<PosCols>(() => readPosCols(typeof localStorage === 'undefined' ? null : localStorage)); // colonnes de la grille (C10 / P2), gardées sur l'appareil
+  const setCols = (c: PosCols) => { setColsState(c); writePosCols(typeof localStorage === 'undefined' ? null : localStorage, c); };
   const [cart, setCart] = useState<Cart>([]);
   const [spaceId, setSpaceId] = useState(() => { try { return localStorage.getItem(SPACE_KEY) || ''; } catch { return ''; } });
   const [paying, setPaying] = useState(false);
@@ -48,7 +59,7 @@ export const PosPage: React.FC = () => {
   const [receiptOpen, setReceiptOpen] = useState(false); // fenêtre « Ticket » de la vente qu'on vient de faire (réglage « Ticket », C9)
   const [tab, setTab] = useState<'sell' | 'sales' | 'credits'>('sell'); // « Vente » (ticket) ou « Ventes du jour » (retours, annulations, clôture) ; le ticket reste en place quand on change d'onglet
   const [calcOpen, setCalcOpen] = useState(false); // la calculatrice se masque / s'affiche ; son état reste quand on la masque
-  const [calc, setCalc] = useState<CalcState>(calcInitial);
+  useEffect(() => () => calcSession.reset(), []); // quitter la Caisse remet la calculatrice à 0 (comme avant) ; son état vit hors de la page (utils/posCalcSession.ts)
   const searchRef = useRef<HTMLInputElement>(null);
   const lock = useMemo(() => createSaleLock(), []);
 
@@ -58,7 +69,8 @@ export const PosPage: React.FC = () => {
   const current = spaces.find(s => s.id === spaceId) ?? spaces[0]; // un stockage supprimé ou inconnu = le premier
   const { products, moves } = inSpace(db.getProducts(), db.getStockMoves(), current.id);
   const qty = useMemo(() => quantities(products, moves), [products, moves]);
-  const hits = useMemo(() => searchProducts(products, qty, query), [products, qty, query]);
+  const best = useMemo(() => bestSellers(listSales(moves), products, todayMada()), [products, moves]); // « plus vendu » de la semaine et du mois (C10 / P3), du stockage qui vend, retours déduits
+  const hits = useMemo(() => searchProducts(products, qty, query, 60, sort, { week: best.weekAmount, month: best.monthAmount }), [products, qty, query, sort, best]);
   const total = cartTotal(cart, products);
   const count = cartCount(cart);
   const inCart = (id: string): number => cart.find(x => x.product_id === id)?.qty ?? 0;
@@ -121,6 +133,7 @@ export const PosPage: React.FC = () => {
 
   const onSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
+      if (!query.trim()) return; // recherche vide : « Entrée » n'ajoute rien (avec un tri choisi, le « premier » produit serait arbitraire)
       // Scanner (C7) : un code exact désigne UN produit. S'il est épuisé, on le dit : on n'ajoute jamais un autre produit à sa place.
       const scanned = hits[0]?.byCode ? hits[0] : null;
       if (scanned && scanned.empty && !belowZero) { setMsg(t(`« ${scanned.product.name} » est épuisé.`, `“${scanned.product.name}” is out of stock.`)); setQuery(''); return; }
@@ -171,13 +184,19 @@ export const PosPage: React.FC = () => {
             {query && <button type="button" onClick={() => { setQuery(''); focusSearch(); }} aria-label={t('Vider la recherche', 'Clear search')} className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>}
           </div>
           {msg && <p role="alert" className="text-sm text-amber-300">{msg}</p>}
+          {products.length > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2" data-pos-viewbar>
+              <PosSortBar sort={sort} onChange={setSort} t={t} />
+              <PosColsPicker cols={cols} onChange={setCols} t={t} />
+            </div>
+          )}
           {products.length === 0 ? (
             <p className="text-sm text-slate-400 py-8 text-center">{t('Aucun produit dans ce stockage. Ajoutez-en dans Stockage > Produits.', 'No product in this storage. Add some in Storage > Products.')}</p>
           ) : hits.length === 0 ? (
             <p className="text-sm text-slate-400 py-8 text-center">{t('Aucun produit ne correspond.', 'No product matches.')}</p>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2">
-              {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} t={t} belowZero={belowZero} />)}
+            <div className={gridClass(cols)} data-pos-grid>
+              {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} t={t} belowZero={belowZero} best={bestKind(best, h.product.id)} />)}
             </div>
           )}
         </section>
@@ -210,7 +229,7 @@ export const PosPage: React.FC = () => {
           resetLabel={t('Remettre la calculatrice à sa place', 'Put the calculator back in place')}
           extra={{ 'data-pos-calc-panel': true }}
         >
-          <PosCalculator state={calc} onChange={setCalc} t={t} />
+          <PosCalculator t={t} />
         </PosFloatingPanel>
       )}
       {receiptOpen && done && (() => {
@@ -220,7 +239,7 @@ export const PosPage: React.FC = () => {
         const shop = { name: id.name, address: id.address, phone: id.phone, tax_id: readCompany(db.getSettings().company).legal.tax_id };
         return <PosReceiptSheet receipt={buildReceipt(sale, db.getProducts(), shop, t('Produit supprimé', 'Deleted product'), done.credit ? undefined : { received: done.received, change: done.change }, done.pay, done.credit ? { client: db.getClients().find(c => c.id === done.credit)?.name || '', balance: db.getCreditSales().find(c => c.no === done.no)?.balance ?? done.total } : undefined)} lang={l} onClose={() => setReceiptOpen(false)} t={t} />;
       })()}
-      {paying && <PosPaySheet methods={posSet.payments === true} creditOn={posSet.client_link === true} clients={db.getClients().filter(c => c.active !== false).sort((a, b) => a.name.localeCompare(b.name))} discountOn={posSet.discounts === true} maxPct={posSet.discount_max_pct ?? DEFAULT_MAX_PCT} round50={posSet.round_50 === true} total={total} busy={busy} error={payError} calc={calc} onCalc={setCalc} onClose={() => setPaying(false)} onConfirm={confirmSale} t={t} />}
+      {paying && <PosPaySheet methods={posSet.payments === true} creditOn={posSet.client_link === true} clients={db.getClients().filter(c => c.active !== false).sort((a, b) => a.name.localeCompare(b.name))} discountOn={posSet.discounts === true} maxPct={posSet.discount_max_pct ?? DEFAULT_MAX_PCT} round50={posSet.round_50 === true} total={total} busy={busy} error={payError} onClose={() => setPaying(false)} onConfirm={confirmSale} t={t} />}
       </>
       )}
     </div>

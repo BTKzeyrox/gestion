@@ -11,7 +11,7 @@ import { PosCalculator } from './PosCalculator';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { useLockBodyScroll } from '../../utils/useLockBodyScroll';
 
-interface Props { total: number; busy: boolean; error: string; calc: CalcState; onCalc: (next: CalcState) => void; onClose: () => void; onConfirm: (received: string, pay?: SalePay, discount?: DiscountInput, credit?: { client_id: string }) => void; methods?: boolean; creditOn?: boolean; clients?: { id: string; name: string }[]; discountOn?: boolean; maxPct?: number; round50?: boolean; t: (fr: string, en: string) => string }
+interface Props { total: number; busy: boolean; error: string; calc?: CalcState; onCalc?: (next: CalcState) => void; onClose: () => void; onConfirm: (received: string, pay?: SalePay, discount?: DiscountInput, credit?: { client_id: string }) => void; methods?: boolean; creditOn?: boolean; clients?: { id: string; name: string }[]; discountOn?: boolean; maxPct?: number; round50?: boolean; t: (fr: string, en: string) => string }
 
 export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc, onClose, onConfirm, methods = false, creditOn = false, clients = [], discountOn = false, maxPct = 20, round50 = false, t }) => {
   const [received, setReceived] = useState('');
@@ -20,7 +20,7 @@ export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc,
   useLockBodyScroll(true);
   useEffect(() => { ref.current?.focus(); }, []);
   // C9 : moyens de paiement (réglage « Moyens de paiement », éteint au départ : seule la case Espèces existe alors, comme avant)
-  const [method, setMethod] = useState<PayMethod | 'credit'>('cash'); // « credit » = vente à crédit (réglage « Vente à crédit (client lié) », C10) : rien n'est encaissé maintenant
+  const [method, setMethod] = useState<PayMethod | 'credit'>('cash'); // « credit » = vente à crédit (réglage « Vente à crédit (client lié) », C9-crédit) : rien n'est encaissé maintenant
   const [creditClient, setCreditClient] = useState('');
   const [mobile, setMobile] = useState(''); const [card, setCard] = useState(''); const [payRef, setPayRef] = useState('');
   const pay: SalePay | undefined = method === 'cash' || method === 'credit' ? undefined : { method, mobile: parseAmount(mobile.trim() === '' ? '0' : mobile), card: parseAmount(card.trim() === '' ? '0' : card), ref: payRef };

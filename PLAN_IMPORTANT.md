@@ -217,3 +217,40 @@ Ce qui a changé (en mots) :
 - Trou trouvé et corrigé : un admin d'une entreprise pouvait changer le mot de passe ou supprimer un compte d'une autre entreprise (identifiant deviné). Maintenant : « compte introuvable » / refusé.
 - Déployé. Nettoyage des données de test : à finir (voir TODO).
 Reste : inscription publique par entreprise (pas faite).
+
+## Multi-entreprise — inscription par code (Nprojet, commit c2c78bb)
+Ce qui a changé (en mots) :
+- Chaque entreprise a un code à 6 signes (visible dans Contrôle, avec « Copier le lien » et « Nouveau code »).
+- L'écran d'inscription a un champ « Code de l'entreprise » (rempli seul si le lien contient ?code=XXXXXX) et affiche le nom de l'entreprise trouvée.
+- La demande va chez l'admin de CETTE entreprise. Code inconnu = refus. Entreprise suspendue = refus. Sans code = Entreprise 1 (comme avant).
+- Testé en vrai avec une entreprise de test, nettoyée.
+Reste : rien d'obligatoire. Idée : changer le mot de passe superadmin.
+
+## Multi-entreprise — inscription fermée au départ (Nprojet, commit 0e25625)
+- Une nouvelle entreprise est créée avec l'inscription FERMÉE : son admin crée lui-même ses comptes (il peut ouvrir l'inscription dans Réglages si besoin).
+- Entreprise 1 : l'inscription est déjà fermée (réglage actuel).
+- Le code d'entreprise ne sert que si l'admin ouvre l'inscription.
+
+## Multi-entreprise — inscription supprimée pour les autres entreprises (Nprojet, commit 3196353)
+Décision de BTK : pas de lien à usage unique ; pas d'inscription du tout hors Entreprise 1.
+- Le serveur refuse toute inscription vers une autre entreprise ; chaque admin crée lui-même ses comptes.
+- Le champ « Code de l'entreprise » est retiré de l'écran d'inscription et de la page Contrôle.
+- Entreprise 1 : l'inscription reste possible seulement si son admin l'ouvre (elle est fermée aujourd'hui).
+
+## Bouton « Mettre à jour » recouvert par la recherche (Nprojet)
+- Cause : sur écran de 1280 à 1440 px, la barre de recherche (centrée) passait par-dessus le bouton.
+- Changé : le bouton est maintenant avec les icônes de droite (messages, aide, cloche). Sur téléphone étroit, seulement l'icône (le nom « Gestion Pro » ne se coupe plus).
+- Vérifié en vrai avec un navigateur de test : le bouton reste cliquable à 360, 390, 768, 1100, 1280, 1440 et 1920 px.
+
+## Pages affichées : seulement le maître de contrôle (Nprojet, commit b2b08ac)
+- Retiré des Réglages de l'admin : le choix des pages (cartes, interrupteurs, « Boutique », « Tout montrer »). Il reste dans Réglages > Général seulement « Forme du menu » (menu simplifié / ancien menu, pour cet appareil).
+- Le serveur refuse aussi : si un admin d'entreprise envoie un autre choix de pages, l'ancien est gardé. Testé en vrai (entreprise de test, nettoyée).
+- Fichier renommé : MenuPagesCard.tsx -> MenuModeCard.tsx ; PagesPicker.tsx n'est plus utilisé que dans Contrôle.
+- Note : check-boutique a 5 anciens échecs (préréglage Boutique/liste des pages), déjà présents avant ce changement.
+
+## Contrôle des admins par le maître (Nprojet, commit 170984b)
+- Nouvel onglet « Admins » dans Contrôle : liste des admins de toutes les entreprises (nom, pseudo, Bloqué / En ligne).
+- Par admin : « Nouveau mot de passe » (mot de passe au hasard montré une seule fois, sessions de cet admin coupées), « Bloquer / Débloquer » (le blocage coupe la session et refuse le login ; les autres comptes ne changent pas), « Ce qu'il a fait » (60 dernières actions du journal).
+- Le serveur n'accepte que de vrais admins d'entreprise (jamais le compte maître). Le mot de passe n'est jamais écrit dans le journal.
+- Testé en vrai (entreprise de test, nettoyée). Note : deux actions envoyées EN MÊME TEMPS sur le même admin peuvent s'écraser ; l'écran les envoie l'une après l'autre.
+- Pas encore décidé : quels réglages de l'admin passent au maître seulement (BTK n'a pas encore choisi).

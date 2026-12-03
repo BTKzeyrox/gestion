@@ -1,4 +1,4 @@
-// Caisse C10 : vente à crédit liée à une fiche client, HORS LIGNE. Règle PURE : aucun écran, aucun réseau, aucune horloge, aucune écriture.
+// Caisse C9-crédit : vente à crédit liée à une fiche client, HORS LIGNE. Règle PURE : aucun écran, aucun réseau, aucune horloge, aucune écriture.
 // Principe : pas de facture émise par le serveur (c'est ce qui empêcherait le hors ligne). La dette est lue dans les écritures déjà synchronisées :
 //  • la VENTE à crédit = les mouvements de stock « Vente V-… · prix N · crédit <client> » (aucune ligne d'argent « Ventes » : rien n'est encaissé) ;
 //  • un PAIEMENT du client = une entrée d'argent « Paiement V-… » (catégorie « Ventes », client_name rempli, moyen écrit si non espèces) ;

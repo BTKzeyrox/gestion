@@ -76,7 +76,7 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
   - Connexion hors horaires : la personne écrit une raison ; tu autorises (fin de vacation, 1 à 12 h ou heure précise) ou tu refuses avec un motif.
   - Un refus demande un motif si le réglage « motif de refus obligatoire » est activé.
   - Le prix de la mission est figé au moment de la validation.
-  - Chef d'équipe (E9) : sous ses validations, la page « Validations de mon équipe » montre la fiche de suivi de SON équipe seulement (présents, absences, retards, heures ou quantités, validations en attente). Jamais de salaire ni de montant de paie ; sans équipe, un message l'invite à en demander une au responsable.
+  - Chef d'équipe (E9) : « Validations de mon équipe » montre le suivi de SON équipe seulement (présents, absences, retards, heures ou quantités, validations en attente). Jamais de salaire ni de paie.
   - La Santé du site signale une mission en attente depuis plus de 24 h (réglable).
   - « Feuilles du jour à valider » : « Tout valider » valide en une fois les lignes d'un chef d'équipe (2 touches). Le refus reste ligne par ligne, avec un motif.
 - **Chiffres et formules** :
@@ -236,10 +236,13 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
   - Les graphiques de ventes sont prévus (C5), pas encore là.
   - Code produit (fiche Stockage ou colonne « Code » à l'import) : la recherche trouve un produit par son nom ou son code exact. Un scanner clavier écrit le code puis Entrée : il s'ajoute au ticket.
   - Un produit épuisé n'est jamais remplacé par un autre ; deux produits ne partagent jamais un code.
+  - Trier la grille : Nom, Prix, Quantité ; « Tous » = ordre habituel, ou 1 à 2 critères (le 2e départage). Un appui change le sens, un 3e retire. Gardé sur l'appareil ; sans effet pendant une recherche.
+  - Colonnes : Auto (2 sur téléphone, 3 sur tablette, 4 sur grand écran) ou 2 à 6 colonnes, sur tous les écrans. Le choix est gardé sur l'appareil : un téléphone et un grand écran n'ont pas le même.
+  - Plus vendu : un badge « Top sem. » ou « Top mois » marque le produit le plus vendu des 7 ou 30 derniers jours (argent net, retours déduits, 2 produits vendus au moins). Tri « Plus vendus 7 j / 30 j ».
 - **Chiffres et formules** :
   - Total d'une vente : Somme des lignes ; chaque ligne = quantité × prix de vente, arrondie à l'Ar.
   - À rendre : Montant reçu − total (refusé si le reçu est plus petit).
-- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/views/PosSellerPage.tsx`, `src/utils/posSeller.ts`, `src/components/pos/PosCalculator.tsx`, `src/components/pos/PosFloatingPanel.tsx`, `src/components/pos/PosSales.tsx`, `src/utils/pos.ts`, `src/utils/posSales.ts`, `src/utils/posFloat.ts`, `src/utils/posTile.ts`, `src/utils/posCalc.ts`, `src/utils/posCalcHistory.ts`
+- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/views/PosSellerPage.tsx`, `src/utils/posSeller.ts`, `src/components/pos/PosCalculator.tsx`, `src/components/pos/PosFloatingPanel.tsx`, `src/components/pos/PosSales.tsx`, `src/utils/pos.ts`, `src/utils/posSales.ts`, `src/utils/posFloat.ts`, `src/utils/posTile.ts`, `src/utils/posCalc.ts`, `src/utils/posCalcHistory.ts`, `src/utils/posCalcSession.ts`
 
 ### Statistiques  `stats`
 - **Qui** : responsable
@@ -329,8 +332,8 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
   - Un clic sur un jour (calendrier global ou d'un seul employé) ouvre une fenêtre avec le détail de ce jour (flèches jour précédent / suivant) ; on reste sur le mois.
   - Dans cette fenêtre : heures d'arrivée et de départ, temps en ligne, et chaque mission (heures, durée, score, paie).
   - Filtre Congés : « Acceptés » ou « En attente » ne garde que les employés concernés ce mois-ci. Les demandes refusées ne comptent jamais.
-  - Onglet « Suivi » (E9) du calendrier global : une fiche par employé (les filtres s'appliquent) avec présents, absences, retards, congés, missions, validations en attente (tous mois confondus, la feuille du jour à part), heures / quantités / refusées / montant vendu des lignes de feuille VALIDÉES type par type, dernier envoi et dernière validation. Le responsable y voit aussi la paie du mois.
-  - Mot du statut (E3) : « Objectif atteint » seulement pour une personne payée à la mission ; pour les autres types de paie (heure, jour, pièce, commission, fixe) la légende, le filtre et les pastilles du calendrier personnel disent « Présent » ; types mélangés : « Présent / objectif atteint ». « Objectif » reste écrit là où il s'agit du score cible d'une mission.
+  - Onglet « Suivi » (E9) : une fiche par employé (filtres appliqués) : présents, absences, retards, congés, missions, validations en attente. Paie du mois : responsable seulement.
+  - Statut (E3) : « Objectif atteint » seulement pour la paie à la mission ; les autres types (heure, jour, pièce, commission, fixe) disent « Présent ». « Objectif » = score cible d'une mission.
   - Le résumé du mois additionne jours travaillés, absences, retards, congés (sans les dimanches), missions et paie de tous les employés affichés.
   - Vue du jour : une ligne par employé avec son statut, sa 1re mission, sa dernière fin, son arrivée et son départ. Le retard se mesure sur la 1re mission.
   - Arrivée = 1re connexion du jour. Départ = déconnexion, ou « estimé » (dernier signe de vie) si l'appli est fermée. Chef d'équipe et comptable sont suivis aussi.
@@ -772,10 +775,13 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `planning.ts` | Planning des équipes (module 15, M15.2). Règles pures : sans écran, sans serveur. Contrôlé par `npm run check:planning`. |
 | `pollRules.ts` | Sondage dans les Actualités (BTK, 2026-11-08) : règles PURES (sans écran, sans réseau, sans importation). |
 | `pos.ts` | Caisse (point de vente) : règles pures, sans écran, sans réseau et sans serveur. Plan : TODO_CAISSE.md (étape C1). |
+| `posBest.ts` | « Plus vendu » de la Caisse (C10, étape P3) : règles pures, sans écran, sans serveur, sans horloge cachée (`today` est donné). |
 | `posCalc.ts` | Caisse : calculatrice « en direct » : l'expression tapée (2 + 3 × 4) et le RÉSULTAT affiché tout de suite, sans appuyer sur « = ». Ajoute aussi le texte à garder dans l'historique. |
 | `posCalcHistory.ts` | Caisse : historique de la calculatrice, EFFACÉ AUTOMATIQUEMENT après 1 heure (même si le site est fermé : l'heure de chaque calcul est retenue, et le vieux est retiré à l'ouverture, toutes les 30 s et au retour sur l'onglet). |
+| `posCalcSession.ts` | Caisse : l'ÉTAT de la calculatrice (nombre en cours, opérateur, expression) vit ICI, hors de la page. Plan : TODO_CAISSE.md (calculatrice, tablette 2 Go). |
 | `posClosing.ts` | Caisse C9 : clôture du jour PAR MOYEN DE PAIEMENT (espèces, mobile money, carte, autre) et espèces attendues dans le tiroir. Règle PURE : lit seulement les lignes d'argent. |
-| `posCredit.ts` | Caisse C10 : vente à crédit liée à une fiche client, HORS LIGNE. Règle PURE : aucun écran, aucun réseau, aucune horloge, aucune écriture. |
+| `posCols.ts` | Nombre de colonnes de la grille de la Caisse (C10, étape P2) : règles pures, sans écran ni réseau. |
+| `posCredit.ts` | Caisse C9-crédit : vente à crédit liée à une fiche client, HORS LIGNE. Règle PURE : aucun écran, aucun réseau, aucune horloge, aucune écriture. |
 | `posDiscount.ts` | Caisse C9 : remise sur toute la vente (en Ar ou en %), plafond réglable, et arrondi à 50 Ar vers le bas. Règle PURE : aucun écran, aucun réseau, aucune horloge. |
 | `posFloat.ts` | Caisse : règles pures d'un panneau flottant qu'on DÉPLACE comme on veut (la calculatrice) : garder le panneau visible, coin par défaut, position retenue sur l'appareil, flèches du clavier, glisser. |
 | `posPay.ts` | Caisse C9 : moyens de paiement d'une vente (espèces, mobile money, carte, mixte). Règle PURE : aucun écran, aucun réseau, aucune horloge. |
@@ -784,6 +790,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `posSales.ts` | Caisse C4 : aides pures pour l'onglet « Ventes du jour » (heure d'une vente, jour précédent/suivant, texte de la clôture à copier, choix de retour). |
 | `posSeller.ts` | Caisse du vendeur (C8, côté site) : règles pures, sans écran ni réseau. Plan : TODO_CAISSE.md (C8). Contrôlées par : npm run check:pos-seller. |
 | `posSettings.ts` | Réglages de la Caisse (C6, TODO_CAISSE.md) : des interrupteurs, TOUS éteints au départ. Éteint = la Caisse reste comme la version 1. |
+| `posSort.ts` | Tri de la grille de la Caisse (C10, étape P1) : règles pures, sans écran ni réseau. |
 | `posSound.ts` | Son de validation de la Caisse (C6, réglage « Son de validation », éteint au départ) : un petit bip court quand une vente est enregistrée. |
 | `posStats.ts` | Caisse C5 : chiffres des graphiques de ventes (ventes par jour, produits les plus vendus, produits qui ne se vendent pas, marge). Règles pures : pas d'écran, pas de serveur, pas d'horloge cachée (`today` et les dates sont donnés). |
 | `posTile.ts` | Caisse : pastille d'un produit SANS photo (première lettre + une couleur stable), à la place de l'icône « image barrée » qui ressemblait à une image cassée. |
@@ -1345,6 +1352,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:company-page` | Essai de l'écran des Conditions de l'entreprise (sans écran réel, sans réseau) : démo admin et opérateur, FR et EN. |
 | `npm run check:finance` | Contrôle des règles de l'onglet Finances (sans réseau). Lancer : npm run check:finance |
 | `npm run check:finance-stats` | Contrôle des chiffres financiers (sans réseau). Lancer : npm run check:finance-stats |
+| `npm run check:vercel-ignore` | Contrôle du réglage « ignorer les commits de texte » de Vercel (vercel.json, clé ignoreCommand), sans réseau : la VRAIE commande est jouée dans de vrais dépôts git temporaires. |
 | `npm run check:pos-seller` | Contrôle de la Caisse du vendeur (C8, côté site), sans réseau : règles pures, comparaison avec le serveur (bloc POS de df-api), appels au serveur avec une fausse réponse, |
 | `npm run check:pos-server` | Contrôle du serveur de la Caisse (C8) : le VRAI code du bloc POS et des routes pos-* de df-api est extrait et joué avec une fausse base (aucun réseau). |
 | `npm run check:pos-sql` | Contrôle de la migration SQL de la Caisse (C8, base de données) : lecture du fichier, sans réseau. Les essais « en vrai » (vente, doublon, refus, retour, annulation) ont été joués |
@@ -1356,10 +1364,13 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:pos-sales` | Essai de l'onglet « Ventes du jour » de la Caisse (C4), sans écran réel ni réseau : retour, annulation, clôture, rôles, retour en arrière, aides pures, FR et EN. |
 | `npm run check:pos-stats` | Caisse C5 : graphiques de ventes. Les totaux des graphiques = les écritures de la caisse (ventes par jour, produits, marge). Lancer : npm run check:pos-stats |
 | `npm run check:pos-settings` | Caisse C6 : réglages de la Caisse. Tous éteints au départ ; le serveur garde une copie exacte du nettoyage ; l'écran n'affiche que ce qui existe ; la Caisse suit les interrupteurs. Lancer : npm run check:pos-settings |
+| `npm run check:pos-sort` | Contrôle du tri de la grille de la Caisse (C10 / P1) : règles pures (src/utils/posSort.ts), branchement dans searchProducts et dans PosPage. |
+| `npm run check:pos-cols` | Contrôle des colonnes de la grille de la Caisse (C10 / P2) : règles pures (src/utils/posCols.ts), branchement dans PosPage, classes Tailwind réellement fabriquées. |
+| `npm run check:pos-best` | Contrôle du « plus vendu » de la Caisse (C10 / P3) : règles pures (src/utils/posBest.ts), tri « Plus vendus », badge sur la carte, branchement dans PosPage. |
 | `npm run check:pos-receipt` | Caisse C9 : ticket de vente imprimable. Règles pures (texte 58 mm / A6, HTML échappé), branchement dans la Caisse, réglage « Ticket » éteint au départ. Lancer : npm run check:pos-receipt |
 | `npm run check:pos-pay` | Caisse C9 : moyens de paiement (espèces, mobile money, carte, mixte) et clôture par moyen. Lancer : npm run check:pos-pay |
 | `npm run check:pos-discount` | Caisse C9 : remises (en Ar ou en %), plafond, arrondi à 50 Ar, retours au prorata. L'argent ne se perd jamais. Lancer : npm run check:pos-discount |
-| `npm run check:pos-credit` | Caisse C10 : vente à crédit liée à un client, HORS LIGNE. La dette se lit dans les écritures déjà synchronisées ; l'argent ne se perd jamais. Lancer : npm run check:pos-credit |
+| `npm run check:pos-credit` | Caisse C9-crédit : vente à crédit liée à un client, HORS LIGNE. La dette se lit dans les écritures déjà synchronisées ; l'argent ne se perd jamais. Lancer : npm run check:pos-credit |
 | `npm run check:pos` | Contrôle de la Caisse, étape C1 (règles pures `src/utils/pos.ts`), sans réseau ni écran. |
 | `npm run check:stock` | Contrôle du stock (S3), sans réseau : règles du serveur (extraites du vrai fichier df-api), calculs, store en démo, démo cohérente, rendu FR/EN. |
 | `npm run check:phase4` | Contrôle de la phase 4 (objectifs, alertes, prévision, export, rapport), sans réseau. Lancer : npm run check:phase4 |

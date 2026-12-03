@@ -157,7 +157,7 @@ export const stockMethods = defineMethods({
     const maxPct = ps.discount_max_pct ?? DEFAULT_MAX_PCT, gross = cartTotal(cart, this.products);
     const dr = computeDiscount(gross, discount, { enabled: ps.discounts === true, maxPct, round50: ps.round_50 === true });
     if (!dr.ok) return { success: false, error: 'discount' };
-    // C10 : vente à crédit (réglage « Vente à crédit (client lié) ») : un client actif de la liste, sinon refus ; rien n'est encaissé maintenant
+    // C9-crédit : vente à crédit (réglage « Vente à crédit (client lié) ») : un client actif de la liste, sinon refus ; rien n'est encaissé maintenant
     if (credit && (ps.client_link !== true || !this.getClients().some(c => c.id === credit.client_id && c.active !== false))) return { success: false, error: 'client' };
     const built = buildSale({ cart, products: this.products, qty: quantities(this.products, this.stockMoves), date, no: nextSaleNumber(date, this.stockMoves, this.cash), received, allowBelowZero: this.getPosSettings().below_zero === true, ...(pay && ps.payments === true ? { pay } : {}), ...(dr.discount > 0 ? { discount: dr.discount, discountCap: totalCap(gross, maxPct, ps.round_50 === true) } : {}), ...(credit ? { credit: { client_id: credit.client_id } } : {}) }); // C6 : réglage « Vendre sous zéro », éteint au départ
     if (!built.ok) return { success: false, error: built.error, ...(built.ids ? { ids: built.ids } : {}) };
@@ -188,7 +188,7 @@ export const stockMethods = defineMethods({
       if (pr && !allowsDecimal(pr.unit) && !Number.isInteger(Number(p.qty))) return { success: false, error: 'qty' };
     }
     const refundMethod = this.getPosSettings().payments === true ? refundMethodFor(no, this.cash) : undefined; // C9 : un retour d'une vente payée par mobile money ou carte est rendu de la même façon (ne sort pas du tiroir)
-    const credit = sale.credit ? { paid: paymentsOf(no, this.cash), refunded: refundsOf(no, this.cash) } : undefined; // C10 : vente à crédit : la dette baisse d'abord, on ne rend de l'argent que s'il a déjà été payé en trop
+    const credit = sale.credit ? { paid: paymentsOf(no, this.cash), refunded: refundsOf(no, this.cash) } : undefined; // C9-crédit : vente à crédit : la dette baisse d'abord, on ne rend de l'argent que s'il a déjà été payé en trop
     const built = buildReturn({ sale, picks, date: todayMada(), kind, ...(refundMethod ? { method: refundMethod } : {}), ...(credit ? { credit } : {}) });
     if (!built.ok) return { success: false, error: built.error };
     const savedMoves = this.stockMoves, savedCash = this.cash;
@@ -204,7 +204,7 @@ export const stockMethods = defineMethods({
     return { success: true, amount: built.amount, value: built.value, no: built.no };
   },
 
-  // ---------- Caisse C10 : ventes à crédit (hors ligne : tout est lu et écrit dans les mouvements de stock et l'argent déjà synchronisés) ----------
+  // ---------- Caisse C9-crédit : ventes à crédit (hors ligne : tout est lu et écrit dans les mouvements de stock et l'argent déjà synchronisés) ----------
   /** Les ventes à crédit avec ce qui reste à payer. */
   getCreditSales(): CreditSale[] { return creditSales(listSales(this.stockMoves), this.cash); },
   /** Ce que chaque client doit (seulement ceux qui doivent encore de l'argent). */

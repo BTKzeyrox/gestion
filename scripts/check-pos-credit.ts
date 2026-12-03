@@ -1,4 +1,4 @@
-// Caisse C10 : vente à crédit liée à un client, HORS LIGNE. La dette se lit dans les écritures déjà synchronisées ; l'argent ne se perd jamais. Lancer : npm run check:pos-credit
+// Caisse C9-crédit : vente à crédit liée à un client, HORS LIGNE. La dette se lit dans les écritures déjà synchronisées ; l'argent ne se perd jamais. Lancer : npm run check:pos-credit
 import { readFileSync } from 'node:fs';
 import type { CashEntry, Product, StockMove } from '../src/types';
 import { buildReturn, buildSale, dayClosing, listSales, nextSaleNumber, parseSaleNote, RETURN_CATEGORY, SALES_CATEGORY } from '../src/utils/pos';
@@ -192,7 +192,7 @@ eq(creditOutstanding(creditSales(listSales(moves), cash)), 4200 + 2700, 'total �
 const stt = readFileSync('src/db/parts/stock.ts', 'utf8');
 ok(/credit && \(ps\.client_link !== true \|\| !this\.getClients\(\)\.some\(c => c\.id === credit\.client_id && c\.active !== false\)\)\) return \{ success: false, error: 'client' \}/.test(stt), 'magasin : vendre à crédit exige le réglage allumé et un client actif de la liste');
 ok(/if \(!built\.credit\) \{[\s\S]{0,200}this\.addCash\(built\.cash\)/.test(stt) && /if \(built\.amount >= 1\) \{[\s\S]{0,200}this\.addCash\(built\.cash\)/.test(stt), 'magasin : aucune ligne d\'argent pour une vente à crédit ; un retour n\'écrit de l\'argent que s\'il y a de l\'argent à rendre');
-const credBlock = stt.slice(stt.indexOf('Caisse C10 : ventes à crédit'), stt.indexOf('Caisse du vendeur (C8'));
+const credBlock = stt.slice(stt.indexOf('Caisse C9-crédit : ventes à crédit'), stt.indexOf('Caisse du vendeur (C8'));
 ok(credBlock.length > 500 && !/this\.api\(|await |issueInvoice|saveInvoiceDraft|payInvoice|fetch\(/.test(credBlock), 'HORS LIGNE : ni appel serveur, ni facture, ni attente dans les méthodes de crédit (tout est écrit localement puis synchronisé)');
 ok(/receiveCreditPayment[\s\S]{0,300}isMoneyRole[\s\S]{0,260}client_link !== true/.test(credBlock) && /receiveClientPayment[\s\S]{0,300}isMoneyRole/.test(credBlock), 'magasin : encaisser une dette = responsable seul, réglage allumé');
 ok(/ps\.payments === true \? method : 'cash'/.test(credBlock), 'magasin : un paiement de dette par mobile money ou carte exige aussi « Moyens de paiement »');

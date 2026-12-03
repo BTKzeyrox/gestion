@@ -71,7 +71,8 @@ ok(calls === 0, 'aucun appel réseau');
 {
   const { readFileSync } = await import('node:fs');
   const tg = readFileSync('src/components/TourGuide.tsx', 'utf8');
-  ok(/const \[open, setOpen\] = useState\(false\)/.test(tg) && /const \[offer, setOffer\] = useState\(\(\) => shouldShowTour/.test(tg), 'la visite ne s\'ouvre plus toute seule : elle est seulement proposée');
+  ok(/const \[open, setOpen\] = useState\(false\)/.test(tg) && /const \[offer, setOffer\] = useState\(\(\) => AUTO_OFFER && shouldShowTour/.test(tg), 'la visite ne s\'ouvre plus toute seule : elle est seulement proposée (et seulement si AUTO_OFFER est allumé)');
+  ok(/const AUTO_OFFER = false/.test(tg), 'aucune carte au démarrage (29/11) : AUTO_OFFER reste éteint');
   ok(/data-tour-offer-yes/.test(tg) && /data-tour-offer-later/.test(tg) && /data-tour-offer-never/.test(tg), 'carte de proposition : Voir le guide, Plus tard, Non merci');
   ok(/const never = \(\) => \{ markTourSeen/.test(tg) && /const later = \(\) => setOffer\(false\)/.test(tg), '« Non merci » ne revient plus ; « Plus tard » revient à la prochaine ouverture');
 }

@@ -364,6 +364,7 @@ export default function App() {
   // Admin : peut jouer son propre rôle de opérateur, puis revenir en admin
   // « Voir comme » (responsable seulement) : affichage d'un autre type de compte, sans changer aucun droit (le serveur reste juge)
   const [viewAs, setViewAs] = useState<ViewAs>('admin');
+  const [sellerPreview, setSellerPreview] = useState(false); // « Voir comme » Vendeur : montre l'écran de la Caisse du vendeur autorisé (affichage seulement ; le serveur reste juge)
   const operatorMode = viewAs !== 'admin';
 
   // Modals state
@@ -443,6 +444,7 @@ export default function App() {
 
   const handleLogout = async () => {
     setViewAs('admin');
+    setSellerPreview(false);
     try { await Promise.race([unbindPushDevice(), new Promise(r => setTimeout(r, 1500))]); } catch { /* ignore */ } // l'appareil quitte ce compte AVANT de couper la connexion
     void clearImageCache(); // les photos gardées pour le hors ligne ne restent pas sur l'appareil après la déconnexion
     clearResume(); clearAllDrafts(); clearAllCopies();
@@ -556,10 +558,12 @@ export default function App() {
   // Utilisateur « vu » par l'interface : en mode opérateur, l'admin est traité comme un opérateur
   const realIsAdmin = currentUser.role === 'admin';
   kbRef.current.admin = realIsAdmin && !operatorMode;
-  const viewUser: User = realIsAdmin && operatorMode ? { ...currentUser, role: viewAs } : currentUser;
-  const changeViewAs = (r: ViewAs) => {
+  const viewUser: User = realIsAdmin && operatorMode ? { ...currentUser, role: viewAs, ...(sellerPreview && viewAs === 'employee' ? { can_sell: true } : {}) } : currentUser;
+  const changeViewAs = (r: ViewAs, seller = false) => {
+    const asSeller = seller && r === 'employee';
     setViewAs(r);
-    setActiveView('feed');
+    setSellerPreview(asSeller);
+    setActiveView(asSeller ? 'pos' : 'feed'); // en choisissant « Vendeur », on arrive directement sur la Caisse du vendeur
   };
 
   // Menu simplifié : où est la page ouverte (entrée + onglet) et la rangée d'onglets de cette entrée
@@ -824,7 +828,8 @@ export default function App() {
             user={cvModalUser}
             canSwitchMode={realIsAdmin}
             viewAs={viewAs}
-            onViewAs={r => { setCvModalUser(null); changeViewAs(r); }}
+            sellerPreview={sellerPreview}
+            onViewAs={(r, seller) => { setCvModalUser(null); changeViewAs(r, seller === true); }}
             onMessage={u => { setCvModalUser(null); setChatThread(u.id); setActiveView('chat'); }}
           />
         </Suspense>

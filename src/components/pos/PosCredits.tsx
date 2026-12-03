@@ -1,4 +1,4 @@
-// Caisse C10 : onglet « Crédits » : ce que chaque client doit, et l'encaissement (total ou partiel) d'une vente ou d'un montant réparti sur ses ventes, les plus anciennes d'abord.
+// Caisse C9-crédit : onglet « Crédits » : ce que chaque client doit, et l'encaissement (total ou partiel) d'une vente ou d'un montant réparti sur ses ventes, les plus anciennes d'abord.
 // HORS LIGNE : tout se lit et s'écrit dans les mouvements de stock et l'argent déjà synchronisés ; aucune facture, aucun appel serveur. Règles : utils/posCredit.ts ; écritures : db.receiveCreditPayment / db.receiveClientPayment.
 // Visible seulement si le réglage « Vente à crédit (client lié) » est allumé. Responsable seulement.
 import React, { useState } from 'react';
