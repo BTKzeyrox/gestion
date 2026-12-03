@@ -7,7 +7,8 @@ import { ChevronLeft, ChevronRight, ClipboardCopy, Minus, Plus, Undo2 } from 'lu
 import { db } from '../../db/store';
 import { askConfirm } from '../ConfirmModal';
 import { showToast } from '../ToastHost';
-import { allowsDecimal, createSaleLock, dayClosing, listSales, type SaleView } from '../../utils/pos';
+import { allowsDecimal, buildReturn, createSaleLock, dayClosing, listSales, type CartLine, type SaleView } from '../../utils/pos';
+import { creditSoldOn } from '../../utils/posCredit';
 import { PosReceiptSheet } from './PosReceiptSheet';
 import { closingByMethod, payOfSale } from '../../utils/posClosing';
 import { buildReceipt } from '../../utils/posReceipt';
@@ -38,7 +39,12 @@ export const PosSales: React.FC<Props> = ({ t, lang }) => {
   const times = saleTimes(moves);
   const closing = dayClosing(cash, date);
   const byMethod = closingByMethod(cash, date); // C9 : seulement affiché si le réglage « Moyens de paiement » est allumé ET qu'il y a eu un paiement autre qu'en espèces
-  const showMethods = db.getPosSettings().payments === true && byMethod.nonCash;
+  const posSet = db.getPosSettings();
+  const showMethods = byMethod.nonCash && (posSet.payments === true || posSet.client_link === true); // C9 / C10 : détail par moyen et dettes encaissées
+  const credits = new Map(db.getCreditSales().map(c => [c.no, c])); // C10 : ventes à crédit (réglage « Vente à crédit »), avec ce qui reste à payer
+  const creditToday = posSet.client_link === true ? creditSoldOn(all, date) : { count: 0, total: 0 };
+  const clientName = (id: string): string => db.getClients().find(c => c.id === id)?.name || t('Client supprimé', 'Deleted client');
+  const creditPreview = (s: SaleView, pickLines: CartLine[], kind: 'return' | 'cancel') => { const c = credits.get(s.no); const r = buildReturn({ sale: s, picks: pickLines, date: today, kind, credit: { paid: c?.paid ?? 0, refunded: c?.refunded ?? 0 } }); return r.ok ? { value: r.value, refund: r.amount } : { value: 0, refund: 0 }; };
   const nameOf = (id: string): string => products.find(p => p.id === id)?.name || t('Produit supprimé', 'Deleted product');
   const unitOf = (id: string): string => products.find(p => p.id === id)?.unit || '';
 
@@ -69,7 +75,12 @@ export const PosSales: React.FC<Props> = ({ t, lang }) => {
       const r = db.returnSale(no, kind === 'cancel' ? [] : picksToLines(picks), kind);
       if (r.success) {
         tap('success');
-        const text = kind === 'cancel'
+        const isCredit = !!all.find(x => x.no === no)?.credit;
+        const text = isCredit
+          ? (r.amount || 0) > 0
+            ? t(`${kind === 'cancel' ? `Vente ${no} annulée` : 'Retour enregistré'} · La dette baisse de ${formatCurrencyAr(r.value || 0)} · À rendre au client ${formatCurrencyAr(r.amount || 0)}`, `${kind === 'cancel' ? `Sale ${no} cancelled` : 'Return saved'} · Debt goes down by ${formatCurrencyAr(r.value || 0)} · Give back ${formatCurrencyAr(r.amount || 0)}`)
+            : t(`${kind === 'cancel' ? `Vente ${no} annulée` : 'Retour enregistré'} · La dette baisse de ${formatCurrencyAr(r.value || 0)} · Aucun argent à rendre`, `${kind === 'cancel' ? `Sale ${no} cancelled` : 'Return saved'} · Debt goes down by ${formatCurrencyAr(r.value || 0)} · Nothing to give back`)
+          : kind === 'cancel'
           ? t(`Vente ${no} annulée · À rendre au client ${formatCurrencyAr(r.amount || 0)}`, `Sale ${no} cancelled · Give back ${formatCurrencyAr(r.amount || 0)}`)
           : t(`Retour enregistré · À rendre au client ${formatCurrencyAr(r.amount || 0)}`, `Return saved · Give back ${formatCurrencyAr(r.amount || 0)}`);
         setMsg({ ok: true, text }); showToast(text, 'success'); setPicks({});
@@ -79,22 +90,24 @@ export const PosSales: React.FC<Props> = ({ t, lang }) => {
   const confirmReturn = (s: SaleView) => {
     const amount = pickAmount(s, picks);
     if (amount < 1) { setMsg({ ok: false, text: errorText('empty') }); return; }
+    const cp = s.credit ? creditPreview(s, picksToLines(picks), 'return') : null;
     askConfirm({
       title: t('Faire ce retour ?', 'Make this return?'),
-      message: t(`Les articles reviennent en stock et ${formatCurrencyAr(amount)} sortent de la caisse. Rien n'est supprimé.`, `The items go back to stock and ${formatCurrencyAr(amount)} leaves the drawer. Nothing is deleted.`),
+      message: cp ? t(`Les articles reviennent en stock. La dette de ${clientName(s.credit!)} baisse de ${formatCurrencyAr(cp.value)}${cp.refund > 0 ? ` et ${formatCurrencyAr(cp.refund)} sont à lui rendre` : ' ; aucun argent à rendre'}. Rien n'est supprimé.`, `The items go back to stock. ${clientName(s.credit!)}'s debt goes down by ${formatCurrencyAr(cp.value)}${cp.refund > 0 ? ` and ${formatCurrencyAr(cp.refund)} must be given back` : '; nothing to give back'}. Nothing is deleted.`) : t(`Les articles reviennent en stock et ${formatCurrencyAr(amount)} sortent de la caisse. Rien n'est supprimé.`, `The items go back to stock and ${formatCurrencyAr(amount)} leaves the drawer. Nothing is deleted.`),
       confirmLabel: t('Rendre', 'Return'), onConfirm: () => run(s.no, 'return'),
     });
   };
   const confirmCancel = (s: SaleView) => {
     const amount = pickAmount(s, Object.fromEntries(s.lines.map(l => [l.product_id, l.remaining])));
+    const cc = s.credit ? creditPreview(s, [], 'cancel') : null;
     askConfirm({
       title: t(`Annuler la vente ${s.no} ?`, `Cancel sale ${s.no}?`),
-      message: t(`Tout ce qui reste revient en stock et ${formatCurrencyAr(amount)} sortent de la caisse. L'historique garde la vente et son annulation.`, `Everything left goes back to stock and ${formatCurrencyAr(amount)} leaves the drawer. The history keeps the sale and its cancellation.`),
+      message: cc ? t(`Tout ce qui reste revient en stock. La dette de ${clientName(s.credit!)} baisse de ${formatCurrencyAr(cc.value)}${cc.refund > 0 ? ` et ${formatCurrencyAr(cc.refund)} sont à lui rendre` : ' ; aucun argent à rendre'}. L'historique garde la vente et son annulation.`, `Everything left goes back to stock. ${clientName(s.credit!)}'s debt goes down by ${formatCurrencyAr(cc.value)}${cc.refund > 0 ? ` and ${formatCurrencyAr(cc.refund)} must be given back` : '; nothing to give back'}. The history keeps the sale and its cancellation.`) : t(`Tout ce qui reste revient en stock et ${formatCurrencyAr(amount)} sortent de la caisse. L'historique garde la vente et son annulation.`, `Everything left goes back to stock and ${formatCurrencyAr(amount)} leaves the drawer. The history keeps the sale and its cancellation.`),
       confirmLabel: t('Annuler la vente', 'Cancel the sale'), danger: true, onConfirm: () => run(s.no, 'cancel'),
     });
   };
   const copy = async () => {
-    const text = closingText(closing, lang, showMethods ? byMethod : undefined);
+    const text = closingText(closing, lang, showMethods ? byMethod : undefined, creditToday);
     try { await navigator.clipboard.writeText(text); showToast(t('Récapitulatif copié', 'Summary copied'), 'success'); }
     catch { showToast(t('Copie impossible sur cet appareil', 'Copy not possible on this device'), 'error'); }
   };
@@ -124,6 +137,12 @@ export const PosSales: React.FC<Props> = ({ t, lang }) => {
             <div className="rounded-lg bg-white/5 p-2"><div className="text-[11px] text-slate-400">{t('Carte', 'Card')}</div><div className="text-sm font-bold text-white">{formatCurrencyAr(byMethod.card)}</div></div>
           </div>
         )}
+        {(creditToday.count > 0 || byMethod.debtCash + byMethod.debtMobile + byMethod.debtCard + byMethod.debtOther > 0) && (
+          <div className="text-xs text-sky-200 space-y-0.5" data-pos-closing-credit>
+            {creditToday.count > 0 && <div>{t('Vendu à crédit (pas encaissé)', 'Sold on credit (not collected)')} : {creditToday.count} · {formatCurrencyAr(creditToday.total)}</div>}
+            {byMethod.debtCash + byMethod.debtMobile + byMethod.debtCard + byMethod.debtOther > 0 && <div>{t('Dettes encaissées', 'Debts collected')} : {formatCurrencyAr(byMethod.debtCash + byMethod.debtMobile + byMethod.debtCard + byMethod.debtOther)}</div>}
+          </div>
+        )}
         <button type="button" onClick={copy} className="w-full min-h-[44px] rounded-lg border border-slate-600 text-sm font-semibold text-slate-100 flex items-center justify-center gap-2"><ClipboardCopy className="w-4 h-4" aria-hidden="true" />{t('Copier le récapitulatif', 'Copy the summary')}</button>
       </section>
 
@@ -144,11 +163,13 @@ export const PosSales: React.FC<Props> = ({ t, lang }) => {
                     <div className="text-sm font-bold text-white truncate">{s.no}{time ? ` · ${time}` : ''}</div>
                     <div className="text-[11px] text-slate-400">{num(items)} {items > 1 ? t('articles', 'items') : t('article', 'item')}{s.discount > 0 ? ` · ${t('remise', 'discount')} −${formatCurrencyAr(s.discount)}` : ''}{s.returnedAmount > 0 ? ` · ${t('rendu', 'refunded')} ${formatCurrencyAr(s.returnedAmount)}` : ''}</div>
                   </div>
+                  {s.credit && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-lg border border-sky-500 bg-sky-900/30 text-sky-200" data-pos-credit-badge>{t('À crédit', 'On credit')}{(credits.get(s.no)?.balance ?? 0) > 0 ? ` · ${t('reste', 'left')} ${formatCurrencyAr(credits.get(s.no)?.balance ?? 0)}` : ` · ${t('soldé', 'settled')}`}</span>}
                   {label && <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${stateCls(s)}`}>{label}</span>}
                   <div className="text-base font-extrabold text-white">{formatCurrencyAr(s.total)}</div>
                 </button>
                 {isOpen && (
                   <div className="border-t border-slate-700 p-3 space-y-2" data-pos-sale-detail>
+                    {s.credit && (() => { const c = credits.get(s.no); return c ? <div className="text-xs text-sky-200" data-pos-credit-detail>{t('Client', 'Client')} : {clientName(s.credit!)} · {t('payé', 'paid')} {formatCurrencyAr(c.paid - c.refunded)} · {t('reste', 'left')} {formatCurrencyAr(c.balance)}</div> : null; })()}
                     <ul className="space-y-2">
                       {s.lines.map(l => (
                         <li key={l.product_id} className="flex items-center gap-2">
@@ -184,7 +205,7 @@ export const PosSales: React.FC<Props> = ({ t, lang }) => {
         const sale = all.find(x => x.no === receiptNo);
         if (!sale) return null;
         const co = readCompany(db.getSettings().company);
-        return <PosReceiptSheet receipt={buildReceipt(sale, products, { name: co.identity.name, address: co.identity.address, phone: co.identity.phone, tax_id: co.legal.tax_id }, t('Produit supprimé', 'Deleted product'), undefined, db.getPosSettings().payments === true ? payOfSale(sale.no, cash) : undefined)} lang={lang} onClose={() => setReceiptNo('')} t={t} />;
+        return <PosReceiptSheet receipt={buildReceipt(sale, products, { name: co.identity.name, address: co.identity.address, phone: co.identity.phone, tax_id: co.legal.tax_id }, t('Produit supprimé', 'Deleted product'), undefined, db.getPosSettings().payments === true && !sale.credit ? payOfSale(sale.no, cash) : undefined, sale.credit ? { client: clientName(sale.credit), balance: credits.get(sale.no)?.balance ?? 0 } : undefined)} lang={lang} onClose={() => setReceiptNo('')} t={t} />;
       })()}
     </div>
   );

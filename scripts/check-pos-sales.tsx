@@ -125,7 +125,7 @@ ok(pg.includes('aria-selected="true"') && /data-pos-tab="sell"/.test(pg) && pg.i
 
 // ---------- 6) Câblage et guide ----------
 const pageSrc = fs.readFileSync('src/views/admin/PosPage.tsx', 'utf8'), salesSrc = fs.readFileSync('src/components/pos/PosSales.tsx', 'utf8'), guide = fs.readFileSync('scripts/make-guide.ts', 'utf8');
-ok(/<PosSales t=\{t\} lang=\{l\}/.test(pageSrc) && /useState<'sell' \| 'sales'>/.test(pageSrc), 'PosPage : onglets Vente / Ventes du jour, le ticket reste en place');
+ok(/<PosSales t=\{t\} lang=\{l\}/.test(pageSrc) && /useState<'sell' \| 'sales'( \| 'credits')?>/.test(pageSrc), 'PosPage : onglets Vente / Ventes du jour (et Crédits si le réglage est allumé), le ticket reste en place');
 ok(/db\.returnSale\(/.test(salesSrc) && /createSaleLock/.test(salesSrc) && /askConfirm/.test(salesSrc), 'PosSales : écrit par db.returnSale, verrou contre le double toucher, confirmation avant d\'écrire');
 ok(/components\/pos\/PosSales\.tsx/.test(guide) && /utils\/posSales\.ts/.test(guide), 'guide : les nouveaux fichiers sont listés');
 ok(!/prévus \(C4, C5\)/.test(fs.readFileSync('src/utils/siteKnowledge.ts', 'utf8')), 'guide : la fiche Caisse ne dit plus que les retours sont « prévus »');

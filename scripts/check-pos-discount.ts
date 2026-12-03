@@ -166,7 +166,7 @@ ok(/discountOn &&[\s\S]{0,200}data-pos-discount/.test(sh) && /data-pos-discount-
 ok(/const dr = computeDiscount\(total, dInput, \{ enabled: discountOn, maxPct, round50 \}\)/.test(sh) && /const net = dr\.ok \? dr\.total : total/.test(sh) && /splitPay\(net, pay\)/.test(sh) && /canValidate = !busy && dr\.ok/.test(sh), 'fenêtre de paiement : tout (total, monnaie, mixte) se calcule sur le total APRÈS remise ; une remise refusée bloque la validation');
 ok(/data-pos-pay-discount/.test(sh) && /data-pos-discount-error/.test(sh), 'fenêtre de paiement : prix, remise et arrondi affichés ; erreur claire');
 const pg = readFileSync('src/views/admin/PosPage.tsx', 'utf8');
-ok(/discountOn=\{posSet\.discounts === true\} maxPct=\{posSet\.discount_max_pct \?\? DEFAULT_MAX_PCT\} round50=\{posSet\.round_50 === true\}/.test(pg) && /db\.sellCart\(cart, received, pay, discount\)/.test(pg), 'Caisse : la remise et l\'arrondi n\'apparaissent que si leurs réglages sont allumés ; plafond 20 % par défaut');
+ok(/discountOn=\{posSet\.discounts === true\} maxPct=\{posSet\.discount_max_pct \?\? DEFAULT_MAX_PCT\} round50=\{posSet\.round_50 === true\}/.test(pg) && /db\.sellCart\(cart, received, pay, discount(, credit)?\)/.test(pg), 'Caisse : la remise et l\'arrondi n\'apparaissent que si leurs réglages sont allumés ; plafond 20 % par défaut');
 ok(/remise', 'discount'\)\} −\$\{formatCurrencyAr\(done\.discount\)\}/.test(pg) || /done\.discount > 0/.test(pg), 'Caisse : la remise est rappelée après la vente');
 ok(/s\.discount > 0 \? ` · \$\{t\('remise'/.test(readFileSync('src/components/pos/PosSales.tsx', 'utf8')), 'Ventes du jour : la remise est affichée sur la vente');
 const sec = readFileSync('src/components/PosSettingsSection.tsx', 'utf8');

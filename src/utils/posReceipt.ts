@@ -12,6 +12,7 @@ export interface Receipt {
   total: number; returned: number; net: number; state: SaleView['state'];
   subtotal: number; discount: number; // total des lignes aux prix du catalogue et remise accordée (0 = aucune) ; `total` est ce que le client a payé
   received?: number; change?: number; // seulement pour une vente qu'on vient de faire (le reçu et la monnaie ne sont pas gardés après)
+  credit?: { client: string; balance: number }; // vente à crédit (réglage « Vente à crédit ») : le client et ce qui reste à payer ; absent = payée à la vente
   pay?: { cash: number; mobile: number; card: number; other?: number }; // comment la vente a été payée (réglage « Moyens de paiement ») : affiché seulement s'il y a une part autre qu'en espèces
 }
 
@@ -22,7 +23,7 @@ const fmtAr = (n: number): string => `${Math.round(n)}`.replace(/\B(?=(\d{3})+(?
 const fmtQty = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
 
 /** Les lignes affichées sont celles de la VENTE (quantité vendue, prix du jour de la vente) ; ce qui a été rendu est dit à part (Rendu, Net). */
-export function buildReceipt(sale: SaleView, products: Product[], shop: ReceiptShop, deletedName: string, paid?: { received: number; change: number }, pay?: { cash: number; mobile: number; card: number; other?: number }): Receipt {
+export function buildReceipt(sale: SaleView, products: Product[], shop: ReceiptShop, deletedName: string, paid?: { received: number; change: number }, pay?: { cash: number; mobile: number; card: number; other?: number }, credit?: { client: string; balance: number }): Receipt {
   const byId = new Map(products.map(p => [p.id, p]));
   const lines: ReceiptLine[] = sale.lines.map(l => {
     const p = byId.get(l.product_id);
@@ -32,12 +33,13 @@ export function buildReceipt(sale: SaleView, products: Product[], shop: ReceiptS
     shop, no: sale.no, date: sale.date, lines, total: sale.total, returned: sale.returnedAmount, net: sale.total - sale.returnedAmount, state: sale.state, subtotal: sale.gross, discount: sale.discount,
     ...(paid ? { received: paid.received, change: paid.change } : {}),
     ...(pay && (pay.mobile > 0 || pay.card > 0 || (pay.other ?? 0) > 0) ? { pay } : {}),
+    ...(credit ? { credit } : {}),
   };
 }
 
 const WORDS = {
-  fr: { sale: 'Vente', total: 'TOTAL', returned: 'Rendu', net: 'NET', received: 'Reçu', change: 'Monnaie rendue', cash: 'Espèces', mobile: 'Mobile money', card: 'Carte', other: 'Autre', cancelled: 'VENTE ANNULÉE', thanks: 'Merci de votre visite', tax: 'NIF', subtotal: 'Sous-total', discount: 'Remise' },
-  en: { sale: 'Sale', total: 'TOTAL', returned: 'Refunded', net: 'NET', received: 'Received', change: 'Change given', cash: 'Cash', mobile: 'Mobile money', card: 'Card', other: 'Other', cancelled: 'SALE CANCELLED', thanks: 'Thank you for your visit', tax: 'Tax ID', subtotal: 'Subtotal', discount: 'Discount' },
+  fr: { sale: 'Vente', total: 'TOTAL', returned: 'Rendu', net: 'NET', received: 'Reçu', change: 'Monnaie rendue', cash: 'Espèces', mobile: 'Mobile money', card: 'Carte', other: 'Autre', cancelled: 'VENTE ANNULÉE', thanks: 'Merci de votre visite', tax: 'NIF', subtotal: 'Sous-total', discount: 'Remise', credit: 'À CRÉDIT', due: 'Reste à payer' },
+  en: { sale: 'Sale', total: 'TOTAL', returned: 'Refunded', net: 'NET', received: 'Received', change: 'Change given', cash: 'Cash', mobile: 'Mobile money', card: 'Card', other: 'Other', cancelled: 'SALE CANCELLED', thanks: 'Thank you for your visit', tax: 'Tax ID', subtotal: 'Subtotal', discount: 'Discount', credit: 'ON CREDIT', due: 'Balance due' },
 } as const;
 
 const cut = (s: string, w: number): string => (s.length > w ? s.slice(0, Math.max(1, w - 1)) + '…' : s);
@@ -71,7 +73,8 @@ export function receiptText(r: Receipt, lang: 'fr' | 'en', width: number): strin
     if ((r.pay.other ?? 0) > 0) out.push(row(w.other, fmtAr(r.pay.other ?? 0), W));
   }
   if (r.returned > 0) out.push(row(w.returned, `-${fmtAr(r.returned)}`, W), row(w.net, fmtAr(r.net), W));
-  if (r.received !== undefined && r.change !== undefined && r.returned === 0) out.push(row(w.received, fmtAr(r.received), W), row(w.change, fmtAr(r.change), W));
+  if (r.credit) out.push(rule, center(w.credit, W), center(r.credit.client, W), row(w.due, fmtAr(r.credit.balance), W)); // vente à crédit : rien n'a été encaissé, le ticket dit qui doit combien
+  if (!r.credit && r.received !== undefined && r.change !== undefined && r.returned === 0) out.push(row(w.received, fmtAr(r.received), W), row(w.change, fmtAr(r.change), W));
   if (r.state === 'cancelled') out.push(rule, center(w.cancelled, W));
   out.push(rule, center(w.thanks, W));
   return out;

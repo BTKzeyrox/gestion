@@ -11,18 +11,19 @@ import { PosCalculator } from './PosCalculator';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { useLockBodyScroll } from '../../utils/useLockBodyScroll';
 
-interface Props { total: number; busy: boolean; error: string; calc: CalcState; onCalc: (next: CalcState) => void; onClose: () => void; onConfirm: (received: string, pay?: SalePay, discount?: DiscountInput) => void; methods?: boolean; discountOn?: boolean; maxPct?: number; round50?: boolean; t: (fr: string, en: string) => string }
+interface Props { total: number; busy: boolean; error: string; calc: CalcState; onCalc: (next: CalcState) => void; onClose: () => void; onConfirm: (received: string, pay?: SalePay, discount?: DiscountInput, credit?: { client_id: string }) => void; methods?: boolean; creditOn?: boolean; clients?: { id: string; name: string }[]; discountOn?: boolean; maxPct?: number; round50?: boolean; t: (fr: string, en: string) => string }
 
-export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc, onClose, onConfirm, methods = false, discountOn = false, maxPct = 20, round50 = false, t }) => {
+export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc, onClose, onConfirm, methods = false, creditOn = false, clients = [], discountOn = false, maxPct = 20, round50 = false, t }) => {
   const [received, setReceived] = useState('');
   const [showCalc, setShowCalc] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
   useLockBodyScroll(true);
   useEffect(() => { ref.current?.focus(); }, []);
   // C9 : moyens de paiement (réglage « Moyens de paiement », éteint au départ : seule la case Espèces existe alors, comme avant)
-  const [method, setMethod] = useState<PayMethod>('cash');
+  const [method, setMethod] = useState<PayMethod | 'credit'>('cash'); // « credit » = vente à crédit (réglage « Vente à crédit (client lié) », C10) : rien n'est encaissé maintenant
+  const [creditClient, setCreditClient] = useState('');
   const [mobile, setMobile] = useState(''); const [card, setCard] = useState(''); const [payRef, setPayRef] = useState('');
-  const pay: SalePay | undefined = method === 'cash' ? undefined : { method, mobile: parseAmount(mobile.trim() === '' ? '0' : mobile), card: parseAmount(card.trim() === '' ? '0' : card), ref: payRef };
+  const pay: SalePay | undefined = method === 'cash' || method === 'credit' ? undefined : { method, mobile: parseAmount(mobile.trim() === '' ? '0' : mobile), card: parseAmount(card.trim() === '' ? '0' : card), ref: payRef };
   // C9 : remise sur toute la vente (réglage « Remises ») et arrondi à 50 Ar (réglage « Arrondi à 50 Ar ») : `total` reçu = prix du catalogue ; `net` = ce que le client paie
   const [dKind, setDKind] = useState<DiscountKind>('pct'); const [dVal, setDVal] = useState('');
   const dInput: DiscountInput | undefined = discountOn && dVal.trim() !== '' ? { kind: dKind, value: dVal } : undefined;
@@ -32,9 +33,10 @@ export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc,
   const cashDue = sp.ok ? sp.parts.cash : 0; // ce qui se paie en espèces (tout le total pour « Espèces »)
   const showCash = method === 'cash' || (method === 'mixed' && sp.ok && cashDue > 0);
   const r = showCash && received.trim() !== '' ? changeDue(cashDue, received) : null;
-  const canValidate = !busy && dr.ok && (method === 'cash' ? !!r && r.ok : sp.ok && (cashDue === 0 || (!!r && r.ok)));
-  const confirm = () => { if (!canValidate) return; if (method === 'cash') onConfirm(received, undefined, dInput); else onConfirm(cashDue === 0 ? String(net) : received, pay, dInput); };
-  const pick = (m: PayMethod) => { setMethod(m); setReceived(''); };
+  const canValidate = !busy && dr.ok && (method === 'credit' ? creditClient !== '' : method === 'cash' ? !!r && r.ok : sp.ok && (cashDue === 0 || (!!r && r.ok)));
+  const confirm = () => { if (!canValidate) return; if (method === 'credit') onConfirm('0', undefined, dInput, { client_id: creditClient }); else if (method === 'cash') onConfirm(received, undefined, dInput); else onConfirm(cashDue === 0 ? String(net) : received, pay, dInput); };
+  const pick = (m: PayMethod | 'credit') => { setMethod(m); setReceived(''); };
+  const tabs: (PayMethod | 'credit')[] = [...(methods ? ['cash', 'mobile', 'card', 'mixed'] as PayMethod[] : ['cash' as PayMethod]), ...(creditOn ? ['credit' as const] : [])];
   return createPortal(
     <div className="fixed inset-0 z-[100] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={t('Paiement en espèces', 'Cash payment')} onClick={() => { if (!busy) onClose(); }}>
       <div className="w-full sm:max-w-md bg-[#0f1722] border border-slate-700 rounded-t-2xl sm:rounded-2xl p-4 space-y-3 max-h-[95vh] overflow-y-auto" onClick={e => e.stopPropagation()} data-pos-pay>
@@ -58,12 +60,22 @@ export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc,
             {!dr.ok && <p role="alert" className="text-xs text-red-300" data-pos-discount-error>{dr.error === 'cap' ? t(`Remise trop grande : au plus ${maxPct} % (${formatCurrencyAr(manualCap(total, maxPct))}).`, `Discount too large: at most ${maxPct} % (${formatCurrencyAr(manualCap(total, maxPct))}).`) : dr.error === 'total' ? t('Il doit rester quelque chose à payer.', 'Something must be left to pay.') : t('Montant illisible.', 'Unreadable amount.')}</p>}
           </div>
         )}
-        {methods && (
-          <div role="tablist" aria-label={t('Moyen de paiement', 'Payment method')} className="grid grid-cols-4 gap-1" data-pos-methods>
-            {(['cash', 'mobile', 'card', 'mixed'] as PayMethod[]).map(m => (
+        {(methods || creditOn) && (
+          <div role="tablist" aria-label={t('Moyen de paiement', 'Payment method')} className="grid gap-1" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }} data-pos-methods>
+            {tabs.map(m => (
               <button key={m} type="button" role="tab" aria-selected={method === m} onClick={() => pick(m)} data-pos-method={m}
-                className={`min-h-[44px] rounded-lg border text-xs font-bold cursor-pointer ${method === m ? 'bg-emerald-600 border-emerald-500 text-white' : 'border-slate-600 text-slate-200'}`}>{t(PAY_LABEL[m].fr, PAY_LABEL[m].en)}</button>
+                className={`min-h-[44px] rounded-lg border text-xs font-bold cursor-pointer ${method === m ? 'bg-emerald-600 border-emerald-500 text-white' : 'border-slate-600 text-slate-200'}`}>{m === 'credit' ? t('À crédit', 'On credit') : t(PAY_LABEL[m].fr, PAY_LABEL[m].en)}</button>
             ))}
+          </div>
+        )}
+        {method === 'credit' && (
+          <div className="space-y-2" data-pos-credit>
+            <label className="block"><span className="text-xs text-slate-300">{t('Client qui doit cette somme', 'Client who owes this amount')}</span>
+              <select value={creditClient} onChange={e => setCreditClient(e.target.value)} data-pos-credit-client className="mt-1 w-full min-h-[48px] rounded-xl bg-[#0f1722] border border-slate-600 px-3 text-base text-white">
+                <option value="">{clients.length ? t('— choisir un client —', '— choose a client —') : t('Aucun client : crée-en un dans Clients', 'No client: create one in Clients')}</option>
+                {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select></label>
+            <p className="text-xs text-slate-300" role="status">{t(`Rien n'est encaissé maintenant : ${creditClient ? 'le client' : 'le client choisi'} doit ${formatCurrencyAr(net)}. Le paiement se fait plus tard, dans l'onglet « Crédits ». Marche sans réseau.`, `Nothing is collected now: ${creditClient ? 'the client' : 'the chosen client'} owes ${formatCurrencyAr(net)}. Payment is made later, in the "Credits" tab. Works offline.`)}</p>
           </div>
         )}
         {method === 'mixed' && (
@@ -75,7 +87,7 @@ export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc,
             <div className={`text-sm text-center ${sp.ok ? 'text-slate-300' : 'text-red-300'}`} role="status" data-pos-mixed-rest>{sp.ok ? `${t('Reste en espèces', 'Remaining in cash')} : ${formatCurrencyAr(cashDue)}` : t('Mobile money + carte dépassent le total.', 'Mobile money + card exceed the total.')}</div>
           </div>
         )}
-        {method !== 'cash' && (
+        {method !== 'cash' && method !== 'credit' && (
           <label className="block" data-pos-pay-ref-wrap><span className="text-xs text-slate-300">{t('Référence (facultatif)', 'Reference (optional)')}</span>
             <input value={payRef} maxLength={PAY_REF_MAX} onChange={e => setPayRef(e.target.value)} placeholder={t('N° de transaction', 'Transaction no.')} data-pos-pay-ref className="mt-1 w-full min-h-[48px] rounded-xl bg-white/5 border border-slate-600 px-3 text-base text-white" />
             {cleanRef(payRef) === null && <span role="alert" className="text-xs text-red-300">{t('Lettres, chiffres, espace . _ / - seulement (30 signes au plus).', 'Letters, digits, space . _ / - only (30 characters at most).')}</span>}

@@ -10,20 +10,22 @@ export interface MethodClosing {
   date: string;
   cash: number; mobile: number; card: number; other: number; // ventes de la journée par moyen (leur somme = le total des ventes)
   refundsCash: number; refundsOther: number; // argent rendu : en espèces (sort du tiroir) ou autrement (mobile money, carte : ne sort pas du tiroir)
-  expectedCash: number; // espèces attendues = ventes en espèces − retours en espèces
-  nonCash: boolean; // vrai s'il y a eu au moins un paiement autre qu'en espèces ce jour-là
+  debtCash: number; debtMobile: number; debtCard: number; debtOther: number; // argent reçu ce jour-là sur des ventes À CRÉDIT (paiements de dettes), par moyen : ce n'est pas une vente du jour
+  expectedCash: number; // espèces attendues = ventes en espèces + dettes payées en espèces − retours en espèces
+  nonCash: boolean; // vrai s'il y a eu au moins un paiement autre qu'en espèces ce jour-là, ou de l'argent reçu sur des dettes
 }
 
 export function closingByMethod(cash: CashEntry[], date: string): MethodClosing {
-  let c = 0, m = 0, k = 0, o = 0, rc = 0, ro = 0;
+  let c = 0, m = 0, k = 0, o = 0, rc = 0, ro = 0, dc = 0, dm = 0, dk = 0, dox = 0;
   for (const e of cash) {
     if (e.date !== date) continue;
     const n = parseSaleNote(e.note);
     if (!n) continue;
     if (e.kind === 'in' && e.category === SALES_CATEGORY && n.kind === 'sale') { const p = partsOfEntry(e); c += p.cash; m += p.mobile; k += p.card; o += p.other; }
-    else if (e.kind === 'out' && e.category === RETURN_CATEGORY && n.kind !== 'sale') { if (classifyMethod(e.payment_method) === 'cash') rc += e.amount_ar; else ro += e.amount_ar; }
+    else if (e.kind === 'in' && e.category === SALES_CATEGORY && n.kind === 'payment') { const p = partsOfEntry(e); dc += p.cash; dm += p.mobile; dk += p.card; dox += p.other; } // paiement d'une dette (vente à crédit)
+    else if (e.kind === 'out' && e.category === RETURN_CATEGORY && n.kind !== 'sale' && n.kind !== 'payment') { if (classifyMethod(e.payment_method) === 'cash') rc += e.amount_ar; else ro += e.amount_ar; }
   }
-  return { date, cash: c, mobile: m, card: k, other: o, refundsCash: rc, refundsOther: ro, expectedCash: c - rc, nonCash: m + k + o > 0 || ro > 0 };
+  return { date, cash: c, mobile: m, card: k, other: o, refundsCash: rc, refundsOther: ro, debtCash: dc, debtMobile: dm, debtCard: dk, debtOther: dox, expectedCash: c + dc - rc, nonCash: m + k + o > 0 || ro > 0 || dc + dm + dk + dox > 0 };
 }
 
 /** Comment une vente a été payée, retrouvé dans l'argent par son numéro (pour le ticket et pour rendre l'argent de la même façon). Introuvable = espèces. */

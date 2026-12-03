@@ -60,13 +60,15 @@ export function picksToLines(picks: Record<string, number>): CartLine[] {
 }
 
 /** Texte de la clôture du jour, prêt à copier (WhatsApp, cahier…). Même chiffres que la carte affichée. */
-export function closingText(c: DayClosing, lang: 'fr' | 'en' = 'fr', byMethod?: MethodClosing): string {
+export function closingText(c: DayClosing, lang: 'fr' | 'en' = 'fr', byMethod?: MethodClosing, credit?: { count: number; total: number }): string {
   const fr = lang !== 'en';
   const split = byMethod && byMethod.nonCash ? byMethod : undefined; // C9 : seulement s'il y a eu un paiement autre qu'en espèces
   return [
     fr ? `Clôture de la caisse du ${fmtDay(c.date)}` : `Cash register closing for ${fmtDay(c.date)}`,
     `${fr ? 'Ventes' : 'Sales'} : ${c.sales} · ${fmtAr(c.total)}`,
     ...(split ? [`${fr ? 'Dont' : 'Of which'} : ${[`${fr ? 'espèces' : 'cash'} ${fmtAr(split.cash)}`, `mobile money ${fmtAr(split.mobile)}`, `${fr ? 'carte' : 'card'} ${fmtAr(split.card)}`, ...(split.other > 0 ? [`${fr ? 'autre' : 'other'} ${fmtAr(split.other)}`] : [])].join(' · ')}`] : []),
+    ...(credit && credit.count > 0 ? [`${fr ? 'Vendu à crédit (pas encaissé)' : 'Sold on credit (not collected)'} : ${credit.count} · ${fmtAr(credit.total)}`] : []),
+    ...(split && split.debtCash + split.debtMobile + split.debtCard + split.debtOther > 0 ? [`${fr ? 'Dettes encaissées' : 'Debts collected'} : ${[`${fr ? 'espèces' : 'cash'} ${fmtAr(split.debtCash)}`, `mobile money ${fmtAr(split.debtMobile)}`, `${fr ? 'carte' : 'card'} ${fmtAr(split.debtCard)}`].join(' · ')}`] : []),
     `${fr ? 'Retours rendus' : 'Refunds given'} : ${fmtAr(c.returns)}`,
     `${fr ? 'Espèces attendues en caisse' : 'Cash expected in the drawer'} : ${fmtAr(split ? split.expectedCash : c.expectedCash)}`,
   ].join('\n');

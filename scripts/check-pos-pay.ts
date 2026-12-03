@@ -160,12 +160,12 @@ ok(/typeof rec\.payment_method === "string" && rec\.payment_method\.trim\(\) \? 
 const st = readFileSync('src/db/parts/stock.ts', 'utf8');
 ok(/pay && (this\.getPosSettings\(\)|ps)\.payments === true \? \{ pay \} : \{\}/.test(st) && /this\.getPosSettings\(\)\.payments === true \? refundMethodFor\(no, this\.cash\) : undefined/.test(st), 'magasin : moyen de paiement et retour au même moyen seulement si le réglage est allumé');
 const sh = readFileSync('src/components/pos/PosPaySheet.tsx', 'utf8');
-ok(/data-pos-methods/.test(sh) && /data-pos-method=\{m\}/.test(sh) && /data-pos-mixed-mobile/.test(sh) && /data-pos-mixed-card/.test(sh) && /data-pos-pay-ref/.test(sh) && /methods &&/.test(sh), 'fenêtre de paiement : choix du moyen, mixte, référence ; seulement si « methods »');
+ok(/data-pos-methods/.test(sh) && /data-pos-method=\{m\}/.test(sh) && /data-pos-mixed-mobile/.test(sh) && /data-pos-mixed-card/.test(sh) && /data-pos-pay-ref/.test(sh) && /\(methods \|\| creditOn\) &&/.test(sh), 'fenêtre de paiement : choix du moyen, mixte, référence ; seulement si « methods »');
 ok(/min-h-\[44px\]/.test(sh) && /role="tablist"/.test(sh) && /role="tab"/.test(sh) && /aria-selected/.test(sh), 'fenêtre de paiement : onglets accessibles, 44 px');
 const pg = readFileSync('src/views/admin/PosPage.tsx', 'utf8');
-ok(/methods=\{posSet\.payments === true\}/.test(pg) && /db\.sellCart\(cart, received, pay(, discount)?\)/.test(pg), 'Caisse : le choix du moyen n\'apparaît que si le réglage est allumé');
+ok(/methods=\{posSet\.payments === true\}/.test(pg) && /db\.sellCart\(cart, received, pay(, discount(, credit)?)?\)/.test(pg), 'Caisse : le choix du moyen n\'apparaît que si le réglage est allumé');
 const sl = readFileSync('src/components/pos/PosSales.tsx', 'utf8');
-ok(/db\.getPosSettings\(\)\.payments === true && byMethod\.nonCash/.test(sl) && /data-pos-closing-methods/.test(sl), 'Ventes du jour : répartition par moyen seulement si le réglage est allumé ET qu\'il y a eu un paiement non espèces');
+ok(/byMethod\.nonCash && \(posSet\.payments === true \|\| posSet\.client_link === true\)/.test(sl) && /data-pos-closing-methods/.test(sl), 'Ventes du jour : répartition par moyen seulement si le réglage est allumé ET qu\'il y a eu un paiement non espèces');
 ok(/id: 'payments'/.test(readFileSync('src/utils/posSettings.ts', 'utf8')), 'le réglage « Moyens de paiement » est dans l\'écran des réglages (éteint au départ)');
 ok(!/import .*posClosing/.test(readFileSync('src/utils/pos.ts', 'utf8')) && !/from '\.\/pos'/.test(readFileSync('src/utils/posPay.ts', 'utf8')), 'pas d\'import circulaire : posPay ne connaît pas pos.ts, pos.ts ne connaît pas posClosing');
 void SALES_CATEGORY; void RETURN_CATEGORY;
