@@ -1,5 +1,5 @@
 // Caisse du vendeur (C8, côté site) : règles pures, sans écran ni réseau. Plan : TODO_CAISSE.md (C8). Contrôlées par : npm run check:pos-seller.
-// Un vendeur est un opérateur ou un chef d'équipe que le responsable a autorisé (`can_sell`). Il ne reçoit JAMAIS la copie locale des produits, du stock ni de l'argent :
+// Un vendeur est soit un compte de rôle « Vendeur » (plein écran, C10), soit un opérateur ou un chef d'équipe que le responsable a autorisé (`can_sell`). Il ne reçoit JAMAIS la copie locale des produits, du stock ni de l'argent :
 // sa Caisse lit les produits vendables par la route `pos-products` (sans prix d'achat) et vend par `pos-sale` : le serveur recalcule prix, total, monnaie, date et numéro.
 // `canSellUser` est la copie exacte de `posCanSell` du serveur (bloc POS de df-api) ; check:pos-seller les compare.
 import type { Product } from '../types';
@@ -7,8 +7,10 @@ import { cartTotal, changeDue, type Cart } from './pos';
 
 export interface SellerUser { role?: unknown; can_sell?: unknown; entry_only?: unknown }
 
-/** Qui peut vendre : le responsable, ou un opérateur / chef d'équipe autorisé (`can_sell` vraiment `true`), jamais un compte « suivi par saisie ». */
-export const canSellUser = (u: SellerUser | null | undefined): boolean => !!u && (u.role === 'admin' || ((u.role === 'employee' || u.role === 'team_lead') && u.can_sell === true && u.entry_only !== true));
+/** Qui peut vendre : le responsable, un Vendeur (rôle « seller »), ou un opérateur / chef d'équipe autorisé (`can_sell` vraiment `true`), jamais un compte « suivi par saisie ». Même règle que `posCanSell` du serveur. */
+export const canSellUser = (u: SellerUser | null | undefined): boolean => !!u && u.entry_only !== true && (u.role === 'admin' || u.role === 'seller' || ((u.role === 'employee' || u.role === 'team_lead') && u.can_sell === true));
+/** Vrai rôle Vendeur (C10) : le site n'affiche QUE la Caisse, en plein écran (voir views/SellerApp.tsx). */
+export const isSellerRole = (u: SellerUser | null | undefined): boolean => !!u && u.role === 'seller';
 /** Vendeur = peut vendre ET n'est pas le responsable (le responsable a sa Caisse complète). */
 export const isSeller = (u: SellerUser | null | undefined): boolean => !!u && u.role !== 'admin' && canSellUser(u);
 /** Pages en plus que le menu d'un rôle donne à un vendeur : la Caisse, rien d'autre. */

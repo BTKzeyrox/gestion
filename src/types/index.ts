@@ -1,6 +1,6 @@
 // Types TypeScript des données de l'appli : utilisateurs, missions, avances, messages, actualités, clients, finances, stock, factures et achats.
 // Utilisé par : App.tsx, AccessBanner.tsx, AccessRequestsCard.tsx, AdvanceHistory.tsx, CVViewerModal.tsx, ChatDialogs.tsx, ChatView.tsx et 76 autres. Contrôlé par : npm run check:finance et 6 autres commandes check.
-// Pour modifier : changer un champ ici touche tout ce qui lit cette donnée ; les rôles sont dans UserRole (admin, employee, accountant, team_lead).
+// Pour modifier : changer un champ ici touche tout ce qui lit cette donnée ; les rôles sont dans UserRole (admin, employee, accountant, team_lead, seller = Vendeur de la Caisse).
 import type { MissionTemplate } from '../utils/missionTemplates';
 import type { RecurringRule } from '../utils/recurring';
 import type { AutoReportSetting } from '../utils/autoReport';
@@ -141,7 +141,7 @@ export interface ProfileChangeRequest {
   note?: string; // description facultative du opérateur
 }
 
-export type UserRole = 'admin' | 'employee' | 'accountant' | 'team_lead';
+export type UserRole = 'admin' | 'employee' | 'accountant' | 'team_lead' | 'seller';
 export type UserStatus = 'active' | 'blocked';
 export type ShiftType = 'day' | 'night';
 

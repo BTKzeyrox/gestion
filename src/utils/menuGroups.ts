@@ -43,6 +43,10 @@ const clone = (g: MenuGroup, tabs: MenuTab[]): MenuGroup => ({ ...g, tabs });
 /** Le menu d'un rôle : entrées et onglets visibles, pages cachées par le responsable retirées. Une entrée sans onglet disparaît. Rôle inconnu = opérateur. */
 /** `extraViews` : pages en plus qu'un rôle reçoit à titre personnel (aujourd'hui : « pos » pour un vendeur autorisé, voir utils/posSeller.ts). Vide = le menu d'avant, inchangé. */
 export function menuFor(role: unknown, hiddenCsv: unknown = '', extraViews: readonly string[] = []): MenuGroup[] {
+  if (role === 'seller') { // Vendeur : la Caisse seulement (jamais le reste du menu) ; l'écran plein du vendeur n'affiche pas de menu, ceci protège tout code qui en demanderait un
+    const hid = parseHidden(hiddenCsv);
+    return ADMIN_GROUPS.flatMap(g => g.tabs).filter(t => t.view === 'pos' && !(t.hide && hid.includes(t.hide))).map(t => ({ id: t.view, fr: t.fr, en: t.en, tabs: [t] }));
+  }
   if (role !== 'admin' && role !== 'accountant' && role !== 'team_lead') {
     const hid = parseHidden(hiddenCsv);
     const extra = ADMIN_GROUPS.flatMap(g => g.tabs).filter(t => extraViews.includes(t.view) && !(t.hide && hid.includes(t.hide))).map(t => ({ id: t.view, fr: t.fr, en: t.en, tabs: [t] }));
