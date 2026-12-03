@@ -199,6 +199,10 @@ Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les 
 - **Écran vendeur** : le serveur refuse (`pos-return` = responsable seulement). **Décision D1** : (A, **conseillé**) rien pour le vendeur : il appelle le responsable ; (B) permettre au vendeur d'annuler **sa propre dernière vente dans les 10 minutes** : nouvelle règle serveur + redéploiement + trace dans le journal d'audit (`pos_cancel_own`). **Je ne fais pas B sans ton accord écrit.**
 - **Contrôles** : `check:pos-undo` (règle, cas limites 9 min 59 s / 10 min pile, vente déjà annulée, vente d'un autre appareil) ; essai manuel avec vrais clics : vente, bouton, confirmation, stock et argent exactement revenus, bouton disparu.
 
+- **FAIT le 3/12 (« go C11 », réponses conseillées D1 à D5).** `src/utils/posUndo.ts` (règle pure `canUndoLast`, `UNDO_WINDOW_MS` = 10 min) et `src/components/pos/PosUndoLast.tsx` (bouton « Annuler cette vente » dans la bannière verte de `PosPage`, `data-pos-undo`) ; la vente garde son heure (`done.at`). Un toucher → la **même confirmation** que « Ventes du jour » (« Tout ce qui reste revient en stock et X Ar sortent de la caisse ») → `db.returnSale(no, [], 'cancel')` (tout ou rien) → « Vente V-… annulée · À rendre au client X Ar ». **Le bouton n'apparaît que si** : c'est la dernière vente de l'appareil, elle n'est **ni annulée ni retournée** (même en partie), ce n'est **pas une vente à crédit** (elle s'annule par « Ventes du jour » : aperçu de la dette), moins de **10 minutes** (à 10 min pile : trop tard), horloge cohérente. Il **disparaît tout seul** à la 10e minute (UNE minuterie dans le composant : la page n'est pas redessinée, contrôlé) et si la vente est retournée ailleurs. **Écran vendeur : aucun bouton** (D1 : le serveur réserve l'annulation au responsable ; aucun changement de serveur).
+- **Contrôles** : `check:pos-undo` (29 : 9 min 59 s / 10 min pile, annulée, retournée en partie, crédit, introuvable, horloge fausse, câblage, une seule minuterie) et l'essai manuel `npm run test:dom:pos-undo` (21 : la VRAIE page Caisse, vente → bouton → confirmation → **stock et argent exactement revenus**, historique avec la vente ET son annulation, 2e annulation refusée, bouton qui part à 10 min sans redessiner la page, retour ailleurs, minuterie libérée). Les deux **échouent bien** (6 et 7 échecs) si on casse l'annulation ou la fenêtre.
+- [ ] **À regarder en vrai** (aucun navigateur ici) : la bannière sur téléphone (le bouton sous le texte, 44 px).
+
 **C11.2. Répéter la dernière vente** (point 3)
 - **But** : un client qui revient avec le même panier : un toucher et le ticket est prêt, sans rechercher chaque produit.
 - **Où** : bouton **« Refaire la même vente »** dans la bannière après une vente **et** dans le détail d'une vente de « Ventes du jour » (pour répéter une vente plus ancienne du jour).
@@ -246,7 +250,7 @@ Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les 
 
 **Ordre et « GO »** (du plus utile et du plus simple au plus long ; chaque « GO » = une étape, un commit, un contrôle qui échoue bien quand on le casse) :
 1. **C11.1** annuler en un toucher → 2. **C11.5** total du jour → 3. **C11.4** recherche tolérante → 4. **C11.2** refaire la même vente → 5. **C11.3** quantité par appui long → 6. **C11.6** fond de caisse et comptage.
-- [ ] C11.1  - [ ] C11.5  - [ ] C11.4  - [ ] C11.2  - [ ] C11.3  - [ ] C11.6
+- [x] C11.1 (3/12)  - [ ] C11.5  - [ ] C11.4  - [ ] C11.2  - [ ] C11.3  - [ ] C11.6
 - BTK peut dire « GO C11 » (tout, dans cet ordre, avec les réponses conseillées aux décisions) ou « GO C11.4 » (une seule étape).
 
 ### Idées en plus pour le stock (à décider plus tard)

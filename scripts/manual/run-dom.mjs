@@ -11,5 +11,6 @@ const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http:
 const w = dom.window;
 globalThis.window = w; globalThis.document = w.document; globalThis.localStorage = w.localStorage;
 for (const k of ['HTMLElement', 'Element', 'Node', 'Event', 'KeyboardEvent', 'PointerEvent', 'MouseEvent', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame', 'MutationObserver']) if (w[k] && !(k in globalThis)) globalThis[k] = w[k];
+globalThis.CustomEvent = w.CustomEvent; // Node a le sien, que jsdom refuse (showToast envoie un CustomEvent à window)
 Object.defineProperty(globalThis, 'navigator', { value: w.navigator, configurable: true });
 await import(pathToFileURL(out).href);
