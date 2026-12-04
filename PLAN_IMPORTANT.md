@@ -274,3 +274,6 @@ Dans Nprojet : (1) le maître peut passer du mode fantôme à l'« accès réel 
 ## Note de plan (Nprojet, 6bf9000) : retour d'image sans écran noir
 - Changé : tout rechargement du site affiche d'abord une animation de chargement ; pendant et 5 minutes après un choix de fichier (galerie, appareil photo), le site ne se recharge pas tout seul pour les réglages du compte.
 - À savoir pour ce dépôt : si le même écran noir apparaît au retour d'une image, chercher les `location.reload()` sur le retour au premier plan. Pas de code copié.
+
+## Note de plan (Nprojet, b3d62c1) : mode fantôme en icône dans l'en-tête
+- Changé : le bandeau bleu qui recouvrait l'en-tête est remplacé par une petite icône dans l'en-tête (menu : Accès réel, Revenir en fantôme, Quitter) ; en accès réel, un liseré rouge de 3 px en haut. Pas de code copié.
