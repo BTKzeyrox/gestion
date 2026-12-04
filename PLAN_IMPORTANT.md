@@ -289,3 +289,6 @@ Dans Nprojet : (1) le maître peut passer du mode fantôme à l'« accès réel 
 
 ## Note de plan (Nprojet) : menu simplifié pour tous
 - Changé : plus d'ancien menu ; un vieux choix « classic » resté sur un appareil est ignoré et effacé. Gestion garde son réglage tant que BTK ne demande pas de le retirer. Pas de code copié.
+
+## Note de plan (Nprojet) : pastilles de chiffre de la barre latérale
+- Changé : pastilles rouges unies, chiffre blanc gras (contraste ≥ 4,5), au lieu de blanc sur jaune doré. Si Gestion a le même défaut, regarder `.df-sb-badge.df-sb-alert` dans `index.css`. Pas de code copié.
