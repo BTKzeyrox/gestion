@@ -266,3 +266,7 @@ Dans Nprojet, le maître de contrôle a un bouton « Accéder » par entreprise 
 
 ## Note (2026-12-03) — Accès réel et suppression d'une entreprise (plan seulement, pas de code)
 Dans Nprojet : (1) le maître peut passer du mode fantôme à l'« accès réel » : il agit comme admin d'une entreprise sous un nom choisi, sans notification ni trace chez elle (sa trace est dans son propre journal) ; (2) le maître peut supprimer définitivement une entreprise depuis Contrôle (nom à retaper, jamais l'Entreprise 1). Ne code ceci ici que si BTK le demande.
+
+## Note de plan (Nprojet, c71c610) : responsive tablette 8" et grand écran en portrait
+- Changé : les mots ne sont plus coupés lettre par lettre dans les colonnes étroites ; tendance des cartes chiffres, légende du camembert, en-tête du calendrier et classements passent à la ligne.
+- À savoir pour ce dépôt : si une page a le même défaut (texte étroit à 800–1080 px), vérifier le CSS global des mots et `.truncate`. Pas de code copié.
