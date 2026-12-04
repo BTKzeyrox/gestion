@@ -138,7 +138,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   });
 
   const onSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') { if (!query.trim()) return; /* recherche vide : rien n'est ajouté (avec un tri choisi, le « premier » produit serait arbitraire) */ const first = hits.find(h => !h.empty); if (first) { add(first.product.id); setQuery(''); } else if (query.trim()) setMsg(t('Aucun produit disponible pour cette recherche.', 'No available product for this search.')); }
+    if (e.key === 'Enter') { if (!query.trim()) return; /* recherche vide : rien n'est ajouté (avec un tri choisi, le « premier » produit serait arbitraire) */ /* « Entrée » n'ajoute JAMAIS un résultat approximatif (faute de frappe) : on le propose, la personne touche la carte */ const first = hits.find(h => !h.empty && !h.fuzzy); if (first) { add(first.product.id); setQuery(''); } else if (hits.some(h => h.fuzzy && !h.empty)) setMsg(t('Pas de produit exact : touchez le produit proposé.', 'No exact product: tap the suggested one.')); else if (query.trim()) setMsg(t('Aucun produit disponible pour cette recherche.', 'No available product for this search.')); }
     else if (e.key === 'Escape') setQuery('');
   };
 
@@ -224,9 +224,12 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
             ) : hits.length === 0 ? (
               <p className="text-sm text-slate-400 py-8 text-center">{t('Aucun produit ne correspond.', 'No product matches.')}</p>
             ) : (
+              <>
+                {hits.every(h => h.fuzzy) && <p role="status" className="text-xs text-amber-300 pb-2" data-pos-fuzzy-note>{t('Résultats proches de votre recherche (faute de frappe ?). Touchez le bon produit.', 'Results close to your search (typo?). Tap the right product.')}</p>}
               <div className={gridClass(cols)} data-pos-grid>
                 {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} t={t} />)}
               </div>
+              </>
             )}
           </section>
           <aside className="hidden lg:block lg:sticky lg:top-2">{ticket}</aside>

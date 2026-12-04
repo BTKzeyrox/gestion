@@ -6,6 +6,7 @@
 import type { CashEntry, Product, StockMove } from '../types';
 import { MAX_AMOUNT, parseAmount, type CashDraft } from './finance';
 import { payNote, splitPay, storedMethod, type PayParts, type SalePay } from './posPay';
+import { fuzzyNameMatches, newBudget } from './posFuzzy';
 import { sortHits, type PosSort } from './posSort';
 import { MAX_QTY, round2, type MoveDraft } from './stock';
 
@@ -18,12 +19,13 @@ export const RETURN_CATEGORY = 'Retour client';
 export const normalize = (s: unknown): string =>
   String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
-export interface PosHit { product: Product; qty: number; empty: boolean; rank: number; byCode?: boolean; soldWeek?: number; soldMonth?: number; favorite?: boolean }
+export interface PosHit { product: Product; qty: number; empty: boolean; rank: number; byCode?: boolean; soldWeek?: number; soldMonth?: number; favorite?: boolean; fuzzy?: boolean }
 
 /**
  * Cherche dans le nom (et la catégorie, en dernier recours). Ignore majuscules et accents, ne dépend pas de l'ordre des mots.
  * Rang -1 (`byCode`) = la recherche est EXACTEMENT le code du produit (C7 : un scanner écrit le code puis envoie Entrée) ; ce produit passe toujours en premier.
  * Rang 0 = le nom commence par la recherche ; 1 = chaque mot tapé commence un mot du nom ; 2 = le nom contient chaque mot tapé ; 3 = seulement la catégorie.
+ * Rang 4 (`fuzzy`, C11.4, utils/posFuzzy.ts) = à une faute de frappe près (2 à partir de 7 lettres) : « sukre » trouve « Sucre ». Toujours APRÈS tous les résultats exacts ; un mot de moins de 4 lettres reste exact ; nom seulement, pas la catégorie.
  * Les produits épuisés sont gardés (marqués `empty`) mais passent après les autres du même rang. Recherche vide = tous les produits.
  * `sold` (C13 / P3, utils/posBest.ts) : argent net vendu par produit sur 7 et 30 jours, seulement pour le tri « Plus vendus ».
  * `sort` (C13 / P1, utils/posSort.ts) : tri choisi par la personne, appliqué SEULEMENT quand la recherche est vide ; quand on tape, la pertinence garde la main (le scanner et « Entrée » ne changent pas).
@@ -32,6 +34,7 @@ export function searchProducts(products: Product[], qty: Map<string, number>, qu
   const q = normalize(query);
   const tokens = q ? q.split(' ') : [];
   const hits: PosHit[] = [];
+  const budget = newBudget(); // plafond de comparaisons du flou pour CETTE recherche (tablette de 2 Go)
   for (const p of products) {
     const have = qty.get(p.id) ?? 0;
     const base = { product: p, qty: have, empty: have <= 0, soldWeek: sold?.week.get(p.id) ?? 0, soldMonth: sold?.month.get(p.id) ?? 0, favorite: p.favorite === true };
@@ -45,6 +48,7 @@ export function searchProducts(products: Product[], qty: Map<string, number>, qu
     else if (tokens.every(t => name.includes(t))) rank = 2;
     else { const hay = `${name} ${normalize(p.category)}`; if (tokens.every(t => hay.includes(t))) rank = 3; }
     if (rank >= 0) hits.push({ ...base, rank });
+    else if (fuzzyNameMatches(tokens, words, budget)) hits.push({ ...base, rank: 4, fuzzy: true });
   }
   hits.sort((a, b) => a.rank - b.rank || Number(a.empty) - Number(b.empty) || a.product.name.localeCompare(b.product.name));
   return (tokens.length ? hits : sortHits(hits, sort)).slice(0, limit); // le tri choisi passe AVANT la coupe à `limit` : « le plus cher » est bien le plus cher de tous

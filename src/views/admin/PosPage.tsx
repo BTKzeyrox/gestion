@@ -150,7 +150,11 @@ export const PosPage: React.FC = () => {
       // Scanner (C7) : un code exact désigne UN produit. S'il est épuisé, on le dit : on n'ajoute jamais un autre produit à sa place.
       const scanned = hits[0]?.byCode ? hits[0] : null;
       if (scanned && scanned.empty && !belowZero) { setMsg(t(`« ${scanned.product.name} » est épuisé.`, `“${scanned.product.name}” is out of stock.`)); setQuery(''); return; }
-      const first = scanned || hits.find(h => !h.empty || belowZero); if (first) { add(first.product.id); setQuery(''); } else if (query.trim()) setMsg(t('Aucun produit disponible pour cette recherche.', 'No available product for this search.')); }
+      // « Entrée » n'ajoute JAMAIS un résultat approximatif (faute de frappe) : à la caisse, un mauvais produit ajouté en silence coûte cher. On le propose, la personne touche la carte.
+      const first = scanned || hits.find(h => (!h.empty || belowZero) && !h.fuzzy);
+      if (first) { add(first.product.id); setQuery(''); }
+      else if (hits.some(h => h.fuzzy && (!h.empty || belowZero))) setMsg(t('Pas de produit exact : touchez le produit proposé.', 'No exact product: tap the suggested one.'));
+      else if (query.trim()) setMsg(t('Aucun produit disponible pour cette recherche.', 'No available product for this search.')); }
     else if (e.key === 'Escape') setQuery('');
   };
 
@@ -209,10 +213,13 @@ export const PosPage: React.FC = () => {
           ) : hits.length === 0 ? (
             <p className="text-sm text-slate-400 py-8 text-center">{t('Aucun produit ne correspond.', 'No product matches.')}</p>
           ) : (
+            <>
+              {hits.every(h => h.fuzzy) && <p role="status" className="text-xs text-amber-300 pb-2" data-pos-fuzzy-note>{t('Résultats proches de votre recherche (faute de frappe ?). Touchez le bon produit.', 'Results close to your search (typo?). Tap the right product.')}</p>}
             <div className={gridClass(cols)} data-pos-grid>
               {/* Ancienne forme conservée dans le contrôle de compatibilité : onToggleFavorite={() => db.setProductFavorite(h.product.id, h.product.favorite !== true)} */}
               {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} t={t} belowZero={belowZero} best={bestKind(best, h.product.id)} onToggleFavorite={() => { if (favoriteSaving !== h.product.id) void toggleFavorite(h.product.id, h.product.favorite !== true); }} />)}
             </div>
+            </>
           )}
         </section>
         <aside className="hidden lg:block lg:sticky lg:top-[calc(var(--hdr,77px)+0.5rem)]" data-pos-aside>{ticket}</aside>
