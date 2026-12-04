@@ -283,3 +283,6 @@ Dans Nprojet : (1) le maître peut passer du mode fantôme à l'« accès réel 
 
 ## Note de plan (Nprojet) : carte « Forme du menu » retirée des Réglages de l'admin
 - Changé : l'admin ne choisit plus entre menu simplifié et ancien menu ; le menu simplifié est le défaut. Gestion garde sa carte « Pages du menu » tant que BTK ne demande pas de la retirer. Pas de code copié.
+
+## Note de plan (Nprojet) : espace au-dessus de l'en-tête
+- Changé : dès 768 px, une bande de la couleur de la page couvre les 12 px au-dessus de l'en-tête flottant ; le contenu qui défile n'y apparaît plus. Pas de code copié.
