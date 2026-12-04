@@ -207,13 +207,14 @@ img, video, svg { max-width: 100%; }
 :root { --df-sb-thumb: rgba(100, 116, 139, 0.55); --df-sb-thumb-hover: rgba(59, 130, 246, 0.6); }
 * { scrollbar-width: thin; scrollbar-color: transparent transparent; }
 *:hover { scrollbar-color: var(--df-sb-thumb) transparent; }
-/* La barre de la PAGE (accueil, actualités…) reste toujours visible, fine : le survol de la fenêtre entière ne la montrait pas (BTK 2026-11-29). Les autres zones gardent le modèle C. */
-html { scrollbar-color: var(--df-sb-thumb) transparent; }
+/* La barre de la PAGE (accueil, actualités, toutes les pages) est CACHÉE : on défile au doigt / à la molette et avec les boutons haut et bas (BTK 2026-11-29). Les listes et fenêtres gardent le modèle C. */
+html, html:hover { scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
 .df-noscroll, .df-noscroll:hover { scrollbar-width: none; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: transparent; border-radius: 4px; }
-*:hover::-webkit-scrollbar-thumb, html::-webkit-scrollbar-thumb { background: var(--df-sb-thumb); }
+*:hover::-webkit-scrollbar-thumb { background: var(--df-sb-thumb); }
 ::-webkit-scrollbar-thumb:hover { background: var(--df-sb-thumb-hover); }
 
 @keyframes pulse-subtle {

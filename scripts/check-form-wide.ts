@@ -39,5 +39,5 @@ ok(/df-cards-2/.test(readFileSync('src/views/admin/PerformanceScores.tsx', 'utf8
   const tb = readFileSync('src/components/TopBar.tsx', 'utf8');
   ok(/<HeaderPath/.test(tb) && /xl:absolute/.test(tb), 'header : chemin à gauche, recherche centrée sur grand écran'); }
 { const css = readFileSync('src/index.css', 'utf8');
-  ok(/\* \{ scrollbar-width: thin; scrollbar-color: transparent transparent; \}/.test(css) && /\*:hover \{ scrollbar-color: var\(--df-sb-thumb\) transparent; \}/.test(css), 'barre de défilement modèle C : fine, invisible au repos, visible au survol'); ok(/\nhtml \{ scrollbar-color: var\(--df-sb-thumb\) transparent; \}/.test(css), 'barre de la page : toujours visible'); }
+  ok(/\* \{ scrollbar-width: thin; scrollbar-color: transparent transparent; \}/.test(css) && /\*:hover \{ scrollbar-color: var\(--df-sb-thumb\) transparent; \}/.test(css), 'barre de défilement modèle C : fine, invisible au repos, visible au survol'); ok(/html, html:hover \{ scrollbar-width: none; \}/.test(css) && /html::-webkit-scrollbar \{ display: none; \}/.test(css), 'barre de la page : cachée (boutons haut et bas gardés)'); }
 console.log(fails ? `\n${fails} échec(s)` : '\nTout est bon.'); process.exit(fails ? 1 : 0);

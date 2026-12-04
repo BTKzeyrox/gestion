@@ -85,7 +85,7 @@ export const StockCategoriesDialog: React.FC<Props> = ({ lang, onClose }) => {
         </ul>
 
         <div className="flex gap-2">
-          <input value={newName} maxLength={40} placeholder={t('Nouvelle catégorie', 'New category')} aria-label={t('Nouvelle catégorie', 'New category')} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add(); }} className={field} />
+          <input value={newName} maxLength={40} placeholder={t('Nouvelle catégorie', 'New category')} aria-label={t('Nouvelle catégorie', 'New category')} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); if (e.key === 'Enter') add(); }} className={field} />
           <button type="button" onClick={fb('add', add)} className="min-h-[44px] px-3 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-semibold flex items-center gap-1"><Plus className="w-4 h-4" />{t('Ajouter', 'Add')}</button>
         </div>
         {error && <div role="alert" className="text-sm text-rose-300">{error}</div>}

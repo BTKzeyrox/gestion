@@ -35,7 +35,7 @@ const QtyField: React.FC<{ qty: number; label: string; onCommit: (v: string) => 
       onFocus={e => { setEditing(true); e.currentTarget.select(); }}
       onChange={e => setText(e.target.value)}
       onBlur={commit}
-      onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+      onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); if (e.key === 'Enter') e.currentTarget.blur(); }}
       className="w-16 min-h-[44px] text-center rounded-lg border border-slate-700 bg-slate-900/60 text-white text-base font-semibold"
     />
   );

@@ -56,7 +56,7 @@ export const SmartField: React.FC<{
         title={col.type === 'date' ? (lang === 'en' ? 'Type digits only (28102026). “t” = today.' : 'Tape seulement des chiffres (28102026). « t » = aujourd\'hui.') : undefined}
         onFocus={() => { if (!readOnly) { setProblem(''); setDraft(isFormula(value) ? value : typed ? A.displayValue(col.type, value, lang) : value); } }}
         onChange={e => onChange(e.target.value)} onBlur={finish}
-        onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setDraft(null); setProblem(''); (e.target as HTMLInputElement).blur(); } }}
+        onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setDraft(null); setProblem(''); (e.target as HTMLInputElement).blur(); } }}
       />
       {problem && editing && <span role="alert" className="block px-2 pb-1 text-[11px] text-red-300">{problem}</span>}
     </>

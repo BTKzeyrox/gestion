@@ -50,13 +50,14 @@ export const deviceInfo = (): string => {
 };
 
 export const isChunkError = (msg: string) =>
-  /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS/i.test(msg);
+  /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS|_result\.default|reading 'default'/i.test(msg); // les 2 derniers : fichier de page reçu vide (Safari)
 
 // Erreurs sans intérêt : on ne les enregistre pas
 const isNoise = (msg: string) =>
   /ResizeObserver loop|^Script error|Non-Error promise rejection|^Failed to fetch$|^Load failed$|^NetworkError|AbortError|^The operation was aborted/i.test(msg.trim());
 
 // Après une mise à jour, une page ouverte peut échouer à charger un morceau du site : on recharge UNE fois
+export const UPDATE_RELOAD_RESET_MS = 30000;
 export function autoReloadForUpdate(): boolean {
   try {
     if (sessionStorage.getItem('df_update_reload')) return false;
@@ -194,6 +195,8 @@ let installed = false;
 export function installGlobalErrorHandlers() {
   if (installed || typeof window === 'undefined') return;
   installed = true;
+  // Le « un seul rechargement » est remis à zéro quand la page tient 30 s : une 2e mise à jour dans la même session pourra recharger à son tour (sans boucle : une page qui plante tout de suite n'arrive jamais à 30 s)
+  setTimeout(() => { try { sessionStorage.removeItem('df_update_reload'); } catch { /* ignore */ } }, UPDATE_RELOAD_RESET_MS);
   const handle = (err: unknown) => {
     const msg = err instanceof Error ? err.message : String(err ?? '');
     if (isChunkError(msg)) {

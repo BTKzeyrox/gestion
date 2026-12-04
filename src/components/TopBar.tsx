@@ -1,6 +1,7 @@
 // Barre du haut : logo avec son nom (téléphone), recherche globale (pages, missions, opérateurs, comptes, dates), cloche de notifications et profil.
 // Utilisé par : App.tsx.
 // Pour modifier : props currentUser, onNavigate, onOpenOperator, onOpenProfile, operatorMode. Les types de résultat de recherche sont dans KIND_LABEL.
+import { nextIndex } from '../utils/listNav';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FOCUS_SEARCH_EVENT } from '../utils/shortcutEvents';
 import { requestFeedTop, pinFeedScroll, unpinFeedScroll, readFeedPos, writeFeedPos } from '../utils/feedScroll';
@@ -64,6 +65,15 @@ export const TopBar: React.FC<TopBarProps> = ({ currentUser, onOpenMenu, onNavig
   const [, force] = useState(0);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
+  const [act, setAct] = useState(-1); // ligne choisie au clavier (↑ ↓)
+  useEffect(() => { setAct(-1); }, [q]);
+  useEffect(() => { document.querySelector('[data-hit-active="true"]')?.scrollIntoView({ block: 'nearest' }); }, [act]);
+  const searchKeys = (e: React.KeyboardEvent, after?: () => void, esc?: () => void) => {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!q.trim() || !hits.length) return; e.preventDefault(); setOpen(true); setAct(a => nextIndex(a, hits.length, e.key)); }
+    else if (e.key === 'Enter') { const h = hits[act >= 0 ? act : 0]; if (h) { e.preventDefault(); pick(h); after?.(); } }
+    else if (e.key === 'Escape') { if (esc) esc(); else setOpen(false); }
+  };
   const [bellOpen, setBellOpen] = useState(false);
   const [nFilter, setNFilter] = useState<NotifFilter>('all');
   const [desktopSearchExpanded, setDesktopSearchExpanded] = useState(false);
@@ -268,7 +278,7 @@ export const TopBar: React.FC<TopBarProps> = ({ currentUser, onOpenMenu, onNavig
             onChange={e => { setQ(e.target.value); setOpen(true); }}
             onFocus={() => { setDesktopSearchExpanded(true); setOpen(true); }}
             onBlur={() => { window.setTimeout(() => { if (!box.current?.contains(document.activeElement)) setDesktopSearchExpanded(false); }, 0); }}
-            onKeyDown={e => { if (e.key === 'Enter' && hits[0]) pick(hits[0]); if (e.key === 'Escape') { setOpen(false); setDesktopSearchExpanded(false); } }}
+            onKeyDown={e => { searchKeys(e); if (e.key === 'Escape') setDesktopSearchExpanded(false); }} role="combobox" aria-expanded={open && !!q.trim()} aria-controls="hdr-hits" aria-activedescendant={act >= 0 && hits[act] ? `hit-${hits[act].id}` : undefined}
             placeholder="Rechercher…"
             className={`w-full h-9 pl-9 pr-9 rounded-full ${L ? 'bg-slate-100' : 'bg-slate-800'} border ${L ? 'border-slate-200' : 'border-slate-700'} text-sm ${L ? 'text-slate-800' : 'text-slate-100'} placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 ${L ? 'focus:bg-white' : 'focus:bg-slate-900'}`}
           style={{ borderRadius: 9999 }}
@@ -279,14 +289,14 @@ export const TopBar: React.FC<TopBarProps> = ({ currentUser, onOpenMenu, onNavig
             </button>
           )}
           {open && q.trim() && (
-            <div className={`absolute left-0 right-0 top-full mt-1 df-popover ${L ? 'bg-white' : 'bg-slate-900'} border ${L ? 'border-slate-200' : 'border-slate-700'} rounded-lg shadow-xl overflow-hidden z-40`}>
+            <div id="hdr-hits" role="listbox" className={`absolute left-0 right-0 top-full mt-1 df-popover ${L ? 'bg-white' : 'bg-slate-900'} border ${L ? 'border-slate-200' : 'border-slate-700'} rounded-lg shadow-xl overflow-hidden z-40`}>
               {hits.length === 0 ? (
                 <div className={`px-3 py-2.5 text-sm ${L ? 'text-slate-500' : 'text-slate-400'}`}>Aucun résultat.</div>
               ) : (
-                hits.map(h => {
+                hits.map((h, i) => {
                   const I = icon(h.kind);
                   return (
-                    <button key={h.id} onClick={() => pick(h)} className={`w-full text-left px-3 py-2 flex items-center gap-2.5 ${L ? 'hover:bg-emerald-50' : 'hover:bg-emerald-950/40'} cursor-pointer`}>
+                    <button key={h.id} id={`hit-${h.id}`} role="option" aria-selected={i === act} data-hit-active={i === act} tabIndex={-1} onMouseDown={e => e.preventDefault()} onClick={() => pick(h)} className={`w-full text-left px-3 py-2 flex items-center gap-2.5 ${i === act ? (L ? 'bg-emerald-100' : 'bg-emerald-900/50') : ''} ${L ? 'hover:bg-emerald-50' : 'hover:bg-emerald-950/40'} cursor-pointer`}>
                       <I className={`w-4 h-4 ${L ? 'text-emerald-600' : 'text-emerald-500'} shrink-0`} />
                       <span className="min-w-0 flex-1">
                         <span className={`block text-sm font-semibold ${L ? 'text-slate-800' : 'text-slate-100'} truncate`}>{h.title}</span>
@@ -300,9 +310,6 @@ export const TopBar: React.FC<TopBarProps> = ({ currentUser, onOpenMenu, onNavig
             </div>
           )}
         </div>
-
-        {/* Nouvelle version du site prête : bouton à appuyer quand on veut (jamais de rechargement forcé en cours d'utilisation) */}
-        <UpdateChip />
 
         {/* Messages : l’accès Actualités est désormais regroupé avec l’icône du projet. */}
         <div className={`${topOnly ? 'contents' : 'hidden'} md:flex md:items-center md:gap-3 md:shrink-0`} data-header-shortcuts>
@@ -323,6 +330,9 @@ export const TopBar: React.FC<TopBarProps> = ({ currentUser, onOpenMenu, onNavig
             </button>
           ))}
         </div>
+
+        {/* Nouvelle version du site prête : bouton à appuyer quand on veut (jamais de rechargement forcé). Placé avec les icônes de droite : la recherche, centrée sur grand écran, ne le recouvre plus. */}
+        <UpdateChip />
 
         <div className="hidden md:block shrink-0" data-header-help><PageHelp pageId={activeView || ""} role={currentUser?.role} /></div>
 
@@ -424,7 +434,7 @@ export const TopBar: React.FC<TopBarProps> = ({ currentUser, onOpenMenu, onNavig
                 ref={el => { if (el && document.activeElement !== el) el.focus({ preventScroll: true }); }}
                 value={q}
                 onChange={e => { setQ(e.target.value); setOpen(true); }}
-                onKeyDown={e => { if (e.key === 'Enter' && hits[0]) { pick(hits[0]); setMSearch(false); } if (e.key === 'Escape') { setQ(''); setMSearch(false); } }}
+                onKeyDown={e => searchKeys(e, () => setMSearch(false), () => { setQ(''); setMSearch(false); })}
                 placeholder="Rechercher…"
                 className={`w-full h-10 pl-9 pr-3 rounded-xl ${L ? 'bg-slate-100 text-slate-800 border-slate-200 focus:bg-white' : 'bg-slate-800 text-slate-100 border-slate-700'} border text-sm placeholder:text-slate-400 focus:outline-none focus:border-emerald-500`}
               />
@@ -435,10 +445,10 @@ export const TopBar: React.FC<TopBarProps> = ({ currentUser, onOpenMenu, onNavig
               <div className={`absolute left-2 right-2 top-full mt-1 df-popover ${L ? 'bg-white' : 'bg-slate-900'} border ${L ? 'border-slate-200' : 'border-slate-700'} rounded-lg shadow-xl overflow-hidden`}>
                 {hits.length === 0 ? (
                   <div className={`px-3 py-2.5 text-sm ${L ? 'text-slate-500' : 'text-slate-400'}`}>Aucun résultat.</div>
-                ) : hits.map(h => {
+                ) : hits.map((h, i) => {
                   const I = icon(h.kind);
                   return (
-                    <button key={h.id} onClick={() => { pick(h); setMSearch(false); }} className={`w-full text-left px-3 py-2.5 flex items-center gap-2.5 ${L ? 'hover:bg-emerald-50' : 'hover:bg-emerald-950/40'} cursor-pointer`}>
+                    <button key={h.id} id={`hit-${h.id}`} role="option" aria-selected={i === act} data-hit-active={i === act} tabIndex={-1} onClick={() => { pick(h); setMSearch(false); }} className={`w-full text-left px-3 py-2.5 flex items-center gap-2.5 ${i === act ? (L ? 'bg-emerald-100' : 'bg-emerald-900/50') : ''} ${L ? 'hover:bg-emerald-50' : 'hover:bg-emerald-950/40'} cursor-pointer`}>
                       <I className={`w-4 h-4 ${L ? 'text-emerald-600' : 'text-emerald-500'} shrink-0`} />
                       <span className="min-w-0 flex-1">
                         <span className={`block text-sm font-semibold ${L ? 'text-slate-800' : 'text-slate-100'} truncate`}>{h.title}</span>

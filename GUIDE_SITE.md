@@ -699,6 +699,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `drafts.ts` | Brouillons de texte (BTK, 2026-11-12) : ce qu'on tape sans l'avoir envoyé est gardé sur l'appareil et remis au retour (changement d'application, rechargement, réseau coupé). |
 | `empTracking.ts` | Fiche de suivi par employé (E9) : règles pures, sans écran ni réseau. |
 | `enTranslate.ts` | Traduit l'interface française en anglais en remplaçant les textes de la page (dictionnaire enDict.json) ; agit sur la page du navigateur. |
+| `enterNext.ts` | Ordinateur : « Entrée » dans un champ de formulaire = champ suivant ; dans le dernier = envoyer. |
 | `entryOnly.ts` | Employé « suivi par saisie seulement » (module 26, M26.7) : règles pures, sans écran, sans serveur. |
 | `errorReport.ts` | Rapports d'erreur : construction, mémoire locale (20 derniers), envoi limité au journal, texte à copier. |
 | `exportDoc.ts` | Télécharger un document (bulletin, facture, reçu, rapport) en PDF ou en Excel, en plus d'« Imprimer ». |
@@ -731,7 +732,9 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `invoiceStats.ts` | Chiffres de facturation pour Finances, Statistiques et le rapport du mois (module 2, M2.8). Pur : sans écran, sans serveur. Contrôlé par `npm run check:invoice-stats`. |
 | `invoices.ts` | Facturation : règles pures (sans écran, sans serveur). Utilisées par l'écran « Facturation » et par `npm run check:invoices`. |
 | `keyboard.ts` | Clavier virtuel ouvert ? (iPhone : la vue visible rétrécit et la page est poussée vers le haut) |
+| `lazyRetry.ts` | Pages chargées à la demande : si le fichier de la page arrive vide ou échoue (réseau lent, iPhone, site mis à jour), |
 | `leaves.ts` | Congés et absences (module 5, M5.2) : règles pures, sans écran ni serveur. |
+| `listNav.ts` | Navigation au clavier dans une liste de suggestions (recherche de l'en-tête). |
 | `loginGuard.ts` | Blocage après trop d'essais de connexion (module 16, M16.3) : règles pures, sans écran, sans serveur, sans réseau. |
 | `longPress.ts` | Appui long (messages et discussions du chat) — règles pures (2026-11-13). Utilisé par ChatView.tsx. |
 | `menuGroups.ts` | Menu fusionné (module 22, M22.5) : règles PURES, sans écran ni serveur. 25 entrées d'avant → 12 entrées (Calendrier et Réglages ont leur propre entrée) avec onglets. |
@@ -1199,6 +1202,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:page-swipe` | Glissement « Retour » (comme iOS) : droite = onglet d'avant, sinon page d'avant, sinon rien ; gauche ne fait rien. Lancer : npm run check:page-swipe |
 | `npm run check:form-wide` | Formulaires en fenêtre : sur grand écran, sections / colonnes (pas une longue colonne étroite comme sur mobile). Lancer : npm run check:form-wide |
 | `npm run check:notif-page` | Page Notifications : pas de défilement de côté, groupes par jour ; sons au choix. Lancer : npm run check:notif-page |
+| `npm run check:keyboard` | (voir `scripts/check-keyboard.ts`) |
 | `npm run check:stories` | Stories (24 h) : règles du site et du serveur, réglage « qui peut publier », écrans. Lancer : npm run check:stories |
 | `npm run check:page-zoom-lock` | Zoom de la page bloqué sur ordinateur (pincement, Ctrl + molette, Ctrl +/−/0), zoom des photos gardé. Lancer : npm run check:page-zoom-lock |
 | `npm run check:update-wait` | Règle « personne occupée » (utilisée à l'ouverture du site) : un champ resté actif mais vide (après l'envoi d'un message) ne bloque plus la mise à jour ; la frappe récente, le texte non envoyé et les fenêtres la retardent encore. Lancer : npm run check:update-wait |
@@ -1398,6 +1402,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:client-price` | Contrôle du prix client (sans écran, sans serveur). |
 | `npm run check:deadlines` | Contrôle de la date limite et de la priorité (M6.1). Lancer : npm run check:deadlines |
 | `npm run check:team-lead` | Contrôle du Chef d'équipe (M7.1 d) : équipe, droit de décision, décision sur une session (site = serveur), protections du serveur. Lancer : npm run check:team-lead |
+| `npm run check:lazy-retry` | Contrôle : page chargée à la demande qui arrive vide (iPhone) -> une nouvelle tentative, puis erreur de fichier reconnue (rechargement unique). |
 | `npm run check:audit` | Contrôle du journal d'audit (M7.2) : règles du site, copie serveur identique, protections du serveur, migration. Lancer : npm run check:audit |
 | `npm run check:login-guard` | Contrôle M16.3 : blocage après trop d'essais. Règles, copie serveur identique, série d'essais simulée, panne = on laisse passer. |
 | `npm run check:totp` | Contrôle M16.4 (partie règles) : TOTP contre les vecteurs officiels RFC 6238, secours, copie serveur. Le branchement serveur est contrôlé plus bas (ajouté avec le bloc). |

@@ -16,7 +16,7 @@ export const UpdateChip: React.FC = () => {
     <button type="button" data-update-chip onClick={applyUpdate} title={hint} aria-label={hint}
       className="shrink-0 h-9 px-2.5 sm:px-3 rounded-lg border border-blue-400 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
       <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
-      <span className="hidden min-[380px]:inline whitespace-nowrap">{label}</span>
+      <span className="hidden min-[440px]:inline whitespace-nowrap">{label}</span>
     </button>
   );
 };

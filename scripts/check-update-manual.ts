@@ -23,4 +23,6 @@ ok(/if \(!ready\) return null/.test(c), 'rien à l\'écran tant qu\'il n\'y a pa
 
 const t = readFileSync('src/components/TopBar.tsx', 'utf8');
 ok(/import \{ UpdateChip \} from '\.\/UpdateChip'/.test(t) && /<UpdateChip \/>/.test(t), 'le bouton est dans l\'en-tête');
+ok(t.indexOf('<UpdateChip />') > t.indexOf('data-header-shortcuts') && t.indexOf('<UpdateChip />') < t.indexOf('data-header-help'), 'le bouton est avec les icônes de droite (la recherche centrée ne le recouvre plus)');
+ok(/min-\[440px\]:inline/.test(c), 'téléphone étroit : seulement l\'icône (le nom « Gestion Pro » ne se coupe plus)');
 console.log(fails ? `\n${fails} échec(s)` : '\nTout est bon.'); process.exit(fails ? 1 : 0);

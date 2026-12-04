@@ -143,6 +143,7 @@ export const PosPage: React.FC = () => {
   });
 
   const onSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Enter') e.preventDefault();
     if (e.key === 'Enter') {
       if (!query.trim()) return; // recherche vide : « Entrée » n'ajoute rien (avec un tri choisi, le « premier » produit serait arbitraire)
       // Scanner (C7) : un code exact désigne UN produit. S'il est épuisé, on le dit : on n'ajoute jamais un autre produit à sa place.

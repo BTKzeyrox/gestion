@@ -1,7 +1,9 @@
 // Coque de l'application : choisit l'écran à afficher selon le rôle (responsable, comptable, chef d'équipe, employé) et la page active.
 // Utilisé par : main.tsx.
 // Pour modifier : les pages sont chargées à la demande (lazy) en haut du fichier ; ajouter une page = un lazy() puis une branche dans le bloc de pages de son rôle.
+import { lazyRetry } from './utils/lazyRetry';
 import { clearAllDrafts } from './utils/drafts';
+import { installEnterNext } from './utils/enterNext';
 import { readResume, noteResume, clearResume, setBootChat } from './utils/resumeState';
 import { saveFeedScroll } from './utils/feedScroll';
 import { clearImageCache } from './utils/imageCache';
@@ -16,7 +18,7 @@ import { bindPushDevice, unbindPushDevice } from './utils/push';
 import { installPrefsSync, syncPrefsFromAccount } from './utils/prefsSync';
 import { WORK_SETTINGS_LIVE } from './utils/workTypes';
 import { TeamValidations } from './views/TeamValidations';
-import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import React, {useState, useEffect, useRef, Suspense} from 'react';
 import { PullToRefresh } from './components/PullToRefresh';
 import { User, PostSession, AttendanceRow } from './types';
 import { db } from './db/store';
@@ -71,41 +73,41 @@ let enLoaded = false; // le module anglais a déjà été chargé (pour pouvoir 
 
 // Pages chargées seulement quand on les ouvre (le premier affichage télécharge moins de code)
 captureDeepLink(); // lien exact d'une notification externe : lu dès l'ouverture, appliqué une fois connecté
-const WorksheetView = lazy(() => import('./views/WorksheetView').then(m => ({ default: m.WorksheetView })));
-const FeedView = lazy(() => import('./views/FeedView').then(m => ({ default: m.FeedView })));
-const AdminDashboard = lazy(() => import('./views/admin/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
-const EmployeesManagement = lazy(() => import('./views/admin/EmployeesManagement').then(m => ({ default: m.EmployeesManagement })));
-const OperatorPage = lazy(() => import('./views/admin/OperatorPage').then(m => ({ default: m.OperatorPage })));
-const AccountingPage = lazy(() => import('./views/admin/AccountingPage').then(m => ({ default: m.AccountingPage })));
-const DirectionPage = lazy(() => import('./views/admin/DirectionPage').then(m => ({ default: m.DirectionPage })));
-const HrPage = lazy(() => import('./views/hr/HrPage').then(m => ({ default: m.HrPage })));
-const HistoryPage = lazy(() => import('./views/admin/HistoryPage').then(m => ({ default: m.HistoryPage })));
-const MySheets = lazy(() => import('./components/MySheets').then(m => ({ default: m.MySheets })));
-const MyPerformance = lazy(() => import('./components/MyPerformance').then(m => ({ default: m.MyPerformance })));
-const PerformancePage = lazy(() => import('./views/admin/PerformancePage').then(m => ({ default: m.PerformancePage })));
-const InvoicesView = lazy(() => import('./views/admin/InvoicesView').then(m => ({ default: m.InvoicesView })));
-const PurchasingPage = lazy(() => import('./views/admin/PurchasingPage').then(m => ({ default: m.PurchasingPage })));
-const PosPage = lazy(() => import('./views/admin/PosPage').then(m => ({ default: m.PosPage })));
-const PosSellerPage = lazy(() => import('./views/PosSellerPage').then(m => ({ default: m.PosSellerPage }))); // Caisse du vendeur autorisé (C8) : lit et vend par le serveur
-const StoragePage = lazy(() => import('./views/admin/StoragePage').then(m => ({ default: m.StoragePage })));
-const ClientsPage = lazy(() => import('./views/admin/ClientsPage').then(m => ({ default: m.ClientsPage })));
-const StatsPage = lazy(() => import('./views/admin/StatsPage').then(m => ({ default: m.StatsPage })));
-const GraphsPage = lazy(() => import('./views/admin/GraphsPage').then(m => ({ default: m.GraphsPage })));
-const HealthPage = lazy(() => import('./views/admin/HealthPage').then(m => ({ default: m.HealthPage })));
+const WorksheetView = lazyRetry(() => import('./views/WorksheetView').then(m => ({ default: m.WorksheetView })));
+const FeedView = lazyRetry(() => import('./views/FeedView').then(m => ({ default: m.FeedView })));
+const AdminDashboard = lazyRetry(() => import('./views/admin/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
+const EmployeesManagement = lazyRetry(() => import('./views/admin/EmployeesManagement').then(m => ({ default: m.EmployeesManagement })));
+const OperatorPage = lazyRetry(() => import('./views/admin/OperatorPage').then(m => ({ default: m.OperatorPage })));
+const AccountingPage = lazyRetry(() => import('./views/admin/AccountingPage').then(m => ({ default: m.AccountingPage })));
+const DirectionPage = lazyRetry(() => import('./views/admin/DirectionPage').then(m => ({ default: m.DirectionPage })));
+const HrPage = lazyRetry(() => import('./views/hr/HrPage').then(m => ({ default: m.HrPage })));
+const HistoryPage = lazyRetry(() => import('./views/admin/HistoryPage').then(m => ({ default: m.HistoryPage })));
+const MySheets = lazyRetry(() => import('./components/MySheets').then(m => ({ default: m.MySheets })));
+const MyPerformance = lazyRetry(() => import('./components/MyPerformance').then(m => ({ default: m.MyPerformance })));
+const PerformancePage = lazyRetry(() => import('./views/admin/PerformancePage').then(m => ({ default: m.PerformancePage })));
+const InvoicesView = lazyRetry(() => import('./views/admin/InvoicesView').then(m => ({ default: m.InvoicesView })));
+const PurchasingPage = lazyRetry(() => import('./views/admin/PurchasingPage').then(m => ({ default: m.PurchasingPage })));
+const PosPage = lazyRetry(() => import('./views/admin/PosPage').then(m => ({ default: m.PosPage })));
+const PosSellerPage = lazyRetry(() => import('./views/PosSellerPage').then(m => ({ default: m.PosSellerPage }))); // Caisse du vendeur autorisé (C8) : lit et vend par le serveur
+const StoragePage = lazyRetry(() => import('./views/admin/StoragePage').then(m => ({ default: m.StoragePage })));
+const ClientsPage = lazyRetry(() => import('./views/admin/ClientsPage').then(m => ({ default: m.ClientsPage })));
+const StatsPage = lazyRetry(() => import('./views/admin/StatsPage').then(m => ({ default: m.StatsPage })));
+const GraphsPage = lazyRetry(() => import('./views/admin/GraphsPage').then(m => ({ default: m.GraphsPage })));
+const HealthPage = lazyRetry(() => import('./views/admin/HealthPage').then(m => ({ default: m.HealthPage })));
 import type { ViewAs } from './utils/roles';
 import { AccessBanner } from './components/AccessBanner';
 import { ShortcutsHelp } from './components/ShortcutsHelp';
 import { isTypingElement, resolveShortcut } from './utils/shortcuts';
 import { FOCUS_SEARCH_EVENT } from './utils/shortcutEvents';
-const TreasuryPage = lazy(() => import('./views/admin/TreasuryPage').then(m => ({ default: m.TreasuryPage })));
-const ErrorsLog = lazy(() => import('./views/admin/ErrorsLog').then(m => ({ default: m.ErrorsLog })));
-const SettingsView = lazy(() => import('./views/admin/SettingsView').then(m => ({ default: m.SettingsView })));
-const EmployeeDashboard = lazy(() => import('./views/employee/EmployeeDashboard').then(m => ({ default: m.EmployeeDashboard })));
-const CalendarView = lazy(() => import('./views/CalendarView').then(m => ({ default: m.CalendarView })));
-const ChatView = lazy(() => import('./components/ChatView').then(m => ({ default: m.ChatView })));
-const CVViewerModal = lazy(() => import('./components/CVViewerModal').then(m => ({ default: m.CVViewerModal })));
-const DayDetailsModal = lazy(() => import('./components/DayDetailsModal').then(m => ({ default: m.DayDetailsModal })));
-const NotificationsPage = lazy(() => import('./views/NotificationsPage').then(m => ({ default: m.NotificationsPage })));
+const TreasuryPage = lazyRetry(() => import('./views/admin/TreasuryPage').then(m => ({ default: m.TreasuryPage })));
+const ErrorsLog = lazyRetry(() => import('./views/admin/ErrorsLog').then(m => ({ default: m.ErrorsLog })));
+const SettingsView = lazyRetry(() => import('./views/admin/SettingsView').then(m => ({ default: m.SettingsView })));
+const EmployeeDashboard = lazyRetry(() => import('./views/employee/EmployeeDashboard').then(m => ({ default: m.EmployeeDashboard })));
+const CalendarView = lazyRetry(() => import('./views/CalendarView').then(m => ({ default: m.CalendarView })));
+const ChatView = lazyRetry(() => import('./components/ChatView').then(m => ({ default: m.ChatView })));
+const CVViewerModal = lazyRetry(() => import('./components/CVViewerModal').then(m => ({ default: m.CVViewerModal })));
+const DayDetailsModal = lazyRetry(() => import('./components/DayDetailsModal').then(m => ({ default: m.DayDetailsModal })));
+const NotificationsPage = lazyRetry(() => import('./views/NotificationsPage').then(m => ({ default: m.NotificationsPage })));
 
 export default function App() {
   const { theme, t, startLogoutAnimation, lang } = useApp();
@@ -145,6 +147,7 @@ export default function App() {
       previousView.current = activeView;
     }
   }, [activeView]);
+  useEffect(() => installEnterNext(), []); // ordinateur : Entrée = champ suivant / envoyer
   // Glissement « Retour » (téléphone) : la page ne bouge pas, une bulle à flèche sort du bord gauche (utils/backBubble.ts) ; règles dans utils/pageSwipe.ts
   useEffect(() => {
     const onStart = (e: TouchEvent) => {

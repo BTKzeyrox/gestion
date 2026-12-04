@@ -183,7 +183,7 @@ ok(!/localStorage|sessionStorage|indexedDB/.test(page), 'aucune vente n\'est gar
 // ---------- 10) Branchement ----------
 const app = read('src/App.tsx'), side = read('src/components/Sidebar.tsx'), emp = read('src/views/admin/EmployeesManagement.tsx'), types = read('src/types/index.ts');
 const guarded = (app.match(/activeView === 'pos' && isSeller\(viewUser\) && !isViewHidden\(readCompany\(db\.getSettings\(\)\.company\)\.modules\.hidden, 'pos'\)/g) || []).length;
-ok(guarded === 2 && /const PosSellerPage = lazy\(\(\) => import\('\.\/views\/PosSellerPage'\)/.test(app), 'App : la page vendeur n\'est montrée que pour un vendeur et si la Caisse n\'est pas cachée (opérateur ET chef d\'équipe)');
+ok(guarded === 2 && /const PosSellerPage = lazy(Retry)?\(\(\) => import\('\.\/views\/PosSellerPage'\)/.test(app), 'App : la page vendeur n\'est montrée que pour un vendeur et si la Caisse n\'est pas cachée (opérateur ET chef d\'équipe)');
 ok(app.indexOf("<PosSellerPage />") > app.indexOf("viewUser.role === 'team_lead' ? (") && !/viewUser\.role === 'admin' \? \([\s\S]{0,40}PosSellerPage/.test(app), 'App : jamais dans la partie du responsable (qui garde sa Caisse complète)');
 ok(/sellerViews\(viewUser\)/.test(app) && /locate\(viewUser\.role, activeView, hiddenCsv, getStatsTab\(\), sellerExtra\)/.test(app), 'App : le menu fusionné connaît les pages du vendeur');
 ok(/isAdmin \|\| isSeller\(currentUser\)/.test(side) && /it\.id === 'pos' && isSeller\(currentUser\)/.test(side) && (side.match(/sellerExtra/g) || []).length >= 5, 'menu latéral : entrée « Caisse » pour le vendeur (mode liste et mode fusionné)');

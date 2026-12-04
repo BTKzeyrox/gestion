@@ -98,7 +98,7 @@ export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc,
         {showCash && (<>
         <label className="block">
           <span className="text-sm text-slate-300">{t('Reçu (espèces)', 'Received (cash)')}</span>
-          <input ref={ref} value={received} onChange={e => setReceived(e.target.value)} inputMode="numeric" placeholder="0" aria-label={t('Montant reçu', 'Amount received')} onKeyDown={e => { if (e.key === 'Enter') confirm(); }} className="mt-1 w-full min-h-[56px] rounded-xl border border-slate-600 bg-slate-900/60 px-3 text-2xl font-bold text-white text-right" />
+          <input ref={ref} value={received} onChange={e => setReceived(e.target.value)} inputMode="numeric" placeholder="0" aria-label={t('Montant reçu', 'Amount received')} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); confirm(); } }} className="mt-1 w-full min-h-[56px] rounded-xl border border-slate-600 bg-slate-900/60 px-3 text-2xl font-bold text-white text-right" />
         </label>
         <div role="group" aria-label={t('Billets et pièces donnés par le client', 'Notes and coins given by the customer')} data-pos-notes>
           <p className="text-xs text-slate-400 mb-1">{t('Touche chaque billet donné par le client : ils s\'additionnent.', 'Tap each note the customer gives: they add up.')}</p>

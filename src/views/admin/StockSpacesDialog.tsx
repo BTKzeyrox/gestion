@@ -53,7 +53,7 @@ export const StockSpacesDialog: React.FC<Props> = ({ lang, onClose, onSelect }) 
             <li key={s.id} className="py-2 border-t border-slate-800 first:border-t-0">
               {editing === s.id ? (
                 <div className="flex gap-2">
-                  <input autoFocus value={editText} maxLength={40} aria-label={t('Nouveau nom', 'New name')} onChange={e => setEditText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') rename(s.id); }} className={field} />
+                  <input autoFocus value={editText} maxLength={40} aria-label={t('Nouveau nom', 'New name')} onChange={e => setEditText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); if (e.key === 'Enter') rename(s.id); }} className={field} />
                   <button type="button" onClick={() => rename(s.id)} className="min-h-[44px] px-3 rounded-lg bg-emerald-700 text-white text-sm font-semibold">{t('OK', 'OK')}</button>
                   <button type="button" onClick={() => setEditing(null)} className="min-h-[44px] px-3 rounded-lg border border-slate-700 text-slate-300 text-sm">{t('Annuler', 'Cancel')}</button>
                 </div>
@@ -75,7 +75,7 @@ export const StockSpacesDialog: React.FC<Props> = ({ lang, onClose, onSelect }) 
         </ul>
 
         <div className="flex gap-2">
-          <input value={newName} maxLength={40} placeholder={t('Nouveau stockage (ex. Dépôt)', 'New storage (e.g. Warehouse)')} aria-label={t('Nouveau stockage', 'New storage')} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add(); }} className={field} />
+          <input value={newName} maxLength={40} placeholder={t('Nouveau stockage (ex. Dépôt)', 'New storage (e.g. Warehouse)')} aria-label={t('Nouveau stockage', 'New storage')} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); if (e.key === 'Enter') add(); }} className={field} />
           <button type="button" onClick={fb('add', add)} className="min-h-[44px] px-3 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-semibold flex items-center gap-1"><Plus className="w-4 h-4" />{t('Ajouter', 'Add')}</button>
         </div>
         {error && <div role="alert" className="text-sm text-rose-300">{error}</div>}

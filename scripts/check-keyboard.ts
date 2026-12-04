@@ -1,0 +1,11 @@
+import { nextIndex } from '../src/utils/listNav';
+import { readFileSync } from 'node:fs';
+let bad = 0; const ok = (c: boolean, m: string) => { if (!c) { bad++; console.error('✗', m); } };
+ok(nextIndex(-1, 3, 'ArrowDown') === 0, '↓ depuis rien → 1re ligne');
+ok(nextIndex(2, 3, 'ArrowDown') === 0, '↓ en bas → boucle');
+ok(nextIndex(0, 3, 'ArrowUp') === 2, '↑ en haut → dernière');
+ok(nextIndex(-1, 0, 'ArrowDown') === -1, 'liste vide');
+const top = readFileSync('src/components/TopBar.tsx', 'utf8');
+ok(top.includes('searchKeys') && top.includes('role="listbox"') && top.includes('aria-activedescendant'), 'TopBar : flèches + rôles');
+ok(readFileSync('src/App.tsx', 'utf8').includes('installEnterNext'), 'App : Entrée = champ suivant');
+if (bad) process.exit(1); console.log('keyboard OK');

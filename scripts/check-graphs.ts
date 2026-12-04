@@ -95,7 +95,7 @@ ok(/db\.subscribe/.test(page), 'page : se remet à jour quand les données chang
 ok(/try \{ return localStorage\.getItem/.test(page) && /catch \{ return null; \}/.test(page) && /catch \{ \/\* stockage refusé/.test(page), 'page : le choix gardé dans le navigateur ne plante jamais si le stockage est refusé');
 // ---------- Branchement dans le site ----------
 const app = r('src/App.tsx'), side = r('src/components/Sidebar.tsx');
-ok(/lazy\(\(\) => import\('\.\/views\/admin\/GraphsPage'\)/.test(app) && /activeView === 'charts' \? \(\s*<GraphsPage onOpenEmployee=/.test(app), 'App : la page est chargée à la demande et affichée pour la vue « charts »');
+ok(/lazy(Retry)?\(\(\) => import\('\.\/views\/admin\/GraphsPage'\)/.test(app) && /activeView === 'charts' \? \(\s*<GraphsPage onOpenEmployee=/.test(app), 'App : la page est chargée à la demande et affichée pour la vue « charts »');
 ok(/isAdmin \? \[\{ id: 'charts'/.test(side) && /icon: LayoutGrid/.test(side), 'menu : « Graphiques » pour le responsable seulement');
 ok(isKnownView('charts') && HIDEABLE_MODULES.some(m => m.id === 'charts') && !!findPage('charts') && findPage('charts')!.audience === 'admin', 'vue connue (alertes, assistant), cachable depuis Réglages, carte du site (audience : responsable)');
 const card2 = findPage('charts')!;

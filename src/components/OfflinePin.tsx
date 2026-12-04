@@ -51,13 +51,13 @@ export const PinForm: React.FC<{ mode: 'unlock' | 'create' | 'change'; onDone?: 
       <label className="block text-xs text-slate-300">
         {mode === 'unlock' ? t('Ton code de verrouillage', 'Your lock code') : mode === 'create' ? t('Choisis un code (4 à 8 chiffres)', 'Choose a code (4 to 8 digits)') : t('Nouveau code (4 à 8 chiffres)', 'New code (4 to 8 digits)')}
         <input type="password" inputMode="numeric" autoComplete="off" autoFocus={autoFocus} maxLength={8} value={pin} disabled={busy || wait > 0}
-          onChange={e => setPin(digits(e.target.value))} onKeyDown={e => { if (e.key === 'Enter' && mode === 'unlock') void submit(); }} className={`${field} mt-1`} aria-label={t('Code', 'Code')} />
+          onChange={e => setPin(digits(e.target.value))} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); if (e.key === 'Enter' && mode === 'unlock') void submit(); }} className={`${field} mt-1`} aria-label={t('Code', 'Code')} />
       </label>
       {mode !== 'unlock' && (
         <label className="block text-xs text-slate-300">
           {t('Le même code, encore une fois', 'The same code, once more')}
           <input type="password" inputMode="numeric" autoComplete="off" maxLength={8} value={pin2} disabled={busy}
-            onChange={e => setPin2(digits(e.target.value))} onKeyDown={e => { if (e.key === 'Enter') void submit(); }} className={`${field} mt-1`} aria-label={t('Confirmer le code', 'Confirm the code')} />
+            onChange={e => setPin2(digits(e.target.value))} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); if (e.key === 'Enter') void submit(); }} className={`${field} mt-1`} aria-label={t('Confirmer le code', 'Confirm the code')} />
         </label>
       )}
       {wait > 0 && <p className="text-xs text-amber-300" role="status">{t(`Trop d'erreurs. Réessaie dans ${wait} s.`, `Too many mistakes. Try again in ${wait} s.`)}</p>}
