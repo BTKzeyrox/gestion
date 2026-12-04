@@ -10,7 +10,8 @@ import { allowsDecimal, buildReturn, buildSale, cartTotal, listSales, nextSaleNu
 import { computeDiscount, DEFAULT_MAX_PCT, totalCap, type DiscountInput } from '../../utils/posDiscount';
 import { cleanSellerProducts, cleanSellerSales, sellerSaleBody, type SellerProduct, type SellerSale } from '../../utils/posSeller';
 import { refundMethodFor } from '../../utils/posClosing';
-import type { PayParts, SalePay } from '../../utils/posPay';
+import type { PayMethod, PayParts, SalePay } from '../../utils/posPay';
+import { buildClientPayment, buildPayment, clientDebts, creditSales, paymentsOf, refundsOf, type ClientDebt, type CreditSale } from '../../utils/posCredit';
 import { todayMada } from '../../utils/stats';
 import { Product, StockMove } from '../../types';
 
@@ -100,9 +101,29 @@ export const stockMethods = defineMethods({
     const v = checkProductDraft(d);
     if (!v.ok) return { success: false, error: v.error };
     if (codeTaken(this.products, v.clean.code, id)) return { success: false, error: 'code_exists' };
-    this.products = this.products.map(x => x.id === id ? { ...x, ...v.clean, updated_at: new Date().toISOString() } : x);
+    // Favori (C10 / P4) : un brouillon qui n'en parle pas (ancien écran, import…) ne le remet jamais à zéro.
+    this.products = this.products.map(x => x.id === id ? { ...x, ...v.clean, favorite: d.favorite === undefined ? x.favorite === true : v.clean.favorite, updated_at: new Date().toISOString() } : x);
     this.notify();
     return { success: true };
+  },
+
+  /** Marque ou démarque un produit favori de la Caisse (C10 / P4). Partagé : tout le monde voit le même favori. Responsable seulement. */
+  setProductFavorite(id: string, favorite: boolean): { success: boolean; error?: string } {
+    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    if (!this.products.some(x => x.id === id)) return { success: false, error: 'missing' };
+    this.products = this.products.map(x => x.id === id ? { ...x, favorite: favorite === true, updated_at: new Date().toISOString() } : x);
+    this.notify();
+    return { success: true };
+  },
+
+  /** Marque un favori puis force son envoi immédiat ; hors ligne, la file durable prend le relais. */
+  async saveProductFavorite(id: string, favorite: boolean): Promise<{ success: boolean; error?: string }> {
+    const local = this.setProductFavorite(id, favorite);
+    if (!local.success) return local;
+    if (this.demo || !this.token) return local;
+    if (this.syncTimer) { clearTimeout(this.syncTimer); this.syncTimer = null; }
+    const sent = await this.flush();
+    return sent ? local : { success: false, error: 'sync' };
   },
 
   /** Supprime le produit ET tous ses mouvements (le serveur fait pareil). */
@@ -149,14 +170,16 @@ export const stockMethods = defineMethods({
    * un mouvement « sortie » par ligne + UNE entrée d'argent « Ventes ». Tout est écrit dans la même synchronisation, ou RIEN (retour en arrière si une écriture est refusée).
    * Refus : code d'erreur de `buildSale` ('empty' | 'price' | 'product' | 'stock' | 'received' | 'short' | 'date' | 'total'), `ids` = produits en cause ; 'admin' si ce n'est pas le responsable.
    */
-  sellCart(cart: Cart, received: string | number, pay?: SalePay, discount?: DiscountInput): { success: boolean; error?: string; ids?: string[]; sale?: { no: string; total: number; gross: number; discount: number; received: number; change: number; count: number; pay: PayParts } } {
+  sellCart(cart: Cart, received: string | number, pay?: SalePay, discount?: DiscountInput, credit?: { client_id: string }): { success: boolean; error?: string; ids?: string[]; sale?: { no: string; total: number; gross: number; discount: number; received: number; change: number; count: number; pay: PayParts; credit?: string } } {
     if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
     const date = todayMada();
     const ps = this.getPosSettings(); // C9 : remises (plafond réglable, 20 % si non réglé) et arrondi à 50 Ar, éteints au départ
     const maxPct = ps.discount_max_pct ?? DEFAULT_MAX_PCT, gross = cartTotal(cart, this.products);
     const dr = computeDiscount(gross, discount, { enabled: ps.discounts === true, maxPct, round50: ps.round_50 === true });
     if (!dr.ok) return { success: false, error: 'discount' };
-    const built = buildSale({ cart, products: this.products, qty: quantities(this.products, this.stockMoves), date, no: nextSaleNumber(date, this.stockMoves, this.cash), received, allowBelowZero: this.getPosSettings().below_zero === true, ...(pay && ps.payments === true ? { pay } : {}), ...(dr.discount > 0 ? { discount: dr.discount, discountCap: totalCap(gross, maxPct, ps.round_50 === true) } : {}) }); // C6 : réglage « Vendre sous zéro », éteint au départ
+    // C9-crédit : vente à crédit (réglage « Vente à crédit (client lié) ») : un client actif de la liste, sinon refus ; rien n'est encaissé maintenant
+    if (credit && (ps.client_link !== true || !this.getClients().some(c => c.id === credit.client_id && c.active !== false))) return { success: false, error: 'client' };
+    const built = buildSale({ cart, products: this.products, qty: quantities(this.products, this.stockMoves), date, no: nextSaleNumber(date, this.stockMoves, this.cash), received, allowBelowZero: this.getPosSettings().below_zero === true, ...(pay && ps.payments === true ? { pay } : {}), ...(dr.discount > 0 ? { discount: dr.discount, discountCap: totalCap(gross, maxPct, ps.round_50 === true) } : {}), ...(credit ? { credit: { client_id: credit.client_id } } : {}) }); // C6 : réglage « Vendre sous zéro », éteint au départ
     if (!built.ok) return { success: false, error: built.error, ...(built.ids ? { ids: built.ids } : {}) };
     const savedMoves = this.stockMoves, savedCash = this.cash;
     const undo = (error: string) => { this.stockMoves = savedMoves; this.cash = savedCash; this.notify(); return { success: false, error }; };
@@ -164,9 +187,11 @@ export const stockMethods = defineMethods({
       const r = this.addStockMove(m);
       if (!r.success) return undo(r.error || 'error');
     }
-    const c = this.addCash(built.cash);
-    if (!c.success) return undo(c.error || 'error');
-    return { success: true, sale: { no: built.no, total: built.total, gross: built.gross, discount: built.discount, received: built.received, change: built.change, count: built.count, pay: built.pay } };
+    if (!built.credit) { // une vente à crédit n'écrit AUCUNE ligne d'argent (rien n'est encaissé) : seuls les mouvements de stock disent qui doit combien
+      const c = this.addCash(built.cash);
+      if (!c.success) return undo(c.error || 'error');
+    }
+    return { success: true, sale: { no: built.no, total: built.total, gross: built.gross, discount: built.discount, received: built.received, change: built.change, count: built.count, pay: built.pay, ...(built.credit ? { credit: built.credit } : {}) } };
   },
 
   /**
@@ -174,7 +199,7 @@ export const stockMethods = defineMethods({
    * Règles dans utils/pos.ts (`buildReturn`) : jamais plus que le « reste retournable » d'une ligne, jamais deux fois. Écritures : un mouvement « entrée » par ligne (le stock remonte) + UNE sortie d'argent « Retour client » du montant rendu ; rien n'est supprimé.
    * Tout est écrit dans la même synchronisation, ou RIEN (retour en arrière si une écriture est refusée). Refus : 'admin' | 'sale' (vente inconnue) | 'empty' | 'qty' | 'date' | 'already' | 'error'.
    */
-  returnSale(no: string, picks: CartLine[], kind: 'return' | 'cancel'): { success: boolean; error?: string; amount?: number; no?: string } {
+  returnSale(no: string, picks: CartLine[], kind: 'return' | 'cancel'): { success: boolean; error?: string; amount?: number; value?: number; no?: string } {
     if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
     const sale = listSales(this.stockMoves).find(x => x.no === no);
     if (!sale) return { success: false, error: 'sale' };
@@ -183,7 +208,8 @@ export const stockMethods = defineMethods({
       if (pr && !allowsDecimal(pr.unit) && !Number.isInteger(Number(p.qty))) return { success: false, error: 'qty' };
     }
     const refundMethod = this.getPosSettings().payments === true ? refundMethodFor(no, this.cash) : undefined; // C9 : un retour d'une vente payée par mobile money ou carte est rendu de la même façon (ne sort pas du tiroir)
-    const built = buildReturn({ sale, picks, date: todayMada(), kind, ...(refundMethod ? { method: refundMethod } : {}) });
+    const credit = sale.credit ? { paid: paymentsOf(no, this.cash), refunded: refundsOf(no, this.cash) } : undefined; // C9-crédit : vente à crédit : la dette baisse d'abord, on ne rend de l'argent que s'il a déjà été payé en trop
+    const built = buildReturn({ sale, picks, date: todayMada(), kind, ...(refundMethod ? { method: refundMethod } : {}), ...(credit ? { credit } : {}) });
     if (!built.ok) return { success: false, error: built.error };
     const savedMoves = this.stockMoves, savedCash = this.cash;
     const undo = (error: string) => { this.stockMoves = savedMoves; this.cash = savedCash; this.notify(); return { success: false, error }; };
@@ -191,9 +217,49 @@ export const stockMethods = defineMethods({
       const r = this.addStockMove(m);
       if (!r.success) return undo(r.error || 'error');
     }
-    const c = this.addCash(built.cash);
-    if (!c.success) return undo(c.error || 'error');
-    return { success: true, amount: built.amount, no: built.no };
+    if (built.amount >= 1) { // une vente à crédit peut ne rien rendre en argent (la dette baisse seulement)
+      const c = this.addCash(built.cash);
+      if (!c.success) return undo(c.error || 'error');
+    }
+    return { success: true, amount: built.amount, value: built.value, no: built.no };
+  },
+
+  // ---------- Caisse C9-crédit : ventes à crédit (hors ligne : tout est lu et écrit dans les mouvements de stock et l'argent déjà synchronisés) ----------
+  /** Les ventes à crédit avec ce qui reste à payer. */
+  getCreditSales(): CreditSale[] { return creditSales(listSales(this.stockMoves), this.cash); },
+  /** Ce que chaque client doit (seulement ceux qui doivent encore de l'argent). */
+  getClientDebts(): ClientDebt[] { return clientDebts(this.getCreditSales(), this.getClients()); },
+
+  /** Le client paie (en entier ou en partie) UNE vente à crédit. Jamais plus que ce qui reste à payer. Responsable seulement. */
+  receiveCreditPayment(no: string, amount: string | number, method: PayMethod = 'cash', ref = ''): { success: boolean; error?: string; balanceAfter?: number } {
+    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    const ps = this.getPosSettings();
+    if (ps.client_link !== true) return { success: false, error: 'off' };
+    const credit = this.getCreditSales().find(c => c.no === no);
+    if (!credit) return { success: false, error: 'sale' };
+    const r = buildPayment({ credit, amount, method: ps.payments === true ? method : 'cash', ref, date: todayMada(), clientName: this.getClients().find(c => c.id === credit.client_id)?.name || '' });
+    if (!r.ok) return { success: false, error: r.error };
+    const saved = this.cash;
+    const c = this.addCash(r.cash);
+    if (!c.success) { this.cash = saved; this.notify(); return { success: false, error: c.error || 'error' }; }
+    return { success: true, balanceAfter: r.balanceAfter };
+  },
+
+  /** Un client verse un montant : réparti sur ses ventes ouvertes, les plus anciennes d'abord. Tout est écrit ou rien. Responsable seulement. */
+  receiveClientPayment(clientId: string, amount: string | number, method: PayMethod = 'cash', ref = ''): { success: boolean; error?: string; balanceAfter?: number; count?: number } {
+    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    const ps = this.getPosSettings();
+    if (ps.client_link !== true) return { success: false, error: 'off' };
+    const debt = this.getClientDebts().find(d => d.client_id === clientId);
+    if (!debt) return { success: false, error: 'settled' };
+    const r = buildClientPayment({ debt, amount, method: ps.payments === true ? method : 'cash', ref, date: todayMada() });
+    if (!r.ok) return { success: false, error: r.error };
+    const saved = this.cash;
+    for (const p of r.payments) {
+      const c = this.addCash(p.cash);
+      if (!c.success) { this.cash = saved; this.notify(); return { success: false, error: c.error || 'error' }; }
+    }
+    return { success: true, balanceAfter: r.balanceAfter, count: r.payments.length };
   },
 
   // ---------- Caisse du vendeur (C8, côté site) : produits, vente et ventes du jour passent par le SERVEUR (routes pos-*), jamais par la copie locale ----------

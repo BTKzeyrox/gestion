@@ -11,6 +11,11 @@ import { useApp } from '../context/AppContext';
 import { askConfirm } from '../components/ConfirmModal';
 import { showToast } from '../components/ToastHost';
 import { PosProductCard } from '../components/pos/PosProductCard';
+import { PosSortBar } from '../components/pos/PosSortBar';
+import { PosColsPicker } from '../components/pos/PosColsPicker';
+import { type PosSort } from '../utils/posSort';
+import { gridClass, type PosCols } from '../utils/posCols';
+import { loadPosCols, loadPosSort, savePosCols, savePosSort } from '../utils/posDevice'; // réglages d'affichage seulement ; jamais de stockage local dans cette page
 import { PosTicket } from '../components/pos/PosTicket';
 import { PosPaySheet } from '../components/pos/PosPaySheet';
 import { PosCalculator } from '../components/pos/PosCalculator';
@@ -34,6 +39,12 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [query, setQuery] = useState('');
+  // Tri et colonnes de la grille (C10 / P1, P2, P5) : mêmes règles et même réglage sur l'appareil que la Caisse du responsable. Le vendeur n'a PAS les chiffres de vente : pas de « Plus vendus ».
+  const noSold = (s: PosSort): PosSort => s.filter(x => x.key !== 'week' && x.key !== 'month');
+  const [sort, setSortState] = useState<PosSort>(() => noSold(loadPosSort()));
+  const setSort = (s: PosSort) => { const c = noSold(s); setSortState(c); savePosSort(c); };
+  const [cols, setColsState] = useState<PosCols>(() => loadPosCols());
+  const setCols = (c: PosCols) => { setColsState(c); savePosCols(c); };
   const [cart, setCart] = useState<Cart>([]);
   const [paying, setPaying] = useState(false);
   const [drawer, setDrawer] = useState(false);
@@ -52,7 +63,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
 
   const products = useMemo(() => sellerAsProducts(list), [list]);
   const qty = useMemo(() => sellerQty(list), [list]);
-  const hits = useMemo(() => searchProducts(products, qty, query), [products, qty, query]);
+  const hits = useMemo(() => searchProducts(products, qty, query, 60, sort), [products, qty, query, sort]);
   const total = cartTotal(cart, products);
   const count = cartCount(cart);
   const inCart = (id: string): number => cart.find(x => x.product_id === id)?.qty ?? 0;
@@ -126,7 +137,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   });
 
   const onSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') { const first = hits.find(h => !h.empty); if (first) { add(first.product.id); setQuery(''); } else if (query.trim()) setMsg(t('Aucun produit disponible pour cette recherche.', 'No available product for this search.')); }
+    if (e.key === 'Enter') { if (!query.trim()) return; /* recherche vide : rien n'est ajouté (avec un tri choisi, le « premier » produit serait arbitraire) */ const first = hits.find(h => !h.empty); if (first) { add(first.product.id); setQuery(''); } else if (query.trim()) setMsg(t('Aucun produit disponible pour cette recherche.', 'No available product for this search.')); }
     else if (e.key === 'Escape') setQuery('');
   };
 
@@ -198,6 +209,12 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
             </div>
             {msg && <p role="alert" className="text-sm text-amber-300">{msg}</p>}
             {loadError && <p role="alert" className="text-sm text-amber-300" data-pos-seller-error>{loadError}</p>}
+            {list.length > 1 && (
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2" data-pos-viewbar>
+                <PosSortBar sort={sort} onChange={setSort} t={t} hide={['week', 'month']} />
+                <PosColsPicker cols={cols} onChange={setCols} t={t} />
+              </div>
+            )}
             {loading && list.length === 0 && !loadError ? (
               <p className="text-sm text-slate-400 py-8 text-center">{t('Chargement des produits…', 'Loading products…')}</p>
             ) : list.length === 0 ? (
@@ -205,7 +222,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
             ) : hits.length === 0 ? (
               <p className="text-sm text-slate-400 py-8 text-center">{t('Aucun produit ne correspond.', 'No product matches.')}</p>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2">
+              <div className={gridClass(cols)} data-pos-grid>
                 {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} t={t} />)}
               </div>
             )}

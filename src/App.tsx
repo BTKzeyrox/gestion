@@ -575,7 +575,7 @@ export default function App() {
   const showTabs = !!grp && grp.tabs.length > 1;
   if (loc) rememberTab(loc.group, loc.tab);
   const tabBadges: Record<string, number> = viewUser.role === 'admin' ? { validations: countPending().total } : {};
-  const tabsRow = showTabs && grp && loc ? <MenuTabs group={grp} activeTab={loc.tab} badges={tabBadges} fixed={activeView === 'chat'} onPick={id => { const tb = grp.tabs.find(x => x.id === id); if (tb) { setFocusOperatorId(null); goToTab(tb, view => setActiveView(view)); } }} /> : null;
+  const tabsRow = showTabs && grp && loc ? <MenuTabs group={grp} activeTab={loc.tab} badges={tabBadges} fixed={activeView === 'chat'} mobileOnly onPick={id => { const tb = grp.tabs.find(x => x.id === id); if (tb) { setFocusOperatorId(null); goToTab(tb, view => setActiveView(view)); } }} /> : null;
   // « Retour » par glissement : où il mène depuis la page ouverte (onglet d'avant, sinon page d'avant), et comment y aller
   swipeBackFn.current = () => backTarget(viewHistory.current, activeView === 'chat' && chatCanBack());
   swipePreload.current = t => preloadView(t.kind === 'page' ? t.view : '', viewUser.role);

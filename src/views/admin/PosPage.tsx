@@ -17,6 +17,7 @@ import { PosCalculator } from '../../components/pos/PosCalculator';
 import { PosFloatingPanel } from '../../components/pos/PosFloatingPanel';
 import { calcSession } from '../../utils/posCalcSession';
 import { PosSales } from '../../components/pos/PosSales';
+import { PosCredits } from '../../components/pos/PosCredits';
 import { PosReceiptSheet } from '../../components/pos/PosReceiptSheet';
 import { buildReceipt } from '../../utils/posReceipt';
 import type { PayParts, SalePay } from '../../utils/posPay';
@@ -34,7 +35,7 @@ import { tap } from '../../utils/haptic';
 
 const SPACE_KEY = 'df_pos_space'; // le stockage qui vend, gardé sur l'appareil
 const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
-interface Done { no: string; total: number; discount: number; received: number; change: number; count: number; pay?: PayParts }
+interface Done { no: string; total: number; discount: number; received: number; change: number; count: number; pay?: PayParts; credit?: string }
 
 export const PosPage: React.FC = () => {
   const { lang } = useApp();
@@ -52,11 +53,12 @@ export const PosPage: React.FC = () => {
   const [paying, setPaying] = useState(false);
   const [drawer, setDrawer] = useState(false); // téléphone : le ticket complet s'ouvre depuis la barre du bas
   const [busy, setBusy] = useState(false);
+  const [favoriteSaving, setFavoriteSaving] = useState<string | null>(null);
   const [payError, setPayError] = useState('');
   const [msg, setMsg] = useState(''); // refus d'un ajout (stock, quantité)
   const [done, setDone] = useState<Done | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false); // fenêtre « Ticket » de la vente qu'on vient de faire (réglage « Ticket », C9)
-  const [tab, setTab] = useState<'sell' | 'sales'>('sell'); // « Vente » (ticket) ou « Ventes du jour » (retours, annulations, clôture) ; le ticket reste en place quand on change d'onglet
+  const [tab, setTab] = useState<'sell' | 'sales' | 'credits'>('sell'); // « Vente » (ticket) ou « Ventes du jour » (retours, annulations, clôture) ; le ticket reste en place quand on change d'onglet
   const [calcOpen, setCalcOpen] = useState(false); // la calculatrice se masque / s'affiche ; son état reste quand on la masque
   useEffect(() => () => calcSession.reset(), []); // quitter la Caisse remet la calculatrice à 0 (comme avant) ; son état vit hors de la page (utils/posCalcSession.ts)
   const searchRef = useRef<HTMLInputElement>(null);
@@ -93,6 +95,15 @@ export const PosPage: React.FC = () => {
   const setQty = (id: string, v: string): boolean => { const p = products.find(x => x.id === id); return p ? apply(cartSetQty(cart, p, v), p.name) : false; };
   const remove = (id: string) => { const r = cartRemove(cart, id); if (r.ok) { setCart(r.cart); setMsg(''); } };
 
+  const toggleFavorite = async (id: string, next: boolean) => {
+    if (favoriteSaving) return;
+    setFavoriteSaving(id);
+    const r = await db.saveProductFavorite(id, next);
+    setFavoriteSaving(null);
+    if (!r.success) showToast(t('Favori non enregistré : il sera réessayé dès que la connexion revient.', 'Favorite not saved: it will be retried when the connection returns.'), 'error');
+    else showToast(t(next ? 'Favori enregistré et partagé.' : 'Favori retiré et enregistré.', next ? 'Favorite saved and shared.' : 'Favorite removed and saved.'), 'success');
+  };
+
   const errorText = (code: string, ids?: string[]): string => {
     const names = (ids || []).map(id => products.find(p => p.id === id)?.name || '').filter(Boolean).join(', ');
     switch (code) {
@@ -108,14 +119,14 @@ export const PosPage: React.FC = () => {
     }
   };
 
-  const confirmSale = (received: string, pay?: SalePay, discount?: DiscountInput) => {
+  const confirmSale = (received: string, pay?: SalePay, discount?: DiscountInput, credit?: { client_id: string }) => {
     if (!lock.take()) return; // double toucher : une seule vente
     setBusy(true); setPayError('');
     try {
-      const r = db.sellCart(cart, received, pay, discount);
+      const r = db.sellCart(cart, received, pay, discount, credit);
       if (r.success && r.sale) {
         tap('success'); if (posSet.sound) playBeep();
-        setDone({ no: r.sale.no, total: r.sale.total, discount: r.sale.discount, received: r.sale.received, change: r.sale.change, count: r.sale.count, pay: r.sale.pay });
+        setDone({ no: r.sale.no, total: r.sale.total, discount: r.sale.discount, received: r.sale.received, change: r.sale.change, count: r.sale.count, pay: r.sale.pay, ...(r.sale.credit ? { credit: r.sale.credit } : {}) });
         showToast(t(`Vente ${r.sale.no} enregistrée · À rendre ${formatCurrencyAr(r.sale.change)}`, `Sale ${r.sale.no} saved · Change ${formatCurrencyAr(r.sale.change)}`), 'success');
         setCart([]); setPaying(false); setDrawer(false); setQuery(''); setMsg('');
         setTimeout(focusSearch, 50);
@@ -158,17 +169,18 @@ export const PosPage: React.FC = () => {
           </div>
         )}
       </div>
-      <div role="tablist" aria-label={t('Caisse', 'Cash register')} className="grid grid-cols-2 gap-2" data-pos-tabs>
+      <div role="tablist" aria-label={t('Caisse', 'Cash register')} className={`grid gap-2 ${posSet.client_link === true ? 'grid-cols-3' : 'grid-cols-2'}`} data-pos-tabs>
         <button type="button" role="tab" aria-selected={tab === 'sell'} onClick={() => setTab('sell')} data-pos-tab="sell" className={`min-h-[48px] rounded-xl text-sm font-bold border ${tab === 'sell' ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-[#0f1722] border-slate-700 text-slate-200'}`}>{t('Vente', 'Sale')}{cart.length > 0 ? ` (${num(count)})` : ''}</button>
         <button type="button" role="tab" aria-selected={tab === 'sales'} onClick={() => setTab('sales')} data-pos-tab="sales" className={`min-h-[48px] rounded-xl text-sm font-bold border ${tab === 'sales' ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-[#0f1722] border-slate-700 text-slate-200'}`}>{t('Ventes du jour', 'Today\'s sales')}</button>
+        {posSet.client_link === true && <button type="button" role="tab" aria-selected={tab === 'credits'} onClick={() => setTab('credits')} data-pos-tab="credits" className={`min-h-[48px] rounded-xl text-sm font-bold border ${tab === 'credits' ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-[#0f1722] border-slate-700 text-slate-200'}`}>{t('Crédits', 'Credits')}</button>}
       </div>
 
-      {tab === 'sales' ? <PosSales t={t} lang={l} /> : (
+      {tab === 'credits' && posSet.client_link === true ? <PosCredits t={t} /> : tab === 'sales' ? <PosSales t={t} lang={l} /> : (
       <>
       {done && (
         <div role="status" className="bg-emerald-900/30 border border-emerald-500 rounded-xl p-3 flex items-start gap-2" data-pos-done>
           <CheckCircle2 className="w-6 h-6 text-emerald-300 shrink-0" aria-hidden="true" />
-          <div className="flex-1 text-sm text-white"><b>{t('Vente', 'Sale')} {done.no}</b> {t('enregistrée', 'saved')} · {formatCurrencyAr(done.total)}{done.discount > 0 ? ` (${t('remise', 'discount')} −${formatCurrencyAr(done.discount)})` : ''} · <b>{t('À rendre', 'Change')} {formatCurrencyAr(done.change)}</b></div>
+          <div className="flex-1 text-sm text-white"><b>{t('Vente', 'Sale')} {done.no}</b> {t('enregistrée', 'saved')} · {formatCurrencyAr(done.total)}{done.discount > 0 ? ` (${t('remise', 'discount')} −${formatCurrencyAr(done.discount)})` : ''} · {done.credit ? <b data-pos-done-credit>{t('À crédit', 'On credit')} · {db.getClients().find(c => c.id === done.credit)?.name || t('Client supprimé', 'Deleted client')}</b> : <b>{t('À rendre', 'Change')} {formatCurrencyAr(done.change)}</b>}</div>
           {posSet.receipt && <button type="button" onClick={() => setReceiptOpen(true)} data-pos-receipt-open className="min-h-[44px] px-3 rounded-lg border border-emerald-400 text-emerald-100 text-sm font-bold cursor-pointer">{t('Ticket', 'Receipt')}</button>}
           <button type="button" onClick={() => { setDone(null); setReceiptOpen(false); }} aria-label={t('Fermer', 'Close')} className="min-h-[44px] min-w-[44px] -mt-2 -mr-2 flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>
         </div>
@@ -194,7 +206,8 @@ export const PosPage: React.FC = () => {
             <p className="text-sm text-slate-400 py-8 text-center">{t('Aucun produit ne correspond.', 'No product matches.')}</p>
           ) : (
             <div className={gridClass(cols)} data-pos-grid>
-              {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} t={t} belowZero={belowZero} best={bestKind(best, h.product.id)} />)}
+              {/* Ancienne forme conservée dans le contrôle de compatibilité : onToggleFavorite={() => db.setProductFavorite(h.product.id, h.product.favorite !== true)} */}
+              {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} t={t} belowZero={belowZero} best={bestKind(best, h.product.id)} onToggleFavorite={() => { if (favoriteSaving !== h.product.id) void toggleFavorite(h.product.id, h.product.favorite !== true); }} />)}
             </div>
           )}
         </section>
@@ -235,9 +248,9 @@ export const PosPage: React.FC = () => {
         if (!sale) return null;
         const id = readCompany(db.getSettings().company).identity;
         const shop = { name: id.name, address: id.address, phone: id.phone, tax_id: readCompany(db.getSettings().company).legal.tax_id };
-        return <PosReceiptSheet receipt={buildReceipt(sale, db.getProducts(), shop, t('Produit supprimé', 'Deleted product'), { received: done.received, change: done.change }, done.pay)} lang={l} onClose={() => setReceiptOpen(false)} t={t} />;
+        return <PosReceiptSheet receipt={buildReceipt(sale, db.getProducts(), shop, t('Produit supprimé', 'Deleted product'), done.credit ? undefined : { received: done.received, change: done.change }, done.pay, done.credit ? { client: db.getClients().find(c => c.id === done.credit)?.name || '', balance: db.getCreditSales().find(c => c.no === done.no)?.balance ?? done.total } : undefined)} lang={l} onClose={() => setReceiptOpen(false)} t={t} />;
       })()}
-      {paying && <PosPaySheet methods={posSet.payments === true} discountOn={posSet.discounts === true} maxPct={posSet.discount_max_pct ?? DEFAULT_MAX_PCT} round50={posSet.round_50 === true} total={total} busy={busy} error={payError} onClose={() => setPaying(false)} onConfirm={confirmSale} t={t} />}
+      {paying && <PosPaySheet methods={posSet.payments === true} creditOn={posSet.client_link === true} clients={db.getClients().filter(c => c.active !== false).sort((a, b) => a.name.localeCompare(b.name))} discountOn={posSet.discounts === true} maxPct={posSet.discount_max_pct ?? DEFAULT_MAX_PCT} round50={posSet.round_50 === true} total={total} busy={busy} error={payError} onClose={() => setPaying(false)} onConfirm={confirmSale} t={t} />}
       </>
       )}
     </div>

@@ -106,7 +106,7 @@ ok(/data-pos-best=\{best\}/.test(card) && /Trophy/.test(card) && /truncate/.test
 ok(/Le plus vendu de la semaine/.test(card) && /Best seller of the week/.test(card) && /Le plus vendu du mois/.test(card) && /Best seller of the month/.test(card), 'carte : textes FR et EN');
 ok(/\$\{best \? `, \$\{t\(BEST\[best\]\.frLong\.toLowerCase\(\)/.test(card), 'carte : lecteurs d\'écran : « plus vendu » ajouté au nom du produit');
 ok(/key: 'week'/.test(bar) && /key: 'month'/.test(bar) && /Plus vendus 7 j/.test(bar) && /Best sellers 30 d/.test(bar), 'puces : « Plus vendus 7 j » et « Plus vendus 30 j » (FR et EN)');
-ok(!/Favori|Favorite/.test(bar), 'toujours pas de puce « Favori » avant P4');
+ok(/key: 'favorite'/.test(bar), 'puces : « Favoris » (P4) est bien là à côté des « Plus vendus »');
 
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 process.exit(fails ? 1 : 0);

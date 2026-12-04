@@ -5,9 +5,10 @@
 // « Tous » = aucun critère choisi = l'ordre habituel (épuisés en dernier, puis par nom).
 // On peut choisir 1 ou 2 critères : le 1er trie, le 2e départage les égalités. Un appui sur un critère déjà choisi change son sens (↑ puis ↓), un 3e appui le retire.
 // Le tri ne s'applique que quand la recherche est vide : quand on tape, l'ordre reste celui de la pertinence (le scanner et « Entrée » ne changent pas).
+// P4 : « Favoris » (clé `favorite`) met les favoris de la Caisse en premier (utils/posBest.ts n'y est pour rien : c'est le champ `favorite` du produit, partagé).
 // P3 : « Plus vendus 7 j » et « Plus vendus 30 j » (clés `week` et `month`) classent par argent net vendu (utils/posBest.ts) ; leur 1er appui met les plus vendus EN PREMIER (↓), puis ↑, puis retiré.
 
-export const POS_SORT_KEYS = ['name', 'price', 'qty', 'week', 'month'] as const;
+export const POS_SORT_KEYS = ['favorite', 'name', 'price', 'qty', 'week', 'month'] as const;
 export type PosSortKey = (typeof POS_SORT_KEYS)[number];
 export interface PosSortItem { key: PosSortKey; desc: boolean }
 export type PosSort = PosSortItem[];
@@ -15,10 +16,10 @@ export const MAX_SORT = 2;
 export const POS_SORT_STORAGE = 'df_pos_sort'; // gardé sur l'appareil (localStorage), pas sur le serveur
 
 /** Ce que le tri lit d'un résultat de recherche (PosHit en est un). */
-export interface SortableHit { product: { name: string; sell_price_ar: number }; qty: number; soldWeek?: number; soldMonth?: number }
+export interface SortableHit { product: { name: string; sell_price_ar: number }; qty: number; soldWeek?: number; soldMonth?: number; favorite?: boolean }
 
-/** Les critères « plus vendus » commencent par les plus vendus (décroissant) ; les autres par le plus petit. */
-export const startsDesc = (key: PosSortKey): boolean => key === 'week' || key === 'month';
+/** « Favoris » et « plus vendus » commencent par les favoris / les plus vendus (décroissant) ; les autres par le plus petit. */
+export const startsDesc = (key: PosSortKey): boolean => key === 'favorite' || key === 'week' || key === 'month';
 
 const isKey = (k: unknown): k is PosSortKey => typeof k === 'string' && (POS_SORT_KEYS as readonly string[]).includes(k);
 
@@ -52,6 +53,7 @@ function cmp(a: SortableHit, b: SortableHit, item: PosSortItem): number {
   let d = 0;
   if (item.key === 'name') d = norm(a.product.name).localeCompare(norm(b.product.name));
   else if (item.key === 'qty') d = a.qty - b.qty;
+  else if (item.key === 'favorite') d = Number(a.favorite === true) - Number(b.favorite === true);
   else if (item.key === 'week') d = (a.soldWeek ?? 0) - (b.soldWeek ?? 0);
   else if (item.key === 'month') d = (a.soldMonth ?? 0) - (b.soldMonth ?? 0);
   else {

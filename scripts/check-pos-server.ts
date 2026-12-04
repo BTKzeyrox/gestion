@@ -94,7 +94,8 @@ ok(JSON.stringify(sc(seller, '2026-11-20', '2026-11-29')) === '{"date":"2026-11-
 // ---------- 5) Ce que le vendeur reçoit d'un produit ----------
 const full = { id: 'p1', name: 'Lait', category: 'Épicerie', unit: 'boîte', sell_price_ar: 3500.4, buy_price_ar: 2000, supplier_id: 'sup-1', photo_url: 'https://x/y.jpg', storage_id: 'st1', alert_threshold: 3, notes: 'marge 40 %', created_by: 'a1', secret: 'x' };
 const sp = R.posSellerProduct(full, 18.004);
-ok(Object.keys(sp).sort().join() === 'alert_threshold,category,id,name,photo_url,qty,sell_price_ar,storage_id,unit', 'le vendeur reçoit seulement : nom, catégorie, unité, prix de vente, photo, stockage, seuil, stock (liste blanche)');
+ok(Object.keys(sp).sort().join() === 'alert_threshold,category,favorite,id,name,photo_url,qty,sell_price_ar,storage_id,unit', 'le vendeur reçoit seulement : nom, catégorie, unité, prix de vente, photo, stockage, seuil, stock, favori (liste blanche)');
+ok(sp.favorite === false && R.posSellerProduct({ ...full, favorite: true }, 1).favorite === true && ['oui', 1, 'true', null, {}, []].every(v => R.posSellerProduct({ ...full, favorite: v }, 1).favorite === false), 'favori (C10 / P5) : le vendeur reçoit un vrai booléen ; seul true compte, tout le reste = pas favori');
 ok(!JSON.stringify(sp).includes('2000') && !JSON.stringify(sp).includes('sup-1') && !JSON.stringify(sp).includes('marge') && sp.sell_price_ar === 3500 && sp.qty === 18, 'jamais de prix d\'achat, de fournisseur ni de notes ; prix arrondi, stock à 2 décimales');
 ok(R.posSellerProduct({ id: 7 }, 0).name === '' && R.posSellerProduct({ id: 7 }, 0).unit === 'unité' && R.posSellerProduct({ id: 'x', sell_price_ar: 'abc' }, 1).sell_price_ar === 0, 'produit abîmé : valeurs sûres, jamais NaN');
 let delta = true;

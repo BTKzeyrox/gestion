@@ -247,3 +247,22 @@ Décision de BTK : pas de lien à usage unique ; pas d'inscription du tout hors 
 - Le serveur refuse aussi : si un admin d'entreprise envoie un autre choix de pages, l'ancien est gardé. Testé en vrai (entreprise de test, nettoyée).
 - Fichier renommé : MenuPagesCard.tsx -> MenuModeCard.tsx ; PagesPicker.tsx n'est plus utilisé que dans Contrôle.
 - Note : check-boutique a 5 anciens échecs (préréglage Boutique/liste des pages), déjà présents avant ce changement.
+
+## Contrôle des admins par le maître (Nprojet, commit 170984b)
+- Nouvel onglet « Admins » dans Contrôle : liste des admins de toutes les entreprises (nom, pseudo, Bloqué / En ligne).
+- Par admin : « Nouveau mot de passe » (mot de passe au hasard montré une seule fois, sessions de cet admin coupées), « Bloquer / Débloquer » (le blocage coupe la session et refuse le login ; les autres comptes ne changent pas), « Ce qu'il a fait » (60 dernières actions du journal).
+- Le serveur n'accepte que de vrais admins d'entreprise (jamais le compte maître). Le mot de passe n'est jamais écrit dans le journal.
+- Testé en vrai (entreprise de test, nettoyée). Note : deux actions envoyées EN MÊME TEMPS sur le même admin peuvent s'écraser ; l'écran les envoie l'une après l'autre.
+- Pas encore décidé : quels réglages de l'admin passent au maître seulement (BTK n'a pas encore choisi).
+
+## Note (2026-12-03) — Réservé au maître de contrôle (plan seulement, pas de code)
+Dans Nprojet, ces choses ne sont plus chez l'admin d'entreprise, seulement chez le maître (compte superadmin) : secours et maintenance (par entreprise), sauvegardes / import / restauration, surveillance, journal des erreurs (Bugs), journal d'activité. Le serveur refuse (403) les admins. Le maître les règle depuis la page Contrôle. Ne code ceci ici que si BTK le demande.
+
+## Note (2026-12-03) — Bugs corrigés automatiquement (plan seulement, pas de code)
+Dans Nprojet, le Journal des erreurs compare chaque erreur à une liste de correctifs (`src/data/bugFixes.ts`, remplie à chaque correction). Erreur vue avant la correction = « Corrigée automatiquement » ; revue après = « Revenue après correction ». Plus besoin de cliquer « résolue ». Ne code ceci ici que si BTK le demande.
+
+## Note (2026-12-03) — Mode fantôme du maître (plan seulement, pas de code)
+Dans Nprojet, le maître de contrôle a un bouton « Accéder » par entreprise : il voit toute l'entreprise comme son admin, ses essais restent sur son écran (rien n'est envoyé, le serveur refuse toute écriture), sa visite est notée seulement dans son propre journal. Pas encore fait : l'« accès réel » (écrire pour de vrai sous un nom choisi, sans notification). Ne code ceci ici que si BTK le demande.
+
+## Note (2026-12-03) — Accès réel et suppression d'une entreprise (plan seulement, pas de code)
+Dans Nprojet : (1) le maître peut passer du mode fantôme à l'« accès réel » : il agit comme admin d'une entreprise sous un nom choisi, sans notification ni trace chez elle (sa trace est dans son propre journal) ; (2) le maître peut supprimer définitivement une entreprise depuis Contrôle (nom à retaper, jamais l'Entreprise 1). Ne code ceci ici que si BTK le demande.

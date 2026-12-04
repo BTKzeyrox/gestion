@@ -66,6 +66,7 @@ export const TopBar: React.FC<TopBarProps> = ({ currentUser, onOpenMenu, onNavig
   const [open, setOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const [nFilter, setNFilter] = useState<NotifFilter>('all');
+  const [desktopSearchExpanded, setDesktopSearchExpanded] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const bellBox = useRef<HTMLDivElement>(null);
   const mbox = useRef<HTMLDivElement>(null);
@@ -78,7 +79,7 @@ export const TopBar: React.FC<TopBarProps> = ({ currentUser, onOpenMenu, onNavig
   // Raccourcis clavier : « / » ou Ctrl+K met le curseur dans la recherche ; Échap la ferme (et ferme la cloche)
   useEffect(() => {
     const focusSearch = () => {
-      if (box.current && box.current.getClientRects().length > 0) { setOpen(true); box.current.querySelector('input')?.focus(); }
+      if (box.current && box.current.getClientRects().length > 0) { setDesktopSearchExpanded(true); setOpen(true); box.current.querySelector('input')?.focus(); }
       else setMSearch(true);
     };
     const onKey = (e: KeyboardEvent) => {
@@ -86,6 +87,7 @@ export const TopBar: React.FC<TopBarProps> = ({ currentUser, onOpenMenu, onNavig
       const el = document.activeElement as HTMLElement | null;
       const inMine = !!el && ((box.current && box.current.contains(el)) || (mbox.current && mbox.current.contains(el)));
       if (inMine || open || mSearch || bellOpen) { setOpen(false); setMSearch(false); setBellOpen(false); if (inMine) el!.blur(); }
+      if (!inMine) setDesktopSearchExpanded(false);
     };
     window.addEventListener(FOCUS_SEARCH_EVENT, focusSearch);
     window.addEventListener('keydown', onKey);
@@ -259,13 +261,14 @@ export const TopBar: React.FC<TopBarProps> = ({ currentUser, onOpenMenu, onNavig
           <Search className="w-5 h-5" />
         </button>
         <HeaderPath role={currentUser.role} activeView={activeView} onNavigate={onNavigate} onToggleSidebar={onToggleSidebar} />
-        <div ref={box} data-header-searchbox className="hidden md:block relative flex-1 min-w-0 xl:flex-none xl:absolute xl:left-1/2 xl:top-1/2 xl:-translate-x-1/2 xl:-translate-y-1/2 xl:w-[22%] min-[1400px]:w-[min(26rem,28%)]">
+        <div ref={box} data-header-searchbox className={`hidden md:block relative flex-1 min-w-0 xl:flex-none xl:absolute xl:left-1/2 xl:top-1/2 xl:-translate-x-1/2 xl:-translate-y-1/2 transition-[width] duration-300 ease-out ${desktopSearchExpanded ? 'xl:w-[min(28rem,34vw)] min-[1400px]:w-[min(32rem,36vw)]' : 'xl:w-[12rem] min-[1400px]:w-[14rem]'}`}>
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             value={q}
             onChange={e => { setQ(e.target.value); setOpen(true); }}
-            onFocus={() => setOpen(true)}
-            onKeyDown={e => { if (e.key === 'Enter' && hits[0]) pick(hits[0]); if (e.key === 'Escape') setOpen(false); }}
+            onFocus={() => { setDesktopSearchExpanded(true); setOpen(true); }}
+            onBlur={() => { window.setTimeout(() => { if (!box.current?.contains(document.activeElement)) setDesktopSearchExpanded(false); }, 0); }}
+            onKeyDown={e => { if (e.key === 'Enter' && hits[0]) pick(hits[0]); if (e.key === 'Escape') { setOpen(false); setDesktopSearchExpanded(false); } }}
             placeholder="Rechercher…"
             className={`w-full h-9 pl-9 pr-9 rounded-full ${L ? 'bg-slate-100' : 'bg-slate-800'} border ${L ? 'border-slate-200' : 'border-slate-700'} text-sm ${L ? 'text-slate-800' : 'text-slate-100'} placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 ${L ? 'focus:bg-white' : 'focus:bg-slate-900'}`}
           style={{ borderRadius: 9999 }}
