@@ -5,6 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "check:bug-fixes": "npx --yes tsx scripts/check-bug-fixes.ts",
+    "check:responsive-wrap": "npx --yes tsx scripts/check-responsive-wrap.ts",
+    "check:soft-reload": "npx --yes tsx scripts/check-soft-reload.ts",
+    "check:topbar-gap": "npx --yes tsx scripts/check-topbar-gap.ts",
+    "check:sb-badge": "npx --yes tsx scripts/check-sb-badge.ts",
+    "check:header-tabs": "npx --yes tsx scripts/check-header-tabs.ts",
+    "check:menu-simple": "npx --yes tsx scripts/check-menu-simple.ts",
     "check:sheets-shared": "npx --yes tsx scripts/check-sheets-shared.ts",
     "check:sheets": "npx --yes tsx scripts/check-sheets.ts",
     "check:hr": "npx --yes tsx scripts/check-hr.ts",

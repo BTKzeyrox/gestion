@@ -1,0 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { ADMIN_GROUPS } from '../src/utils/menuGroups';
+const r = (p: string) => readFileSync(p, 'utf8');
+let bad = 0;
+const ok = (c: boolean, m: string) => { if (!c) { bad++; console.error('ÉCHEC :', m); } else console.log('ok :', m); };
+const hp = r('src/components/HeaderPath.tsx'), mt = r('src/components/MenuTabs.tsx'), app = r('src/App.tsx'), css = r('src/index.css'), tb = r('src/components/TopBar.tsx');
+ok(/group\.tabs\.length > 1/.test(hp) && !/HEADER_SUBMENU_GROUPS/.test(hp), "règle générale : tout groupe à plusieurs onglets les montre dans l'en-tête (pas de liste fixe)");
+ok(/data-header-submenu-item/.test(hp) && /goToTab\(tb, onNavigate\)/.test(hp), "les onglets de l'en-tête naviguent");
+ok(/xl:hidden/.test(mt), 'la rangée du dessous disparaît dès xl (1280 px), au même seuil que l\'en-tête');
+ok(/hidden xl:flex/.test(hp), "l'en-tête affiche les onglets dès xl");
+ok(/--mtabs/.test(app) && /data-main-view="chat"\][^}]*--mtabs: 0px !important/.test(css), 'la messagerie ne réserve plus la rangée dès xl');
+ok(/merged=\{mergedMenu\}/.test(tb), "ancien menu : pas d'onglets dans l'en-tête");
+const multi = ADMIN_GROUPS.filter(g => g.tabs.length > 1).map(g => g.id);
+ok(multi.length >= 4, 'groupes à sous-menus concernés : ' + multi.join(', '));
+if (bad) process.exit(1);

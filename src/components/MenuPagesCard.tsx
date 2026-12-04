@@ -1,6 +1,6 @@
 // Réglages > Général > « Pages du menu » (ADMIN) : choisir les pages affichées, simplement.
 // Interrupteurs (allumé = la page est affichée), rangés comme le menu, effet IMMÉDIAT (pas de 2e bouton « Enregistrer »). Rien n'est supprimé : les données restent.
-// Menu simplifié / ancien menu (cet appareil) et préréglage « Boutique » ici aussi. Les règles viennent de moduleSwitch.ts et menuGroups.ts.
+// Préréglage « Boutique » ici aussi (le menu simplifié est le seul menu : plus de choix « Ancien menu »). Les règles viennent de moduleSwitch.ts et menuGroups.ts.
 import React from 'react';
 import { LayoutList } from 'lucide-react';
 import { db } from '../db/store';
@@ -8,13 +8,11 @@ import { useApp } from '../context/AppContext';
 import { cleanCompany, readCompany } from '../utils/companyRules';
 import { ALWAYS_SHOWN, MENU_ROWS } from '../utils/menuPages';
 import { boutiqueHidden, hiddenToCsv, isBoutique, parseHidden } from '../utils/moduleSwitch';
-import { setMenuMode, useMenuMode } from '../utils/menuMode';
 
 const box = 'bg-[#0f1722] border border-slate-700 rounded-2xl';
 export const MenuPagesCard: React.FC = () => {
   const { lang } = useApp();
   const t = (fr: string, en: string) => (lang === 'en' ? en : fr);
-  const mode = useMenuMode();
   const [, bump] = React.useReducer((x: number) => x + 1, 0);
   React.useEffect(() => db.subscribe(() => bump()), []);
   const [err, setErr] = React.useState('');
@@ -34,12 +32,6 @@ export const MenuPagesCard: React.FC = () => {
       <div>
         <h3 className="font-tactical font-bold text-white flex items-center gap-2"><LayoutList className="w-4 h-4 text-emerald-400" />{t('Pages du menu', 'Menu pages')}</h3>
         <p className="text-[11px] text-slate-400 mt-1">{t('Choisis les pages affichées. Rien n\'est supprimé : les données restent et tu peux tout remontrer. Le changement est tout de suite pour tous les comptes.', 'Choose which pages are shown. Nothing is deleted: the data stays and you can show everything again. The change applies right away to all accounts.')}</p>
-      </div>
-      <div className="space-y-1.5">
-        <p className="text-xs font-semibold text-slate-300">{t('Forme du menu (cet appareil)', 'Menu style (this device)')}</p>
-        <div className="flex gap-2">
-          {(['merged', 'classic'] as const).map(m => <button key={m} type="button" aria-pressed={mode === m} data-menu-mode-btn={m} onClick={() => setMenuMode(m)} className={pill(mode === m)}>{m === 'merged' ? t('Menu simplifié', 'Simplified menu') : t('Ancien menu', 'Old menu')}</button>)}
-        </div>
       </div>
       <div className="space-y-1.5">
         <p className="text-xs font-semibold text-slate-300">{t('Préréglage', 'Preset')}</p>

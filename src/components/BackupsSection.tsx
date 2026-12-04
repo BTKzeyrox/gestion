@@ -1,3 +1,4 @@
+import { softReload } from '../utils/softReload';
 // Section des Réglages pour les sauvegardes : liste des sauvegardes de nuit, sauvegarde immédiate, export, import d'un fichier et restauration protégée par code.
 // Utilisé par : SettingsView.tsx.
 // Pour modifier : restaurer exige un Gmail vérifié, le mot RESTAURER, deux confirmations et un code reçu par mail ; les sauvegardes sont gardées 14 jours. Textes en français seulement.
@@ -49,7 +50,7 @@ export const BackupsSection: React.FC = () => {
     if (!r.ok) return setMsg({ text: r.error || 'La restauration a échoué.', ok: false });
     closeRestore();
     setMsg({ text: 'Sauvegarde restaurée. Une sauvegarde de sécurité a été prise juste avant. Rechargement…', ok: true });
-    setTimeout(() => window.location.reload(), 1500);
+    softReload({ delay: 1500 });
   };
 
   const now = async () => {

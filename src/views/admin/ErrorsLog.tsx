@@ -1,6 +1,8 @@
 // Journal des erreurs : plantages, erreurs serveur et signalements des opérateurs, regroupés, à marquer résolus ou à copier pour Claude.
 // Utilisé par : App.tsx.
 // Pour modifier : les lignes sont chargées par db.fetchErrors et modifiées par db.updateError (pas de collection locale). Le texte du bouton « Copier pour Claude » est construit dans la fonction forClaude. Textes en français seulement.
+import { BUG_FIXES } from '../../data/bugFixes';
+import { fixState, shownStatus } from '../../utils/bugFixes';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Bug, RefreshCw, Copy, CheckCircle2, RotateCcw, Trash2, Image as ImageIcon, AlertTriangle, LifeBuoy } from 'lucide-react';
 import { ReportProblemModal } from '../../components/ReportProblemModal';
@@ -49,16 +51,16 @@ export const ErrorsLog: React.FC = () => {
 
   const load = async () => {
     setLoading(true);
-    setRows((await db.fetchErrors(status)) as Row[]);
+    setRows((await db.fetchErrors('all')) as Row[]); // le tri Ouvertes / Résolues se fait ici : une erreur déjà corrigée passe toute seule en « Résolues »
     setLoading(false);
   };
-  useEffect(() => { void load(); }, [status]);
+  useEffect(() => { void load(); }, []);
 
   const names = (ids: string[]) => {
     const users = db.getUsers();
     return ids.map(id => users.find(u => u.id === id)?.name || id).join(', ');
   };
-  const shown = useMemo(() => rows.filter(r => kind === 'all' || r.kind === kind), [rows, kind]);
+  const shown = useMemo(() => rows.filter(r => (kind === 'all' || r.kind === kind) && (status === 'all' || shownStatus(r, BUG_FIXES) === status)), [rows, kind, status]);
 
   // Texte à me donner (Claude) pour corriger : tout le contexte au même endroit
   const forClaude = (r: Row) =>
@@ -143,10 +145,12 @@ export const ErrorsLog: React.FC = () => {
         </div>
       ) : (
         shown.map(r => (
-          <div key={r.id} className={`${card} ${r.status === 'resolved' ? 'opacity-70' : ''}`}>
+          <div key={r.id} className={`${card} ${shownStatus(r, BUG_FIXES) === 'resolved' ? 'opacity-70' : ''}`} data-bug-state={fixState(r, BUG_FIXES).state}>
             <div className="flex items-start gap-2 flex-wrap">
               <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${kindCls[r.kind]}`}>{KIND_LABEL[r.kind]}</span>
               {r.count > 1 && <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${L ? 'border-slate-300 text-slate-700' : 'border-slate-600 text-slate-200'}`}>× {r.count}</span>}
+              {fixState(r, BUG_FIXES).state === 'fixed' && r.status === 'open' && <span data-bug-auto className="px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-emerald-500/40 text-emerald-600 bg-emerald-500/10">Corrigée automatiquement{(() => { const x = fixState(r, BUG_FIXES); return x.state === 'fixed' ? ` (version ${x.fix.version})` : ''; })()}</span>}
+              {fixState(r, BUG_FIXES).state === 'returned' && r.status === 'open' && <span data-bug-returned className="px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-red-500/40 text-red-600 bg-red-500/10">Revenue après correction</span>}
               {r.status === 'resolved' && <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-emerald-500/40 text-emerald-600 bg-emerald-500/10">Résolue</span>}
               <span className={`text-[11px] ml-auto ${sub}`}>{when(r.last_seen)}</span>
             </div>
@@ -176,15 +180,15 @@ export const ErrorsLog: React.FC = () => {
               <button type="button" onClick={fb('copy', () => copy(r.id, forClaude(r)))} className={`${btn} bg-blue-600 hover:bg-blue-500 text-white`}>
                 <Copy className="w-3.5 h-3.5" /> {copied === r.id ? 'Copié ✓' : 'Copier pour Claude'}
               </button>
-              {r.status === 'open' ? (
+              {shownStatus(r, BUG_FIXES) === 'open' ? (
                 <button type="button" onClick={() => setRowStatus(r, 'resolved')} className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}>
                   <CheckCircle2 className="w-3.5 h-3.5" /> Marquer résolue
                 </button>
-              ) : (
+              ) : r.status === 'resolved' ? (
                 <button type="button" onClick={() => setRowStatus(r, 'open')} className={`${btn} ${L ? 'bg-slate-100 hover:bg-slate-200 text-slate-700' : 'bg-white/10 hover:bg-white/20 text-white'}`}>
                   <RotateCcw className="w-3.5 h-3.5" /> Rouvrir
                 </button>
-              )}
+              ) : null}
               <button type="button" onClick={fb('delete', () => remove(r))} className={`${btn} ml-auto border ${L ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100' : 'border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20'}`}>
                 <Trash2 className="w-3.5 h-3.5" /> Supprimer
               </button>

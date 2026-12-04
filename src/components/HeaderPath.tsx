@@ -12,17 +12,14 @@ import { goToTab } from '../utils/menuNav';
 import { getStatsTab } from '../utils/statsNav';
 
 const ICON: Record<string, React.ElementType> = { home: Home, feed: Newspaper, missions: ClipboardCheck, team: Users, clients: Building2, money: Wallet, stock: Package, charts: LayoutGrid, messages: MessageSquare, calendar: Calendar, control: ShieldCheck, settings: Settings };
-// Ces groupes ont plusieurs destinations utiles à portée de main dans le header.
-// Actualités et Équipe gardent un libellé simple, sans dupliquer le menu latéral.
-const HEADER_SUBMENU_GROUPS = new Set(['missions', 'clients', 'money', 'stock']);
-export const HeaderPath: React.FC<{ role: unknown; activeView?: string; onNavigate: (v: string) => void; onToggleSidebar?: () => void }> = ({ role, activeView, onNavigate, onToggleSidebar }) => {
+export const HeaderPath: React.FC<{ role: unknown; activeView?: string; onNavigate: (v: string) => void; onToggleSidebar?: () => void; merged?: boolean }> = ({ role, activeView, onNavigate, onToggleSidebar, merged = true }) => {
   const { theme, lang } = useApp();
   const L = theme === 'light';
   const hidden = readCompany(db.getSettings().company).modules.hidden;
   const parts = pathOf(role, activeView || 'feed', hidden, getStatsTab(), lang === 'en' ? 'en' : 'fr', onNavigate);
   const hit = locate(role, activeView || 'feed', hidden, getStatsTab());
   const group = hit ? menuFor(role, hidden).find(g => g.id === hit.group) : undefined;
-  const tabs = group && HEADER_SUBMENU_GROUPS.has(group.id) && group.tabs.length > 1 ? group.tabs : [];
+  const tabs = merged && group && group.tabs.length > 1 ? group.tabs : []; // règle générale : tout menu qui a des sous-menus les montre ici
   const statsTab = getStatsTab();
   const groupLabel = group ? (lang === 'en' ? group.en : group.fr) : '';
   const txt = L ? 'text-slate-600 hover:text-slate-900' : 'text-slate-300 hover:text-white';

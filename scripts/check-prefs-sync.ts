@@ -42,7 +42,7 @@ eq(/action === "prefs" && req\.method === "GET"/.test(src) && /action === "prefs
 eq(/eq\('id', String\(me\.id\)\)/.test(src.slice(src.indexOf('async function prefsGetRoute'), src.indexOf('async function prefsSetRoute'))), true, 'serveur : chacun ne lit QUE ses réglages');
 eq(/const id = String\(me\.id\)/.test(src.slice(src.indexOf('async function prefsSetRoute'))), true, 'serveur : chacun n\'écrit QUE les siens');
 const app = readFileSync('src/App.tsx', 'utf8');
-eq(/syncPrefsFromAccount\(\)\.then/.test(app) && /installPrefsSync\(\)/.test(app) && /window\.location\.reload\(\)/.test(app) && /df_prefs_reload/.test(app), true, 'appli : synchro à l\'ouverture du compte, un seul rechargement');
+eq(/syncPrefsFromAccount\(\)\.then/.test(app) && /installPrefsSync\(\)/.test(app) && /softReload\(/.test(app) && /df_prefs_reload/.test(app), true, 'appli : synchro à l\'ouverture du compte, un seul rechargement');
 const mig = readFileSync('supabase/migrations/20261102_create_df_prefs.sql', 'utf8');
 eq(/create table if not exists public\.df_prefs/.test(mig) && /enable row level security/.test(mig) && /revoke all on public\.df_prefs from anon, authenticated/.test(mig), true, 'migration : table fermée au public');
 console.log(f ? `${f} ÉCHEC(S) sur ${t}` : `${t}/${t} contrôles réussis`); process.exit(f ? 1 : 0);

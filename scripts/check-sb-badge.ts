@@ -1,0 +1,11 @@
+import { readFileSync } from 'node:fs';
+let bad = 0;
+const ok = (c: boolean, m: string) => { if (!c) { bad++; console.error('ÉCHEC :', m); } else console.log('ok :', m); };
+const css = readFileSync('src/index.css', 'utf8');
+const lum = (h0: string) => { const h = h0.length === 4 ? '#' + [1, 2, 3].map(i => h0[i] + h0[i]).join('') : h0; const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const m = css.match(/df-sb-badge\.df-sb-alert \{ background-color: (#[0-9a-f]{6}) !important; color: (#[0-9a-f]{3,6}) !important;/i);
+ok(!!m, 'pastille d\'alerte de la barre latérale trouvée');
+if (m) ok(ratio(m[1], m[2]) >= 4.5, `contraste chiffre/fond ≥ 4,5 (obtenu ${ratio(m[1], m[2]).toFixed(2)})`);
+ok(!/df-sb-badge\.df-sb-alert \{ background-color: #f59e0b/i.test(css), 'plus de jaune doré avec du blanc');
+if (bad) process.exit(1);

@@ -667,6 +667,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `bankRecon.ts` | Rapprochement bancaire et Mobile Money (module 14, M14.7) : règles pures, sans écran, sans serveur, sans table. Contrôlé par `npm run check:bank-recon`. |
 | `bottomNavItems.ts` | Les pages de la barre du bas (téléphone) selon le rôle. Utilisé par : components/BottomNav.tsx. Contrôlé par scripts/check-bottom-nav.ts. |
 | `budgetPlan.ts` | Budget prévu contre réel (module 15, M15.4). Règles pures : sans écran, sans serveur. Contrôlé par `npm run check:budget-plan`. |
+| `bugFixes.ts` | Bugs corrigés automatiquement : compare une erreur du journal à la liste src/data/bugFixes.ts. |
 | `calendarGlobal.ts` | Calendrier GLOBAL (tous les employés) : mois, résumé et vue du jour. Règles pures, sans écran, sans réseau ; contrôlé par `npm run check:calendar-global`. |
 | `cashVoid.ts` | Paiements annulés (Module 23, M23.3a) : règle UNIQUE pour savoir quelles lignes de caisse comptent vraiment. |
 | `chartData.ts` | Données des graphiques : parties réelles, prévision en pointillé, rythme d'un objectif (purs, sans écran). |
@@ -856,6 +857,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `siteSnapshot.ts` | Instantané du site et « Pourquoi ce chiffre ? » (module 11, M11.9). Pur : pas d'écran, pas de serveur. ADMIN SEULEMENT (chiffres d'argent). |
 | `snapshotDb.ts` | Relie l'instantané et « Pourquoi ce chiffre ? » aux données du site. ADMIN SEULEMENT : sans admin, aucune donnée n'est lue. |
 | `softImage.ts` | Chargement doux des images : pendant le téléchargement, un fond qui « respire » (même taille que l'image, donc pas de saut de mise en page) ; |
+| `softReload.ts` | Rechargement doux : jamais d'écran noir. On montre tout de suite une animation de chargement, puis on recharge. |
 | `splash.ts` | Écran de démarrage « BTK » (défini dans index.html) : retrait en fondu quand le site est prêt. |
 | `startAssistant.ts` | Assistant de départ (E6, TODO_SUIVI_PAIE.md) : au premier contact, l'admin répond à quelques questions et le site se règle (métier, paie par défaut, |
 | `stats.ts` | Règles pures (sans écran, sans serveur) des périodes jour, semaine, mois, année et des chiffres de la page Statistiques. |
@@ -1187,6 +1189,13 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 <!-- AUTO:checks -->
 | Commande | Ce qu'elle vérifie |
 |---|---|
+| `npm run check:bug-fixes` | Contrôle : un bug du journal passe tout seul en « corrigé » quand son correctif est en ligne ; s'il revient après, il reste ouvert. |
+| `npm run check:responsive-wrap` | (voir `scripts/check-responsive-wrap.ts`) |
+| `npm run check:soft-reload` | (voir `scripts/check-soft-reload.ts`) |
+| `npm run check:topbar-gap` | (voir `scripts/check-topbar-gap.ts`) |
+| `npm run check:sb-badge` | (voir `scripts/check-sb-badge.ts`) |
+| `npm run check:header-tabs` | (voir `scripts/check-header-tabs.ts`) |
+| `npm run check:menu-simple` | (voir `scripts/check-menu-simple.ts`) |
 | `npm run check:sheets-shared` | Contrôle « Mes tableaux » : le bloc SHEETS du serveur donne EXACTEMENT les mêmes résultats que le site (src/utils/sheets.ts). Sans réseau. Lancer : npm run check:sheets-shared |
 | `npm run check:sheets` | (voir `scripts/check-sheets.ts`) |
 | `npm run check:hr` | Contrôle des règles du dossier salarié (module 5, M5.1), sans réseau ni écran. |
@@ -1524,6 +1533,13 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | Numéros de facture en double | Attribués par des fonctions SQL du serveur, jamais par le navigateur ; une facture émise ne se supprime pas (avoir). |
 | Écrire sur GitHub | Avec `git` et le token de BTK passé à la commande seulement (jamais dans un fichier ni dans l'adresse du dépôt) ; le connecteur GitHub ne sert qu'à lire. |
 | Le plan Vercel gratuit interdit l'usage commercial | Voir §9 : à régler avant de vendre. |
+| Tablette 8 pouces et grand écran en portrait | Colonnes étroites (≈800 à 1080 px) : les mots ne doivent plus être coupés lettre par lettre. CSS global « Mots jamais coupés » (`src/index.css`) : `overflow-wrap: break-word` (jamais `anywhere`). `.truncate` est forcé à passer à la ligne : pour garantir une largeur minimale à un nom, écrire `min-w-[7rem]!`. Tendance des cartes chiffres, légende du camembert, en-tête du calendrier et classements passent à la ligne. Vérif : `npm run check:responsive-wrap`. |
+| Retour d'image : plus d'écran noir | Tout rechargement passe par `src/utils/softReload.ts` : animation de chargement, puis rechargement (jamais `location.reload()` seul). Pendant un choix de fichier et 5 minutes après, aucun rechargement automatique des réglages. Vérif : `npm run check:soft-reload`. |
+| Onglets des sous-menus dans l'en-tête | Règle générale : tout menu qui a plusieurs onglets les montre dans l'en-tête (`HeaderPath.tsx`), dès 1280 px ; en dessous, la rangée d'onglets (`MenuTabs.tsx`) reste. Pas de liste de groupes. Vérif : `npm run check:header-tabs`. |
+| Espace au-dessus de l'en-tête | Dès 768 px une bande de la couleur de la page (`data-topbar-gap`, `TopBar.tsx`) cache le contenu qui défile derrière. Vérif : `npm run check:topbar-gap`. |
+| Menu simplifié pour tous | `getMenuMode()` (`utils/menuMode.ts`) répond toujours « simplifié » et efface l'ancien choix « classic » ; plus de bouton « Ancien menu » dans « Pages du menu ». Vérif : `npm run check:menu-simple`. |
+| Pastilles de chiffre de la barre latérale | Rouge uni (`#dc2626`), chiffre blanc gras, liseré de la couleur du fond. Vérif : `npm run check:sb-badge` (contraste ≥ 4,5). |
+| Journal des erreurs : bug corrigé tout seul | `src/data/bugFixes.ts` : à chaque bug corrigé, ajouter une ligne (le journal le passe en « Corrigée » automatiquement). Vérif : `npm run check:bug-fixes`. |
 
 ---
 

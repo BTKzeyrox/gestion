@@ -670,8 +670,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currentUser, onSelec
 
         {/* ===== Calendrier + résumé ===== */}
         <div className="space-y-3 min-w-0">
-          <div className={`${card} p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3`}>
-            <div className="min-w-0">
+          <div className={`${card} p-4 flex flex-wrap items-center justify-between gap-3`}>
+            <div className="min-w-[11rem] flex-1">
               <div className="flex items-center gap-2">
                 <span className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${L ? 'bg-blue-50 text-blue-600' : 'bg-blue-500/15 text-blue-400'}`}><CalendarIcon className="w-5 h-5" /></span>
                 <div className="min-w-0">
@@ -683,7 +683,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currentUser, onSelec
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-2 justify-between sm:justify-end">
+            <div className="flex flex-wrap items-center gap-2 justify-between sm:justify-end">
               <button onClick={goPrev} className={roundBtn} title="Mois précédent" aria-label="Mois précédent"><ChevronLeft className="w-5 h-5" /></button>
               <span className={`font-bold text-base min-w-[9rem] text-center ${txt}`}>{monthNames[month]} {year}</span>
               <button onClick={goNext} className={roundBtn} title="Mois suivant" aria-label="Mois suivant"><ChevronRight className="w-5 h-5" /></button>

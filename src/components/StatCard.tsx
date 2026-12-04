@@ -46,10 +46,10 @@ export const StatCard: React.FC<Props> = ({ label, value, unit, hint, variation,
       </div>
       {hint && <div data-notranslate="" className="text-[11px] text-slate-400 truncate">{hint}</div>}
       {delta !== null && (
-        <div className={`flex items-center gap-1 text-xs font-semibold ${toneClass(dir, tone)}`}>
+        <div className={`flex flex-wrap items-center gap-x-1 text-xs font-semibold ${toneClass(dir, tone)}`}>
           <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>{delta}</span>
-          {vsText && <span className="font-normal text-slate-400 truncate">{vsText}</span>}
+          <span className="whitespace-nowrap">{delta}</span>
+          {vsText && <span className="font-normal text-slate-400 min-w-0">{vsText}</span>}
         </div>
       )}
     </div>

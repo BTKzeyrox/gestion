@@ -1,3 +1,4 @@
+import { softReload } from '../utils/softReload';
 // Remise à zéro du site : Gmail vérifié, sauvegarde Excel, deux confirmations et code reçu par mail.
 // Utilisé par : SettingsView.tsx.
 // Pour modifier : sans props ; appelle db.restoreStatus, restoreSetEmail, restoreVerifyEmail, restoreSendCode. Action destructive : garder l'ordre des étapes (idle, warn, code). Textes en français seulement.
@@ -67,7 +68,7 @@ export const RestoreSection: React.FC = () => {
     setBusy(false);
     if (!r.ok) return say(r.error || 'Erreur.');
     say('Remise à zéro terminée. Rechargement…', true);
-    setTimeout(() => window.location.reload(), 1200);
+    softReload({ delay: 1200 });
   };
 
   return (

@@ -1,0 +1,12 @@
+import { readFileSync } from 'node:fs';
+const r = (p: string) => readFileSync(p, 'utf8');
+let bad = 0;
+const ok = (c: boolean, m: string) => { if (!c) { bad++; console.error('ÉCHEC :', m); } else console.log('ok :', m); };
+const css = r('src/index.css');
+ok(!/overflow-wrap:\s*anywhere/.test(css), 'plus de overflow-wrap:anywhere (il coupait les mots lettre par lettre)');
+ok(/flex-wrap/.test(r('src/components/StatCard.tsx')), 'StatCard : la tendance passe à la ligne');
+ok(/flex-wrap/.test(r('src/components/charts/Charts.tsx')) && /min-w-\[12rem\]/.test(r('src/components/charts/Charts.tsx')), 'Camembert : légende sous le dessin si trop étroit');
+ok(/flex-wrap/.test(r('src/views/CalendarView.tsx')), 'Calendrier : en-tête qui passe à la ligne');
+const rb = r('src/components/charts/RankBars.tsx');
+ok(/flex-wrap/.test(rb) && /min-w-\[7rem\]!/.test(rb), 'Classements : le nom garde une largeur minimale (le ! bat .truncate)');
+if (bad) process.exit(1);

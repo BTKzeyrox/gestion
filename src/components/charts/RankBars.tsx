@@ -31,12 +31,12 @@ export const RankBars: React.FC<{ items: RankItem[]; ariaLabel: string; lang?: C
           const b = bars[i];
           return (
             <li key={it.key} className="rounded-lg bg-slate-900/60 border border-slate-800 px-2.5 py-2">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span className="w-5 text-center font-mono text-xs text-slate-500">{i + 1}</span>
                 {it.onClick
-                  ? <button type="button" onClick={it.onClick} className="min-w-0 flex-1 text-left text-sm font-semibold text-white truncate hover:underline min-h-[28px]">{it.label}</button>
-                  : <span className="min-w-0 flex-1 text-sm font-semibold text-white truncate">{it.label}</span>}
-                <span className={`font-mono text-sm whitespace-nowrap ${b.negative ? 'text-rose-400' : 'text-white'}`}>{it.valueText ?? `${b.negative ? '−' : ''}${fmt(Math.abs(num(it.value)))}`}</span>
+                  ? <button type="button" onClick={it.onClick} className="min-w-[7rem]! flex-1 text-left text-sm font-semibold text-white truncate hover:underline min-h-[28px]">{it.label}</button>
+                  : <span className="min-w-[7rem]! flex-1 text-sm font-semibold text-white truncate">{it.label}</span>}
+                <span className={`font-mono text-sm whitespace-nowrap ml-auto ${b.negative ? 'text-rose-400' : 'text-white'}`}>{it.valueText ?? `${b.negative ? '−' : ''}${fmt(Math.abs(num(it.value)))}`}</span>
                 {showShare && b.share !== null && <span className="font-mono text-xs text-slate-400 w-10 text-right">{`${b.share} %`}</span>}
               </div>
               <div className="mt-1.5 h-2 rounded-full bg-slate-800 overflow-hidden" aria-hidden="true">

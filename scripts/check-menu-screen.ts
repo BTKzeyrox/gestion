@@ -23,14 +23,14 @@ ok(/const listItems = mergedItems \|\| navItems/.test(sb), 'menu latéral : l\'a
 ok(!/inBottomBar/.test(sb) && /MOVED_TO_HEADER\.includes\(item\.id\) \? '!hidden'/.test(sb), 'menu latéral : plus de barre du bas ; seules Actualités et Messages (dans l\'en-tête) en sont absentes, sur tous les écrans');
 ok(/<BottomNav/.test(app), 'App : la barre du bas (téléphone) est affichée (2026-11-24 : Accueil, Dashboard, Messages, Calendrier, Menu)');
 ok(/showTabs && activeView !== 'chat' && tabsRow/.test(app) && /showTabs && activeView === 'chat' && tabsRow/.test(app), 'appli : rangée d\'onglets sur chaque page (messagerie : fixe, sous la barre du haut)');
-ok(/MENU_TABS_H : 0/.test(app), 'messagerie : la zone de discussion est décalée de la hauteur des onglets');
+ok(/MENU_TABS_H}px` : '0px'/.test(app) && /var\(--mtabs\)/.test(app), 'messagerie : la zone de discussion est décalée de la hauteur des onglets');
 ok(/!merged && <OperatorsTabs active="operators"/.test(app) && /!merged && \(activeView === 'active-post'/.test(app), 'les anciens onglets Opérateurs / Sessions ne font pas doublon');
 ok(/key=\{activeView \+ \(activeView === 'stats' \? getStatsTab\(\) : ''\)\}/.test(app), 'Statistiques / Finances : la page se recharge quand on change d\'onglet');
 ok(/df-stats-tab/.test(app) && /df-stats-tab/.test(r('src/utils/statsNav.ts')), 'l\'onglet de Statistiques mis à jour = la rangée suit');
 ok(/rememberTab\(loc\.group, loc\.tab\)/.test(app), 'dernier onglet retenu par entrée');
 ok(/data-menu-tab=/.test(mt) && /role="tablist"/.test(mt) && /aria-selected/.test(mt) && /min-h-\[44px\]/.test(mt) && /overflow-x-auto/.test(mt), 'onglets : accessibles, 44 px, défilent de côté');
 const mp = readFileSync(new URL('../src/components/MenuPagesCard.tsx', import.meta.url), 'utf8');
-ok(/data-menu-mode-btn/.test(mp) && /setMenuMode\(m\)/.test(mp) && /Ancien menu/.test(mp), 'Réglages : bouton « Ancien menu » pour revenir en arrière');
+ok(!/data-menu-mode-btn/.test(mp) && !/setMenuMode/.test(mp), 'Réglages : plus de bouton « Ancien menu » (menu simplifié pour tous)');
 // aucune page n'est retirée du rendu : les anciennes vues sont toujours rendues
 for (const v of ['dashboard', 'validations', 'history', 'clients', 'invoices', 'treasury', 'purchasing', 'storage', 'performance', 'stats', 'employees', 'hr', 'advances', 'chat', 'calendar', 'health', 'errors', 'charts', 'direction', 'accounting', 'sheets']) ok(new RegExp(`activeView === '${v}'`).test(app) || ['dashboard', 'validations'].includes(v), `page « ${v} » toujours rendue`);
 // Tableau de bord / Missions / Santé du site (2026-11-07)

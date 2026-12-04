@@ -63,7 +63,7 @@ export const DonutChart: React.FC<{ items: DonutItem[]; ariaLabel: string; cente
   const toggle = (i: number) => setPicked(toggleSelection(sel, i));
   return (
     <div data-notranslate="" className="space-y-2" onKeyDown={e => { if (e.key === 'Escape') setPicked(null); }}>
-      <div className="flex flex-col sm:flex-row items-center gap-3">
+      <div className="flex flex-wrap items-center justify-center gap-3">
         <svg viewBox="0 0 120 120" className="w-[148px] h-[148px] shrink-0 touch-manipulation" role="img" aria-label={`${ariaLabel}. ${parts.map(s => `${s.label} : ${fmt(s.value)}`).join(', ')}`}>
           <circle cx="60" cy="60" r={R} fill="none" stroke="currentColor" className="text-slate-800" strokeWidth="16" />
           {parts.map((s, i) => {
@@ -91,7 +91,7 @@ export const DonutChart: React.FC<{ items: DonutItem[]; ariaLabel: string; cente
             </>
           )}
         </svg>
-        <ul className="w-full min-w-0 space-y-1">
+        <ul className="flex-1 min-w-[12rem] space-y-1">
           {parts.map((s, i) => (
             <li key={`${s.label}-${i}`}>
               <button type="button" aria-pressed={sel === i} onClick={() => toggle(i)}

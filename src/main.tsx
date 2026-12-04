@@ -9,6 +9,7 @@ import { AppProvider } from './context/AppContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { installGlobalErrorHandlers } from './utils/errorReport';
 import { startUpdateWatcher } from './utils/updateWatcher';
+import { installPickGuard } from './utils/softReload';
 import { installScrollRescue } from './utils/scrollRescue';
 import { installOfflineShell } from './utils/offlineShell';
 import { installPageZoomLock } from './utils/pageZoomLock';
@@ -17,6 +18,7 @@ import { installPageZoomLock } from './utils/pageZoomLock';
 installGlobalErrorHandlers();
 // Rechargement automatique quand une nouvelle version du site est publiée (sans casser ce que la personne écrit)
 startUpdateWatcher();
+installPickGuard();
 // Filet de sécurité : si un geste de défilement (molette, pavé tactile, clavier, doigt) ne fait pas bouger la page alors qu'elle peut défiler, on la fait défiler
 installScrollRescue();
 // L'appli s'ouvre sans réseau : le service worker garde les fichiers de la dernière version (module 13)

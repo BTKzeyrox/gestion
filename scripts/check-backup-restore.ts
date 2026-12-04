@@ -29,7 +29,7 @@ ok(fn.includes('restore-backup-code') && fn.includes('"backup"'), 'route : code 
 
 ok(/restoreBackupCode/.test(store) && /restore-backup-execute/.test(store) && /confirm: 'RESTAURER'/.test(store), 'store : appels de restauration');
 ok(/RESTAURER/.test(ui) && /askConfirm/.test(ui) && /restoreBackupExecute/.test(ui) && /disabled=\{!verified/.test(ui), 'écran : mot RESTAURER + 2e confirmation + Gmail vérifié + code');
-ok(/location\.reload/.test(ui), 'écran : rechargement après la restauration');
+ok(/softReload\(/.test(ui), 'écran : rechargement après la restauration');
 ok(rules.includes("'backup_restore'") && api.includes('"backup_restore"'), 'journal : action backup_restore connue (site et serveur)');
 if (bad) { console.error(`${bad} contrôle(s) en échec`); process.exit(1); }
 console.log('Restauration de sauvegarde : tout est bon.');

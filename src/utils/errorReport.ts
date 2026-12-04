@@ -1,3 +1,4 @@
+import { softReload } from './softReload';
 // Rapports d'erreur : construction, mémoire locale (20 derniers), envoi limité au journal, texte à copier.
 import { db } from '../db/store';
 
@@ -65,7 +66,7 @@ export function autoReloadForUpdate(): boolean {
   } catch {
     return false;
   }
-  window.location.reload();
+  softReload({ text: 'Rechargement…' });
   return true;
 }
 
@@ -187,7 +188,7 @@ export async function clearCacheAndReload() {
     }
     sessionStorage.removeItem('df_update_reload');
   } catch { /* ignore */ }
-  window.location.replace(`${window.location.pathname}?r=${Date.now()}`);
+  softReload({ text: 'Rechargement…', url: `${window.location.pathname}?r=${Date.now()}` });
 }
 
 // Erreurs hors écran (réseau, promesses refusées, échec de chargement d'une page)

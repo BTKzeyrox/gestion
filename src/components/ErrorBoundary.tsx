@@ -1,3 +1,4 @@
+import { softReload } from '../utils/softReload';
 // Écran de secours quand une page plante : numéro d'incident, boutons Réessayer, vider le cache, copier le rapport et se déconnecter.
 // Utilisé par : App.tsx et main.tsx.
 // Pour modifier : prop scope, « app » pour tout l'écran ou « page » pour garder le menu. Le message d'erreur n'est montré qu'au responsable, ou si err_hide_details vaut false.
@@ -45,7 +46,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   private logout = () => {
     try { db.logout(); } catch { /* ignore */ }
-    window.location.reload();
+    softReload({ text: 'Déconnexion…' });
   };
 
   render() {

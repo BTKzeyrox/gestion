@@ -1,0 +1,14 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+let bad = 0;
+const ok = (c: boolean, m: string) => { if (!c) { bad++; console.error('ÉCHEC :', m); } else console.log('ok :', m); };
+const files: string[] = [];
+const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.(ts|tsx)$/.test(f)) files.push(p); } };
+walk('src');
+const raw = files.filter(f => !f.endsWith('softReload.ts') && /location\.(reload|replace)\(/.test(readFileSync(f, 'utf8')));
+ok(raw.length === 0, 'aucun rechargement brut (location.reload/replace) : ' + (raw.join(', ') || 'aucun'));
+const sr = readFileSync('src/utils/softReload.ts', 'utf8');
+ok(/df-soft-reload/.test(sr) && /dfsr/.test(sr), "l'animation de chargement existe");
+ok(/isPickingFile/.test(readFileSync('src/App.tsx', 'utf8')), 'App : pas de rechargement pendant un choix de fichier');
+ok(/installPickGuard\(\)/.test(readFileSync('src/main.tsx', 'utf8')), 'main : détection du choix de fichier installée');
+if (bad) process.exit(1);

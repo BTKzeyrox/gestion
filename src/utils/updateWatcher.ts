@@ -1,3 +1,4 @@
+import { softReload } from './softReload';
 // Mise à jour du site : le site lit /version.json (toutes les 2 minutes, au retour sur la page, au retour du réseau).
 // Quand une nouvelle version existe, il ne recharge JAMAIS la page en cours d'utilisation : un bouton « Mettre à jour » apparaît dans l'en-tête (UpdateChip) et la personne l'appuie quand elle veut.
 // Seule exception : à l'ouverture du site (les 15 premières secondes, rien écrit, aucune fenêtre ouverte) la nouvelle version est appliquée toute seule.
@@ -40,7 +41,7 @@ function markTried(v: string) { try { sessionStorage.setItem(GUARD_KEY, v); } ca
 /** Bouton « Mettre à jour » : la personne l'a demandé, on recharge tout de suite. */
 export function applyUpdate(): void {
   if (pending) markTried(pending);
-  window.location.reload();
+  softReload({ text: 'Mise à jour du site…' });
 }
 
 async function check(atLoad = false) {
@@ -55,7 +56,7 @@ async function check(atLoad = false) {
     if (atLoad && canAutoApplyAtLoad(performance.now(), isPageBusy(document, 0, lastTypedAt), tried(j.v))) {
       markTried(j.v);
       showBanner('Mise à jour du site… rechargement.');
-      setTimeout(() => window.location.reload(), 600);
+      softReload({ text: 'Mise à jour du site…', delay: 600 });
       return;
     }
     if (isNew) emit();

@@ -1,3 +1,4 @@
+import { softReload, isPickingFile } from './utils/softReload';
 // Coque de l'application : choisit l'écran à afficher selon le rôle (responsable, comptable, chef d'équipe, employé) et la page active.
 // Utilisé par : main.tsx.
 // Pour modifier : les pages sont chargées à la demande (lazy) en haut du fichier ; ajouter une page = un lazy() puis une branche dans le bloc de pages de son rôle.
@@ -265,14 +266,14 @@ export default function App() {
     void syncPrefsFromAccount().then(changed => {
       if (!changed) return;
       let done = false; try { done = sessionStorage.getItem('df_prefs_reload') === uid; sessionStorage.setItem('df_prefs_reload', uid); } catch { /* ignore */ }
-      if (!done) window.location.reload();
+      if (!done && !isPickingFile()) softReload({ text: 'Application des réglages…' });
     });
     // Retour au premier plan : reprend ce qui a changé ailleurs (sauf pendant qu'on écrit)
     let last = Date.now();
     const onVis = () => {
       if (document.visibilityState !== 'visible' || Date.now() - last < 30000) return;
       last = Date.now();
-      void syncPrefsFromAccount().then(changed => { const a = document.activeElement as HTMLElement | null; if (changed && !(a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'))) window.location.reload(); });
+      void syncPrefsFromAccount().then(changed => { const a = document.activeElement as HTMLElement | null; if (changed && !isPickingFile() && !(a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'))) softReload({ text: 'Application des réglages…' }); });
     };
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
@@ -578,7 +579,7 @@ export default function App() {
   const showTabs = !!grp && grp.tabs.length > 1;
   if (loc) rememberTab(loc.group, loc.tab);
   const tabBadges: Record<string, number> = viewUser.role === 'admin' ? { validations: countPending().total } : {};
-  const tabsRow = showTabs && grp && loc ? <MenuTabs group={grp} activeTab={loc.tab} badges={tabBadges} fixed={activeView === 'chat'} mobileOnly onPick={id => { const tb = grp.tabs.find(x => x.id === id); if (tb) { setFocusOperatorId(null); goToTab(tb, view => setActiveView(view)); } }} /> : null;
+  const tabsRow = showTabs && grp && loc ? <MenuTabs group={grp} activeTab={loc.tab} badges={tabBadges} fixed={activeView === 'chat'} onPick={id => { const tb = grp.tabs.find(x => x.id === id); if (tb) { setFocusOperatorId(null); goToTab(tb, view => setActiveView(view)); } }} /> : null;
   // « Retour » par glissement : où il mène depuis la page ouverte (onglet d'avant, sinon page d'avant), et comment y aller
   swipeBackFn.current = () => backTarget(viewHistory.current, activeView === 'chat' && chatCanBack());
   swipePreload.current = t => preloadView(t.kind === 'page' ? t.view : '', viewUser.role);
@@ -648,7 +649,7 @@ export default function App() {
 
         {/* Dynamic Page Content Based on activeView */}
         {showTabs && activeView === 'chat' && tabsRow}
-        <main style={{ ...(activeView === 'chat' ? { top: `calc(var(--hdr, 65px) + ${showTabs ? MENU_TABS_H : 0}px + var(--vvt, 0px))`, height: `calc(var(--vvh, 100dvh) - var(--hdr, 65px) - ${showTabs ? MENU_TABS_H : 0}px - var(--bnh, 0px))`, left: 'var(--sbw, 0px)' } : {}) }} className={activeView === 'chat' ? 'fixed left-0 right-0 z-20 min-h-0 overflow-hidden p-0 sm:p-2' : 'flex-1 p-2 pt-3 sm:p-3 sm:pt-4 lg:p-4 lg:pt-5 max-w-none w-full mx-auto'}>
+        <main data-main-view={activeView === 'chat' ? 'chat' : undefined} style={{ ...(activeView === 'chat' ? { '--mtabs': showTabs ? `${MENU_TABS_H}px` : '0px', top: 'calc(var(--hdr, 65px) + var(--mtabs) + var(--vvt, 0px))', height: 'calc(var(--vvh, 100dvh) - var(--hdr, 65px) - var(--mtabs) - var(--bnh, 0px))', left: 'var(--sbw, 0px)' } as React.CSSProperties : {}) }} className={activeView === 'chat' ? 'fixed left-0 right-0 z-20 min-h-0 overflow-hidden p-0 sm:p-2' : 'flex-1 p-2 pt-3 sm:p-3 sm:pt-4 lg:p-4 lg:pt-5 max-w-none w-full mx-auto'}>
           {showTabs && activeView !== 'chat' && tabsRow}
           <Suspense fallback={<PageSkeleton />}>
           <ErrorBoundary scope="page" key={activeView + (activeView === 'stats' ? getStatsTab() : '')}>

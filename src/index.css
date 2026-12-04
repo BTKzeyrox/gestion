@@ -278,14 +278,14 @@ html.theme-light .df-bg-login {
   overflow: visible !important;
   text-overflow: clip !important;
   white-space: normal !important;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   min-width: 0;
 }
 .line-clamp-1, .line-clamp-2, .line-clamp-3 { -webkit-line-clamp: unset !important; overflow: visible !important; }
 aside .whitespace-nowrap,
 form .whitespace-nowrap,
 .fixed .whitespace-nowrap { white-space: normal !important; }
-label, button, h1, h2, h3, h4, p, span { overflow-wrap: anywhere; }
+label, button, h1, h2, h3, h4, p, span { overflow-wrap: break-word; }
 select { text-overflow: clip; }
 
 /* Fenêtres (formulaires) : voile léger et flou fort, la page derrière reste visible mais floutée */
@@ -617,7 +617,7 @@ html.theme-light [class~="bg-gradient-to-tl"] .text-white { color:#fff }
 .df-sb-compact > div:nth-child(3) { padding: .5rem .35rem; }
 .df-sb-compact nav button { justify-content: center; padding: .5rem 0; position: relative; }
 .df-sb-compact nav button > div { justify-content: center; }
-.df-sb-compact nav button > span { position: absolute; top: 4px; right: 8px; margin: 0; padding: 0; width: 8px; height: 8px; min-width: 0; border-radius: 9999px; font-size: 0; overflow: hidden; background: #f59e0b; border: 0; }
+.df-sb-compact nav button > span { position: absolute; top: 4px; right: 8px; margin: 0; padding: 0; width: 8px; height: 8px; min-width: 0; border-radius: 9999px; font-size: 0; overflow: hidden; background: #dc2626; border: 0; }
 .df-sb-compact > div:nth-child(4) { padding: .5rem .35rem; }
 .df-sb-compact .grid-cols-2 { grid-template-columns: 1fr; }
 .df-sb-compact > div:nth-child(4) button { padding-left: .25rem; padding-right: .25rem; }
@@ -628,7 +628,7 @@ html.theme-light [class~="bg-gradient-to-tl"] .text-white { color:#fff }
 .pc-grid:not([data-d="xl"]) .pc-tag { display: none; }
 .pc-grid:not([data-d="xl"]) .pc { padding: .75rem; }
 .pc-grid:not([data-d="xl"]) .pc-name, .pc-grid:not([data-d="xl"]) .pc-name h3 { min-width: 0; max-width: 100%; }
-.pc-grid:not([data-d="xl"]) .pc-name h3 { font-size: .8rem; word-break: normal; overflow-wrap: anywhere; }
+.pc-grid:not([data-d="xl"]) .pc-name h3 { font-size: .8rem; word-break: normal; overflow-wrap: break-word; }
 .pc-grid[data-d="m"] .pc-badge { font-size: 1.5rem; }
 .pc-grid[data-d="s"] .pc-badge, .pc-grid[data-d="xs"] .pc-badge { font-size: 1.15rem; padding: .1rem .35rem; }
 .pc-grid[data-d="s"] .pc-name h3, .pc-grid[data-d="xs"] .pc-name h3 { font-size: .68rem; }
@@ -796,7 +796,8 @@ aside.df-sb .df-sb-item[aria-current="page"] { background-color: var(--sb-active
 aside.df-sb .df-sb-item svg, aside.df-sb .df-sb-item span { color: inherit !important; }
 aside.df-sb .df-sb-badge { background-color: var(--sb-badge) !important; color: var(--sb-badge-t) !important; }
 aside.df-sb .df-sb-item[aria-current="page"] .df-sb-badge { background-color: rgba(255,255,255,.22) !important; color: #fff !important; }
-aside.df-sb .df-sb-badge.df-sb-alert { background-color: #f59e0b !important; color: #fff !important; }
+aside.df-sb .df-sb-badge.df-sb-alert { background-color: #dc2626 !important; color: #fff !important; box-shadow: 0 0 0 2px #fff; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 22px; text-align: center; line-height: 1.25; } /* rouge uni (blanc sur jaune doré se lisait mal) ; liseré blanc pour se détacher du bouton */
+html.theme-dark aside.df-sb .df-sb-badge.df-sb-alert { box-shadow: 0 0 0 2px #0a1628; }
 aside.df-sb .df-sb-btn { background-color: var(--sb-btn) !important; color: var(--sb-btn-t) !important; border-color: var(--sb-line) !important; }
 aside.df-sb .df-sb-btn:hover { background-color: var(--sb-btn-h) !important; }
 aside.df-sb .df-sb-warn { background-color: #f59e0b !important; color: #fff !important; border-color: #f59e0b !important; }
@@ -1292,3 +1293,11 @@ html.theme-dark body [data-guide-ui] [class*="bg-[#d1fae5]"] { background-color:
 html.theme-dark body [data-guide-ui] [class*="bg-[#ecfdf5]"] { background-color: #ecfdf5 !important; }
 html.theme-dark body [data-guide-ui] [class*="bg-[#f1f5f9]"] { background-color: #f1f5f9 !important; }
 html.theme-dark body [data-guide-ui] [class*="bg-[#fef3c7]"] { background-color: #fef3c7 !important; }
+
+/* Bande au-dessus de l'en-tête flottant (TopBar.tsx) : couleur de la page, le contenu qui défile n'y apparaît plus */
+[data-topbar-gap] { background: var(--gp-page, #0b1626); }
+html.theme-dark [data-topbar-gap] { background: #0b1626; }
+html.theme-light [data-topbar-gap] { background: var(--gp-page); }
+
+/* Dès 1280 px les onglets des menus à sous-menus sont dans l'en-tête : la messagerie ne réserve plus la rangée du dessous */
+@media (min-width: 1280px) { [data-main-view="chat"] { --mtabs: 0px !important; } }

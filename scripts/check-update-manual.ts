@@ -11,7 +11,7 @@ ok(!canAutoApplyAtLoad(LOAD_WINDOW_MS + 1, false, false), 'page ouverte depuis l
 ok(!canAutoApplyAtLoad(10 * 60 * 1000, false, false), 'page ouverte depuis 10 minutes : jamais de rechargement automatique');
 
 const w = readFileSync('src/utils/updateWatcher.ts', 'utf8');
-ok((w.match(/window\.location\.reload\(\)/g) || []).length === 2, 'le site ne se recharge que dans 2 cas : bouton appuyé, ou ouverture du site');
+ok((w.match(/softReload\(\{/g) || []).length === 2, 'le site ne se recharge que dans 2 cas : bouton appuyé, ou ouverture du site');
 ok(/atLoad && canAutoApplyAtLoad\(/.test(w), 'le rechargement automatique n\'a lieu qu\'à l\'ouverture');
 ok(!/RETRY_BUSY_MS|reloadTimer|tryReload/.test(w), 'plus de boucle « on réessaie toutes les 4 secondes puis on recharge »');
 ok(/export function applyUpdate/.test(w) && /export function hasUpdatePending/.test(w) && /export function onUpdateAvailable/.test(w), 'le bouton dispose de applyUpdate, hasUpdatePending, onUpdateAvailable');
