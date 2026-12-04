@@ -219,6 +219,11 @@ Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les 
 - **Tablette 2 Go** : la détection n'utilise **qu'une seule minuterie** par appui et aucun rendu pendant que le doigt est posé.
 - **Les deux écrans.** **Contrôles** : `check:pos-hold` (appui court, long, doigt qui bouge, deux doigts, relâché trop tôt) ; essai manuel avec horloge simulée.
 
+- **FAIT le 3/12 : C11.5.** `src/utils/posDayChip.ts` (règles pures) et `src/components/pos/PosDayChip.tsx` : pastille **« Aujourd'hui · 12 ventes · 184 500 Ar »** sous le titre des **deux** écrans ; un toucher ouvre « Ventes du jour » ; texte FR/EN, singulier (« 1 vente »), « aucune vente » à 0. **D4 appliquée : total net** = ce que les clients ont payé − ce qui a été rendu (la vente à crédit compte avec son total) ; le **nombre** ne compte pas les ventes **entièrement annulées ou retournées**. **Jamais de marge ni de prix d'achat** (la pastille ne porte que `count` et `net`). **Responsable** : lit les écritures, calcul **mémorisé** (refait seulement si les mouvements changent), la pastille s'abonne **seule**. **Vendeur** : **SES** ventes d'aujourd'hui par `pos-sales` ; **une lecture au chargement, une après chaque vente, une au retour du réseau** (événement `online`), **jamais de lecture à répétition** (aucun `setInterval`) ; réponse périmée ignorée ; si le serveur est injoignable, **dernier chiffre connu + « (hors ligne) »** ; **première lecture impossible : aucune pastille** (pas de faux zéro). Aucun changement du serveur.
+- **Contrôles** : `check:pos-day-chip` (26 : net, retour partiel, annulée, retournée, crédit, données fausses, 2 000 listes au hasard, même net que `sellerDayTotal`, texte, rendu, câblage) et l'essai manuel `npm run test:dom:pos-day-chip` (17 : la VRAIE page du responsable — vente, annulation, retour partiel, toucher la pastille — puis la pastille du vendeur avec un serveur simulé : échec, retour du réseau, réponses qui se croisent, écran fermé en pleine lecture, 0 lecture répétée). Les deux **échouent bien** si on casse la relecture après une vente ou si on compte les ventes annulées.
+- Limite : le chiffre du vendeur n'est PAS mis à jour si le responsable retourne une de ses ventes pendant ce temps (pas de lecture répétée) ; l'onglet « Mes ventes du jour » (Actualiser) montre toujours la valeur à jour.
+- [ ] **À regarder en vrai** : la pastille sur téléphone (une ligne, texte coupé proprement si long) et sur la tablette.
+
 **C11.4. Recherche qui pardonne les fautes** (point 5)
 - **But** : « sukre » trouve « Sucre », « lait concantré » trouve « Lait concentré » (clavier de tablette, doigts rapides).
 - **Règle** (dans `searchProducts`, `utils/pos.ts`, partagée par les deux écrans) : un **nouveau palier après** les paliers actuels (exact, début de mot, contient, catégorie) : chaque mot tapé d'**au moins 4 lettres** peut différer d'**1 faute** (**2 fautes à partir de 7 lettres**) d'un mot du nom (distance de Damerau-Levenshtein : une lettre en trop, en moins, changée, ou deux lettres échangées) ; **ces résultats passent toujours APRÈS les résultats exacts** et jamais avant ; les mots de moins de 4 lettres restent exacts (« sel » ne doit pas trouver « sol »). Le code produit exact reste prioritaire. Le tri choisi (favoris, plus vendu) ne change pas pour les résultats exacts.
@@ -250,7 +255,7 @@ Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les 
 
 **Ordre et « GO »** (du plus utile et du plus simple au plus long ; chaque « GO » = une étape, un commit, un contrôle qui échoue bien quand on le casse) :
 1. **C11.1** annuler en un toucher → 2. **C11.5** total du jour → 3. **C11.4** recherche tolérante → 4. **C11.2** refaire la même vente → 5. **C11.3** quantité par appui long → 6. **C11.6** fond de caisse et comptage.
-- [x] C11.1 (3/12)  - [ ] C11.5  - [ ] C11.4  - [ ] C11.2  - [ ] C11.3  - [ ] C11.6
+- [x] C11.1 (3/12)  - [x] C11.5 (3/12)  - [ ] C11.4  - [ ] C11.2  - [ ] C11.3  - [ ] C11.6
 - BTK peut dire « GO C11 » (tout, dans cet ordre, avec les réponses conseillées aux décisions) ou « GO C11.4 » (une seule étape).
 
 ### Idées en plus pour le stock (à décider plus tard)

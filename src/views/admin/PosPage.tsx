@@ -16,6 +16,7 @@ import { PosPaySheet } from '../../components/pos/PosPaySheet';
 import { PosCalculator } from '../../components/pos/PosCalculator';
 import { PosFloatingPanel } from '../../components/pos/PosFloatingPanel';
 import { PosUndoLast } from '../../components/pos/PosUndoLast';
+import { PosDayChipAdmin } from '../../components/pos/PosDayChip';
 import { calcSession } from '../../utils/posCalcSession';
 import { PosSales } from '../../components/pos/PosSales';
 import { PosCredits } from '../../components/pos/PosCredits';
@@ -162,6 +163,7 @@ export const PosPage: React.FC = () => {
           <div className="min-w-0 flex-1">
           <h1 className="text-base sm:text-lg font-bold text-white flex items-center gap-2"><ShoppingCart className="w-5 h-5 text-emerald-300" aria-hidden="true" />{t('Caisse', 'Cash register')}{spaces.length > 1 ? ` · ${current.name}` : ''}</h1>
           <p className="text-[11px] text-slate-400">{t('Tapez le nom du produit, touchez-le, encaissez en espèces. Le stock et l\'argent se mettent à jour tout seuls.', 'Type the product name, tap it, take cash. Stock and money update by themselves.')}</p>
+          <PosDayChipAdmin t={t} onOpen={() => setTab('sales')} />
           </div>
           <button type="button" aria-pressed={calcOpen} onClick={() => { setCalcOpen(v => (tab === 'sell' ? !v : true)); setTab('sell'); }} data-pos-calc-toggle className={`shrink-0 min-h-[44px] px-3 rounded-lg border text-sm font-semibold flex items-center gap-1.5 ${calcOpen ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-200'}`}><Calculator className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{calcOpen ? t('Masquer la calculatrice', 'Hide calculator') : t('Calculatrice', 'Calculator')}</span></button>
         </div>

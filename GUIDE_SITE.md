@@ -228,6 +228,7 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
   - Dans « Encaisser », « Utiliser comme montant reçu » copie le résultat de la calculatrice (arrondi à l'Ar) dans « Reçu ».
   - Coupures : 100, 200, 500, 1 000, 2 000, 5 000, 10 000, 20 000 Ar. « Exact » met le total, « Effacer » repart à 0. Trop peu : « Il manque … » ; assez : « À rendre … », sans détail des billets.
   - Après une vente, « Annuler cette vente » (bannière verte, 10 minutes, dernière vente, responsable) : un toucher + confirmation, tout revient. Une vente à crédit s'annule par « Ventes du jour ».
+  - Sous le titre : « Aujourd'hui · 12 ventes · 184 500 Ar » (net des retours, ventes annulées non comptées, jamais la marge). Un toucher ouvre « Ventes du jour ». Le vendeur voit SES ventes.
   - Vendeur : créer un compte de rôle « Vendeur » (il ne voit que la Caisse, en plein écran, sans menu) ou cocher « Peut vendre » sur un opérateur. Jamais de prix d'achat ni d'argent.
   - Un double toucher sur « Valider la vente » ne vend qu'une fois.
   - Onglet « Ventes du jour » : les ventes du jour (numéro, heure, articles, total, état) ; un bouton change de jour ; toucher une vente ouvre son détail.
@@ -245,7 +246,7 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
 - **Chiffres et formules** :
   - Total d'une vente : Somme des lignes ; chaque ligne = quantité × prix de vente, arrondie à l'Ar.
   - À rendre : Montant reçu − total (refusé si le reçu est plus petit).
-- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/views/PosSellerPage.tsx`, `src/views/SellerApp.tsx`, `src/Root.tsx`, `src/utils/posSeller.ts`, `src/components/pos/PosCalculator.tsx`, `src/components/pos/PosFloatingPanel.tsx`, `src/components/pos/PosSales.tsx`, `src/utils/pos.ts`, `src/utils/posSales.ts`, `src/utils/posFloat.ts`, `src/utils/posTile.ts`, `src/utils/posCalc.ts`, `src/utils/posCalcHistory.ts`, `src/utils/posCalcSession.ts`, `src/utils/posCash.ts`, `src/components/pos/PosUndoLast.tsx`, `src/utils/posUndo.ts`
+- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/views/PosSellerPage.tsx`, `src/views/SellerApp.tsx`, `src/Root.tsx`, `src/utils/posSeller.ts`, `src/components/pos/PosCalculator.tsx`, `src/components/pos/PosFloatingPanel.tsx`, `src/components/pos/PosSales.tsx`, `src/utils/pos.ts`, `src/utils/posSales.ts`, `src/utils/posFloat.ts`, `src/utils/posTile.ts`, `src/utils/posCalc.ts`, `src/utils/posCalcHistory.ts`, `src/utils/posCalcSession.ts`, `src/utils/posCash.ts`, `src/components/pos/PosUndoLast.tsx`, `src/utils/posUndo.ts`, `src/components/pos/PosDayChip.tsx`, `src/utils/posDayChip.ts`
 
 ### Statistiques  `stats`
 - **Qui** : responsable
@@ -790,6 +791,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `posClosing.ts` | Caisse C9 : clôture du jour PAR MOYEN DE PAIEMENT (espèces, mobile money, carte, autre) et espèces attendues dans le tiroir. Règle PURE : lit seulement les lignes d'argent. |
 | `posCols.ts` | Nombre de colonnes de la grille de la Caisse (C10, étape P2) : règles pures, sans écran ni réseau. |
 | `posCredit.ts` | Caisse C9-crédit : vente à crédit liée à une fiche client, HORS LIGNE. Règle PURE : aucun écran, aucun réseau, aucune horloge, aucune écriture. |
+| `posDayChip.ts` | Caisse C11.5 : la petite pastille « Aujourd'hui · 12 ventes · 184 500 Ar » toujours visible sous le titre. Règles pures. Plan : TODO_CAISSE.md (C11.5, décision D4 : total NET des retours). |
 | `posDevice.ts` | Réglages de la Caisse gardés SUR L'APPAREIL (tri, colonnes de la grille) : l'unique porte d'accès au stockage local pour la Caisse du vendeur. |
 | `posDiscount.ts` | Caisse C9 : remise sur toute la vente (en Ar ou en %), plafond réglable, et arrondi à 50 Ar vers le bas. Règle PURE : aucun écran, aucun réseau, aucune horloge. |
 | `posFloat.ts` | Caisse : règles pures d'un panneau flottant qu'on DÉPLACE comme on veut (la calculatrice) : garder le panneau visible, coin par défaut, position retenue sur l'appareil, flèches du clavier, glisser. |
@@ -1381,6 +1383,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:pos-page` | Essai de la page Caisse (C2, puis C3 pour le menu), sans écran réel ni réseau : démo admin, FR et EN, vente par le magasin, retour en arrière, rôles. |
 | `npm run check:seed-products` | Contrôle du fichier supabase/seed_products.sql (produits d'exemple pour la Caisse) : chaque produit passe les VRAIES règles du site (stock.ts) et de la caisse (pos.ts), le stock de départ se calcule, les alertes sont voulues, et le SQL ne fait que des insertions sûres à relancer. |
 | `npm run check:pos-layout` | Contrôle de la MISE EN PAGE de la Caisse sur grand écran (capture du 29/11) : le ticket défile et garde « Encaisser » visible, la recherche reste en haut sous la barre, la pastille remplace l'icône « image cassée ». |
+| `npm run check:pos-day-chip` | Contrôle de la pastille « Aujourd'hui · N ventes · X Ar » (C11.5) : règles (net des retours, annulées non comptées, jamais de marge), texte FR/EN, rendu, câblage dans les deux écrans. Lancer : npm run check:pos-day-chip |
 | `npm run check:pos-undo` | Contrôle de « Annuler cette vente » en un toucher (C11.1) : règle des 10 minutes, ventes déjà annulées ou retournées, crédit, horloge fausse, câblage (page du responsable seulement). Lancer : npm run check:pos-undo |
 | `npm run check:pos-cash` | Contrôle du paiement en ESPÈCES de la Caisse : les vraies coupures de l'Ariary qui s'additionnent, le « reçu » et le « à rendre » seulement. Reprend les exemples de BTK. |
 | `npm run check:pos-calc` | Contrôle de la calculatrice de la Caisse : résultat EN DIRECT (sans « = »), un seul champ fusionné (plus de ligne vide), historique EFFACÉ après 1 h (règles + magasin avec horloge et minuterie simulées). |
@@ -1533,13 +1536,6 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | Numéros de facture en double | Attribués par des fonctions SQL du serveur, jamais par le navigateur ; une facture émise ne se supprime pas (avoir). |
 | Écrire sur GitHub | Avec `git` et le token de BTK passé à la commande seulement (jamais dans un fichier ni dans l'adresse du dépôt) ; le connecteur GitHub ne sert qu'à lire. |
 | Le plan Vercel gratuit interdit l'usage commercial | Voir §9 : à régler avant de vendre. |
-| Tablette 8 pouces et grand écran en portrait | Colonnes étroites (≈800 à 1080 px) : les mots ne doivent plus être coupés lettre par lettre. CSS global « Mots jamais coupés » (`src/index.css`) : `overflow-wrap: break-word` (jamais `anywhere`). `.truncate` est forcé à passer à la ligne : pour garantir une largeur minimale à un nom, écrire `min-w-[7rem]!`. Tendance des cartes chiffres, légende du camembert, en-tête du calendrier et classements passent à la ligne. Vérif : `npm run check:responsive-wrap`. |
-| Retour d'image : plus d'écran noir | Tout rechargement passe par `src/utils/softReload.ts` : animation de chargement, puis rechargement (jamais `location.reload()` seul). Pendant un choix de fichier et 5 minutes après, aucun rechargement automatique des réglages. Vérif : `npm run check:soft-reload`. |
-| Onglets des sous-menus dans l'en-tête | Règle générale : tout menu qui a plusieurs onglets les montre dans l'en-tête (`HeaderPath.tsx`), dès 1280 px ; en dessous, la rangée d'onglets (`MenuTabs.tsx`) reste. Pas de liste de groupes. Vérif : `npm run check:header-tabs`. |
-| Espace au-dessus de l'en-tête | Dès 768 px une bande de la couleur de la page (`data-topbar-gap`, `TopBar.tsx`) cache le contenu qui défile derrière. Vérif : `npm run check:topbar-gap`. |
-| Menu simplifié pour tous | `getMenuMode()` (`utils/menuMode.ts`) répond toujours « simplifié » et efface l'ancien choix « classic » ; plus de bouton « Ancien menu » dans « Pages du menu ». Vérif : `npm run check:menu-simple`. |
-| Pastilles de chiffre de la barre latérale | Rouge uni (`#dc2626`), chiffre blanc gras, liseré de la couleur du fond. Vérif : `npm run check:sb-badge` (contraste ≥ 4,5). |
-| Journal des erreurs : bug corrigé tout seul | `src/data/bugFixes.ts` : à chaque bug corrigé, ajouter une ligne (le journal le passe en « Corrigée » automatiquement). Vérif : `npm run check:bug-fixes`. |
 
 ---
 
