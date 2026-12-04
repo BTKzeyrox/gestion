@@ -59,3 +59,23 @@ export function tailExpr(expr: string, max = 24): string {
   const sp = cut.indexOf(' ');
   return `…${sp > 0 && sp < 6 ? cut.slice(sp) : cut}`;
 }
+
+/** Touche du clavier de l'ordinateur -> touche de la calculatrice (ou null si ce n'est pas une touche de calcul). Chiffres ; « , » ou « . » = virgule ; + - ; « * » ou « x » = × ; « / » = ÷ ; « % » ; « Entrée » ou « = » = égal ; « Retour arrière » = ⌫ ; « Suppr » ou « c » = tout effacer. Avec Ctrl, Cmd ou Alt : jamais (les raccourcis du navigateur restent libres). */
+export function calcKeyFromEvent(e: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }): CalcKey | null {
+  if (e.ctrlKey || e.metaKey || e.altKey) return null;
+  const k = e.key;
+  if (/^[0-9]$/.test(k)) return k as CalcKey;
+  switch (k) {
+    case ',': case '.': return ',';
+    case '+': return '+';
+    case '-': return '-';
+    case '*': case 'x': case 'X': return '×';
+    case '/': return '÷';
+    case '%': return '%';
+    case '=': case 'Enter': return '=';
+    case 'Backspace': return '⌫';
+    case 'Delete': case 'c': case 'C': return 'C';
+    default: return null;
+  }
+}
+

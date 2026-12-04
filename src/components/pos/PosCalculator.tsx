@@ -4,7 +4,7 @@
 import React, { useState, useSyncExternalStore } from 'react';
 import { ChevronDown, ChevronUp, History } from 'lucide-react';
 import { type CalcKey, type CalcState } from '../../utils/pos';
-import { calcFinish, calcLive, calcLiveAmount, calcPressX, calcRecall, tailExpr, type CalcXState } from '../../utils/posCalc';
+import { calcFinish, calcKeyFromEvent, calcLive, calcLiveAmount, calcPressX, calcRecall, tailExpr, type CalcXState } from '../../utils/posCalc';
 import { calcHistory } from '../../utils/posCalcHistory';
 import { calcSession } from '../../utils/posCalcSession';
 
@@ -37,8 +37,16 @@ export const PosCalculator: React.FC<Props> = ({ state, onChange, onUse, useLabe
     if (done) calcHistory.add(done); // un calcul terminé avec « = » entre dans l'historique
     change(next);
   };
+  // Clavier d'ordinateur : seulement quand le focus est DANS la calculatrice (après un clic ou une touche) ; la recherche et les champs de montant ne sont jamais gênés
+  const onKey = (e: React.KeyboardEvent) => {
+    const k = calcKeyFromEvent(e);
+    if (k === null) return;
+    e.preventDefault(); // une touche de calcul ne doit pas aussi « cliquer » le bouton qui a le focus
+    e.stopPropagation();
+    press(k);
+  };
   return (
-    <div className="space-y-2" data-pos-calc role="group" aria-label={t('Calculatrice', 'Calculator')}>
+    <div className="space-y-2 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" data-pos-calc role="group" aria-label={t('Calculatrice', 'Calculator')} tabIndex={0} onKeyDown={onKey} aria-keyshortcuts="0 1 2 3 4 5 6 7 8 9 , . + - * / % Enter Backspace Delete" data-pos-calc-keys>
       <div className="rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2" data-pos-calc-field>
         <div className="flex items-baseline gap-2">
           <span className="flex-1 min-w-0 truncate text-left text-xs text-slate-400" data-pos-calc-expr title={live.expr}>{tailExpr(live.expr)}</span>
@@ -59,6 +67,7 @@ export const PosCalculator: React.FC<Props> = ({ state, onChange, onUse, useLabe
           >{shownOp(k)}</button>
         ))}
       </div>
+      <p className="hidden md:block text-[11px] text-slate-400" data-pos-calc-keys-hint>{t('Clavier : chiffres, + − × ÷, Entrée, Retour arrière, Suppr', 'Keyboard: digits, + − × ÷, Enter, Backspace, Delete')}</p>
       {onUse && (
         <button type="button" disabled={amount === null} onClick={() => amount !== null && onUse(amount)} className="w-full min-h-[48px] rounded-lg border border-emerald-500 text-emerald-200 disabled:opacity-40 text-sm font-semibold">{useLabel || t('Utiliser ce résultat', 'Use this result')}{amount !== null ? ` (${Number(amount).toLocaleString('fr-FR')} Ar)` : ''}</button>
       )}

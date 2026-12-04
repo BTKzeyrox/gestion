@@ -202,6 +202,7 @@
     "check:pos-undo": "tsx scripts/check-pos-undo.ts",
     "check:pos-cash": "tsx scripts/check-pos-cash.ts",
     "check:pos-calc": "esbuild scripts/check-pos-calc.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos-calc.mjs && node node_modules/.cache/check-pos-calc.mjs",
+    "check:pos-calc-keys": "npx --yes tsx scripts/check-pos-calc-keys.tsx",
     "check:pos-float": "esbuild scripts/check-pos-float.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos-float.mjs && node node_modules/.cache/check-pos-float.mjs",
     "test:dom:pos-calc": "npm i --no-save --no-audit --no-fund jsdom && node scripts/manual/run-dom.mjs pos-calc-dom",
     "test:dom:pos-page-perf": "npm i --no-save --no-audit --no-fund jsdom && node scripts/manual/run-dom.mjs pos-page-perf-dom",
