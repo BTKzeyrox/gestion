@@ -266,3 +266,17 @@ Dans Nprojet, le maître de contrôle a un bouton « Accéder » par entreprise 
 
 ## Note (2026-12-03) — Accès réel et suppression d'une entreprise (plan seulement, pas de code)
 Dans Nprojet : (1) le maître peut passer du mode fantôme à l'« accès réel » : il agit comme admin d'une entreprise sous un nom choisi, sans notification ni trace chez elle (sa trace est dans son propre journal) ; (2) le maître peut supprimer définitivement une entreprise depuis Contrôle (nom à retaper, jamais l'Entreprise 1). Ne code ceci ici que si BTK le demande.
+
+## Note de plan (Nprojet, c71c610) : responsive tablette 8" et grand écran en portrait
+- Changé : les mots ne sont plus coupés lettre par lettre dans les colonnes étroites ; tendance des cartes chiffres, légende du camembert, en-tête du calendrier et classements passent à la ligne.
+- À savoir pour ce dépôt : si une page a le même défaut (texte étroit à 800–1080 px), vérifier le CSS global des mots et `.truncate`. Pas de code copié.
+
+## Note de plan (Nprojet, 6bf9000) : retour d'image sans écran noir
+- Changé : tout rechargement du site affiche d'abord une animation de chargement ; pendant et 5 minutes après un choix de fichier (galerie, appareil photo), le site ne se recharge pas tout seul pour les réglages du compte.
+- À savoir pour ce dépôt : si le même écran noir apparaît au retour d'une image, chercher les `location.reload()` sur le retour au premier plan. Pas de code copié.
+
+## Note de plan (Nprojet, b3d62c1) : mode fantôme en icône dans l'en-tête
+- Changé : le bandeau bleu qui recouvrait l'en-tête est remplacé par une petite icône dans l'en-tête (menu : Accès réel, Revenir en fantôme, Quitter) ; en accès réel, un liseré rouge de 3 px en haut. Pas de code copié.
+
+## Note de plan (Nprojet, 1d8ec31) : onglets des sous-menus dans l'en-tête, règle générale
+- Changé : tout menu de la barre latérale qui a plusieurs onglets les montre dans l'en-tête dès 1280 px (plus de liste fixe de groupes) ; la rangée d'onglets sous l'en-tête disparaît à ce seuil et reste en dessous. Gestion garde sa liste de 4 groupes et son seuil : si un jour on veut la même règle, la reprendre sur demande de BTK. Pas de code copié.

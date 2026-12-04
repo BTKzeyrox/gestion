@@ -1,7 +1,7 @@
 // Point d'entrée du site : installe suivi d'erreurs, mises à jour, défilement de secours et mode hors ligne, puis affiche l'appli.
 // Utilisé par : (aucun import direct trouvé : chargé à la demande ou point d'entrée).
 import {createRoot} from 'react-dom/client';
-import App from './App.tsx';
+import { Root } from './Root';
 import './index.css';
 import { applyFontSize } from './utils/fontSize';
 applyFontSize();
@@ -27,7 +27,7 @@ installPageZoomLock();
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary scope="app">
     <AppProvider>
-      <App />
+      <Root />
     </AppProvider>
   </ErrorBoundary>
 );

@@ -5,7 +5,7 @@
 // et « Mes ventes » liste ses ventes d'aujourd'hui (`pos-sales`). Sans réseau, la vente n'est PAS enregistrée (on le dit) ; l'identifiant de vente est gardé : renvoyée, elle ne s'écrit qu'une fois.
 // Les règles sont dans utils/posSeller.ts et utils/pos.ts ; les composants (carte produit, ticket, paiement, calculatrice) sont ceux de la Caisse du responsable. FR/EN avec t(fr, en).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Calculator, CheckCircle2, RefreshCw, Search, ShoppingCart, X } from 'lucide-react';
+import { Calculator, CheckCircle2, LogOut, RefreshCw, Search, ShoppingCart, X } from 'lucide-react';
 import { db } from '../db/store';
 import { useApp } from '../context/AppContext';
 import { askConfirm } from '../components/ConfirmModal';
@@ -30,7 +30,8 @@ const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.'
 interface Done { no: string; total: number; change: number; count: number }
 const STATE_LABEL: Record<string, [string, string]> = { ok: ['', ''], partial: ['Retour partiel', 'Partly returned'], returned: ['Rendue', 'Returned'], cancelled: ['Annulée', 'Cancelled'] };
 
-export const PosSellerPage: React.FC = () => {
+/** `fullscreen` : page du rôle Vendeur (views/SellerApp.tsx) : le nom de la personne et un bouton « Déconnexion » sont dans la page elle-même (il n'y a ni en-tête ni menu). */
+export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; onLogout?: () => void }> = ({ fullscreen = false, userName = '', onLogout }) => {
   const { lang } = useApp();
   const l = lang === 'en' ? 'en' : 'fr';
   const t = (fr: string, en: string) => (l === 'en' ? en : fr);
@@ -128,6 +129,13 @@ export const PosSellerPage: React.FC = () => {
     onConfirm: () => { setCart([]); setDrawer(false); setMsg(''); keeper.clear(); focusSearch(); },
   });
 
+  const requestLogout = () => askConfirm({
+    title: t('Se déconnecter ?', 'Log out?'),
+    message: cart.length ? t('Le ticket en cours sera perdu : rien n\'est enregistré.', 'The current ticket will be lost: nothing is saved.') : t('Vous devrez vous reconnecter avec votre pseudo et votre mot de passe.', 'You will need to sign in again with your username and password.'),
+    confirmLabel: t('Se déconnecter', 'Log out'), danger: cart.length > 0,
+    onConfirm: () => { onLogout?.(); },
+  });
+
   const onSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') { if (!query.trim()) return; /* recherche vide : rien n'est ajouté (avec un tri choisi, le « premier » produit serait arbitraire) */ const first = hits.find(h => !h.empty); if (first) { add(first.product.id); setQuery(''); } else if (query.trim()) setMsg(t('Aucun produit disponible pour cette recherche.', 'No available product for this search.')); }
     else if (e.key === 'Escape') setQuery('');
@@ -137,14 +145,15 @@ export const PosSellerPage: React.FC = () => {
   const day = sellerDayTotal(sales);
 
   return (
-    <div className="space-y-3 max-w-3xl lg:max-w-none lg:px-4 mx-auto pb-24 lg:pb-4" {...(l === 'en' ? { 'data-notranslate': '' } : {})} data-pos-seller-page>
+    <div className="space-y-3 max-w-3xl lg:max-w-none lg:px-4 mx-auto pb-24 lg:pb-4" {...(l === 'en' ? { 'data-notranslate': '' } : {})} data-pos-seller-page {...(fullscreen ? { 'data-pos-fullscreen': '' } : {})}>
       <div className="bg-[#0f1722] border rounded-xl border-slate-700 p-3 sm:p-4 space-y-2">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
-            <h1 className="text-base sm:text-lg font-bold text-white flex items-center gap-2"><ShoppingCart className="w-5 h-5 text-emerald-300" aria-hidden="true" />{t('Caisse', 'Cash register')}</h1>
+            <h1 className="text-base sm:text-lg font-bold text-white flex items-center gap-2"><ShoppingCart className="w-5 h-5 text-emerald-300" aria-hidden="true" />{t('Caisse', 'Cash register')}{fullscreen && userName ? <span className="text-xs font-normal text-slate-400 truncate"> · {userName}</span> : null}</h1>
             <p className="text-[11px] text-slate-400">{t('Tapez le nom du produit, touchez-le, encaissez en espèces. Il faut du réseau : la vente est enregistrée par le serveur.', 'Type the product name, tap it, take cash. A network is needed: the sale is saved by the server.')}</p>
           </div>
           <button type="button" aria-pressed={calcOpen} onClick={() => setCalcOpen(v => !v)} data-pos-calc-toggle className={`shrink-0 min-h-[44px] px-3 rounded-lg border text-sm font-semibold flex items-center gap-1.5 ${calcOpen ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-200'}`}><Calculator className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{calcOpen ? t('Masquer la calculatrice', 'Hide calculator') : t('Calculatrice', 'Calculator')}</span></button>
+          {fullscreen && onLogout && <button type="button" onClick={requestLogout} data-pos-seller-logout aria-label={t('Déconnexion', 'Log out')} className="shrink-0 min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-900/60 text-slate-200 text-sm font-semibold flex items-center gap-1.5"><LogOut className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Déconnexion', 'Log out')}</span></button>}
         </div>
         <div className="flex gap-1.5" role="tablist" aria-label={t('Caisse', 'Cash register')}>
           {([['sell', t('Vente', 'Sale')], ['sales', t('Mes ventes du jour', 'My sales today')]] as const).map(([id, label]) => (

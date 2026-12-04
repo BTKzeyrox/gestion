@@ -184,6 +184,7 @@
     "check:finance": "npx --yes tsx scripts/check-finance.ts",
     "check:finance-stats": "npx --yes tsx scripts/check-finance-stats.ts",
     "check:vercel-ignore": "esbuild scripts/check-vercel-ignore.ts --bundle --platform=node --format=esm --packages=external --target=node20 --log-level=error --outfile=node_modules/.cache/check-vercel-ignore.mjs && node node_modules/.cache/check-vercel-ignore.mjs",
+    "check:seller-role": "esbuild scripts/check-seller-role.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-seller-role.mjs && node node_modules/.cache/check-seller-role.mjs",
     "check:pos-seller": "esbuild scripts/check-pos-seller.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos-seller.mjs && node node_modules/.cache/check-pos-seller.mjs",
     "check:pos-server": "esbuild scripts/check-pos-server.ts --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos-server.mjs && node node_modules/.cache/check-pos-server.mjs",
     "check:pos-sql": "esbuild scripts/check-pos-sql.ts --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos-sql.mjs && node node_modules/.cache/check-pos-sql.mjs",

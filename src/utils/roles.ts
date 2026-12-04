@@ -1,10 +1,11 @@
 // Rôles (M7.1) : règles pures, sans écran ni serveur. Le serveur (bloc ROLES de df-api) a la même copie ; `npm run check:roles` compare les deux.
 // admin = responsable (tout). accountant = Comptable : factures et argent, pas de comptes ni de réglages ni de paie.
 // team_lead = Chef d'équipe : valide les missions de SON équipe, sans paie ni réglages ni argent. employee = opérateur.
-export const ROLES = ['admin', 'accountant', 'team_lead', 'employee'] as const;
+// seller = Vendeur (Caisse, C10) : une seule page (la Caisse du vendeur), en plein écran ; le serveur ne lui répond QUE sur ses routes de vente (SELLER_ROUTES), jamais sur le reste.
+export const ROLES = ['admin', 'accountant', 'team_lead', 'employee', 'seller'] as const;
 export type Role = typeof ROLES[number];
 /** Rôles qu'un admin peut donner en créant un compte (jamais « admin » : un seul responsable). */
-export const CREATABLE_ROLES = ['employee', 'accountant', 'team_lead'] as const;
+export const CREATABLE_ROLES = ['employee', 'accountant', 'team_lead', 'seller'] as const;
 
 /** Collections d'argent et de stock : lues et écrites par l'admin et le Comptable seulement. */
 export const MONEY_COLS = ['cash', 'products', 'stock', 'clients', 'suppliers', 'purchases', 'invoices', 'quotes', 'entries'];
@@ -19,13 +20,16 @@ export const roleOf = (v: unknown): Role => (isRole(v) ? v : 'employee');
 export const isMoneyRole = (role: unknown): boolean => role === 'admin' || role === 'accountant';
 /** Opérateur : seul rôle soumis aux vacations, à la présence, à la maintenance et à la paie. */
 export const isOperator = (role: unknown): boolean => roleOf(role) === 'employee';
-export const canReadCol = (role: unknown, col: string): boolean => role === 'admin' || (isMoneyRole(role) ? MONEY_COLS.includes(col) || !READ_ADMIN_COLS.includes(col) : !READ_ADMIN_COLS.includes(col));
+/** Le Vendeur ne reçoit AUCUNE collection par la synchro (le serveur ne lui envoie que sa propre fiche) ; les autres rôles comme avant. */
+export const canReadCol = (role: unknown, col: string): boolean => role === 'admin' || (role !== 'seller' && (isMoneyRole(role) ? MONEY_COLS.includes(col) || !READ_ADMIN_COLS.includes(col) : !READ_ADMIN_COLS.includes(col)));
 export const canWriteMoneyCol = (role: unknown, col: string): boolean => !MONEY_COLS.includes(col) || isMoneyRole(role);
 /** Prix client et objectifs d'argent : admin et Comptable. */
 export const seesClientPrice = (role: unknown): boolean => isMoneyRole(role);
 /** Routes (hors collections) réservées à l'admin et au Comptable. */
 export const MONEY_ROUTES = ['invoice-issue', 'invoice-cancel', 'invoice-pay', 'invoice-void-payment', 'accounting-sync', 'accounting-post'];
-export const canRoute = (role: unknown, action: string): boolean => !MONEY_ROUTES.includes(action) || isMoneyRole(role);
+/** Routes du Vendeur : lire sa fiche (`state`), les produits et ses ventes de la Caisse, vendre, se déconnecter. RIEN d'autre : le serveur refuse (403) tout le reste à ce rôle. */
+export const SELLER_ROUTES = ['state', 'pos-products', 'pos-sales', 'pos-sale', 'logout'];
+export const canRoute = (role: unknown, action: string): boolean => (role === 'seller' ? SELLER_ROUTES.includes(action) : !MONEY_ROUTES.includes(action) || isMoneyRole(role));
 /** Nom d'équipe : texte court, sans retour à la ligne ; vide = pas d'équipe. */
 export const cleanTeam = (v: unknown): string => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
 /** Même équipe : les deux ont une équipe et c'est la même (sans tenir compte des majuscules). Sans équipe, jamais. */
@@ -36,10 +40,12 @@ export const canDecidePost = (me: any, owner: any): boolean => !!me && !!owner &
 export const ACCOUNTANT_VIEWS = ['feed', 'invoices', 'accounting', 'treasury', 'clients', 'purchasing', 'chat', 'notifications', 'settings'] as const;
 /** Pages du Chef d'équipe : Actualités, Validations de son équipe, Messages, réglages personnels. Jamais l'argent, la paie ni les comptes. */
 export const TEAM_LEAD_VIEWS = ['feed', 'validations', 'worksheet', 'chat', 'notifications', 'settings'] as const; // « worksheet » = Feuille du jour (M26.5b), caché tant que WORK_SETTINGS_LIVE est faux
-/** Le Comptable et le Chef d'équipe ne peuvent ouvrir que leurs pages ; les autres rôles ne sont pas limités ici (le serveur reste juge). */
-export const viewAllowedFor = (role: unknown, view: string): boolean => role === 'accountant' ? (ACCOUNTANT_VIEWS as readonly string[]).includes(view) : role === 'team_lead' ? (TEAM_LEAD_VIEWS as readonly string[]).includes(view) : true;
+/** Page du Vendeur : la Caisse, rien d'autre. */
+export const SELLER_VIEWS = ['pos'] as const;
+/** Le Comptable, le Chef d'équipe et le Vendeur ne peuvent ouvrir que leurs pages ; les autres rôles ne sont pas limités ici (le serveur reste juge). */
+export const viewAllowedFor = (role: unknown, view: string): boolean => role === 'seller' ? (SELLER_VIEWS as readonly string[]).includes(view) : role === 'accountant' ? (ACCOUNTANT_VIEWS as readonly string[]).includes(view) : role === 'team_lead' ? (TEAM_LEAD_VIEWS as readonly string[]).includes(view) : true;
 /** « Voir comme » du responsable : l'écran d'un type de compte (affichage seulement). */
 export type ViewAs = Role;
 export const ROLE_NAMES: Record<Role, [string, string]> = {
-  admin: ['Responsable', 'Manager'], accountant: ['Comptable', 'Accountant'], team_lead: ["Chef d'équipe", 'Team lead'], employee: ['Opérateur', 'Operator'],
+  admin: ['Responsable', 'Manager'], accountant: ['Comptable', 'Accountant'], team_lead: ["Chef d'équipe", 'Team lead'], employee: ['Opérateur', 'Operator'], seller: ['Vendeur', 'Seller'],
 };

@@ -228,7 +228,7 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
   - Dans « Encaisser », « Utiliser comme montant reçu » copie le résultat de la calculatrice (arrondi à l'Ar) dans « Reçu ».
   - Coupures : 100, 200, 500, 1 000, 2 000, 5 000, 10 000, 20 000 Ar. « Exact » met le total, « Effacer » repart à 0. Trop peu : « Il manque … » ; assez : « À rendre … », sans détail des billets.
   - Après une vente, « Annuler cette vente » (bannière verte, 10 minutes, dernière vente, responsable) : un toucher + confirmation, tout revient. Une vente à crédit s'annule par « Ventes du jour ».
-  - Vendeur : le responsable coche « Peut vendre » sur la fiche d'un opérateur ou chef d'équipe. Il voit la Caisse seulement : il vend et voit ses ventes du jour, sans prix d'achat ni argent.
+  - Vendeur : créer un compte de rôle « Vendeur » (il ne voit que la Caisse, en plein écran, sans menu) ou cocher « Peut vendre » sur un opérateur. Jamais de prix d'achat ni d'argent.
   - Un double toucher sur « Valider la vente » ne vend qu'une fois.
   - Onglet « Ventes du jour » : les ventes du jour (numéro, heure, articles, total, état) ; un bouton change de jour ; toucher une vente ouvre son détail.
   - Retour : choisis les articles avec + et −, puis « Rendre … ». Le produit revient en stock, l'argent sort de la caisse (« Retour client »). Jamais plus que le reste, ni deux fois.
@@ -245,7 +245,7 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
 - **Chiffres et formules** :
   - Total d'une vente : Somme des lignes ; chaque ligne = quantité × prix de vente, arrondie à l'Ar.
   - À rendre : Montant reçu − total (refusé si le reçu est plus petit).
-- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/views/PosSellerPage.tsx`, `src/utils/posSeller.ts`, `src/components/pos/PosCalculator.tsx`, `src/components/pos/PosFloatingPanel.tsx`, `src/components/pos/PosSales.tsx`, `src/utils/pos.ts`, `src/utils/posSales.ts`, `src/utils/posFloat.ts`, `src/utils/posTile.ts`, `src/utils/posCalc.ts`, `src/utils/posCalcHistory.ts`, `src/utils/posCalcSession.ts`, `src/utils/posCash.ts`, `src/components/pos/PosUndoLast.tsx`, `src/utils/posUndo.ts`
+- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/views/PosSellerPage.tsx`, `src/views/SellerApp.tsx`, `src/Root.tsx`, `src/utils/posSeller.ts`, `src/components/pos/PosCalculator.tsx`, `src/components/pos/PosFloatingPanel.tsx`, `src/components/pos/PosSales.tsx`, `src/utils/pos.ts`, `src/utils/posSales.ts`, `src/utils/posFloat.ts`, `src/utils/posTile.ts`, `src/utils/posCalc.ts`, `src/utils/posCalcHistory.ts`, `src/utils/posCalcSession.ts`, `src/utils/posCash.ts`, `src/components/pos/PosUndoLast.tsx`, `src/utils/posUndo.ts`
 
 ### Statistiques  `stats`
 - **Qui** : responsable
@@ -995,6 +995,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `LoginView.tsx` | Écran de connexion : identifiant et mot de passe, code de sécurité en double étape, demande de compte et mot de passe oublié. |
 | `NotificationsPage.tsx` | Centre de notifications : liste filtrable (non lues, archivées), recherche, « tout marquer comme lu » et ouverture de l'écran concerné. |
 | `PosSellerPage.tsx` | Caisse du VENDEUR (C8, côté site) : un opérateur ou chef d'équipe que le responsable a autorisé (« Peut vendre ») cherche un produit, le touche, encaisse en espèces. |
+| `SellerApp.tsx` | Écran COMPLET du rôle Vendeur (C10) : la Caisse du vendeur, rien d'autre. Pas d'en-tête, pas de menu latéral, pas de barre du bas, pas de notifications, pas de messagerie, pas de visite guidée. |
 | `TeamValidations.tsx` | Page du chef d'équipe : valider ou refuser le début et la fin de session des opérateurs de son équipe, sans aucun montant affiché. |
 | `WorksheetView.tsx` | Feuille du jour (module 26, M26.5b) : le responsable ou le Chef d'équipe saisit présence, heures, quantité et refus des opérateurs sans réseau. |
 
@@ -1145,6 +1146,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `demo/demoData.ts` | Données de démonstration 100 % inventées (missions, finances, stock, factures, clients, congés...), identiques à chaque ouverture de la démo. |
 | `context/AppContext.tsx` | Contexte global de l'appli : thème clair ou sombre, langue FR ou EN, traduction t(clé) et animation de déconnexion. |
 | `App.tsx` | Coque de l'application : choisit l'écran à afficher selon le rôle (responsable, comptable, chef d'équipe, employé) et la page active. |
+| `Root.tsx` | Racine du site : choisit ENTRE l'application complète (App) et l'écran plein du Vendeur (SellerApp), selon le rôle de la personne connectée. |
 | `main.tsx` | Point d'entrée du site : installe suivi d'erreurs, mises à jour, défilement de secours et mode hors ligne, puis affiche l'appli. |
 <!-- /AUTO:codemap -->
 
@@ -1363,6 +1365,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:finance` | Contrôle des règles de l'onglet Finances (sans réseau). Lancer : npm run check:finance |
 | `npm run check:finance-stats` | Contrôle des chiffres financiers (sans réseau). Lancer : npm run check:finance-stats |
 | `npm run check:vercel-ignore` | Contrôle du réglage « ignorer les commits de texte » de Vercel (vercel.json, clé ignoreCommand), sans réseau : la VRAIE commande est jouée dans de vrais dépôts git temporaires. |
+| `npm run check:seller-role` | Contrôle du VRAI rôle Vendeur (C10) : « seller » ne voit que la Caisse, en plein écran, et le serveur ne lui répond que sur ses routes. |
 | `npm run check:pos-seller` | Contrôle de la Caisse du vendeur (C8, côté site), sans réseau : règles pures, comparaison avec le serveur (bloc POS de df-api), appels au serveur avec une fausse réponse, |
 | `npm run check:pos-server` | Contrôle du serveur de la Caisse (C8) : le VRAI code du bloc POS et des routes pos-* de df-api est extrait et joué avec une fausse base (aucun réseau). |
 | `npm run check:pos-sql` | Contrôle de la migration SQL de la Caisse (C8, base de données) : lecture du fichier, sans réseau. Les essais « en vrai » (vente, doublon, refus, retour, annulation) ont été joués |

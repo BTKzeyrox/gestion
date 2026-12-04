@@ -9,7 +9,7 @@
 //  • Heure : celle du serveur (réception) sert à la paie et à la présence ; l'heure du téléphone n'est qu'une note.
 //  • Copie locale : opérateur 7 jours, admin 24 heures ; code de verrouillage (4 à 8 chiffres) pour ouvrir l'appli hors ligne.
 
-export type Role = 'admin' | 'employee' | 'accountant' | 'team_lead';
+export type Role = 'admin' | 'employee' | 'accountant' | 'team_lead' | 'seller';
 export interface Bilingual { fr: string; en: string }
 
 // ---------- Limites ----------

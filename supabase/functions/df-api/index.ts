@@ -32,9 +32,9 @@ const T = {
 type Col = keyof typeof T;
 const COLS = Object.keys(T) as Col[];
 
-// ===== BEGIN ROLES (rôles : admin, Comptable, Chef d'équipe, opérateur ; ce bloc est contrôlé par scripts/check-roles.ts) =====
-const ROLES = ["admin", "accountant", "team_lead", "employee"];
-const CREATABLE_ROLES = ["employee", "accountant", "team_lead"];
+// ===== BEGIN ROLES (rôles : admin, Comptable, Chef d'équipe, opérateur, Vendeur ; ce bloc est contrôlé par scripts/check-roles.ts) =====
+const ROLES = ["admin", "accountant", "team_lead", "employee", "seller"];
+const CREATABLE_ROLES = ["employee", "accountant", "team_lead", "seller"];
 const MONEY_COLS: string[] = ["cash", "products", "stock", "clients", "suppliers", "purchases", "invoices", "quotes", "entries"];
 const READ_ADMIN_COLS: string[] = ["securityLogs", ...MONEY_COLS];
 const isRole = (v: unknown): boolean => typeof v === "string" && ROLES.includes(v);
@@ -42,11 +42,12 @@ const isCreatableRole = (v: unknown): boolean => typeof v === "string" && CREATA
 const roleOf = (v: unknown): string => (isRole(v) ? (v as string) : "employee");
 const isMoneyRole = (role: unknown): boolean => role === "admin" || role === "accountant";
 const isOperator = (role: unknown): boolean => roleOf(role) === "employee";
-const canReadCol = (role: unknown, col: string): boolean => role === "admin" || (isMoneyRole(role) ? MONEY_COLS.includes(col) || !READ_ADMIN_COLS.includes(col) : !READ_ADMIN_COLS.includes(col));
+const canReadCol = (role: unknown, col: string): boolean => role === "admin" || (role !== "seller" && (isMoneyRole(role) ? MONEY_COLS.includes(col) || !READ_ADMIN_COLS.includes(col) : !READ_ADMIN_COLS.includes(col)));
 const canWriteMoneyCol = (role: unknown, col: string): boolean => !MONEY_COLS.includes(col) || isMoneyRole(role);
 const seesClientPrice = (role: unknown): boolean => isMoneyRole(role);
 const MONEY_ROUTES = ["invoice-issue", "invoice-cancel", "invoice-pay", "invoice-void-payment", "accounting-sync", "accounting-post"];
-const canRoute = (role: unknown, action: string): boolean => !MONEY_ROUTES.includes(action) || isMoneyRole(role);
+const SELLER_ROUTES = ["state", "pos-products", "pos-sales", "pos-sale", "logout"];
+const canRoute = (role: unknown, action: string): boolean => (role === "seller" ? SELLER_ROUTES.includes(action) : !MONEY_ROUTES.includes(action) || isMoneyRole(role));
 const cleanTeam = (v: unknown): string => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
 const sameTeam = (a: any, b: any): boolean => { const x = cleanTeam(a && a.team).toLowerCase(), y = cleanTeam(b && b.team).toLowerCase(); return !!x && x === y; };
 const canDecidePost = (me: any, owner: any): boolean => !!me && !!owner && (me.role === "admin" || (me.role === "team_lead" && isOperator(owner.role) && owner.id !== me.id && sameTeam(me, owner)));
@@ -625,8 +626,8 @@ const POS_MAX_QTY = 1_000_000_000;
 const POS_MAX_AMOUNT = 1_000_000_000_000;
 const posRound2 = (n: number): number => Math.round(n * 100) / 100;
 const posIdOk = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(v);
-/** Qui peut vendre : le responsable, ou un opérateur / chef d'équipe autorisé par lui (`can_sell`). Jamais un compte « suivi par saisie ». */
-const posCanSell = (me: any): boolean => !!me && (me.role === "admin" || ((me.role === "employee" || me.role === "team_lead") && me.can_sell === true && me.entry_only !== true));
+/** Qui peut vendre : le responsable, un Vendeur (rôle « seller »), ou un opérateur / chef d'équipe autorisé par lui (`can_sell`). Jamais un compte « suivi par saisie ». */
+const posCanSell = (me: any): boolean => !!me && me.entry_only !== true && (me.role === "admin" || me.role === "seller" || ((me.role === "employee" || me.role === "team_lead") && me.can_sell === true));
 /** Retour et annulation : le responsable seulement. */
 const posCanReturn = (me: any): boolean => !!me && me.role === "admin";
 type PosLine = { product_id: string; qty: number };
@@ -703,6 +704,15 @@ function posSalesScope(me: any, wanted: unknown, today: string): { date: string;
   if (me && me.role === "admin") { const d = typeof wanted === "string" && /^\d{4}-\d{2}-\d{2}$/.test(wanted) ? wanted : today; return { date: d, onlyMine: false }; }
   if (posCanSell(me)) return { date: today, onlyMine: true };
   return null;
+}
+/**
+ * Ce que `state` renvoie à un Vendeur : SA fiche et rien d'autre (aucune collection : ni messages, ni missions, ni collègues, ni argent, ni réglages), même forme que pour les autres rôles
+ * pour que le site n'y voie qu'un état presque vide. `strip` = stripUser (jamais le mot de passe ni les champs réservés).
+ */
+function posSellerState(cols: string[], me: any, serverTime: string, strip: (u: any) => any): any {
+  const collections: Record<string, { changed: any[]; ids: string[] }> = {};
+  for (const c of cols) collections[c] = c === "users" ? { changed: [strip(me)], ids: [String(me.id)] } : { changed: [], ids: [] };
+  return { serverTime, me, collections, reads: [], resets: [], accessRequests: [], signups: [], profileRequests: [], presence: undefined, queue: undefined };
 }
 // ===== END POS =====
 
@@ -3778,6 +3788,7 @@ async function state(req: any, res: any, me: any) {
   const serverTime = new Date(Date.now() - 3000).toISOString();
   const out: Record<string, { changed: any[]; ids: string[] }> = {};
   const admin = me.role === 'admin';
+  if (me.role === 'seller') return res.json(posSellerState(COLS as unknown as string[], me, serverTime, (u: any) => stripUser(u, me))); // Vendeur (Caisse) : sa fiche seulement, aucune autre donnée
   if (isTrackedRole(me.role)) await touchPresence(me); // opérateur, chef d'équipe, comptable : arrivée, départ, en ligne (la file d'attente et les vacations restent aux opérateurs : `waiting_since` n'est posé que par la route `queue`)
 
   // Groupes : chacun ne reçoit que les groupes dont il est membre (l'admin voit tout)
@@ -6938,6 +6949,7 @@ Deno.serve(async (request: Request) => {
     if (action === "report-due" && req.method === "POST") return await reportDue(request, res);
     const me = await authenticate(req);
     if (!me) return res.status(401).json({ error: "Session expirée. Reconnectez-vous." });
+    if (me.role === "seller" && !canRoute(me.role, action)) return res.status(403).json({ error: "Ce compte ne peut faire que des ventes.", code: "forbidden" }); // Vendeur : seulement SELLER_ROUTES (state, pos-*, logout) ; tout le reste est refusé ici, avant toute route
     if (action !== "logout") {
       const mm = await maintenanceMessage(me);
       if (mm) return res.status(503).json({ error: mm, code: 'maintenance' });
