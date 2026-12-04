@@ -146,7 +146,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const day = sellerDayTotal(sales);
 
   return (
-    <div className="space-y-3 max-w-3xl lg:max-w-none lg:px-4 mx-auto pb-24 lg:pb-4" {...(l === 'en' ? { 'data-notranslate': '' } : {})} data-pos-seller-page {...(fullscreen ? { 'data-pos-fullscreen': '' } : {})}>
+    <div className="space-y-3 max-w-3xl lg:max-w-none mx-auto pb-24 lg:pb-4" {...(l === 'en' ? { 'data-notranslate': '' } : {})} data-pos-seller-page {...(fullscreen ? { 'data-pos-fullscreen': '' } : {})}>
       <div className="bg-[#0f1722] border rounded-xl border-slate-700 p-3 sm:p-4 space-y-2">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
@@ -199,7 +199,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
           </ul>
         </section>
       ) : (
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-4 items-start">
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(400px,32vw,560px)] lg:gap-6 items-start" data-pos-seller-split>
           <section className="space-y-3 min-w-0">
             <div className="flex gap-2">
               <div className="relative flex-1">

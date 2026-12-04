@@ -999,7 +999,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `LoginView.tsx` | Écran de connexion : identifiant et mot de passe, code de sécurité en double étape, demande de compte et mot de passe oublié. |
 | `NotificationsPage.tsx` | Centre de notifications : liste filtrable (non lues, archivées), recherche, « tout marquer comme lu » et ouverture de l'écran concerné. |
 | `PosSellerPage.tsx` | Caisse du VENDEUR (C8, côté site) : un opérateur ou chef d'équipe que le responsable a autorisé (« Peut vendre ») cherche un produit, le touche, encaisse en espèces. |
-| `SellerApp.tsx` | Écran COMPLET du rôle Vendeur (C10) : la Caisse du vendeur, rien d'autre. Pas d'en-tête, pas de menu latéral, pas de barre du bas, pas de notifications, pas de messagerie, pas de visite guidée. |
+| `SellerApp.tsx` | Écran COMPLET du rôle Vendeur (C10) : la Caisse du vendeur, rien d'autre. Pas d'en-tête, pas de menu latéral, pas de barre du bas, pas de notifications, pas de messagerie, pas de visite guidée. PLEINE LARGEUR : aucune largeur maximale, la page remplit tout l'écran (tablette en paysage comprise). |
 | `TeamValidations.tsx` | Page du chef d'équipe : valider ou refuser le début et la fin de session des opérateurs de son équipe, sans aucun montant affiché. |
 | `WorksheetView.tsx` | Feuille du jour (module 26, M26.5b) : le responsable ou le Chef d'équipe saisit présence, heures, quantité et refus des opérateurs sans réseau. |
 
