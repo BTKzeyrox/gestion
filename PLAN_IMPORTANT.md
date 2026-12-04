@@ -277,3 +277,6 @@ Dans Nprojet : (1) le maître peut passer du mode fantôme à l'« accès réel 
 
 ## Note de plan (Nprojet, b3d62c1) : mode fantôme en icône dans l'en-tête
 - Changé : le bandeau bleu qui recouvrait l'en-tête est remplacé par une petite icône dans l'en-tête (menu : Accès réel, Revenir en fantôme, Quitter) ; en accès réel, un liseré rouge de 3 px en haut. Pas de code copié.
+
+## Note de plan (Nprojet, 1d8ec31) : onglets des sous-menus dans l'en-tête, règle générale
+- Changé : tout menu de la barre latérale qui a plusieurs onglets les montre dans l'en-tête dès 1280 px (plus de liste fixe de groupes) ; la rangée d'onglets sous l'en-tête disparaît à ce seuil et reste en dessous. Gestion garde sa liste de 4 groupes et son seuil : si un jour on veut la même règle, la reprendre sur demande de BTK. Pas de code copié.
