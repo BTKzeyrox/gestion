@@ -292,3 +292,6 @@ Dans Nprojet : (1) le maître peut passer du mode fantôme à l'« accès réel 
 
 ## Note de plan (Nprojet) : pastilles de chiffre de la barre latérale
 - Changé : pastilles rouges unies, chiffre blanc gras (contraste ≥ 4,5), au lieu de blanc sur jaune doré. Si Gestion a le même défaut, regarder `.df-sb-badge.df-sb-alert` dans `index.css`. Pas de code copié.
+
+## Note de plan (Nprojet, ca396f2) : mode fantôme gardé après un rechargement
+- Changé : le mode fantôme / accès réel du maître est noté dans la session de l'onglet et repris tout seul après un rechargement de la page ; en fantôme, plus de rechargement ni d'envoi pour les réglages du compte. Serveur v114 (pas de nouvelle ligne de journal à la reprise). Gestion n'a pas de maître de contrôle : rien à reprendre. Pas de code copié.
