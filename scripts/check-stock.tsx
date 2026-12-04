@@ -59,7 +59,7 @@ badP({ code: 'ab\tcd' }, 'code', 'code produit : caractère de contrôle refusé
 badP({ code: 123 }, 'code', 'code produit : nombre (pas du texte) refusé');
 badP({ code: ['a'] }, 'code', 'code produit : tableau refusé');
 ok(srv.cleanProduct({ ...gp, code: null }, undefined, 'a', NOW).save.code === '', 'code produit : null = pas de code');
-// C10 / P4 : favori de la Caisse (partagé) — le serveur le garde, et ne l'efface jamais par oubli
+// C13 / P4 : favori de la Caisse (partagé) — le serveur le garde, et ne l'efface jamais par oubli
 ok(srv.cleanProduct({ ...gp }, undefined, 'a', NOW).save.favorite === false, 'favori : absent à la création = pas favori');
 ok(srv.cleanProduct({ ...gp, favorite: true }, undefined, 'a', NOW).save.favorite === true, 'favori : true est gardé par le serveur');
 ok(srv.cleanProduct({ ...gp, favorite: false }, { created_by: 'x', created_at: 'y', favorite: true }, 'a', NOW).save.favorite === false, 'favori : false retire le favori d\'un produit déjà favori');
@@ -167,7 +167,7 @@ ok(db.updateProduct(pid, { name: 'Essai 2', code: 'ZX-9' }).error === 'code_exis
 ok(db.updateProduct(c1.id as string, { name: 'Avec code', code: 'ZX-9' }).success, 'site : un produit peut garder son propre code');
 ok(db.updateProduct(c1.id as string, { name: 'Avec code', code: '' }).success && !db.getProducts().find(p => p.id === c1.id)?.code, 'site : retirer le code d\'un produit le vide');
 ok(db.addProduct({ name: 'Sans code 1' }).success && db.addProduct({ name: 'Sans code 2' }).success, 'site : plusieurs produits SANS code sont permis');
-// C10 / P4 : favori côté site
+// C13 / P4 : favori côté site
 const fv = db.addProduct({ name: 'Favori test', favorite: true });
 ok(fv.success && db.getProducts().find(p => p.id === fv.id)?.favorite === true, 'site : produit créé favori');
 ok(db.updateProduct(fv.id as string, { name: 'Favori test' }).success && db.getProducts().find(p => p.id === fv.id)?.favorite === true, 'site : une modification qui ne parle pas du favori (ancien écran, import) le GARDE');

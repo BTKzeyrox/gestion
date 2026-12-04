@@ -1,4 +1,4 @@
-// Contrôle du « plus vendu » de la Caisse (C10 / P3) : règles pures (src/utils/posBest.ts), tri « Plus vendus », badge sur la carte, branchement dans PosPage.
+// Contrôle du « plus vendu » de la Caisse (C13 / P3) : règles pures (src/utils/posBest.ts), tri « Plus vendus », badge sur la carte, branchement dans PosPage.
 // Sans réseau ni écran. Lancer : npm run check:pos-best
 import fs from 'node:fs';
 import { bestSellers, bestKind, MIN_SOLD_PRODUCTS, type BestInfo } from '../src/utils/posBest';

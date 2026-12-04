@@ -1,4 +1,4 @@
-// Contrôle des colonnes de la grille de la Caisse (C10 / P2) : règles pures (src/utils/posCols.ts), branchement dans PosPage, classes Tailwind réellement fabriquées.
+// Contrôle des colonnes de la grille de la Caisse (C13 / P2) : règles pures (src/utils/posCols.ts), branchement dans PosPage, classes Tailwind réellement fabriquées.
 // Sans réseau ni écran. Lancer : npm run check:pos-cols
 import fs from 'node:fs';
 import { cleanPosCols, gridClass, readPosCols, writePosCols, POS_COLS_CHOICES, POS_COLS_STORAGE, type PosCols } from '../src/utils/posCols';

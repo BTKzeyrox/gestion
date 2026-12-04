@@ -457,7 +457,7 @@ function cleanProduct(rec: any, existing: any, meId: string, now: string): { ok:
   // Code produit (C7) : 32 caractères au plus, sans espace ni caractère de contrôle ; vide = pas de code (même règle que `cleanProductCode` du site)
   const code = typeof rec.code === "string" ? rec.code.trim() : rec.code === undefined || rec.code === null ? "" : null;
   if (code === null || code.length > 32 || /[\s\u0000-\u001f\u007f]/.test(code)) return { ok: false, reason: "code" };
-  // Favori de la Caisse (C10 / P4) : partagé. Si l'envoi n'en parle pas (ancienne version du site), on garde ce qui est déjà enregistré : jamais effacé par oubli.
+  // Favori de la Caisse (C13 / P4) : partagé. Si l'envoi n'en parle pas (ancienne version du site), on garde ce qui est déjà enregistré : jamais effacé par oubli.
   const favorite = rec.favorite === undefined || rec.favorite === null ? existing?.favorite === true : rec.favorite === true;
   return {
     ok: true,
@@ -695,7 +695,7 @@ function posSellerProduct(p: any, qty: number): any {
     id: String(p.id), name: String(p.name || ""), category: String(p.category || ""), unit: String(p.unit || "unité"),
     sell_price_ar: Math.round(Number(p.sell_price_ar) || 0), photo_url: typeof p.photo_url === "string" ? p.photo_url : "",
     storage_id: typeof p.storage_id === "string" ? p.storage_id : "", alert_threshold: Number(p.alert_threshold) || 0, qty: posRound2(qty),
-    favorite: p.favorite === true, // favori de la Caisse (C10 / P5) : partagé, rien de secret ; seul le vrai booléen true compte
+    favorite: p.favorite === true, // favori de la Caisse (C13 / P5) : partagé, rien de secret ; seul le vrai booléen true compte
   };
 }
 const posDelta = (m: any): number => (m && m.type === "out" ? -Math.abs(Number(m.qty) || 0) : m && m.type === "in" ? Math.abs(Number(m.qty) || 0) : Number(m && m.qty) || 0);

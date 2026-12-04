@@ -783,13 +783,13 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `planning.ts` | Planning des équipes (module 15, M15.2). Règles pures : sans écran, sans serveur. Contrôlé par `npm run check:planning`. |
 | `pollRules.ts` | Sondage dans les Actualités (BTK, 2026-11-08) : règles PURES (sans écran, sans réseau, sans importation). |
 | `pos.ts` | Caisse (point de vente) : règles pures, sans écran, sans réseau et sans serveur. Plan : TODO_CAISSE.md (étape C1). |
-| `posBest.ts` | « Plus vendu » de la Caisse (C10, étape P3) : règles pures, sans écran, sans serveur, sans horloge cachée (`today` est donné). |
+| `posBest.ts` | « Plus vendu » de la Caisse (C13, étape P3) : règles pures, sans écran, sans serveur, sans horloge cachée (`today` est donné). |
 | `posCalc.ts` | Caisse : calculatrice « en direct » : l'expression tapée (2 + 3 × 4) et le RÉSULTAT affiché tout de suite, sans appuyer sur « = ». Ajoute aussi le texte à garder dans l'historique. |
 | `posCalcHistory.ts` | Caisse : historique de la calculatrice, EFFACÉ AUTOMATIQUEMENT après 1 heure (même si le site est fermé : l'heure de chaque calcul est retenue, et le vieux est retiré à l'ouverture, toutes les 30 s et au retour sur l'onglet). |
 | `posCalcSession.ts` | Caisse : l'ÉTAT de la calculatrice (nombre en cours, opérateur, expression) vit ICI, hors de la page. Plan : TODO_CAISSE.md (calculatrice, tablette 2 Go). |
 | `posCash.ts` | Caisse : paiement en ESPÈCES avec les vraies coupures de l'Ariary (100, 200, 500, 1 000, 2 000, 5 000, 10 000, 20 000 Ar) qui s'ADDITIONNENT : 20 000 + 20 000 = 40 000 reçus. Plan : TODO_CAISSE.md. |
 | `posClosing.ts` | Caisse C9 : clôture du jour PAR MOYEN DE PAIEMENT (espèces, mobile money, carte, autre) et espèces attendues dans le tiroir. Règle PURE : lit seulement les lignes d'argent. |
-| `posCols.ts` | Nombre de colonnes de la grille de la Caisse (C10, étape P2) : règles pures, sans écran ni réseau. |
+| `posCols.ts` | Nombre de colonnes de la grille de la Caisse (C13, étape P2) : règles pures, sans écran ni réseau. |
 | `posCredit.ts` | Caisse C9-crédit : vente à crédit liée à une fiche client, HORS LIGNE. Règle PURE : aucun écran, aucun réseau, aucune horloge, aucune écriture. |
 | `posDayChip.ts` | Caisse C11.5 : la petite pastille « Aujourd'hui · 12 ventes · 184 500 Ar » toujours visible sous le titre. Règles pures. Plan : TODO_CAISSE.md (C11.5, décision D4 : total NET des retours). |
 | `posDevice.ts` | Réglages de la Caisse gardés SUR L'APPAREIL (tri, colonnes de la grille) : l'unique porte d'accès au stockage local pour la Caisse du vendeur. |
@@ -801,7 +801,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `posSales.ts` | Caisse C4 : aides pures pour l'onglet « Ventes du jour » (heure d'une vente, jour précédent/suivant, texte de la clôture à copier, choix de retour). |
 | `posSeller.ts` | Caisse du vendeur (C8, côté site) : règles pures, sans écran ni réseau. Plan : TODO_CAISSE.md (C8). Contrôlées par : npm run check:pos-seller. |
 | `posSettings.ts` | Réglages de la Caisse (C6, TODO_CAISSE.md) : des interrupteurs, TOUS éteints au départ. Éteint = la Caisse reste comme la version 1. |
-| `posSort.ts` | Tri de la grille de la Caisse (C10, étape P1) : règles pures, sans écran ni réseau. |
+| `posSort.ts` | Tri de la grille de la Caisse (C13, étape P1) : règles pures, sans écran ni réseau. |
 | `posSound.ts` | Son de validation de la Caisse (C6, réglage « Son de validation », éteint au départ) : un petit bip court quand une vente est enregistrée. |
 | `posStats.ts` | Caisse C5 : chiffres des graphiques de ventes (ventes par jour, produits les plus vendus, produits qui ne se vendent pas, marge). Règles pures : pas d'écran, pas de serveur, pas d'horloge cachée (`today` et les dates sont donnés). |
 | `posTile.ts` | Caisse : pastille d'un produit SANS photo (première lettre + une couleur stable), à la place de l'icône « image barrée » qui ressemblait à une image cassée. |
@@ -1391,9 +1391,9 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:pos-sales` | Essai de l'onglet « Ventes du jour » de la Caisse (C4), sans écran réel ni réseau : retour, annulation, clôture, rôles, retour en arrière, aides pures, FR et EN. |
 | `npm run check:pos-stats` | Caisse C5 : graphiques de ventes. Les totaux des graphiques = les écritures de la caisse (ventes par jour, produits, marge). Lancer : npm run check:pos-stats |
 | `npm run check:pos-settings` | Caisse C6 : réglages de la Caisse. Tous éteints au départ ; le serveur garde une copie exacte du nettoyage ; l'écran n'affiche que ce qui existe ; la Caisse suit les interrupteurs. Lancer : npm run check:pos-settings |
-| `npm run check:pos-sort` | Contrôle du tri de la grille de la Caisse (C10 / P1) : règles pures (src/utils/posSort.ts), branchement dans searchProducts et dans PosPage. |
-| `npm run check:pos-cols` | Contrôle des colonnes de la grille de la Caisse (C10 / P2) : règles pures (src/utils/posCols.ts), branchement dans PosPage, classes Tailwind réellement fabriquées. |
-| `npm run check:pos-best` | Contrôle du « plus vendu » de la Caisse (C10 / P3) : règles pures (src/utils/posBest.ts), tri « Plus vendus », badge sur la carte, branchement dans PosPage. |
+| `npm run check:pos-sort` | Contrôle du tri de la grille de la Caisse (C13 / P1) : règles pures (src/utils/posSort.ts), branchement dans searchProducts et dans PosPage. |
+| `npm run check:pos-cols` | Contrôle des colonnes de la grille de la Caisse (C13 / P2) : règles pures (src/utils/posCols.ts), branchement dans PosPage, classes Tailwind réellement fabriquées. |
+| `npm run check:pos-best` | Contrôle du « plus vendu » de la Caisse (C13 / P3) : règles pures (src/utils/posBest.ts), tri « Plus vendus », badge sur la carte, branchement dans PosPage. |
 | `npm run check:pos-receipt` | Caisse C9 : ticket de vente imprimable. Règles pures (texte 58 mm / A6, HTML échappé), branchement dans la Caisse, réglage « Ticket » éteint au départ. Lancer : npm run check:pos-receipt |
 | `npm run check:pos-pay` | Caisse C9 : moyens de paiement (espèces, mobile money, carte, mixte) et clôture par moyen. Lancer : npm run check:pos-pay |
 | `npm run check:pos-discount` | Caisse C9 : remises (en Ar ou en %), plafond, arrondi à 50 Ar, retours au prorata. L'argent ne se perd jamais. Lancer : npm run check:pos-discount |

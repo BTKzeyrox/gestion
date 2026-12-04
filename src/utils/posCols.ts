@@ -1,5 +1,5 @@
-// Nombre de colonnes de la grille de la Caisse (C10, étape P2) : règles pures, sans écran ni réseau.
-// Utilisé par : components/pos/PosColsPicker.tsx (le choix), views/admin/PosPage.tsx (la grille). Contrôlé par : npm run check:pos-cols. Plan : TODO_CAISSE.md (C10).
+// Nombre de colonnes de la grille de la Caisse (C13, étape P2) : règles pures, sans écran ni réseau.
+// Utilisé par : components/pos/PosColsPicker.tsx (le choix), views/admin/PosPage.tsx (la grille). Contrôlé par : npm run check:pos-cols. Plan : TODO_CAISSE.md (C13).
 //
 // « Auto » = la grille d'avant (2 colonnes sur téléphone, 3 dès 640 px, 4 dès 1280 px). Un nombre (2 à 6) = exactement ce nombre de colonnes, sur tous les écrans.
 // Le choix est gardé SUR L'APPAREIL (localStorage) : un téléphone et un grand écran n'ont pas besoin du même réglage. Aucun serveur.

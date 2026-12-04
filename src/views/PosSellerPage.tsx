@@ -40,7 +40,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [query, setQuery] = useState('');
-  // Tri et colonnes de la grille (C10 / P1, P2, P5) : mêmes règles et même réglage sur l'appareil que la Caisse du responsable. Le vendeur n'a PAS les chiffres de vente : pas de « Plus vendus ».
+  // Tri et colonnes de la grille (C13 / P1, P2, P5) : mêmes règles et même réglage sur l'appareil que la Caisse du responsable. Le vendeur n'a PAS les chiffres de vente : pas de « Plus vendus ».
   const noSold = (s: PosSort): PosSort => s.filter(x => x.key !== 'week' && x.key !== 'month');
   const [sort, setSortState] = useState<PosSort>(() => noSold(loadPosSort()));
   const setSort = (s: PosSort) => { const c = noSold(s); setSortState(c); savePosSort(c); };

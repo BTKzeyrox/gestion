@@ -1,4 +1,4 @@
-// Contrôle du tri de la grille de la Caisse (C10 / P1) : règles pures (src/utils/posSort.ts), branchement dans searchProducts et dans PosPage.
+// Contrôle du tri de la grille de la Caisse (C13 / P1) : règles pures (src/utils/posSort.ts), branchement dans searchProducts et dans PosPage.
 // Sans réseau ni écran. Lancer : npm run check:pos-sort
 import fs from 'node:fs';
 import { cleanPosSort, toggleSortKey, sortHits, readPosSort, writePosSort, POS_SORT_STORAGE, MAX_SORT, type PosSort } from '../src/utils/posSort';
@@ -86,7 +86,7 @@ ok(/Nom/.test(bar) && /Name/.test(bar) && /Quantité/.test(bar) && /Quantity/.te
 ok(/key: 'favorite'/.test(bar) && /Favoris/.test(bar) && /Favorites/.test(bar), 'puces : « Favoris » (FR et EN), première puce après « Tous »');
 ok(bar.indexOf("key: 'favorite'") < bar.indexOf("key: 'name'"), 'puces : « Favoris » avant « Nom »');
 
-// ---------- C10 / P4 : tri par favori ----------
+// ---------- C13 / P4 : tri par favori ----------
 const FP = [{ ...prod('a', 'Riz', 2800), favorite: false }, { ...prod('b', 'Éponge', 500), favorite: true }, { ...prod('c', 'Lait', 3500) }, { ...prod('d', 'Savon', 1500), favorite: true }];
 const FQ = new Map<string, number>([['a', 10], ['b', 3], ['c', 4], ['d', 25]]);
 const fnames = (sort: PosSort, q = '') => searchProducts(FP, FQ, q, 60, sort).map(h => h.product.name).join(',');
@@ -98,7 +98,7 @@ ok(fnames([{ key: 'favorite', desc: true }], 'riz') === fnames([], 'riz'), 'rech
 ok(J(searchProducts(FP, FQ, '', 60, []).map(h => [h.product.id, h.favorite]).sort()) === '[["a",false],["b",true],["c",false],["d",true]]', 'chaque résultat porte son favori (champ absent = faux)');
 ok(J(cleanPosSort([{ key: 'favorite', desc: true }])) === '[{"key":"favorite","desc":true}]', '« favorite » est un critère connu (relu depuis l\'appareil)');
 
-// ---------- C10 / P4 : étoile sur la carte et dans la fiche ----------
+// ---------- C13 / P4 : étoile sur la carte et dans la fiche ----------
 const card = fs.readFileSync('src/components/pos/PosProductCard.tsx', 'utf8');
 const stock = fs.readFileSync('src/views/admin/StockTab.tsx', 'utf8');
 ok(/onToggleFavorite=\{\(\) => db\.setProductFavorite\(h\.product\.id, h\.product\.favorite !== true\)\}/.test(page), 'PosPage : l\'étoile marque ou démarque le produit (partagé)');

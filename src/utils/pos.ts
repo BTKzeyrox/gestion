@@ -25,8 +25,8 @@ export interface PosHit { product: Product; qty: number; empty: boolean; rank: n
  * Rang -1 (`byCode`) = la recherche est EXACTEMENT le code du produit (C7 : un scanner écrit le code puis envoie Entrée) ; ce produit passe toujours en premier.
  * Rang 0 = le nom commence par la recherche ; 1 = chaque mot tapé commence un mot du nom ; 2 = le nom contient chaque mot tapé ; 3 = seulement la catégorie.
  * Les produits épuisés sont gardés (marqués `empty`) mais passent après les autres du même rang. Recherche vide = tous les produits.
- * `sold` (C10 / P3, utils/posBest.ts) : argent net vendu par produit sur 7 et 30 jours, seulement pour le tri « Plus vendus ».
- * `sort` (C10 / P1, utils/posSort.ts) : tri choisi par la personne, appliqué SEULEMENT quand la recherche est vide ; quand on tape, la pertinence garde la main (le scanner et « Entrée » ne changent pas).
+ * `sold` (C13 / P3, utils/posBest.ts) : argent net vendu par produit sur 7 et 30 jours, seulement pour le tri « Plus vendus ».
+ * `sort` (C13 / P1, utils/posSort.ts) : tri choisi par la personne, appliqué SEULEMENT quand la recherche est vide ; quand on tape, la pertinence garde la main (le scanner et « Entrée » ne changent pas).
  */
 export function searchProducts(products: Product[], qty: Map<string, number>, query: string, limit = 60, sort: PosSort = [], sold: { week: Map<string, number>; month: Map<string, number> } | null = null): PosHit[] {
   const q = normalize(query);

@@ -46,9 +46,9 @@ export const PosPage: React.FC = () => {
   const [, force] = useState(0);
   useEffect(() => db.subscribe(() => force(n => n + 1)), []);
   const [query, setQuery] = useState('');
-  const [sort, setSortState] = useState<PosSort>(() => readPosSort(typeof localStorage === 'undefined' ? null : localStorage)); // tri de la grille (C10 / P1), gardé sur l'appareil
+  const [sort, setSortState] = useState<PosSort>(() => readPosSort(typeof localStorage === 'undefined' ? null : localStorage)); // tri de la grille (C13 / P1), gardé sur l'appareil
   const setSort = (s: PosSort) => { setSortState(s); writePosSort(typeof localStorage === 'undefined' ? null : localStorage, s); };
-  const [cols, setColsState] = useState<PosCols>(() => readPosCols(typeof localStorage === 'undefined' ? null : localStorage)); // colonnes de la grille (C10 / P2), gardées sur l'appareil
+  const [cols, setColsState] = useState<PosCols>(() => readPosCols(typeof localStorage === 'undefined' ? null : localStorage)); // colonnes de la grille (C13 / P2), gardées sur l'appareil
   const setCols = (c: PosCols) => { setColsState(c); writePosCols(typeof localStorage === 'undefined' ? null : localStorage, c); };
   const [cart, setCart] = useState<Cart>([]);
   const [spaceId, setSpaceId] = useState(() => { try { return localStorage.getItem(SPACE_KEY) || ''; } catch { return ''; } });
@@ -72,7 +72,7 @@ export const PosPage: React.FC = () => {
   const current = spaces.find(s => s.id === spaceId) ?? spaces[0]; // un stockage supprimé ou inconnu = le premier
   const { products, moves } = inSpace(db.getProducts(), db.getStockMoves(), current.id);
   const qty = useMemo(() => quantities(products, moves), [products, moves]);
-  const best = useMemo(() => bestSellers(listSales(moves), products, todayMada()), [products, moves]); // « plus vendu » de la semaine et du mois (C10 / P3), du stockage qui vend, retours déduits
+  const best = useMemo(() => bestSellers(listSales(moves), products, todayMada()), [products, moves]); // « plus vendu » de la semaine et du mois (C13 / P3), du stockage qui vend, retours déduits
   const hits = useMemo(() => searchProducts(products, qty, query, 60, sort, { week: best.weekAmount, month: best.monthAmount }), [products, qty, query, sort, best]);
   const total = cartTotal(cart, products);
   const count = cartCount(cart);

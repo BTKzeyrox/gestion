@@ -1,5 +1,5 @@
-// « Plus vendu » de la Caisse (C10, étape P3) : règles pures, sans écran, sans serveur, sans horloge cachée (`today` est donné).
-// Utilisé par : views/admin/PosPage.tsx (badge sur la carte + tri « Plus vendus »). Contrôlé par : npm run check:pos-best. Plan : TODO_CAISSE.md (C10).
+// « Plus vendu » de la Caisse (C13, étape P3) : règles pures, sans écran, sans serveur, sans horloge cachée (`today` est donné).
+// Utilisé par : views/admin/PosPage.tsx (badge sur la carte + tri « Plus vendus »). Contrôlé par : npm run check:pos-best. Plan : TODO_CAISSE.md (C13).
 // Source : les mêmes chiffres que le graphique « Produits les plus vendus » (utils/posStats.ts : soldProducts + topSold) — argent net vendu, retours et annulations déduits, classé par argent puis par quantité puis par nom.
 //
 // Semaine = les 7 derniers jours (aujourd'hui compris), mois = les 30 derniers jours. Un seul produit gagne chaque période.

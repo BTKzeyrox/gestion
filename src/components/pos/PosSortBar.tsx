@@ -1,4 +1,4 @@
-// Puces de tri de la grille de la Caisse (C10 / P1) : « Tous » puis Nom, Prix, Quantité ; 1 ou 2 critères au choix.
+// Puces de tri de la grille de la Caisse (C13 / P1) : « Tous » puis Nom, Prix, Quantité ; 1 ou 2 critères au choix.
 // Utilisé par : views/admin/PosPage.tsx. Règles (choix, sens, 2 au plus) : utils/posSort.ts. Contrôlé par : npm run check:pos-sort et npm run check:pos-page.
 import React from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';

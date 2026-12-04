@@ -101,13 +101,13 @@ export const stockMethods = defineMethods({
     const v = checkProductDraft(d);
     if (!v.ok) return { success: false, error: v.error };
     if (codeTaken(this.products, v.clean.code, id)) return { success: false, error: 'code_exists' };
-    // Favori (C10 / P4) : un brouillon qui n'en parle pas (ancien écran, import…) ne le remet jamais à zéro.
+    // Favori (C13 / P4) : un brouillon qui n'en parle pas (ancien écran, import…) ne le remet jamais à zéro.
     this.products = this.products.map(x => x.id === id ? { ...x, ...v.clean, favorite: d.favorite === undefined ? x.favorite === true : v.clean.favorite, updated_at: new Date().toISOString() } : x);
     this.notify();
     return { success: true };
   },
 
-  /** Marque ou démarque un produit favori de la Caisse (C10 / P4). Partagé : tout le monde voit le même favori. Responsable seulement. */
+  /** Marque ou démarque un produit favori de la Caisse (C13 / P4). Partagé : tout le monde voit le même favori. Responsable seulement. */
   setProductFavorite(id: string, favorite: boolean): { success: boolean; error?: string } {
     if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
     if (!this.products.some(x => x.id === id)) return { success: false, error: 'missing' };

@@ -1,6 +1,6 @@
-// Tri de la grille de la Caisse (C10, étape P1) : règles pures, sans écran ni réseau.
+// Tri de la grille de la Caisse (C13, étape P1) : règles pures, sans écran ni réseau.
 // Utilisé par : utils/pos.ts (searchProducts), components/pos/PosSortBar.tsx (les puces), views/admin/PosPage.tsx (réglage gardé sur l'appareil).
-// Contrôlé par : npm run check:pos-sort. Plan : TODO_CAISSE.md (C10).
+// Contrôlé par : npm run check:pos-sort. Plan : TODO_CAISSE.md (C13).
 //
 // « Tous » = aucun critère choisi = l'ordre habituel (épuisés en dernier, puis par nom).
 // On peut choisir 1 ou 2 critères : le 1er trie, le 2e départage les égalités. Un appui sur un critère déjà choisi change son sens (↑ puis ↓), un 3e appui le retire.

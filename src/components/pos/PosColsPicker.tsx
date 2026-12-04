@@ -1,4 +1,4 @@
-// Choix du nombre de colonnes de la grille de la Caisse (C10 / P2) : « Auto » puis 2 à 6.
+// Choix du nombre de colonnes de la grille de la Caisse (C13 / P2) : « Auto » puis 2 à 6.
 // Utilisé par : views/admin/PosPage.tsx. Règles et stockage (sur l'appareil) : utils/posCols.ts. Contrôlé par : npm run check:pos-cols.
 import React from 'react';
 import { POS_COLS_CHOICES, type PosCols } from '../../utils/posCols';
