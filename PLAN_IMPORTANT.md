@@ -286,3 +286,6 @@ Dans Nprojet : (1) le maître peut passer du mode fantôme à l'« accès réel 
 
 ## Note de plan (Nprojet) : espace au-dessus de l'en-tête
 - Changé : dès 768 px, une bande de la couleur de la page couvre les 12 px au-dessus de l'en-tête flottant ; le contenu qui défile n'y apparaît plus. Pas de code copié.
+
+## Note de plan (Nprojet) : menu simplifié pour tous
+- Changé : plus d'ancien menu ; un vieux choix « classic » resté sur un appareil est ignoré et effacé. Gestion garde son réglage tant que BTK ne demande pas de le retirer. Pas de code copié.
