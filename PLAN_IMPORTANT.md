@@ -295,3 +295,5 @@ Dans Nprojet : (1) le maître peut passer du mode fantôme à l'« accès réel 
 
 ## Note de plan (Nprojet, ca396f2) : mode fantôme gardé après un rechargement
 - Changé : le mode fantôme / accès réel du maître est noté dans la session de l'onglet et repris tout seul après un rechargement de la page ; en fantôme, plus de rechargement ni d'envoi pour les réglages du compte. Serveur v114 (pas de nouvelle ligne de journal à la reprise). Gestion n'a pas de maître de contrôle : rien à reprendre. Pas de code copié.
+
+- Note (plan seulement) : dans Nprojet, en mode fantôme / accès réel, l assistant IA ne publie plus la nouvelle « Bienvenue » et n envoie plus la notification d accueil. Gestion n a pas de mode fantôme : rien à porter.
