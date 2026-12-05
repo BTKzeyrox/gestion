@@ -248,7 +248,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
         <div className="lg:hidden fixed left-0 right-0 z-20 bottom-[var(--bnh,0px)] bg-[#0f1e3a] border-t border-slate-600 p-2 flex items-center gap-2" style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }} data-pos-bar>
           <button type="button" onClick={() => setDrawer(true)} className="flex-1 min-h-[52px] text-left px-2 rounded-lg" aria-label={t('Ouvrir le ticket', 'Open the ticket')}>
             <div className="text-[11px] text-slate-300">{num(count)} {count > 1 ? t('articles', 'items') : t('article', 'item')} · {t('voir le ticket', 'view ticket')}</div>
-            <div className="text-xl font-extrabold text-white">{formatCurrencyAr(total)}</div>
+            <div className="text-xl portrait:text-2xl leading-tight font-extrabold text-white">{formatCurrencyAr(total)}</div>
           </button>
           <button type="button" disabled={busy} onClick={() => { setPayError(''); setPaying(true); }} className="min-h-[52px] px-5 rounded-xl bg-emerald-600 text-white text-base font-bold active:scale-95">{t('Encaisser', 'Charge')}</button>
         </div>
