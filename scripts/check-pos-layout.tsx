@@ -48,7 +48,7 @@ ok(!/NaN|undefined|\[object/.test(html + empty + noPhoto + withPhoto), 'aucun Na
 // ---------- 4) La page : positions sous la barre du haut ----------
 const page = fs.readFileSync('src/views/admin/PosPage.tsx', 'utf8'), ticket = fs.readFileSync('src/components/pos/PosTicket.tsx', 'utf8'), cardSrc = fs.readFileSync('src/components/pos/PosProductCard.tsx', 'utf8'), css = fs.readFileSync('src/index.css', 'utf8');
 ok(/<aside className="hidden lg:block lg:sticky lg:top-\[calc\(var\(--hdr,77px\)\+0\.5rem\)\]"/.test(page) && !/lg:top-2/.test(page), 'colonne du ticket : collée SOUS la barre du haut (--hdr), plus à 8 px du haut');
-ok(/data-pos-search/.test(page) && /sticky z-10 top-\[calc\(var\(--hdr,65px\)\+0\.5rem\)\]/.test(page), 'recherche : fixée en haut sous la barre du haut pendant le défilement');
+ok(/data-pos-search/.test(page) && /stickyClass="sticky top-\[calc\(var\(--hdr,65px\)\+0\.5rem\)\]"/.test(page), 'recherche : fixée en haut sous la barre du haut pendant le défilement');
 ok(/--hdr: 65px/.test(css) && /--hdr: 77px/.test(css), 'la variable --hdr (hauteur de la barre) existe : 65 px téléphone, 77 px ordinateur');
 ok(/body \{ overflow-x: clip; \}/.test(css), 'le corps n\'est pas un conteneur de défilement (overflow-x: clip) : le « sticky » fonctionne');
 ok(!/ImageOff/.test(cardSrc) && /tileOf\(product\.name\)/.test(cardSrc), 'carte produit : plus d\'ImageOff, pastille par tileOf');

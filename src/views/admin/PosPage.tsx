@@ -9,8 +9,7 @@ import { useApp } from '../../context/AppContext';
 import { askConfirm } from '../../components/ConfirmModal';
 import { showToast } from '../../components/ToastHost';
 import { PosProductCard } from '../../components/pos/PosProductCard';
-import { PosSortBar } from '../../components/pos/PosSortBar';
-import { PosColsPicker } from '../../components/pos/PosColsPicker';
+import { PosTopBar } from '../../components/pos/PosTopBar';
 import { PosTicket } from '../../components/pos/PosTicket';
 import { PosPaySheet } from '../../components/pos/PosPaySheet';
 import { PosCalculator } from '../../components/pos/PosCalculator';
@@ -160,6 +159,22 @@ export const PosPage: React.FC = () => {
 
   const ticket = <PosTicket cart={cart} products={products} total={total} count={count} busy={busy} onStep={step} onSetQty={setQty} onRemove={remove} onPay={() => { setPayError(''); setPaying(true); }} onCancel={cancelSale} t={t} />;
 
+  const searchBox = (
+          <div className="relative flex-1 min-w-0" data-pos-search>
+            <Search className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+            <input ref={searchRef} autoFocus value={query} onChange={e => { setQuery(e.target.value); setMsg(''); }} onKeyDown={onSearchKey} placeholder={t('Nom ou code du produit…', 'Product name or code…')} aria-label={t('Chercher un produit par nom ou par code', 'Search a product by name or code')} autoComplete="off" className="w-full min-h-[48px] rounded-xl border border-slate-600 bg-slate-900/60 pl-11 pr-11 text-lg text-white" />
+            {query && <button type="button" onClick={() => { setQuery(''); focusSearch(); }} aria-label={t('Vider la recherche', 'Clear search')} className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>}
+          </div>
+  );
+  const topBar = (withSearch: boolean) => (
+    <PosTopBar t={t} stickyClass="sticky top-[calc(var(--hdr,65px)+0.5rem)]" calcOpen={calcOpen} onCalc={() => { setCalcOpen(v => (tab === 'sell' ? !v : true)); setTab('sell'); }}
+      search={withSearch ? searchBox : undefined}
+      chips={spaces.length > 1 ? <div className="shrink-0 flex items-center gap-1.5" role="group" aria-label={t('Stockage qui vend', 'Selling storage')}>{spaces.map(s => <button key={s.id} type="button" aria-pressed={current.id === s.id} disabled={cart.length > 0 && current.id !== s.id} title={cart.length > 0 ? t('Videz le ticket pour changer de stockage', 'Empty the ticket to change storage') : undefined} onClick={() => pickSpace(s.id)} className={`min-h-[40px] px-3 shrink-0 rounded-xl text-sm font-semibold border disabled:opacity-40 ${current.id === s.id ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-300'}`}>{s.name}</button>)}</div> : undefined}
+      view={withSearch && products.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols } : undefined}
+      tabs={[{ id: 'sell', label: `${t('Vente', 'Sale')}${cart.length > 0 ? ` (${num(count)})` : ''}` }, { id: 'sales', label: t('Ventes', 'Sales') }, ...(posSet.client_link === true ? [{ id: 'credits', label: t('Crédits', 'Credits') }] : [])]}
+      tab={tab} onTab={id => setTab(id as typeof tab)} tabsExtra={{ 'data-pos-tabs-3': posSet.client_link === true ? 'yes' : 'no' }} />
+  );
+
   return (
     <div className="space-y-3 max-w-3xl lg:max-w-none lg:px-4 mx-auto pb-24 lg:pb-4" {...(l === 'en' ? { 'data-notranslate': '' } : {})} data-pos-page>
       <div className="bg-[#0f1722] border rounded-xl border-slate-700 p-3 sm:p-4 space-y-2">
@@ -169,20 +184,10 @@ export const PosPage: React.FC = () => {
           <p className="text-[11px] text-slate-400">{t('Tapez le nom du produit, touchez-le, encaissez en espèces. Le stock et l\'argent se mettent à jour tout seuls.', 'Type the product name, tap it, take cash. Stock and money update by themselves.')}</p>
           <PosDayChipAdmin t={t} onOpen={() => setTab('sales')} />
           </div>
-          <button type="button" aria-pressed={calcOpen} onClick={() => { setCalcOpen(v => (tab === 'sell' ? !v : true)); setTab('sell'); }} data-pos-calc-toggle className={`shrink-0 min-h-[44px] px-3 rounded-lg border text-sm font-semibold flex items-center gap-1.5 ${calcOpen ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-200'}`}><Calculator className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{calcOpen ? t('Masquer la calculatrice', 'Hide calculator') : t('Calculatrice', 'Calculator')}</span></button>
         </div>
-        {spaces.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('Stockage qui vend', 'Selling storage')}>
-            {spaces.map(s => <button key={s.id} type="button" aria-pressed={current.id === s.id} disabled={cart.length > 0 && current.id !== s.id} title={cart.length > 0 ? t('Videz le ticket pour changer de stockage', 'Empty the ticket to change storage') : undefined} onClick={() => pickSpace(s.id)} className={`min-h-[44px] px-3 rounded-lg text-sm font-semibold border disabled:opacity-40 ${current.id === s.id ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-300'}`}>{s.name}</button>)}
-          </div>
-        )}
-      </div>
-      <div role="tablist" aria-label={t('Caisse', 'Cash register')} className={`grid gap-2 ${posSet.client_link === true ? 'grid-cols-3' : 'grid-cols-2'}`} data-pos-tabs>
-        <button type="button" role="tab" aria-selected={tab === 'sell'} onClick={() => setTab('sell')} data-pos-tab="sell" className={`min-h-[48px] rounded-xl text-sm font-bold border ${tab === 'sell' ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-[#0f1722] border-slate-700 text-slate-200'}`}>{t('Vente', 'Sale')}{cart.length > 0 ? ` (${num(count)})` : ''}</button>
-        <button type="button" role="tab" aria-selected={tab === 'sales'} onClick={() => setTab('sales')} data-pos-tab="sales" className={`min-h-[48px] rounded-xl text-sm font-bold border ${tab === 'sales' ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-[#0f1722] border-slate-700 text-slate-200'}`}>{t('Ventes du jour', 'Today\'s sales')}</button>
-        {posSet.client_link === true && <button type="button" role="tab" aria-selected={tab === 'credits'} onClick={() => setTab('credits')} data-pos-tab="credits" className={`min-h-[48px] rounded-xl text-sm font-bold border ${tab === 'credits' ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-[#0f1722] border-slate-700 text-slate-200'}`}>{t('Crédits', 'Credits')}</button>}
       </div>
 
+      {tab !== 'sell' && topBar(false)}
       {tab === 'credits' && posSet.client_link === true ? <PosCredits t={t} /> : tab === 'sales' ? <PosSales t={t} lang={l} /> : (
       <>
       {done && (
@@ -196,18 +201,8 @@ export const PosPage: React.FC = () => {
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-4 items-start">
         <section className="space-y-3 min-w-0">
-          <div className="sticky z-10 top-[calc(var(--hdr,65px)+0.5rem)] -mx-1 px-1 py-1 rounded-xl bg-[#0b1220]" data-pos-search>
-            <Search className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
-            <input ref={searchRef} autoFocus value={query} onChange={e => { setQuery(e.target.value); setMsg(''); }} onKeyDown={onSearchKey} placeholder={t('Nom ou code du produit…', 'Product name or code…')} aria-label={t('Chercher un produit par nom ou par code', 'Search a product by name or code')} autoComplete="off" className="w-full min-h-[56px] rounded-xl border border-slate-600 bg-slate-900/60 pl-11 pr-11 text-lg text-white" />
-            {query && <button type="button" onClick={() => { setQuery(''); focusSearch(); }} aria-label={t('Vider la recherche', 'Clear search')} className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>}
-          </div>
+          {topBar(true)}
           {msg && <p role="alert" className="text-sm text-amber-300">{msg}</p>}
-          {products.length > 1 && (
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2" data-pos-viewbar>
-              <PosSortBar sort={sort} onChange={setSort} t={t} />
-              <PosColsPicker cols={cols} onChange={setCols} t={t} />
-            </div>
-          )}
           {products.length === 0 ? (
             <p className="text-sm text-slate-400 py-8 text-center">{t('Aucun produit dans ce stockage. Ajoutez-en dans Stockage > Produits.', 'No product in this storage. Add some in Storage > Products.')}</p>
           ) : hits.length === 0 ? (

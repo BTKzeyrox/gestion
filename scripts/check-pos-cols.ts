@@ -31,7 +31,7 @@ ok(readPosCols({ getItem() { throw new Error('bloqué'); } }) === 'auto', 'stock
 const page = fs.readFileSync('src/views/admin/PosPage.tsx', 'utf8');
 const pick = fs.readFileSync('src/components/pos/PosColsPicker.tsx', 'utf8');
 ok(/readPosCols\(/.test(page) && /writePosCols\(/.test(page) && /className=\{gridClass\(cols\)\}/.test(page), 'PosPage : colonnes lues au départ, écrites au changement, appliquées à la grille');
-ok(/<PosColsPicker cols=\{cols\} onChange=\{setCols\}/.test(page) && /products\.length > 1/.test(page), 'PosPage : sélecteur affiché seulement s\'il y a au moins 2 produits');
+ok(/onCols: setCols/.test(page) && /products\.length > 1/.test(page), 'PosPage : sélecteur affiché seulement s\'il y a au moins 2 produits');
 ok(!/grid-cols-2 sm:grid-cols-3 xl:grid-cols-4/.test(page), 'PosPage : plus de grille écrite en dur (tout passe par gridClass)');
 ok(/role="group"/.test(pick) && /aria-pressed/.test(pick) && /min-h-\[44px\]/.test(pick) && /min-w-\[44px\]/.test(pick), 'sélecteur : état annoncé aux lecteurs d\'écran, cible tactile de 44 px');
 ok(/Colonnes/.test(pick) && /Columns/.test(pick) && /Number of grid columns/.test(pick), 'sélecteur : textes FR et EN');

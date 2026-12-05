@@ -214,6 +214,7 @@
     "check:pos-sales": "esbuild scripts/check-pos-sales.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos-sales.mjs && node node_modules/.cache/check-pos-sales.mjs",
     "check:pos-stats": "npx --yes tsx scripts/check-pos-stats.ts",
     "check:pos-settings": "npx --yes tsx scripts/check-pos-settings.ts",
+    "check:pos-topbar": "npx --yes tsx scripts/check-pos-topbar.ts",
     "check:pos-sort": "npx --yes tsx scripts/check-pos-sort.ts",
     "check:pos-cols": "npx --yes tsx scripts/check-pos-cols.ts",
     "check:pos-best": "npx --yes tsx scripts/check-pos-best.ts",

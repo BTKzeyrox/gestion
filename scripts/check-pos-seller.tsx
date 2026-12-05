@@ -52,8 +52,8 @@ const fav = S.cleanSellerProducts([{ id: 'f1', sell_price_ar: 100, favorite: tru
 ok(fav[0].favorite === true && fav.slice(1).every(x => x.favorite === false), 'vendeur : seul le vrai booléen true fait un favori (« oui », 1, absent = pas favori)');
 ok(S.sellerAsProducts(fav)[0].favorite === true && S.sellerAsProducts(fav)[1].favorite === false, 'vendeur : le favori suit jusqu\'à la carte produit');
 const sellerPage = fs.readFileSync('src/views/PosSellerPage.tsx', 'utf8');
-ok(/<PosSortBar sort=\{sort\} onChange=\{setSort\} t=\{t\} hide=\{\['week', 'month'\]\} \/>/.test(sellerPage), 'page vendeur : puces de tri, SANS « Plus vendus » (il n\'a pas les chiffres de vente)');
-ok(/<PosColsPicker cols=\{cols\} onChange=\{setCols\}/.test(sellerPage) && /className=\{gridClass\(cols\)\}/.test(sellerPage) && !/grid-cols-2 sm:grid-cols-3 xl:grid-cols-4/.test(sellerPage), 'page vendeur : colonnes réglables, plus de grille écrite en dur');
+ok(/<PosTopBar[\s\S]{0,900}onSort: setSort[\s\S]{0,120}hide: \['week', 'month'\]/.test(sellerPage), 'page vendeur : tri dans la barre du haut, SANS « Plus vendus » (il n\'a pas les chiffres de vente)');
+ok(/cols, onCols: setCols/.test(sellerPage) && /className=\{gridClass\(cols\)\}/.test(sellerPage) && !/grid-cols-2 sm:grid-cols-3 xl:grid-cols-4/.test(sellerPage), 'page vendeur : colonnes réglables, plus de grille écrite en dur');
 ok(/searchProducts\(products, qty, query, 60, sort\)/.test(sellerPage) && /noSold\(loadPosSort\(\)\)/.test(sellerPage), 'page vendeur : le tri est donné à la recherche ; un tri « Plus vendus » gardé sur l\'appareil par le responsable est ignoré');
 const dev = fs.readFileSync('src/utils/posDevice.ts', 'utf8');
 ok(/loadPosSort/.test(sellerPage) && /savePosSort/.test(sellerPage) && /loadPosCols/.test(sellerPage) && /savePosCols/.test(sellerPage), 'page vendeur : les réglages d\'affichage passent par utils/posDevice.ts');
@@ -169,8 +169,8 @@ const html = renderToString(<AppProvider><PosSellerPage /></AppProvider>).replac
 mem.delta_lang = 'en';
 const htmlEn = renderToString(<AppProvider><PosSellerPage /></AppProvider>).replace(/<!-- -->/g, '');
 ok(!bad(html) && !bad(htmlEn) && html.length > 800, 'écran vendeur : s\'affiche en FR et EN sans NaN ni undefined');
-ok(html.includes('Caisse') && html.includes('Mes ventes du jour') && html.includes('Nom du produit') && html.includes('Chargement des produits') && html.includes('data-pos-seller-page'), 'FR : titre, onglets, recherche, chargement');
-ok(htmlEn.includes('Cash register') && htmlEn.includes('My sales today') && htmlEn.includes('Product name') && htmlEn.includes('Loading products') && !/Mes ventes|Nom du produit|Chargement/.test(htmlEn), 'EN : mêmes éléments en anglais, aucun libellé français');
+ok(html.includes('Caisse') && html.includes('Mes ventes') && html.includes('Nom du produit') && html.includes('Chargement des produits') && html.includes('data-pos-seller-page'), 'FR : titre, onglets, recherche, chargement');
+ok(htmlEn.includes('Cash register') && htmlEn.includes('My sales') && htmlEn.includes('Product name') && htmlEn.includes('Loading products') && !/Mes ventes|Nom du produit|Chargement/.test(htmlEn), 'EN : mêmes éléments en anglais, aucun libellé français');
 ok(html.includes('Il faut du réseau') && htmlEn.includes('A network is needed'), 'l\'écran dit qu\'il faut du réseau');
 ok(html.includes('data-pos-calc-toggle') && !html.includes('data-pos-calc-panel'), 'calculatrice : bouton présent, masquée au départ');
 // Garantie : jamais la copie locale

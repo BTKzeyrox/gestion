@@ -11,8 +11,7 @@ import { useApp } from '../context/AppContext';
 import { askConfirm } from '../components/ConfirmModal';
 import { showToast } from '../components/ToastHost';
 import { PosProductCard } from '../components/pos/PosProductCard';
-import { PosSortBar } from '../components/pos/PosSortBar';
-import { PosColsPicker } from '../components/pos/PosColsPicker';
+import { PosTopBar } from '../components/pos/PosTopBar';
 import { type PosSort } from '../utils/posSort';
 import { gridClass, type PosCols } from '../utils/posCols';
 import { loadPosCols, loadPosSort, savePosCols, savePosSort } from '../utils/posDevice'; // réglages d'affichage seulement ; jamais de stockage local dans cette page
@@ -144,6 +143,19 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
 
   const ticket = <PosTicket cart={cart} products={products} total={total} count={count} busy={busy} onStep={step} onSetQty={setQty} onRemove={remove} onPay={() => { setPayError(''); setPaying(true); }} onCancel={cancelSale} t={t} />;
   const day = sellerDayTotal(sales);
+  const searchBox = (
+    <div className="relative flex-1 min-w-0" data-pos-search>
+                    <Search className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                    <input ref={searchRef} autoFocus value={query} onChange={e => { setQuery(e.target.value); setMsg(''); }} onKeyDown={onSearchKey} placeholder={t('Nom du produit…', 'Product name…')} aria-label={t('Chercher un produit', 'Search a product')} autoComplete="off" className="w-full min-h-[48px] rounded-xl border border-slate-600 bg-slate-900/60 pl-11 pr-11 text-lg text-white" />
+                    {query && <button type="button" onClick={() => { setQuery(''); focusSearch(); }} aria-label={t('Vider la recherche', 'Clear search')} className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>}
+                  </div>
+  );
+  const topBar = (withSearch: boolean) => (
+    <PosTopBar t={t} stickyClass={fullscreen ? 'sticky top-0' : 'sticky top-[calc(var(--hdr,65px)+0.5rem)]'} calcOpen={calcOpen} onCalc={() => setCalcOpen(v => !v)}
+      search={withSearch ? searchBox : undefined}
+      view={withSearch && list.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols, hide: ['week', 'month'] } : undefined}
+      tabs={[{ id: 'sell', label: t('Vente', 'Sale') }, { id: 'sales', label: t('Mes ventes', 'My sales') }]} tab={tab} onTab={id => setTab(id as typeof tab)} />
+  );
 
   return (
     <div className="space-y-3 max-w-3xl lg:max-w-none mx-auto pb-24 lg:pb-4" {...(l === 'en' ? { 'data-notranslate': '' } : {})} data-pos-seller-page {...(fullscreen ? { 'data-pos-fullscreen': '' } : {})}>
@@ -154,13 +166,8 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
             <p className="text-[11px] text-slate-400">{t('Tapez le nom du produit, touchez-le, encaissez en espèces. Il faut du réseau : la vente est enregistrée par le serveur.', 'Type the product name, tap it, take cash. A network is needed: the sale is saved by the server.')}</p>
             <PosDayChipSeller t={t} onOpen={() => setTab('sales')} refreshKey={done?.no ?? ''} />
           </div>
-          <button type="button" aria-pressed={calcOpen} onClick={() => setCalcOpen(v => !v)} data-pos-calc-toggle className={`shrink-0 min-h-[44px] px-3 rounded-lg border text-sm font-semibold flex items-center gap-1.5 ${calcOpen ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-200'}`}><Calculator className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{calcOpen ? t('Masquer la calculatrice', 'Hide calculator') : t('Calculatrice', 'Calculator')}</span></button>
+          <button type="button" onClick={() => void (tab === 'sales' ? loadSales() : loadProducts())} disabled={loading || salesState === 'loading'} aria-label={t('Actualiser', 'Refresh')} data-pos-refresh className="shrink-0 min-h-[44px] min-w-[44px] rounded-lg border border-slate-700 bg-slate-900/60 text-slate-200 flex items-center justify-center disabled:opacity-50"><RefreshCw className={`w-5 h-5 ${(loading || salesState === 'loading') ? 'animate-spin' : ''}`} aria-hidden="true" /></button>
           {fullscreen && onLogout && <button type="button" onClick={requestLogout} data-pos-seller-logout aria-label={t('Déconnexion', 'Log out')} className="shrink-0 min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-900/60 text-slate-200 text-sm font-semibold flex items-center gap-1.5"><LogOut className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Déconnexion', 'Log out')}</span></button>}
-        </div>
-        <div className="flex gap-1.5" role="tablist" aria-label={t('Caisse', 'Cash register')}>
-          {([['sell', t('Vente', 'Sale')], ['sales', t('Mes ventes du jour', 'My sales today')]] as const).map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`min-h-[44px] px-3 rounded-lg text-sm font-semibold border ${tab === id ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-300'}`}>{label}</button>
-          ))}
         </div>
       </div>
 
@@ -174,6 +181,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
 
       {tab === 'sales' ? (
         <section className="space-y-2" data-pos-seller-sales>
+          {topBar(false)}
           <div className="bg-[#0f1722] border rounded-xl border-slate-700 p-3 flex items-center gap-3">
             <div className="flex-1 min-w-0">
               <div className="text-xs text-slate-400">{t('Total de mes ventes d\'aujourd\'hui', 'Total of my sales today')}</div>
@@ -201,22 +209,9 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
       ) : (
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(400px,32vw,560px)] lg:gap-6 items-start" data-pos-seller-split>
           <section className="space-y-3 min-w-0">
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <Search className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
-                <input ref={searchRef} autoFocus value={query} onChange={e => { setQuery(e.target.value); setMsg(''); }} onKeyDown={onSearchKey} placeholder={t('Nom du produit…', 'Product name…')} aria-label={t('Chercher un produit', 'Search a product')} autoComplete="off" className="w-full min-h-[56px] rounded-xl border border-slate-600 bg-slate-900/60 pl-11 pr-11 text-lg text-white" />
-                {query && <button type="button" onClick={() => { setQuery(''); focusSearch(); }} aria-label={t('Vider la recherche', 'Clear search')} className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>}
-              </div>
-              <button type="button" onClick={() => void loadProducts()} disabled={loading} aria-label={t('Actualiser les produits et le stock', 'Refresh products and stock')} className="min-h-[56px] min-w-[56px] rounded-xl border border-slate-600 text-slate-200 flex items-center justify-center disabled:opacity-50"><RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} /></button>
-            </div>
+            {topBar(true)}
             {msg && <p role="alert" className="text-sm text-amber-300">{msg}</p>}
             {loadError && <p role="alert" className="text-sm text-amber-300" data-pos-seller-error>{loadError}</p>}
-            {list.length > 1 && (
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2" data-pos-viewbar>
-                <PosSortBar sort={sort} onChange={setSort} t={t} hide={['week', 'month']} />
-                <PosColsPicker cols={cols} onChange={setCols} t={t} />
-              </div>
-            )}
             {loading && list.length === 0 && !loadError ? (
               <p className="text-sm text-slate-400 py-8 text-center">{t('Chargement des produits…', 'Loading products…')}</p>
             ) : list.length === 0 ? (

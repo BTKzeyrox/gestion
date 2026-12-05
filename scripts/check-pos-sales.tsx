@@ -120,7 +120,7 @@ ok(/Aujourd'hui · \d\d\/\d\d\/\d{4}/.test(fr) && /Today · \d\d\/\d\d\/\d{4}/.t
 ok(fr.includes('aria-label="Jour précédent"') && /aria-label="Jour suivant"[^>]*disabled|disabled[^>]*aria-label="Jour suivant"/.test(fr), 'jour suivant désactivé aujourd\'hui (pas de futur)');
 ok((fr.match(/min-h-\[44px\]/g) || []).length >= 3 && fr.includes('min-h-[56px]'), 'cibles tactiles : 44 px et 56 px');
 const pg = page('fr'), pgEn = page('en');
-ok(pg.includes('data-pos-tabs') && pg.includes('Ventes du jour') && pg.includes('>Vente<') && pgEn.includes('Today\'s sales') && pgEn.includes('>Sale<'), 'la page Caisse a les deux onglets « Vente » et « Ventes du jour » (FR et EN)');
+ok(pg.includes('data-pos-tabs') && pg.includes('>Ventes<') && pg.includes('>Vente<') && pgEn.includes('>Sales<') && pgEn.includes('>Sale<'), 'la page Caisse a les deux onglets « Vente » et « Ventes du jour » (FR et EN)');
 ok(pg.includes('aria-selected="true"') && /data-pos-tab="sell"/.test(pg) && pg.includes('Encaisser') && !pg.includes('data-pos-closing'), 'au départ : onglet « Vente » (ticket, Encaisser), la clôture est dans l\'autre onglet');
 
 // ---------- 6) Câblage et guide ----------

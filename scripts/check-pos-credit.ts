@@ -205,7 +205,7 @@ ok(/creditClient !== ''/.test(sh) && /onConfirm\('0', undefined, dInput, \{ clie
 ok(/Marche sans réseau/.test(sh), 'fenêtre de paiement : dit que ça marche sans réseau');
 const pg = readFileSync('src/views/admin/PosPage.tsx', 'utf8');
 ok(/creditOn=\{posSet\.client_link === true\} clients=\{db\.getClients\(\)\.filter\(c => c\.active !== false\)/.test(pg) && /db\.sellCart\(cart, received, pay, discount, credit\)/.test(pg), 'Caisse : le crédit n\'apparaît que si le réglage est allumé, avec les clients actifs');
-ok(/posSet\.client_link === true && <button[\s\S]{0,200}data-pos-tab="credits"/.test(pg) && /tab === 'credits' && posSet\.client_link === true \? <PosCredits/.test(pg), 'Caisse : l\'onglet « Crédits » n\'existe que si le réglage est allumé');
+ok(/\.\.\.\(posSet\.client_link === true \? \[\{ id: 'credits'/.test(pg) && /tab === 'credits' && posSet\.client_link === true \? <PosCredits/.test(pg), 'Caisse : l\'onglet « Crédits » n\'existe que si le réglage est allumé');
 ok(/data-pos-done-credit/.test(pg), 'Caisse : après une vente à crédit, le bandeau dit « À crédit » et le client (pas « À rendre »)');
 const pc = readFileSync('src/components/pos/PosCredits.tsx', 'utf8');
 ok(/db\.receiveClientPayment\(clientId, a, methodsOn \? method : 'cash', ref\)/.test(pc) && /db\.receiveCreditPayment\(no, balance, methodsOn \? method : 'cash', ref\)/.test(pc) && /data-pos-pay-client/.test(pc) && /data-pos-pay-sale/.test(pc), 'Crédits : encaisser un montant (réparti) ou solder une vente');
