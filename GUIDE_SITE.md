@@ -1394,6 +1394,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:pos-sales` | Essai de l'onglet « Ventes du jour » de la Caisse (C4), sans écran réel ni réseau : retour, annulation, clôture, rôles, retour en arrière, aides pures, FR et EN. |
 | `npm run check:pos-stats` | Caisse C5 : graphiques de ventes. Les totaux des graphiques = les écritures de la caisse (ventes par jour, produits, marge). Lancer : npm run check:pos-stats |
 | `npm run check:pos-settings` | Caisse C6 : réglages de la Caisse. Tous éteints au départ ; le serveur garde une copie exacte du nettoyage ; l'écran n'affiche que ce qui existe ; la Caisse suit les interrupteurs. Lancer : npm run check:pos-settings |
+| `npm run check:pos-topbar` | Barre fixe du haut de la Caisse, solution B (BTK, 2026-12-05) : rangée 1 recherche + calculatrice, rangée 2 stockage / Favoris / Trier / onglets ; boutons rares hors de la barre. |
 | `npm run check:pos-sort` | Contrôle du tri de la grille de la Caisse (C13 / P1) : règles pures (src/utils/posSort.ts), branchement dans searchProducts et dans PosPage. |
 | `npm run check:pos-cols` | Contrôle des colonnes de la grille de la Caisse (C13 / P2) : règles pures (src/utils/posCols.ts), branchement dans PosPage, classes Tailwind réellement fabriquées. |
 | `npm run check:pos-best` | Contrôle du « plus vendu » de la Caisse (C13 / P3) : règles pures (src/utils/posBest.ts), tri « Plus vendus », badge sur la carte, branchement dans PosPage. |
