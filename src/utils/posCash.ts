@@ -5,6 +5,21 @@ import { MAX_AMOUNT, parseAmount } from './finance';
 
 export const MG_NOTES = [100, 200, 500, 1000, 2000, 5000, 10000, 20000] as const;
 
+/**
+ * Montants totaux que le client peut donner rapidement. Le bouton ne représente
+ * jamais une coupure à ajouter : il remplit directement le total reçu.
+ * Les paliers sont construits avec des valeurs composables avec les coupures
+ * malgaches et on garde peu de choix pour rester rapide sur téléphone.
+ */
+export function quickCashAmounts(due: number): number[] {
+  const total = Math.max(0, Math.round(Number(due) || 0));
+  if (total <= 0) return [];
+  const steps = total < 5000 ? [2000, 5000, 10000] : [5000, 10000, 20000];
+  return [...new Set([total, ...steps.map(step => Math.ceil(total / step) * step)])]
+    .filter(x => x >= total && x <= MAX_AMOUNT)
+    .slice(0, 4);
+}
+
 /** Le montant du champ « Reçu » en Ar entier : vide, invalide ou négatif = 0. Accepte « 39 000 » et « 39000 ». */
 export function receivedAmount(received: string): number {
   const txt = String(received ?? '').trim();

@@ -1,7 +1,7 @@
 // Contrôle du paiement en ESPÈCES de la Caisse : les vraies coupures de l'Ariary qui s'additionnent, le « reçu » et le « à rendre » seulement. Reprend les exemples de BTK.
 // Lancer : npm run check:pos-cash. Les vrais clics : npm run test:dom:pos-cash (scripts/manual/pos-cash-dom.tsx).
 import { readFileSync } from 'node:fs';
-import { MG_NOTES, addNote, cashStatus, receivedAmount } from '../src/utils/posCash';
+import { MG_NOTES, addNote, cashStatus, quickCashAmounts, receivedAmount } from '../src/utils/posCash';
 import { changeDue } from '../src/utils/pos';
 
 let fails = 0, n = 0;
@@ -55,14 +55,20 @@ for (const due of [100, 4700, 38500, 67300]) for (const r of ['', '0', '50', '47
 }
 ok(agree, 'cashStatus (ce qu\'on voit) et changeDue (ce qui valide la vente) sont toujours d\'accord : 36 combinaisons');
 
+// --- montants rapides : le bouton remplit le total reçu, il n'ajoute pas une coupure ---
+ok(JSON.stringify(quickCashAmounts(7500)) === '[7500,10000,20000]', '7 500 : Exact, 10 000 et 20 000 proposés');
+ok(JSON.stringify(quickCashAmounts(1700)) === '[1700,2000,5000,10000]', '1 700 : Exact, 2 000, 5 000 et 10 000 proposés');
+ok(JSON.stringify(quickCashAmounts(23000)) === '[23000,25000,30000,40000]', '23 000 : montants totaux composables proposés');
+ok(quickCashAmounts(0).length === 0 && quickCashAmounts(-1).length === 0, 'total nul ou négatif : aucun montant rapide');
+
 // --- câblage dans la fenêtre de paiement ---
 const sh = readFileSync('src/components/pos/PosPaySheet.tsx', 'utf8').replace(/\s+/g, ' ');
-ok(/MG_NOTES\.map\(n => \(/.test(sh) && /setReceived\(r0 => addNote\(r0, n\)\)/.test(sh) && /data-pos-note=\{n\}/.test(sh), 'fenêtre de paiement : un bouton par coupure, qui s\'AJOUTE au reçu');
-ok(/data-pos-exact/.test(sh) && /setReceived\(String\(cashDue\)\)/.test(sh) && /data-pos-clear/.test(sh) && /setReceived\(''\)/.test(sh), '« Exact » (le total en espèces) et « Effacer » (repart à 0)');
-ok(!/quickAmounts|Montants ronds|Round amounts/.test(sh), 'les anciens boutons 39 000 / 40 000 / 50 000 ont disparu');
+ok(/quickCashAmounts\(cashDue\)/.test(sh) && /setReceived\(String\(amount\)\)/.test(sh) && /data-pos-quick-amount/.test(sh), 'fenêtre de paiement : les boutons remplissent directement le montant total reçu');
+ok(/data-pos-exact/.test(sh) && /amount === cashDue/.test(sh) && /data-pos-clear/.test(sh) && /setReceived\(''\)/.test(sh), '« Exact » (le total en espèces) et « Effacer » (repart à 0)');
+ok(/Touchez le montant total/.test(sh) && !/MG_NOTES\.map/.test(sh) && !/data-pos-note=/.test(sh), 'aucun bouton par billet et explication claire du montant total');
 ok(/Il manque/.test(sh) && /data-pos-missing/.test(sh) && /data-pos-change/.test(sh) && /cashStatus\(cashDue, received\)/.test(sh), '« Il manque … » quand c\'est trop peu, « À rendre … » sinon');
 ok(!/ \+ \$\{|détail|répartition|=\s*1 000 \+ 500/i.test(sh), 'aucun détail des billets : seulement le reçu et le à rendre');
-ok(/aria-label=\{`\$\{t\('Ajouter', 'Add'\)\} \$\{n\.toLocaleString\('fr-FR'\)\} Ar`\}/.test(sh) && /min-h-\[48px\]/.test(sh), 'boutons lisibles par un lecteur d\'écran (« Ajouter 20 000 Ar ») et assez grands (48 px)');
+ok(/aria-label=\{`\$\{amount === cashDue \? t\('Montant exact', 'Exact amount'\) : t\('Montant reçu', 'Amount received'\)\} \$\{amount\.toLocaleString\('fr-FR'\)\} Ar`\}/.test(sh) && /min-h-\[48px\]/.test(sh), 'boutons lisibles par un lecteur d\'écran (« Montant reçu 20 000 Ar ») et assez grands (48 px)');
 ok(/MAX_AMOUNT/.test(readFileSync('src/utils/posCash.ts', 'utf8')) && !/\bdb\b/.test(readFileSync('src/utils/posCash.ts', 'utf8').replace(/\/\/[^\n]*/g, '')), 'règles pures : plafond de montant respecté, aucun accès à la base');
 console.log(`\n${n - fails}/${n} contrôles OK`);
 process.exit(fails ? 1 : 0);
