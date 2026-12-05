@@ -234,9 +234,10 @@ export const PosPage: React.FC = () => {
       {/* Téléphone : total toujours visible et gros bouton « Encaisser » ; toucher la barre ouvre le ticket complet */}
       {cart.length > 0 && (
         <div className="lg:hidden fixed left-0 right-0 z-20 bottom-[var(--bnh,0px)] bg-[#0f1e3a] border-t border-slate-600 p-2 flex items-center gap-2" style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }} data-pos-bar>
-          <button type="button" onClick={() => setDrawer(true)} className="flex-1 min-h-[52px] text-left px-2 rounded-lg" aria-label={t('Ouvrir le ticket', 'Open the ticket')}>
+          <button type="button" onClick={() => setDrawer(true)} className="flex-1 min-w-0 min-h-[60px] portrait:min-h-[68px] text-left px-2 rounded-lg" aria-label={t('Ouvrir le ticket', 'Open the ticket')}>
             <div className="text-[11px] text-slate-300">{num(count)} {count > 1 ? t('articles', 'items') : t('article', 'item')} · {t('voir le ticket', 'view ticket')}</div>
-            <div className="text-xl portrait:text-2xl leading-tight font-extrabold text-white">{formatCurrencyAr(total)}</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-300">{t('Total à payer', 'Total to pay')}</div>
+            <div className="text-xl portrait:text-3xl leading-none font-extrabold text-white whitespace-nowrap">{formatCurrencyAr(total)}</div>
           </button>
           <button type="button" disabled={busy} onClick={() => { setPayError(''); setPaying(true); }} className="min-h-[52px] px-5 rounded-xl bg-emerald-600 text-white text-base font-bold active:scale-95">{t('Encaisser', 'Charge')}</button>
         </div>
