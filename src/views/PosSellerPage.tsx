@@ -4,9 +4,10 @@
 // Les produits (sans prix d'achat) et leur stock viennent du serveur (`pos-products`), la vente part au serveur (`pos-sale`, qui recalcule prix, total, monnaie, date et numéro),
 // et « Mes ventes » liste ses ventes d'aujourd'hui (`pos-sales`). Sans réseau, la vente n'est PAS enregistrée (on le dit) ; l'identifiant de vente est gardé : renvoyée, elle ne s'écrit qu'une fois.
 // Les règles sont dans utils/posSeller.ts et utils/pos.ts ; les composants (carte produit, ticket, paiement, calculatrice) sont ceux de la Caisse du responsable. FR/EN avec t(fr, en).
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Calculator, CheckCircle2, LogOut, RefreshCw, Search, ShoppingCart, X } from 'lucide-react';
 import { db } from '../db/store';
+import { applyUpdate, hasUpdatePending, onUpdateAvailable } from '../utils/updateWatcher';
 import { useApp } from '../context/AppContext';
 import { askConfirm } from '../components/ConfirmModal';
 import { showToast } from '../components/ToastHost';
@@ -56,6 +57,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const [sales, setSales] = useState<SellerSale[]>([]);
   const [salesState, setSalesState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [calcOpen, setCalcOpen] = useState(false);
+  const updateReady = useSyncExternalStore(onUpdateAvailable, hasUpdatePending, () => false); // le vendeur n'a pas d'en-tête : le bouton « Mettre à jour » est dans la page
   useEffect(() => () => calcSession.reset(), []); // quitter la Caisse remet la calculatrice à 0 ; son état vit hors de la page (utils/posCalcSession.ts) : appuyer sur une touche ne redessine plus la page
   const searchRef = useRef<HTMLInputElement>(null);
   const lock = useMemo(() => createSaleLock(), []);
@@ -129,6 +131,15 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
     onConfirm: () => { setCart([]); setDrawer(false); setMsg(''); keeper.clear(); focusSearch(); },
   });
 
+  const requestUpdate = () => {
+    if (!cart.length) { applyUpdate(); return; }
+    askConfirm({
+      title: t('Mettre à jour le site ?', 'Update the site?'),
+      message: t('Le ticket en cours sera perdu : rien n\'est enregistré.', 'The current ticket will be lost: nothing is saved.'),
+      confirmLabel: t('Mettre à jour', 'Update'), danger: true, onConfirm: () => applyUpdate(),
+    });
+  };
+
   const requestLogout = () => askConfirm({
     title: t('Se déconnecter ?', 'Log out?'),
     message: cart.length ? t('Le ticket en cours sera perdu : rien n\'est enregistré.', 'The current ticket will be lost: nothing is saved.') : t('Vous devrez vous reconnecter avec votre pseudo et votre mot de passe.', 'You will need to sign in again with your username and password.'),
@@ -166,6 +177,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
             <p className="text-[11px] text-slate-400">{t('Tapez le nom du produit, touchez-le, encaissez en espèces. Il faut du réseau : la vente est enregistrée par le serveur.', 'Type the product name, tap it, take cash. A network is needed: the sale is saved by the server.')}</p>
             <PosDayChipSeller t={t} onOpen={() => setTab('sales')} refreshKey={done?.no ?? ''} />
           </div>
+          {fullscreen && updateReady && <button type="button" onClick={requestUpdate} data-pos-seller-update title={t('Une nouvelle version est prête', 'A new version is ready')} className="shrink-0 min-h-[44px] px-3 rounded-lg border border-blue-400 bg-blue-600 text-white text-sm font-semibold flex items-center gap-1.5"><RefreshCw className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Mettre à jour', 'Update')}</span><span className="sm:hidden">{t('Mise à jour', 'Update')}</span></button>}
           <button type="button" onClick={() => void (tab === 'sales' ? loadSales() : loadProducts())} disabled={loading || salesState === 'loading'} aria-label={t('Actualiser', 'Refresh')} data-pos-refresh className="shrink-0 min-h-[44px] min-w-[44px] rounded-lg border border-slate-700 bg-slate-900/60 text-slate-200 flex items-center justify-center disabled:opacity-50"><RefreshCw className={`w-5 h-5 ${(loading || salesState === 'loading') ? 'animate-spin' : ''}`} aria-hidden="true" /></button>
           {fullscreen && onLogout && <button type="button" onClick={requestLogout} data-pos-seller-logout aria-label={t('Déconnexion', 'Log out')} className="shrink-0 min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-900/60 text-slate-200 text-sm font-semibold flex items-center gap-1.5"><LogOut className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Déconnexion', 'Log out')}</span></button>}
         </div>
