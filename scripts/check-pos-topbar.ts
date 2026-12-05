@@ -5,6 +5,8 @@ const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.log('ECH
 const bar = readFileSync('src/components/pos/PosTopBar.tsx', 'utf8'), admin = readFileSync('src/views/admin/PosPage.tsx', 'utf8'), seller = readFileSync('src/views/PosSellerPage.tsx', 'utf8'), sortBar = readFileSync('src/components/pos/PosSortBar.tsx', 'utf8');
 ok(/data-pos-topbar/.test(bar) && /data-pos-topbar-row2/.test(bar) && /overflow-x-auto flex-nowrap/.test(bar), 'barre : deux rangées, la 2e défile à l\'horizontale');
 ok(/data-pos-fav-toggle/.test(bar) && /data-pos-sort-open/.test(bar) && /role="tablist"/.test(bar) && /data-pos-calc-toggle/.test(bar), 'barre : Favoris, Trier, onglets et calculatrice');
+ok(/data-pos-settings-toggle/.test(bar) && /data-pos-settings-menu/.test(bar) && /data-pos-theme-toggle/.test(bar) && /onToggleTheme/.test(bar), 'barre : Réglages, thème clair/sombre et bouton compact');
+ok(/bg-sky-950\/70/.test(bar) && /ring-2 ring-sky-300\/40/.test(bar), 'barre : calculatrice visuellement prioritaire et état ouvert visible');
 ok((bar.match(/min-h-\[(40|48)px\]/g) || []).length >= 4 && !/min-h-\[(2\d|3[0-9])px\]/.test(bar), 'barre : cibles tactiles de 40 px au moins');
 ok(/variant === 'list'/.test(sortBar) && /Défaut/.test(sortBar) && /'Stock'/.test(sortBar) && /min-h-\[48px\]/.test(sortBar), 'feuille Trier : liste claire (Défaut, Favoris, Nom, Prix, Stock, Plus vendus)');
 ok(/hide: \['week', 'month'\]/.test(seller) && !/hide/.test(admin.split('<PosTopBar')[1].split('/>')[0] || ''), '« Plus vendus 7 j / 30 j » : responsable seulement');

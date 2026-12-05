@@ -33,7 +33,7 @@ const STATE_LABEL: Record<string, [string, string]> = { ok: ['', ''], partial: [
 
 /** `fullscreen` : page du rôle Vendeur (views/SellerApp.tsx) : le nom de la personne et un bouton « Déconnexion » sont dans la page elle-même (il n'y a ni en-tête ni menu). */
 export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; onLogout?: () => void }> = ({ fullscreen = false, userName = '', onLogout }) => {
-  const { lang } = useApp();
+  const { lang, theme, toggleTheme } = useApp();
   const l = lang === 'en' ? 'en' : 'fr';
   const t = (fr: string, en: string) => (l === 'en' ? en : fr);
   const [list, setList] = useState<SellerProduct[]>(() => cleanSellerProducts([]));
@@ -162,7 +162,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
                   </div>
   );
   const topBar = (withSearch: boolean) => (
-    <PosTopBar t={t} stickyClass={fullscreen ? 'sticky top-0' : 'sticky top-[calc(var(--hdr,65px)+0.5rem)]'} calcOpen={calcOpen} onCalc={() => setCalcOpen(v => !v)}
+    <PosTopBar t={t} theme={theme} onToggleTheme={toggleTheme} stickyClass={fullscreen ? 'sticky top-0' : 'sticky top-[calc(var(--hdr,65px)+0.5rem)]'} calcOpen={calcOpen} onCalc={() => setCalcOpen(v => !v)}
       search={withSearch ? searchBox : undefined}
       view={withSearch && list.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols, hide: ['week', 'month'] } : undefined}
       tabs={[{ id: 'sell', label: t('Vente', 'Sale') }, { id: 'sales', label: t('Mes ventes', 'My sales') }]} tab={tab} onTab={id => setTab(id as typeof tab)} />

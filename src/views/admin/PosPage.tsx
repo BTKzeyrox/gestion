@@ -39,7 +39,7 @@ const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.'
 interface Done { no: string; at: number; total: number; discount: number; received: number; change: number; count: number; pay?: PayParts; credit?: string }
 
 export const PosPage: React.FC = () => {
-  const { lang } = useApp();
+  const { lang, theme, toggleTheme } = useApp();
   const l = lang === 'en' ? 'en' : 'fr';
   const t = (fr: string, en: string) => (l === 'en' ? en : fr);
   const [, force] = useState(0);
@@ -78,7 +78,17 @@ export const PosPage: React.FC = () => {
   const inCart = (id: string): number => cart.find(x => x.product_id === id)?.qty ?? 0;
   const focusSearch = () => { try { searchRef.current?.focus(); } catch { /* ignore */ } };
 
-  const pickSpace = (id: string) => { if (cart.length) return; setSpaceId(id); try { localStorage.setItem(SPACE_KEY, id); } catch { /* stockage indisponible */ } setQuery(''); };
+  const pickSpace = (id: string) => {
+    if (cart.length || id === current.id) return;
+    const next = spaces.find(s => s.id === id);
+    if (!next) return;
+    askConfirm({
+      title: t('Changer de stockage ?', 'Change storage?'),
+      message: t(`La Caisse va afficher les produits de « ${next.name} ». Le ticket doit être vide.`, `The register will show products from “${next.name}”. The ticket must be empty.`),
+      confirmLabel: t('Changer de stockage', 'Change storage'),
+      onConfirm: () => { setSpaceId(id); try { localStorage.setItem(SPACE_KEY, id); } catch { /* stockage indisponible */ } setQuery(''); },
+    });
+  };
 
   /** Applique un changement de panier seulement si la quantité est valable ET que le stock suffit. Sinon : message, panier inchangé. */
   const apply = (r: ReturnType<typeof cartAdd>, name: string): boolean => {
@@ -167,7 +177,7 @@ export const PosPage: React.FC = () => {
           </div>
   );
   const topBar = (withSearch: boolean) => (
-    <PosTopBar t={t} stickyClass="sticky top-[calc(var(--hdr,65px)+0.5rem)]" calcOpen={calcOpen} onCalc={() => { setCalcOpen(v => (tab === 'sell' ? !v : true)); setTab('sell'); }}
+    <PosTopBar t={t} theme={theme} onToggleTheme={toggleTheme} stickyClass="sticky top-[calc(var(--hdr,65px)+0.5rem)]" calcOpen={calcOpen} onCalc={() => { setCalcOpen(v => (tab === 'sell' ? !v : true)); setTab('sell'); }}
       search={withSearch ? searchBox : undefined}
       chips={spaces.length > 1 ? <div className="shrink-0 flex items-center gap-1.5" role="group" aria-label={t('Stockage qui vend', 'Selling storage')}>{spaces.map(s => <button key={s.id} type="button" aria-pressed={current.id === s.id} disabled={cart.length > 0 && current.id !== s.id} title={cart.length > 0 ? t('Videz le ticket pour changer de stockage', 'Empty the ticket to change storage') : undefined} onClick={() => pickSpace(s.id)} className={`min-h-[40px] px-3 shrink-0 rounded-xl text-sm font-semibold border disabled:opacity-40 ${current.id === s.id ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-300'}`}>{s.name}</button>)}</div> : undefined}
       view={withSearch && products.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols } : undefined}
