@@ -243,7 +243,7 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
   - Colonnes : Auto (2 sur téléphone, 3 sur tablette, 4 sur grand écran) ou 2 à 6 colonnes, sur tous les écrans. Le choix est gardé sur l'appareil : un téléphone et un grand écran n'ont pas le même.
   - Plus vendu : un badge « Top sem. » ou « Top mois » marque le produit le plus vendu des 7 ou 30 derniers jours (argent net, retours déduits, 2 produits vendus au moins). Tri « Plus vendus 7 j / 30 j ».
   - Favoris : l'étoile de la carte (ou la case de la fiche Stockage) marque un produit favori, vu par tous (vendeur compris). Tri « Favoris » = favoris d'abord. Seul le responsable marque.
-  - Recherche : une faute de frappe est pardonnée (« sukre » trouve « Sucre ») dès 4 lettres ; les exacts d'abord. « Entrée » n'ajoute jamais un résultat approximatif : touchez la carte.
+  - Recherche : une faute ou la même prononciation suffit (« sukre » = Sucre, « sez » = chaisse), dès 3 lettres ; les exacts d'abord. « Entrée » n'ajoute jamais un résultat proche : touchez la carte.
 - **Chiffres et formules** :
   - Total d'une vente : Somme des lignes ; chaque ligne = quantité × prix de vente, arrondie à l'Ar.
   - À rendre : Montant reçu − total (refusé si le reçu est plus petit).
@@ -796,7 +796,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `posDevice.ts` | Réglages de la Caisse gardés SUR L'APPAREIL (tri, colonnes de la grille) : l'unique porte d'accès au stockage local pour la Caisse du vendeur. |
 | `posDiscount.ts` | Caisse C9 : remise sur toute la vente (en Ar ou en %), plafond réglable, et arrondi à 50 Ar vers le bas. Règle PURE : aucun écran, aucun réseau, aucune horloge. |
 | `posFloat.ts` | Caisse : règles pures d'un panneau flottant qu'on DÉPLACE comme on veut (la calculatrice) : garder le panneau visible, coin par défaut, position retenue sur l'appareil, flèches du clavier, glisser. |
-| `posFuzzy.ts` | Recherche qui pardonne les fautes (C11.4) : règles pures, sans écran ni réseau. « sukre » trouve « Sucre », « lait concantré » trouve « Lait concentré ». |
+| `posFuzzy.ts` | Recherche qui ressemble (C11.4) : règles pures, sans écran ni réseau. « sukre » trouve « Sucre », « lait concantré » trouve « Lait concentré », et « sez » trouve « chaisse » (même prononciation). |
 | `posPay.ts` | Caisse C9 : moyens de paiement d'une vente (espèces, mobile money, carte, mixte). Règle PURE : aucun écran, aucun réseau, aucune horloge. |
 | `posPrint.ts` | Caisse C9 : impression et partage du ticket (navigateur). Aucune donnée n'est envoyée nulle part : le ticket s'imprime dans une page cachée de l'appareil, ou se partage en texte (partage du téléphone, sinon copie). |
 | `posReceipt.ts` | Caisse C9 : ticket de vente imprimable (58 mm ou A6) ou à partager en texte. Règle PURE : aucun écran, aucun réseau, aucune horloge, aucune écriture. |
