@@ -12,7 +12,6 @@ import type { PosCols } from '../../utils/posCols';
 export interface PosBarTab { id: string; label: string }
 interface Props {
   t: (fr: string, en: string) => string;
-  theme: 'dark' | 'light'; onToggleTheme: () => void;
   stickyClass: string;                 // position collante (dépend de l'en-tête de l'appareil)
   search?: React.ReactNode;            // rangée 1 : le champ de recherche (absent hors de l'onglet Vente)
   calcOpen: boolean; onCalc: () => void;
@@ -25,15 +24,31 @@ const btn = 'shrink-0 min-h-[40px] px-3 rounded-xl border text-sm font-bold inli
 const on = 'bg-emerald-600 border-emerald-500 text-white';
 const off = 'bg-[#0f1722] border-slate-700 text-slate-200';
 
-export const PosTopBar: React.FC<Props> = ({ t, theme, onToggleTheme, stickyClass, search, calcOpen, onCalc, chips, view, tabs, tab, onTab, tabsExtra }) => {
-  const [sheet, setSheet] = useState(false);
+export const PosSettingsButton: React.FC<{ t: (fr: string, en: string) => string; theme: 'dark' | 'light'; onToggleTheme: () => void }> = ({ t, theme, onToggleTheme }) => {
   const [settings, setSettings] = useState(false);
   useEffect(() => {
-    if (!sheet && !settings) return;
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { setSheet(false); setSettings(false); } };
+    if (!settings) return;
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setSettings(false); };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [sheet, settings]);
+  }, [settings]);
+  return <div className="relative shrink-0">
+    <button type="button" aria-expanded={settings} aria-haspopup="dialog" aria-label={t('Réglages de la Caisse', 'Cash register settings')} title={t('Réglages', 'Settings')} onClick={() => setSettings(v => !v)} data-pos-settings-toggle className="shrink-0 min-h-[44px] min-w-[44px] rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 flex items-center justify-center cursor-pointer"><Settings className="w-4 h-4" aria-hidden="true" /></button>
+    {settings && <div role="dialog" aria-label={t('Réglages de la Caisse', 'Cash register settings')} data-pos-settings-menu className="absolute right-0 top-full mt-1 z-30 w-64 rounded-2xl border border-slate-700 bg-[#0b1220] p-3 shadow-2xl text-slate-100">
+      <p className="text-sm font-bold mb-2">{t('Réglages rapides', 'Quick settings')}</p>
+      <div className="flex items-center gap-2"><span className="flex-1 text-xs text-slate-300">{t('Thème', 'Theme')}</span><button type="button" onClick={onToggleTheme} aria-pressed={theme === 'light'} data-pos-theme-toggle className="min-h-[44px] px-3 rounded-xl border border-slate-600 bg-slate-900/70 text-sm font-semibold flex items-center gap-1.5 cursor-pointer">{theme === 'light' ? <Sun className="w-4 h-4 text-amber-300" aria-hidden="true" /> : <Moon className="w-4 h-4 text-sky-300" aria-hidden="true" />}{theme === 'light' ? t('Clair', 'Light') : t('Sombre', 'Dark')}</button></div>
+    </div>}
+  </div>;
+};
+
+export const PosTopBar: React.FC<Props> = ({ t, stickyClass, search, calcOpen, onCalc, chips, view, tabs, tab, onTab, tabsExtra }) => {
+  const [sheet, setSheet] = useState(false);
+  useEffect(() => {
+    if (!sheet) return;
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setSheet(false); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [sheet]);
   const fav = !!view && view.sort.some(x => x.key === 'favorite');
   const sorted = !!view && view.sort.filter(x => x.key !== 'favorite').length > 0;
   const calc = (
@@ -46,14 +61,6 @@ export const PosTopBar: React.FC<Props> = ({ t, theme, onToggleTheme, stickyClas
       <div className="relative flex items-center gap-2">
         {search && <div className="flex items-center gap-2 flex-1 min-w-0">{search}{calc}</div>}
         {!search && calc}
-        <button type="button" aria-expanded={settings} aria-haspopup="dialog" aria-label={t('Réglages de la Caisse', 'Cash register settings')} title={t('Réglages', 'Settings')} onClick={() => setSettings(v => !v)} data-pos-settings-toggle className="shrink-0 min-h-[40px] min-w-[40px] rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 flex items-center justify-center cursor-pointer"><Settings className="w-4 h-4" aria-hidden="true" /></button>
-        {settings && <div role="dialog" aria-label={t('Réglages de la Caisse', 'Cash register settings')} data-pos-settings-menu className="absolute right-0 top-full mt-1 z-30 w-64 rounded-2xl border border-slate-700 bg-[#0b1220] p-3 shadow-2xl text-slate-100">
-          <p className="text-sm font-bold mb-2">{t('Réglages rapides', 'Quick settings')}</p>
-          <div className="flex items-center gap-2">
-            <span className="flex-1 text-xs text-slate-300">{t('Thème', 'Theme')}</span>
-            <button type="button" onClick={onToggleTheme} aria-pressed={theme === 'light'} data-pos-theme-toggle className="min-h-[44px] px-3 rounded-xl border border-slate-600 bg-slate-900/70 text-sm font-semibold flex items-center gap-1.5 cursor-pointer">{theme === 'light' ? <Sun className="w-4 h-4 text-amber-300" aria-hidden="true" /> : <Moon className="w-4 h-4 text-sky-300" aria-hidden="true" />}{theme === 'light' ? t('Clair', 'Light') : t('Sombre', 'Dark')}</button>
-          </div>
-        </div>}
       </div>
       <div className="flex items-center gap-2 overflow-x-auto flex-nowrap pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-pos-topbar-row2>
         {chips}

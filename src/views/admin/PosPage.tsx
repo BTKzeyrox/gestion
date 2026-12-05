@@ -9,7 +9,7 @@ import { useApp } from '../../context/AppContext';
 import { askConfirm } from '../../components/ConfirmModal';
 import { showToast } from '../../components/ToastHost';
 import { PosProductCard } from '../../components/pos/PosProductCard';
-import { PosTopBar } from '../../components/pos/PosTopBar';
+import { PosSettingsButton, PosTopBar } from '../../components/pos/PosTopBar';
 import { PosTicket } from '../../components/pos/PosTicket';
 import { PosPaySheet } from '../../components/pos/PosPaySheet';
 import { PosCalculator } from '../../components/pos/PosCalculator';
@@ -177,7 +177,7 @@ export const PosPage: React.FC = () => {
           </div>
   );
   const topBar = (withSearch: boolean) => (
-    <PosTopBar t={t} theme={theme} onToggleTheme={toggleTheme} stickyClass="sticky top-[calc(var(--hdr,65px)+0.5rem)]" calcOpen={calcOpen} onCalc={() => { setCalcOpen(v => (tab === 'sell' ? !v : true)); setTab('sell'); }}
+    <PosTopBar t={t} stickyClass="sticky top-[calc(var(--hdr,65px)+0.5rem)]" calcOpen={calcOpen} onCalc={() => { setCalcOpen(v => (tab === 'sell' ? !v : true)); setTab('sell'); }}
       search={withSearch ? searchBox : undefined}
       chips={spaces.length > 1 ? <div className="shrink-0 flex items-center gap-1.5" role="group" aria-label={t('Stockage qui vend', 'Selling storage')}>{spaces.map(s => <button key={s.id} type="button" aria-pressed={current.id === s.id} disabled={cart.length > 0 && current.id !== s.id} title={cart.length > 0 ? t('Videz le ticket pour changer de stockage', 'Empty the ticket to change storage') : undefined} onClick={() => pickSpace(s.id)} className={`min-h-[40px] px-3 shrink-0 rounded-xl text-sm font-semibold border disabled:opacity-40 ${current.id === s.id ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-300'}`}>{s.name}</button>)}</div> : undefined}
       view={withSearch && products.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols } : undefined}
@@ -194,6 +194,7 @@ export const PosPage: React.FC = () => {
           <p className="text-[11px] text-slate-400">{t('Tapez le nom du produit, touchez-le, encaissez en espèces. Le stock et l\'argent se mettent à jour tout seuls.', 'Type the product name, tap it, take cash. Stock and money update by themselves.')}</p>
           <PosDayChipAdmin t={t} onOpen={() => setTab('sales')} />
           </div>
+          <PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} />
         </div>
       </div>
 

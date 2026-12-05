@@ -12,7 +12,7 @@ import { useApp } from '../context/AppContext';
 import { askConfirm } from '../components/ConfirmModal';
 import { showToast } from '../components/ToastHost';
 import { PosProductCard } from '../components/pos/PosProductCard';
-import { PosTopBar } from '../components/pos/PosTopBar';
+import { PosSettingsButton, PosTopBar } from '../components/pos/PosTopBar';
 import { type PosSort } from '../utils/posSort';
 import { gridClass, type PosCols } from '../utils/posCols';
 import { loadPosCols, loadPosSort, savePosCols, savePosSort } from '../utils/posDevice'; // réglages d'affichage seulement ; jamais de stockage local dans cette page
@@ -162,7 +162,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
                   </div>
   );
   const topBar = (withSearch: boolean) => (
-    <PosTopBar t={t} theme={theme} onToggleTheme={toggleTheme} stickyClass={fullscreen ? 'sticky top-0' : 'sticky top-[calc(var(--hdr,65px)+0.5rem)]'} calcOpen={calcOpen} onCalc={() => setCalcOpen(v => !v)}
+    <PosTopBar t={t} stickyClass={fullscreen ? 'sticky top-0' : 'sticky top-[calc(var(--hdr,65px)+0.5rem)]'} calcOpen={calcOpen} onCalc={() => setCalcOpen(v => !v)}
       search={withSearch ? searchBox : undefined}
       view={withSearch && list.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols, hide: ['week', 'month'] } : undefined}
       tabs={[{ id: 'sell', label: t('Vente', 'Sale') }, { id: 'sales', label: t('Mes ventes', 'My sales') }]} tab={tab} onTab={id => setTab(id as typeof tab)} />
@@ -177,6 +177,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
             <p className="text-[11px] text-slate-400">{t('Tapez le nom du produit, touchez-le, encaissez en espèces. Il faut du réseau : la vente est enregistrée par le serveur.', 'Type the product name, tap it, take cash. A network is needed: the sale is saved by the server.')}</p>
             <PosDayChipSeller t={t} onOpen={() => setTab('sales')} refreshKey={done?.no ?? ''} />
           </div>
+          <PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} />
           {fullscreen && updateReady && <button type="button" onClick={requestUpdate} data-pos-seller-update title={t('Une nouvelle version est prête', 'A new version is ready')} className="shrink-0 min-h-[44px] px-3 rounded-lg border border-blue-400 bg-blue-600 text-white text-sm font-semibold flex items-center gap-1.5"><RefreshCw className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Mettre à jour', 'Update')}</span><span className="sm:hidden">{t('Mise à jour', 'Update')}</span></button>}
           <button type="button" onClick={() => void (tab === 'sales' ? loadSales() : loadProducts())} disabled={loading || salesState === 'loading'} aria-label={t('Actualiser', 'Refresh')} data-pos-refresh className="shrink-0 min-h-[44px] min-w-[44px] rounded-lg border border-slate-700 bg-slate-900/60 text-slate-200 flex items-center justify-center disabled:opacity-50"><RefreshCw className={`w-5 h-5 ${(loading || salesState === 'loading') ? 'animate-spin' : ''}`} aria-hidden="true" /></button>
           {fullscreen && onLogout && <button type="button" onClick={requestLogout} data-pos-seller-logout aria-label={t('Déconnexion', 'Log out')} className="shrink-0 min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-900/60 text-slate-200 text-sm font-semibold flex items-center gap-1.5"><LogOut className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Déconnexion', 'Log out')}</span></button>}
