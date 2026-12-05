@@ -256,7 +256,8 @@ Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les 
 
 **Ordre et « GO »** (du plus utile et du plus simple au plus long ; chaque « GO » = une étape, un commit, un contrôle qui échoue bien quand on le casse) :
 1. **C11.1** annuler en un toucher → 2. **C11.5** total du jour → 3. **C11.4** recherche tolérante → 4. **C11.2** refaire la même vente → 5. **C11.3** quantité par appui long → 6. **C11.6** fond de caisse et comptage.
-- [x] C11.1 (3/12)  - [x] C11.5 (3/12)  - [ ] C11.4  - [ ] C11.2  - [ ] C11.3  - [ ] C11.6
+- [x] C11.1 (3/12)  - [x] C11.5 (3/12)  - [x] C11.4 (4/12 fautes de frappe, 5/12 prononciation)  - [ ] C11.2  - [ ] C11.3  - [ ] C11.6
+  **Vérifié le 05/12 dans le code** : C11.1, C11.5 et C11.4 existent, sont branchés et leurs contrôles passent (`check:pos-undo` 29, `check:pos-day-chip` 26, `check:pos-fuzzy` 139). C11.2 (`utils/posRepeat.ts`), C11.3 (`utils/posHold.ts`) et C11.6 (`utils/posCount.ts`) : aucun fichier, aucun contrôle, rien de branché. **À regarder (C11.5)** : depuis la barre fixe du haut en deux rangées (`1bd9e56`, 05/12), la pastille « Aujourd'hui · N ventes · X Ar » est restée dans le **bandeau de la page qui défile** (sous le titre) ; elle sort donc de l'écran quand on descend dans les produits. Si « toujours visible » compte, il faut la mettre dans la barre fixe.
 - BTK peut dire « GO C11 » (tout, dans cet ordre, avec les réponses conseillées aux décisions) ou « GO C11.4 » (une seule étape).
 
 ### Idées en plus pour le stock (à décider plus tard)
