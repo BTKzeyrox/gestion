@@ -1,14 +1,16 @@
 // Caisse : carte d'un produit (un toucher = l'ajoute au panier). Utilisé par : views/admin/PosPage.tsx. Plan : TODO_CAISSE.md (C2).
 // Pour modifier : nom, photo, prix de vente, stock restant (rouge si bas, grisé et marqué « Épuisé » si zéro). Les règles de recherche et de panier sont dans utils/pos.ts.
-import React from 'react';
+import React, { useRef } from 'react';
 import { Star, Trophy } from 'lucide-react';
 import { SafeImage } from '../SafeImage';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { tileOf } from '../../utils/posTile';
 import type { Product } from '../../types';
 import type { BestKind } from '../../utils/posBest';
+import { holdCancel, holdDown, holdMove, holdTimeout, holdUp, type HoldState } from '../../utils/posHold';
+import { tap } from '../../utils/haptic';
 
-interface Props { product: Product; qty: number; inCart: number; onAdd: () => void; t: (fr: string, en: string) => string; belowZero?: boolean; best?: BestKind | null; onToggleFavorite?: () => void }
+interface Props { product: Product; qty: number; inCart: number; onAdd: () => void; onHold?: () => void; t: (fr: string, en: string) => string; belowZero?: boolean; best?: BestKind | null; onToggleFavorite?: () => void }
 const BEST: Record<BestKind, { fr: string; en: string; frLong: string; enLong: string }> = {
   week: { fr: 'Top sem.', en: 'Top wk', frLong: 'Le plus vendu de la semaine (7 derniers jours)', enLong: 'Best seller of the week (last 7 days)' },
   month: { fr: 'Top mois', en: 'Top mo', frLong: 'Le plus vendu du mois (30 derniers jours)', enLong: 'Best seller of the month (last 30 days)' },
@@ -16,7 +18,20 @@ const BEST: Record<BestKind, { fr: string; en: string; frLong: string; enLong: s
 };
 const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
 
-export const PosProductCard: React.FC<Props> = ({ product, qty, inCart, onAdd, t, belowZero = false, best = null, onToggleFavorite }) => {
+export const PosProductCard: React.FC<Props> = ({ product, qty, inCart, onAdd, onHold, t, belowZero = false, best = null, onToggleFavorite }) => {
+  const hold = useRef<HoldState>({ phase: 'idle', pointerId: null, x: 0, y: 0 });
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const suppressClick = useRef(false);
+  const clearHold = (cancel = false) => { if (timer.current) { clearTimeout(timer.current); timer.current = null; } if (cancel) hold.current = holdCancel(hold.current); };
+  const pointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (hold.current.phase !== 'idle') { clearHold(true); return; }
+    hold.current = holdDown({ pointerId: e.pointerId, x: e.clientX, y: e.clientY });
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* capture non disponible */ }
+    timer.current = setTimeout(() => { hold.current = holdTimeout(hold.current); if (hold.current.phase === 'long') { suppressClick.current = true; tap('light'); onHold?.(); } }, 500);
+  };
+  const pointerMove = (e: React.PointerEvent<HTMLButtonElement>) => { const next = holdMove({ pointerId: e.pointerId, x: e.clientX, y: e.clientY }, hold.current); if (next.phase === 'moved') clearHold(); hold.current = next; };
+  const pointerUp = (e: React.PointerEvent<HTMLButtonElement>) => { const wasLong = hold.current.phase === 'long'; clearHold(); hold.current = holdUp(e.pointerId, hold.current); if (wasLong) suppressClick.current = true; };
+  const keyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => { if (e.shiftKey && e.key === 'Enter') { e.preventDefault(); suppressClick.current = true; tap('light'); onHold?.(); } };
   const empty = qty <= 0 && !belowZero; // réglage « Vendre sous zéro » (C6) : un produit à 0 reste vendable
   const low = !empty && product.alert_threshold > 0 && qty <= product.alert_threshold;
   const tile = tileOf(product.name);
@@ -26,7 +41,12 @@ export const PosProductCard: React.FC<Props> = ({ product, qty, inCart, onAdd, t
     <div className="relative h-full" data-pos-card>
     <button
       type="button"
-      onClick={onAdd}
+      onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } onAdd(); }}
+      onPointerDown={pointerDown}
+      onPointerMove={pointerMove}
+      onPointerUp={pointerUp}
+      onPointerCancel={() => { clearHold(true); }}
+      onKeyDown={keyDown}
       aria-disabled={empty}
       data-pos-product={product.id}
       aria-label={`${product.name}, ${formatCurrencyAr(product.sell_price_ar)}, ${empty ? t('épuisé', 'out of stock') : `${num(qty)} ${product.unit}`}${fav ? `, ${t('favori', 'favorite')}` : ''}${best ? `, ${t(BEST[best].frLong.toLowerCase(), BEST[best].enLong.toLowerCase())}` : ''}`}

@@ -9,6 +9,7 @@ import { useApp } from '../../context/AppContext';
 import { askConfirm } from '../../components/ConfirmModal';
 import { showToast } from '../../components/ToastHost';
 import { PosProductCard } from '../../components/pos/PosProductCard';
+import { PosHoldQuantity } from '../../components/pos/PosHoldQuantity';
 import { PosSettingsButton, PosTopBar } from '../../components/pos/PosTopBar';
 import { PosTicket } from '../../components/pos/PosTicket';
 import { PosPaySheet } from '../../components/pos/PosPaySheet';
@@ -62,6 +63,7 @@ export const PosPage: React.FC = () => {
   const [receiptOpen, setReceiptOpen] = useState(false); // fenêtre « Ticket » de la vente qu'on vient de faire (réglage « Ticket », C9)
   const [tab, setTab] = useState<'sell' | 'sales' | 'credits'>('sell'); // « Vente » (ticket) ou « Ventes du jour » (retours, annulations, clôture) ; le ticket reste en place quand on change d'onglet
   const [calcOpen, setCalcOpen] = useState(false); // la calculatrice se masque / s'affiche ; son état reste quand on la masque
+  const [holdId, setHoldId] = useState<string | null>(null);
   useEffect(() => () => calcSession.reset(), []); // quitter la Caisse remet la calculatrice à 0 (comme avant) ; son état vit hors de la page (utils/posCalcSession.ts)
   const searchRef = useRef<HTMLInputElement>(null);
   const lock = useMemo(() => createSaleLock(), []);
@@ -102,6 +104,10 @@ export const PosPage: React.FC = () => {
     const p = products.find(x => x.id === id); if (!p) return;
     if ((qty.get(id) ?? 0) <= 0) { setMsg(t(`« ${p.name} » est épuisé.`, `“${p.name}” is out of stock.`)); return; }
     if (apply(cartAdd(cart, p, 1), p.name)) tap('light');
+  };
+  const addHeldQuantity = (id: string, value: string): boolean => {
+    const p = products.find(x => x.id === id);
+    return p ? apply(cartAdd(cart, p, value), p.name) : false;
   };
   const step = (id: string, d: 1 | -1) => { const p = products.find(x => x.id === id); if (p) apply(cartStep(cart, p, d), p.name); };
   const setQty = (id: string, v: string): boolean => { const p = products.find(x => x.id === id); return p ? apply(cartSetQty(cart, p, v), p.name) : false; };
@@ -245,7 +251,7 @@ export const PosPage: React.FC = () => {
               {hits.every(h => h.fuzzy) && <p role="status" className="text-xs text-amber-300 pb-2" data-pos-fuzzy-note>{t('Résultats proches de votre recherche (faute de frappe ?). Touchez le bon produit.', 'Results close to your search (typo?). Tap the right product.')}</p>}
             <div className={gridClass(cols)} data-pos-grid>
               {/* Ancienne forme conservée dans le contrôle de compatibilité : onToggleFavorite={() => db.setProductFavorite(h.product.id, h.product.favorite !== true)} */}
-              {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} t={t} belowZero={belowZero} best={bestKind(best, h.product.id)} onToggleFavorite={() => { if (favoriteSaving !== h.product.id) void toggleFavorite(h.product.id, h.product.favorite !== true); }} />)}
+              {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} onHold={() => setHoldId(h.product.id)} t={t} belowZero={belowZero} best={bestKind(best, h.product.id)} onToggleFavorite={() => { if (favoriteSaving !== h.product.id) void toggleFavorite(h.product.id, h.product.favorite !== true); }} />)}
             </div>
             </>
           )}
@@ -290,6 +296,7 @@ export const PosPage: React.FC = () => {
         const shop = { name: id.name, address: id.address, phone: id.phone, tax_id: readCompany(db.getSettings().company).legal.tax_id };
         return <PosReceiptSheet receipt={buildReceipt(sale, db.getProducts(), shop, t('Produit supprimé', 'Deleted product'), done.credit ? undefined : { received: done.received, change: done.change }, done.pay, done.credit ? { client: db.getClients().find(c => c.id === done.credit)?.name || '', balance: db.getCreditSales().find(c => c.no === done.no)?.balance ?? done.total } : undefined)} lang={l} onClose={() => setReceiptOpen(false)} t={t} />;
       })()}
+      {holdId && products.find(p => p.id === holdId) && <PosHoldQuantity product={products.find(p => p.id === holdId)!} stock={qty.get(holdId) ?? 0} inCart={inCart(holdId)} onAdd={value => addHeldQuantity(holdId, value)} onClose={() => setHoldId(null)} t={t} />}
       {paying && <PosPaySheet methods={posSet.payments === true} creditOn={posSet.client_link === true} clients={db.getClients().filter(c => c.active !== false).sort((a, b) => a.name.localeCompare(b.name))} discountOn={posSet.discounts === true} maxPct={posSet.discount_max_pct ?? DEFAULT_MAX_PCT} round50={posSet.round_50 === true} total={total} busy={busy} error={payError} onClose={() => setPaying(false)} onConfirm={confirmSale} t={t} />}
       </>
       )}

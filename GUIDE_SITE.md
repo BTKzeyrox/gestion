@@ -247,7 +247,7 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
 - **Chiffres et formules** :
   - Total d'une vente : Somme des lignes ; chaque ligne = quantité × prix de vente, arrondie à l'Ar.
   - À rendre : Montant reçu − total (refusé si le reçu est plus petit).
-- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/views/PosSellerPage.tsx`, `src/views/SellerApp.tsx`, `src/Root.tsx`, `src/utils/posSeller.ts`, `src/components/pos/PosCalculator.tsx`, `src/components/pos/PosFloatingPanel.tsx`, `src/components/pos/PosSales.tsx`, `src/utils/pos.ts`, `src/utils/posSales.ts`, `src/utils/posFloat.ts`, `src/utils/posTile.ts`, `src/utils/posCalc.ts`, `src/utils/posCalcHistory.ts`, `src/utils/posCalcSession.ts`, `src/utils/posCash.ts`, `src/components/pos/PosUndoLast.tsx`, `src/utils/posUndo.ts`, `src/components/pos/PosDayChip.tsx`, `src/utils/posDayChip.ts`
+- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosHoldQuantity.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/views/PosSellerPage.tsx`, `src/views/SellerApp.tsx`, `src/Root.tsx`, `src/utils/posSeller.ts`, `src/components/pos/PosCalculator.tsx`, `src/components/pos/PosFloatingPanel.tsx`, `src/components/pos/PosSales.tsx`, `src/utils/pos.ts`, `src/utils/posSales.ts`, `src/utils/posFloat.ts`, `src/utils/posHold.ts`, `src/utils/posTile.ts`, `src/utils/posCalc.ts`, `src/utils/posCalcHistory.ts`, `src/utils/posCalcSession.ts`, `src/utils/posCash.ts`, `src/components/pos/PosUndoLast.tsx`, `src/utils/posUndo.ts`, `src/components/pos/PosDayChip.tsx`, `src/utils/posDayChip.ts`
 
 ### Statistiques  `stats`
 - **Qui** : responsable
@@ -797,9 +797,11 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `posDiscount.ts` | Caisse C9 : remise sur toute la vente (en Ar ou en %), plafond réglable, et arrondi à 50 Ar vers le bas. Règle PURE : aucun écran, aucun réseau, aucune horloge. |
 | `posFloat.ts` | Caisse : règles pures d'un panneau flottant qu'on DÉPLACE comme on veut (la calculatrice) : garder le panneau visible, coin par défaut, position retenue sur l'appareil, flèches du clavier, glisser. |
 | `posFuzzy.ts` | Recherche qui ressemble (C11.4) : règles pures, sans écran ni réseau. « sukre » trouve « Sucre », « lait concantré » trouve « Lait concentré », et « sez » trouve « chaisse » (même prononciation). |
+| `posHold.ts` | Caisse C11.3 : règles pures de détection d'un appui long, sans écran ni minuterie. |
 | `posPay.ts` | Caisse C9 : moyens de paiement d'une vente (espèces, mobile money, carte, mixte). Règle PURE : aucun écran, aucun réseau, aucune horloge. |
 | `posPrint.ts` | Caisse C9 : impression et partage du ticket (navigateur). Aucune donnée n'est envoyée nulle part : le ticket s'imprime dans une page cachée de l'appareil, ou se partage en texte (partage du téléphone, sinon copie). |
 | `posReceipt.ts` | Caisse C9 : ticket de vente imprimable (58 mm ou A6) ou à partager en texte. Règle PURE : aucun écran, aucun réseau, aucune horloge, aucune écriture. |
+| `posRepeat.ts` | Caisse C11.2 : reconstruit un panier à partir d'une vente passée, sans jamais vendre automatiquement. |
 | `posSales.ts` | Caisse C4 : aides pures pour l'onglet « Ventes du jour » (heure d'une vente, jour précédent/suivant, texte de la clôture à copier, choix de retour). |
 | `posSeller.ts` | Caisse du vendeur (C8, côté site) : règles pures, sans écran ni réseau. Plan : TODO_CAISSE.md (C8). Contrôlées par : npm run check:pos-seller. |
 | `posSettings.ts` | Réglages de la Caisse (C6, TODO_CAISSE.md) : des interrupteurs, TOUS éteints au départ. Éteint = la Caisse reste comme la version 1. |
@@ -1403,6 +1405,8 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:pos-pay` | Caisse C9 : moyens de paiement (espèces, mobile money, carte, mixte) et clôture par moyen. Lancer : npm run check:pos-pay |
 | `npm run check:pos-discount` | Caisse C9 : remises (en Ar ou en %), plafond, arrondi à 50 Ar, retours au prorata. L'argent ne se perd jamais. Lancer : npm run check:pos-discount |
 | `npm run check:pos-credit` | Caisse C9-crédit : vente à crédit liée à un client, HORS LIGNE. La dette se lit dans les écritures déjà synchronisées ; l'argent ne se perd jamais. Lancer : npm run check:pos-credit |
+| `npm run check:pos-repeat` | Contrôle C11.2 : reconstruire une vente avec le catalogue et le stock actuels, sans encaisser. |
+| `npm run check:pos-hold` | Contrôle C11.3 : appui court/long, mouvement, deux doigts, clavier et branchement des deux Caisses. |
 | `npm run check:pos` | Contrôle de la Caisse, étape C1 (règles pures `src/utils/pos.ts`), sans réseau ni écran. |
 | `npm run check:stock` | Contrôle du stock (S3), sans réseau : règles du serveur (extraites du vrai fichier df-api), calculs, store en démo, démo cohérente, rendu FR/EN. |
 | `npm run check:phase4` | Contrôle de la phase 4 (objectifs, alertes, prévision, export, rapport), sans réseau. Lancer : npm run check:phase4 |

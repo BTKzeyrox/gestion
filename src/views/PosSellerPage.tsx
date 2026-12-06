@@ -12,6 +12,7 @@ import { useApp } from '../context/AppContext';
 import { askConfirm } from '../components/ConfirmModal';
 import { showToast } from '../components/ToastHost';
 import { PosProductCard } from '../components/pos/PosProductCard';
+import { PosHoldQuantity } from '../components/pos/PosHoldQuantity';
 import { PosSettingsButton, PosTopBar } from '../components/pos/PosTopBar';
 import { type PosSort } from '../utils/posSort';
 import { gridClass, type PosCols } from '../utils/posCols';
@@ -58,6 +59,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const [sales, setSales] = useState<SellerSale[]>([]);
   const [salesState, setSalesState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [calcOpen, setCalcOpen] = useState(false);
+  const [holdId, setHoldId] = useState<string | null>(null);
   const updateReady = useSyncExternalStore(onUpdateAvailable, hasUpdatePending, () => false); // le vendeur n'a pas d'en-tête : le bouton « Mettre à jour » est dans la page
   useEffect(() => () => calcSession.reset(), []); // quitter la Caisse remet la calculatrice à 0 ; son état vit hors de la page (utils/posCalcSession.ts) : appuyer sur une touche ne redessine plus la page
   const searchRef = useRef<HTMLInputElement>(null);
@@ -98,6 +100,10 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
     const p = products.find(x => x.id === id); if (!p) return;
     if ((qty.get(id) ?? 0) <= 0) { setMsg(t(`« ${p.name} » est épuisé.`, `“${p.name}” is out of stock.`)); return; }
     if (apply(cartAdd(cart, p, 1), p.name)) tap('light');
+  };
+  const addHeldQuantity = (id: string, value: string): boolean => {
+    const p = products.find(x => x.id === id);
+    return p ? apply(cartAdd(cart, p, value), p.name) : false;
   };
   const step = (id: string, d: 1 | -1) => { const p = products.find(x => x.id === id); if (p) apply(cartStep(cart, p, d), p.name); };
   const setQty = (id: string, v: string): boolean => { const p = products.find(x => x.id === id); return p ? apply(cartSetQty(cart, p, v), p.name) : false; };
@@ -257,7 +263,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
               <>
                 {hits.every(h => h.fuzzy) && <p role="status" className="text-xs text-amber-300 pb-2" data-pos-fuzzy-note>{t('Résultats proches de votre recherche (faute de frappe ?). Touchez le bon produit.', 'Results close to your search (typo?). Tap the right product.')}</p>}
               <div className={gridClass(cols)} data-pos-grid>
-                {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} t={t} />)}
+                {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} onHold={() => setHoldId(h.product.id)} t={t} />)}
               </div>
               </>
             )}
@@ -295,6 +301,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
           <PosCalculator t={t} />
         </PosFloatingPanel>
       )}
+      {holdId && products.find(p => p.id === holdId) && <PosHoldQuantity product={products.find(p => p.id === holdId)!} stock={qty.get(holdId) ?? 0} inCart={inCart(holdId)} onAdd={value => addHeldQuantity(holdId, value)} onClose={() => setHoldId(null)} t={t} />}
       {paying && <PosPaySheet total={total} busy={busy} error={payError} onClose={() => setPaying(false)} onConfirm={r => { void confirmSale(r); }} t={t} />}
     </div>
   );
