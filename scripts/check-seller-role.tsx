@@ -112,7 +112,7 @@ ok(netCalls === 0, `aucun appel réseau réel (${netCalls})`);
   // Pleine largeur : plus de grands vides de chaque côté sur une tablette en paysage
   const mainCls = (app.match(/<main className="([^"]*)"[^>]*data-seller-main/) || [])[1] || '';
   ok(mainCls !== '' && !/max-w-/.test(mainCls) && !/mx-auto/.test(mainCls) && /\bw-full\b/.test(mainCls), 'écran vendeur : la page remplit toute la largeur (aucune largeur maximale, pas centrée)');
-  ok(/lg:grid-cols-\[minmax\(0,1fr\)_clamp\(400px,32vw,560px\)\]/.test(page) && /data-pos-seller-split/.test(page), 'Caisse du vendeur en paysage : les produits prennent tout l\'espace, le ticket est plus large (400 px au moins, 32 % de l\'écran, 560 px au plus)');
+  ok(/lg:grid-cols-\[minmax\(0,1fr\)_clamp\(340px,26vw,420px\)\]/.test(page) && /data-pos-seller-split/.test(page), 'Caisse du vendeur en paysage : les produits prennent tout l\'espace, le ticket reste modeste (340 px au moins, 26 % de l\'écran, 420 px au plus : comme celui du responsable)');
   ok(!/lg:max-w-none lg:px-4/.test(page) && /lg:max-w-none/.test(page), 'Caisse du vendeur : pas de marge en plus de celle de l\'écran (pas de double marge)');
 }
 console.log(`\n${n - fails}/${n} contrôles réussis`);

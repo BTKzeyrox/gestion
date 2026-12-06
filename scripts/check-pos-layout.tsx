@@ -52,7 +52,9 @@ ok(/data-pos-search/.test(page) && /stickyClass="sticky top-\[calc\(var\(--hdr,6
 ok(/--hdr: 65px/.test(css) && /--hdr: 77px/.test(css), 'la variable --hdr (hauteur de la barre) existe : 65 px téléphone, 77 px ordinateur');
 ok(/body \{ overflow-x: clip; \}/.test(css), 'le corps n\'est pas un conteneur de défilement (overflow-x: clip) : le « sticky » fonctionne');
 ok(!/ImageOff/.test(cardSrc) && /tileOf\(product\.name\)/.test(cardSrc), 'carte produit : plus d\'ImageOff, pastille par tileOf');
-ok(/min-h-\[56px\]/.test(ticket) && /text-3xl sm:text-4xl/.test(ticket), 'le gros total et le grand bouton « Encaisser » (56 px) sont conservés');
+ok(/min-h-\[48px\][^"]*text-base font-bold/.test(ticket) && /text-2xl sm:text-3xl font-extrabold/.test(ticket) && !/min-h-\[56px\]/.test(ticket) && !/text-3xl sm:text-4xl/.test(ticket), 'ticket réduit (demande de BTK, 05/12) : total en 2xl/3xl, bouton « Encaisser » de 48 px (plus 56 px)');
+ok((ticket.match(/min-h-\[36px\] min-w-\[36px\]/g) || []).length === 3 && !/min-h-\[44px\] min-w-\[44px\]/.test(ticket) && (ticket.match(/<(Minus|Plus|X) className="w-4 h-4"/g) || []).length === 3, 'boutons − / + / retirer : 36 px (plus 44 px), icônes de 16 px');
+ok(/w-14 min-h-\[36px\]/.test(ticket) && !/w-16 min-h-\[44px\]/.test(ticket), 'champ de quantité : 56 × 36 px (plus 64 × 44 px)');
 ok(!/backdrop-blur|backdrop-filter/.test(page) && !/backdrop-blur|backdrop-filter/.test(ticket) && !/backdrop-blur/.test(cardSrc), 'caisse : aucun flou d\'arrière-plan (coûteux sur une petite tablette) : fonds unis seulement');
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 process.exit(fails ? 1 : 0);

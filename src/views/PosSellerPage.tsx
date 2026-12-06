@@ -248,7 +248,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
           </ul>
         </section>
       ) : (
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(400px,32vw,560px)] lg:gap-6 items-start" data-pos-seller-split>
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(340px,26vw,420px)] lg:gap-5 items-start" data-pos-seller-split>
           <section className="space-y-3 min-w-0">
             {topBar(true)}
             {msg && <p role="alert" className="text-sm text-amber-300">{msg}</p>}
