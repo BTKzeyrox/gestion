@@ -204,13 +204,15 @@ Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les 
 - **Contrôles** : `check:pos-undo` (29 : 9 min 59 s / 10 min pile, annulée, retournée en partie, crédit, introuvable, horloge fausse, câblage, une seule minuterie) et l'essai manuel `npm run test:dom:pos-undo` (21 : la VRAIE page Caisse, vente → bouton → confirmation → **stock et argent exactement revenus**, historique avec la vente ET son annulation, 2e annulation refusée, bouton qui part à 10 min sans redessiner la page, retour ailleurs, minuterie libérée). Les deux **échouent bien** (6 et 7 échecs) si on casse l'annulation ou la fenêtre.
 - [ ] **À regarder en vrai** (aucun navigateur ici) : la bannière sur téléphone (le bouton sous le texte, 44 px).
 
-**C11.2. Répéter la dernière vente** (point 3)
+**C11.2. Répéter la dernière vente** (point 3) — **CODE FAIT le 06/12** (`src/utils/posRepeat.ts`, sans serveur ni base)
 - **But** : un client qui revient avec le même panier : un toucher et le ticket est prêt, sans rechercher chaque produit.
 - **Où** : bouton **« Refaire la même vente »** dans la bannière après une vente **et** dans le détail d'une vente de « Ventes du jour » (pour répéter une vente plus ancienne du jour).
 - **Règle** (`utils/posRepeat.ts`, pure) : `rebuildCart(sale, products, stock, belowZero)` remet les mêmes produits et quantités avec les **prix actuels** (pas ceux d'avant : voir D2) ; un produit **supprimé** ou **sans prix** est retiré ; un produit dont le stock ne suffit plus est **ajusté au stock** (ou retiré s'il est épuisé, sauf réglage « vendre sous zéro ») ; renvoie aussi la **liste de ce qui a changé**, affichée en clair (« 1 article ajusté, 1 retiré »). **Il ne vend jamais tout seul** : le vendeur contrôle le ticket puis encaisse comme d'habitude. Remise, moyen de paiement et client ne sont **pas** repris.
 - **Si le ticket n'est pas vide** : confirmation (« Remplacer le ticket en cours ? »), jamais d'écrasement silencieux.
 - **Écran vendeur** : possible avec les lignes de `pos-sales` (à vérifier : elles doivent porter l'identifiant du produit ; sinon seule la dernière vente de la session est répétable).
 - **Contrôles** : `check:pos-repeat` (stock insuffisant, produit supprimé, prix changé, produit épuisé, panier vide, doublons) ; essai manuel.
+
+- **Fait** : bouton « Refaire la même vente » dans la bannière après une vente et dans le détail des ventes du jour responsable ; le vendeur peut aussi répéter depuis sa dernière vente et « Mes ventes ». Un ticket non vide demande confirmation. Le panier est seulement préparé : aucune vente ni paiement ne part automatiquement. Prix actuels, produit supprimé ou sans prix retiré, stock insuffisant ajusté, produits épuisés retirés ; remise, moyen de paiement et client ne sont pas repris. Contrôle `check:pos-repeat`.
 
 **C11.3. Quantité rapide par appui long** (point 4)
 - **But** : 12 bouteilles en un geste au lieu de 12 appuis.

@@ -21,6 +21,7 @@ import { PosSales } from '../../components/pos/PosSales';
 import { PosCredits } from '../../components/pos/PosCredits';
 import { PosReceiptSheet } from '../../components/pos/PosReceiptSheet';
 import { buildReceipt } from '../../utils/posReceipt';
+import { rebuildCart, repeatChangeNames } from '../../utils/posRepeat';
 import type { PayParts, SalePay } from '../../utils/posPay';
 import { DEFAULT_MAX_PCT, type DiscountInput } from '../../utils/posDiscount';
 import { readCompany } from '../../utils/companyRules';
@@ -169,6 +170,27 @@ export const PosPage: React.FC = () => {
 
   const ticket = <PosTicket cart={cart} products={products} total={total} count={count} busy={busy} onStep={step} onSetQty={setQty} onRemove={remove} onPay={() => { setPayError(''); setPaying(true); }} onCancel={cancelSale} t={t} />;
 
+  const repeatSale = (sale: { lines: { product_id: string; qty: number }[] }) => {
+    const applyRepeat = () => {
+      const result = rebuildCart(sale, products, qty, belowZero);
+      setCart(result.cart); setDone(null); setReceiptOpen(false); setTab('sell'); setDrawer(false); setMsg('');
+      const names = repeatChangeNames(result.changes, products);
+      const adjusted = names.adjusted.length ? t(`Ajustés : ${names.adjusted.join(', ')}.`, `Adjusted: ${names.adjusted.join(', ')}.`) : '';
+      const removed = names.removed.length ? t(`Retirés : ${names.removed.join(', ')}.`, `Removed: ${names.removed.join(', ')}.`) : '';
+      const text = result.cart.length
+        ? t('Panier repris. Vérifiez-le avant d’encaisser.', 'Cart restored. Check it before charging.')
+        : t('Aucun article n’a pu être repris : les produits ont changé ou sont épuisés.', 'No item could be restored: products changed or are out of stock.');
+      showToast([text, adjusted, removed].filter(Boolean).join(' '), result.cart.length ? 'success' : 'error');
+    };
+    if (!cart.length) { applyRepeat(); return; }
+    askConfirm({
+      title: t('Remplacer le ticket en cours ?', 'Replace the current ticket?'),
+      message: t('Le ticket actuel sera remplacé par cette vente. Rien ne sera encaissé automatiquement.', 'The current ticket will be replaced by this sale. Nothing will be charged automatically.'),
+      confirmLabel: t('Remplacer le ticket', 'Replace ticket'),
+      onConfirm: applyRepeat,
+    });
+  };
+
   const searchBox = (
           <div className="relative flex-1 min-w-0" data-pos-search>
             <Search className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
@@ -199,12 +221,12 @@ export const PosPage: React.FC = () => {
       </div>
 
       {tab !== 'sell' && topBar(false)}
-      {tab === 'credits' && posSet.client_link === true ? <PosCredits t={t} /> : tab === 'sales' ? <PosSales t={t} lang={l} /> : (
+      {tab === 'credits' && posSet.client_link === true ? <PosCredits t={t} /> : tab === 'sales' ? <PosSales t={t} lang={l} onRepeat={repeatSale} /> : (
       <>
       {done && (
         <div role="status" className="bg-emerald-900/30 border border-emerald-500 rounded-xl p-3 flex items-start gap-2" data-pos-done>
           <CheckCircle2 className="w-6 h-6 text-emerald-300 shrink-0" aria-hidden="true" />
-          <div className="flex-1 text-sm text-white"><b>{t('Vente', 'Sale')} {done.no}</b> {t('enregistrée', 'saved')} · {formatCurrencyAr(done.total)}{done.discount > 0 ? ` (${t('remise', 'discount')} −${formatCurrencyAr(done.discount)})` : ''} · {done.credit ? <b data-pos-done-credit>{t('À crédit', 'On credit')} · {db.getClients().find(c => c.id === done.credit)?.name || t('Client supprimé', 'Deleted client')}</b> : <b>{t('À rendre', 'Change')} {formatCurrencyAr(done.change)}</b>}<PosUndoLast done={done} t={t} /></div>
+          <div className="flex-1 text-sm text-white"><b>{t('Vente', 'Sale')} {done.no}</b> {t('enregistrée', 'saved')} · {formatCurrencyAr(done.total)}{done.discount > 0 ? ` (${t('remise', 'discount')} −${formatCurrencyAr(done.discount)})` : ''} · {done.credit ? <b data-pos-done-credit>{t('À crédit', 'On credit')} · {db.getClients().find(c => c.id === done.credit)?.name || t('Client supprimé', 'Deleted client')}</b> : <b>{t('À rendre', 'Change')} {formatCurrencyAr(done.change)}</b>}<PosUndoLast done={done} t={t} /><button type="button" onClick={() => repeatSale(listSales(db.getStockMoves()).find(s => s.no === done.no) || { lines: [] })} data-pos-repeat className="mt-2 min-h-[44px] px-3 rounded-lg border border-sky-400 text-sky-100 text-sm font-bold inline-flex items-center">{t('Refaire la même vente', 'Repeat this sale')}</button></div>
           {posSet.receipt && <button type="button" onClick={() => setReceiptOpen(true)} data-pos-receipt-open className="min-h-[44px] px-3 rounded-lg border border-emerald-400 text-emerald-100 text-sm font-bold cursor-pointer">{t('Ticket', 'Receipt')}</button>}
           <button type="button" onClick={() => { setDone(null); setReceiptOpen(false); }} aria-label={t('Fermer', 'Close')} className="min-h-[44px] min-w-[44px] -mt-2 -mr-2 flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>
         </div>

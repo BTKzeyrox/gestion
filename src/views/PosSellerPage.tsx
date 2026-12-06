@@ -24,11 +24,12 @@ import { PosDayChipSeller } from '../components/pos/PosDayChip';
 import { PosFloatingPanel } from '../components/pos/PosFloatingPanel';
 import { cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type Cart } from '../utils/pos';
 import { cleanSellerProducts, createSaleIdKeeper, sellerAsProducts, sellerDayTotal, sellerErrorText, sellerQty, type SellerProduct, type SellerSale } from '../utils/posSeller';
+import { rebuildCart, repeatChangeNames } from '../utils/posRepeat';
 import { formatCurrencyAr } from '../utils/formatUtils';
 import { tap } from '../utils/haptic';
 
 const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
-interface Done { no: string; total: number; change: number; count: number }
+interface Done { no: string; total: number; change: number; count: number; lines: SellerSale['lines'] }
 const STATE_LABEL: Record<string, [string, string]> = { ok: ['', ''], partial: ['Retour partiel', 'Partly returned'], returned: ['Rendue', 'Returned'], cancelled: ['Annulée', 'Cancelled'] };
 
 /** `fullscreen` : page du rôle Vendeur (views/SellerApp.tsx) : le nom de la personne et un bouton « Déconnexion » sont dans la page elle-même (il n'y a ni en-tête ni menu). */
@@ -111,7 +112,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
       if (r.ok && r.sale) {
         keeper.clear();
         tap('success');
-        setDone({ no: r.sale.no, total: r.sale.total, change: r.sale.change, count: r.sale.count });
+        setDone({ no: r.sale.no, total: r.sale.total, change: r.sale.change, count: r.sale.count, lines: r.sale.lines });
         showToast(t(`Vente ${r.sale.no} enregistrée · À rendre ${formatCurrencyAr(r.sale.change)}`, `Sale ${r.sale.no} saved · Change ${formatCurrencyAr(r.sale.change)}`), 'success');
         setCart([]); setPaying(false); setDrawer(false); setQuery(''); setMsg('');
         void loadProducts(); // le stock a changé
@@ -153,6 +154,26 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   };
 
   const ticket = <PosTicket cart={cart} products={products} total={total} count={count} busy={busy} onStep={step} onSetQty={setQty} onRemove={remove} onPay={() => { setPayError(''); setPaying(true); }} onCancel={cancelSale} t={t} />;
+  const repeatSale = (sale: { lines: { product_id: string; qty: number }[] }) => {
+    const applyRepeat = () => {
+      const result = rebuildCart(sale, products, qty, false);
+      setCart(result.cart); setDone(null); setTab('sell'); setDrawer(false); setMsg('');
+      const names = repeatChangeNames(result.changes, products);
+      const adjusted = names.adjusted.length ? t(`Ajustés : ${names.adjusted.join(', ')}.`, `Adjusted: ${names.adjusted.join(', ')}.`) : '';
+      const removed = names.removed.length ? t(`Retirés : ${names.removed.join(', ')}.`, `Removed: ${names.removed.join(', ')}.`) : '';
+      const text = result.cart.length
+        ? t('Panier repris. Vérifiez-le avant d’encaisser.', 'Cart restored. Check it before charging.')
+        : t('Aucun article n’a pu être repris : les produits ont changé ou sont épuisés.', 'No item could be restored: products changed or are out of stock.');
+      showToast([text, adjusted, removed].filter(Boolean).join(' '), result.cart.length ? 'success' : 'error');
+    };
+    if (!cart.length) { applyRepeat(); return; }
+    askConfirm({
+      title: t('Remplacer le ticket en cours ?', 'Replace the current ticket?'),
+      message: t('Le ticket actuel sera remplacé par cette vente. Rien ne sera encaissé automatiquement.', 'The current ticket will be replaced by this sale. Nothing will be charged automatically.'),
+      confirmLabel: t('Remplacer le ticket', 'Replace ticket'),
+      onConfirm: applyRepeat,
+    });
+  };
   const day = sellerDayTotal(sales);
   const searchBox = (
     <div className="relative flex-1 min-w-0" data-pos-search>
@@ -187,7 +208,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
       {done && tab === 'sell' && (
         <div role="status" className="bg-emerald-900/30 border border-emerald-500 rounded-xl p-3 flex items-start gap-2" data-pos-done>
           <CheckCircle2 className="w-6 h-6 text-emerald-300 shrink-0" aria-hidden="true" />
-          <div className="flex-1 text-sm text-white"><b>{t('Vente', 'Sale')} {done.no}</b> {t('enregistrée', 'saved')} · {formatCurrencyAr(done.total)} · <b>{t('À rendre', 'Change')} {formatCurrencyAr(done.change)}</b></div>
+          <div className="flex-1 text-sm text-white"><b>{t('Vente', 'Sale')} {done.no}</b> {t('enregistrée', 'saved')} · {formatCurrencyAr(done.total)} · <b>{t('À rendre', 'Change')} {formatCurrencyAr(done.change)}</b><button type="button" onClick={() => repeatSale(done)} data-pos-repeat className="mt-2 min-h-[44px] px-3 rounded-lg border border-sky-400 text-sky-100 text-sm font-bold inline-flex items-center">{t('Refaire la même vente', 'Repeat this sale')}</button></div>
           <button type="button" onClick={() => setDone(null)} aria-label={t('Fermer', 'Close')} className="min-h-[44px] min-w-[44px] -mt-2 -mr-2 flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>
         </div>
       )}
@@ -215,6 +236,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
                   <span className="ml-auto text-base font-bold text-emerald-300">{formatCurrencyAr(s.total)}</span>
                 </div>
                 <div className="text-[11px] text-slate-400 mt-1">{s.lines.map(x => `${num(x.qty)} × ${x.name}`).join(' · ')}</div>
+                {s.lines.length > 0 && <button type="button" onClick={() => repeatSale(s)} data-pos-repeat className="mt-2 w-full min-h-[44px] rounded-lg border border-sky-500/70 text-sky-100 text-sm font-bold">{t('Refaire la même vente', 'Repeat this sale')}</button>}
               </li>
             ))}
           </ul>

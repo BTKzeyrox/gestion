@@ -3,7 +3,7 @@
 // Pour modifier : l'affichage seulement ; les règles sont dans utils/pos.ts (listSales, buildReturn, dayClosing) et utils/posSales.ts, l'écriture dans db.returnSale (db/parts/stock.ts).
 // Rien n'est supprimé : un retour ou une annulation s'écrit comme de nouvelles lignes (le stock remonte, l'argent rendu sort de la caisse). Textes FR/EN avec t(fr, en).
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, ClipboardCopy, Minus, Plus, Undo2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ClipboardCopy, Minus, Plus, RotateCcw, Undo2 } from 'lucide-react';
 import { db } from '../../db/store';
 import { askConfirm } from '../ConfirmModal';
 import { showToast } from '../ToastHost';
@@ -19,9 +19,9 @@ import { formatCurrencyAr } from '../../utils/formatUtils';
 import { tap } from '../../utils/haptic';
 
 const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
-interface Props { t: (fr: string, en: string) => string; lang: 'fr' | 'en' }
+interface Props { t: (fr: string, en: string) => string; lang: 'fr' | 'en'; onRepeat?: (sale: SaleView) => void }
 
-export const PosSales: React.FC<Props> = ({ t, lang }) => {
+export const PosSales: React.FC<Props> = ({ t, lang, onRepeat }) => {
   const [, force] = useState(0);
   useEffect(() => db.subscribe(() => force(n => n + 1)), []);
   const today = todayMada();
@@ -188,6 +188,7 @@ export const PosSales: React.FC<Props> = ({ t, lang }) => {
                       ))}
                     </ul>
                     {db.getPosSettings().receipt && <button type="button" onClick={() => setReceiptNo(s.no)} data-pos-receipt-open className="w-full min-h-[48px] rounded-xl border border-slate-600 text-slate-100 text-sm font-bold cursor-pointer">{t('Ticket de cette vente', 'Receipt for this sale')}</button>}
+                    {onRepeat && <button type="button" onClick={() => onRepeat(s)} data-pos-repeat className="w-full min-h-[48px] rounded-xl border border-sky-500/70 text-sky-100 text-sm font-bold flex items-center justify-center gap-2"><RotateCcw className="w-4 h-4" aria-hidden="true" />{t('Refaire la même vente', 'Repeat this sale')}</button>}
                     {canReturn ? (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                         <button type="button" disabled={busy || amount < 1} onClick={() => confirmReturn(s)} className="min-h-[52px] rounded-xl bg-emerald-600 text-white font-bold flex items-center justify-center gap-2 disabled:opacity-40" data-pos-return><Undo2 className="w-5 h-5" aria-hidden="true" />{amount >= 1 ? `${t('Rendre', 'Return')} ${formatCurrencyAr(amount)}` : t('Retour d\'articles', 'Return items')}</button>
