@@ -16,7 +16,7 @@ import { PosHoldQuantity } from '../components/pos/PosHoldQuantity';
 import { PosSettingsButton, PosTopBar } from '../components/pos/PosTopBar';
 import { type PosSort } from '../utils/posSort';
 import { gridClass, type PosCols } from '../utils/posCols';
-import { loadPosCols, loadPosSort, savePosCols, savePosSort } from '../utils/posDevice'; // réglages d'affichage seulement ; jamais de stockage local dans cette page
+import { loadPosCols, loadPosSort, loadPosSpace, savePosCols, savePosSort, savePosSpace } from '../utils/posDevice'; // réglages d'affichage seulement ; jamais de stockage local dans cette page
 import { PosTicket } from '../components/pos/PosTicket';
 import { PosPaySheet } from '../components/pos/PosPaySheet';
 import { PosCalculator } from '../components/pos/PosCalculator';
@@ -24,7 +24,7 @@ import { calcSession } from '../utils/posCalcSession';
 import { PosDayChipSeller } from '../components/pos/PosDayChip';
 import { PosFloatingPanel } from '../components/pos/PosFloatingPanel';
 import { cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type Cart } from '../utils/pos';
-import { cleanSellerProducts, createSaleIdKeeper, sellerAsProducts, sellerDayTotal, sellerErrorText, sellerQty, type SellerProduct, type SellerSale } from '../utils/posSeller';
+import { cleanSellerProducts, createSaleIdKeeper, sellerAsProducts, sellerDayTotal, sellerErrorText, sellerInSpace, sellerQty, sellerSpaces, type SellerProduct, type SellerSale } from '../utils/posSeller';
 import { rebuildCart, repeatChangeNames } from '../utils/posRepeat';
 import { formatCurrencyAr } from '../utils/formatUtils';
 import { tap } from '../utils/haptic';
@@ -66,8 +66,14 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const lock = useMemo(() => createSaleLock(), []);
   const keeper = useMemo(() => createSaleIdKeeper(), []);
 
-  const products = useMemo(() => sellerAsProducts(list), [list]);
-  const qty = useMemo(() => sellerQty(list), [list]);
+  // Un seul stockage vend à la fois (comme la Caisse du responsable) : liste, recherche, stock et ticket ne montrent que ce stockage.
+  const [spaceId, setSpaceId] = useState<string>(() => loadPosSpace());
+  const spaces = useMemo(() => sellerSpaces(list), [list]);
+  const current = spaces.find(s => s.id === spaceId) ?? spaces[0]; // inconnu ou disparu = le premier
+  const shown = useMemo(() => (current ? sellerInSpace(list, current.id) : list), [list, current]);
+  const pickSpace = (id: string) => { if (cart.length > 0 || !current || id === current.id) return; setSpaceId(id); savePosSpace(id); setQuery(''); };
+  const products = useMemo(() => sellerAsProducts(shown), [shown]);
+  const qty = useMemo(() => sellerQty(shown), [shown]);
   const hits = useMemo(() => searchProducts(products, qty, query, 60, sort), [products, qty, query, sort]);
   const total = cartTotal(cart, products);
   const count = cartCount(cart);
@@ -191,7 +197,8 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const topBar = (withSearch: boolean) => (
     <PosTopBar t={t} stickyClass={fullscreen ? 'sticky top-0' : 'sticky top-[calc(var(--hdr,65px)+0.5rem)]'} calcOpen={calcOpen} onCalc={() => setCalcOpen(v => !v)}
       search={withSearch ? searchBox : undefined}
-      view={withSearch && list.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols, hide: ['week', 'month'] } : undefined}
+      chips={spaces.length > 1 ? <div className="shrink-0 flex items-center gap-1.5" role="group" aria-label={t('Stockage qui vend', 'Selling storage')} data-pos-seller-spaces>{spaces.map((s, i) => <button key={s.id} type="button" aria-pressed={current?.id === s.id} disabled={cart.length > 0 && current?.id !== s.id} title={cart.length > 0 ? t('Videz le ticket pour changer de stockage', 'Empty the ticket to change storage') : undefined} onClick={() => pickSpace(s.id)} className={`min-h-[40px] px-3 shrink-0 rounded-xl text-sm font-semibold border disabled:opacity-40 ${current?.id === s.id ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-300'}`}>{t(`Stockage ${i + 1}`, `Storage ${i + 1}`)}</button>)}</div> : undefined}
+      view={withSearch && shown.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols, hide: ['week', 'month'] } : undefined}
       tabs={[{ id: 'sell', label: t('Vente', 'Sale') }, { id: 'sales', label: t('Mes ventes', 'My sales') }]} tab={tab} onTab={id => setTab(id as typeof tab)} />
   );
 

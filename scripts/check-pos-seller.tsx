@@ -52,7 +52,7 @@ const fav = S.cleanSellerProducts([{ id: 'f1', sell_price_ar: 100, favorite: tru
 ok(fav[0].favorite === true && fav.slice(1).every(x => x.favorite === false), 'vendeur : seul le vrai booléen true fait un favori (« oui », 1, absent = pas favori)');
 ok(S.sellerAsProducts(fav)[0].favorite === true && S.sellerAsProducts(fav)[1].favorite === false, 'vendeur : le favori suit jusqu\'à la carte produit');
 const sellerPage = fs.readFileSync('src/views/PosSellerPage.tsx', 'utf8');
-ok(/<PosTopBar[\s\S]{0,900}onSort: setSort[\s\S]{0,120}hide: \['week', 'month'\]/.test(sellerPage), 'page vendeur : tri dans la barre du haut, SANS « Plus vendus » (il n\'a pas les chiffres de vente)');
+ok(/<PosTopBar[\s\S]{0,2400}onSort: setSort[\s\S]{0,120}hide: \['week', 'month'\]/.test(sellerPage), 'page vendeur : tri dans la barre du haut, SANS « Plus vendus » (il n\'a pas les chiffres de vente)');
 ok(/cols, onCols: setCols/.test(sellerPage) && /className=\{gridClass\(cols\)\}/.test(sellerPage) && !/grid-cols-2 sm:grid-cols-3 xl:grid-cols-4/.test(sellerPage), 'page vendeur : colonnes réglables, plus de grille écrite en dur');
 ok(/searchProducts\(products, qty, query, 60, sort\)/.test(sellerPage) && /noSold\(loadPosSort\(\)\)/.test(sellerPage), 'page vendeur : le tri est donné à la recherche ; un tri « Plus vendus » gardé sur l\'appareil par le responsable est ignoré');
 const dev = fs.readFileSync('src/utils/posDevice.ts', 'utf8');
@@ -199,6 +199,19 @@ ok(/aria-pressed=\{viewAs === r && !\(r === 'employee' && sellerPreview\)\}/.tes
 const asView = (admin: any, preview: boolean, viewAs: string) => (admin.role === 'admin' && viewAs !== 'admin' ? { ...admin, role: viewAs, ...(preview && viewAs === 'employee' ? { can_sell: true } : {}) } : admin);
 ok(S.isSeller(asView({ id: 'a', role: 'admin' }, true, 'employee')) && !S.isSeller(asView({ id: 'a', role: 'admin' }, false, 'employee')) && !S.isSeller(asView({ id: 'a', role: 'admin' }, true, 'accountant')) && !S.isSeller(asView({ id: 'a', role: 'admin' }, true, 'team_lead')) && !S.isSeller(asView({ id: 'a', role: 'admin' }, true, 'admin')), 'aperçu : avec la règle de l\'écran, seul « Opérateur + Vendeur » donne la Caisse du vendeur');
 ok(JSON.stringify(menuFor('employee', '', S.sellerViews(asView({ id: 'a', role: 'admin' }, true, 'employee')))).includes('"pos"') && !JSON.stringify(menuFor('employee', '', S.sellerViews(asView({ id: 'a', role: 'admin' }, false, 'employee')))).includes('"id":"pos"'), 'aperçu : le menu de l\'aperçu Vendeur contient la Caisse, celui de l\'aperçu Opérateur non');
+
+// Stockages séparés (demande de BTK) : un seul stockage vend à la fois, rien ne se mélange
+{
+  const mk = (id: string, storage: string, q: number): any => ({ id, name: id, category: '', unit: 'u', sell_price_ar: 1000, photo_url: '', storage_id: storage, alert_threshold: 0, qty: q, favorite: false });
+  const L = [mk('a', '', 5), mk('b', 'depot', 3), mk('c', 'main', 2), mk('d', 'depot', 0)];
+  const sp = S.sellerSpaces(L);
+  ok(sp.length === 2 && sp[0].id === 'main' && sp[0].name === 'Stockage 1' && sp[1].id === 'depot' && sp[1].name === 'Stockage 2', 'vendeur : deux stockages, « main » en premier, nommés Stockage 1 et 2');
+  ok(S.sellerInSpace(L, 'main').map(p => p.id).join() === 'a,c' && S.sellerInSpace(L, 'depot').map(p => p.id).join() === 'b,d', 'vendeur : chaque stockage ne montre que ses produits');
+  ok(S.sellerSpaces([mk('x', '', 1), mk('y', 'main', 1)]).length === 1 && S.sellerSpaces([]).length === 0, 'vendeur : un seul stockage ou aucun produit = pas de choix');
+  const page = read('src/views/PosSellerPage.tsx');
+  ok(/data-pos-seller-spaces/.test(page) && /disabled=\{cart\.length > 0 && current\?\.id !== s\.id\}/.test(page) && /sellerInSpace\(list, current\.id\)/.test(page), 'vendeur : sélecteur de stockage, bloqué tant que le ticket n\'est pas vide, liste filtrée');
+  ok(!/localStorage/.test(page) && /loadPosSpace/.test(page), 'vendeur : le choix passe par posDevice (la page ne touche jamais le stockage local)');
+}
 
 ok(netCalls === 0, `aucun appel réseau réel (${netCalls})`);
 

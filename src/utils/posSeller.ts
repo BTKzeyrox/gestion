@@ -4,6 +4,7 @@
 // `canSellUser` est la copie exacte de `posCanSell` du serveur (bloc POS de df-api) ; check:pos-seller les compare.
 import type { Product } from '../types';
 import { cartTotal, changeDue, type Cart } from './pos';
+import { DEFAULT_STORAGE_ID, productStorage } from './stock';
 
 export interface SellerUser { role?: unknown; can_sell?: unknown; entry_only?: unknown }
 
@@ -41,6 +42,13 @@ export function cleanSellerProducts(raw: unknown): SellerProduct[] {
 /** Les mêmes produits dans la forme que les composants de la Caisse attendent (prix d'achat à 0 : le vendeur ne le connaît pas). */
 export const sellerAsProducts = (list: SellerProduct[]): Product[] =>
   list.map(p => ({ id: p.id, name: p.name, category: p.category, unit: p.unit, buy_price_ar: 0, sell_price_ar: p.sell_price_ar, alert_threshold: p.alert_threshold, photo_url: p.photo_url, storage_id: p.storage_id, favorite: p.favorite }));
+/** Les stockages qu'un vendeur voit : ceux de ses produits (« main » d'abord, puis les autres), nommés « Stockage 1, 2… » car il ne reçoit pas les vrais noms. Un seul = pas de choix à faire. */
+export function sellerSpaces(list: SellerProduct[]): { id: string; name: string }[] {
+  const ids = [...new Set(list.map(productStorage))].sort((a, b) => (a === DEFAULT_STORAGE_ID ? -1 : b === DEFAULT_STORAGE_ID ? 1 : a.localeCompare(b)));
+  return ids.map((id, i) => ({ id, name: `Stockage ${i + 1}` }));
+}
+/** Les produits d'UN seul stockage : le vendeur ne mélange jamais deux stockages dans la liste, la recherche ou le ticket. */
+export const sellerInSpace = (list: SellerProduct[], spaceId: string): SellerProduct[] => list.filter(p => productStorage(p) === spaceId);
 export const sellerQty = (list: SellerProduct[]): Map<string, number> => new Map(list.map(p => [p.id, p.qty]));
 
 /** Identifiant de vente choisi par l'appareil (lettres, chiffres, _ . -, 80 au plus). Une même vente renvoyée avec le MÊME identifiant ne s'écrit qu'une fois. */

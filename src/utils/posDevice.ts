@@ -8,5 +8,9 @@ const store = (): Storage | null => { try { return typeof localStorage === 'unde
 
 export const loadPosSort = (): PosSort => readPosSort(store());
 export const savePosSort = (s: PosSort): void => writePosSort(store(), s);
+// Stockage choisi, gardé sur l'appareil (réglage d'affichage seulement).
+const SPACE_KEY = 'df_pos_seller_space';
+export const loadPosSpace = (): string => { try { return store()?.getItem(SPACE_KEY) || ''; } catch { return ''; } };
+export const savePosSpace = (id: string): void => { try { store()?.setItem(SPACE_KEY, id); } catch { /* stockage indisponible */ } };
 export const loadPosCols = (): PosCols => readPosCols(store());
 export const savePosCols = (c: PosCols): void => writePosCols(store(), c);
