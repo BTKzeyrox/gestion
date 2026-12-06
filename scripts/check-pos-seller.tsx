@@ -209,6 +209,7 @@ ok(JSON.stringify(menuFor('employee', '', S.sellerViews(asView({ id: 'a', role: 
   ok(S.sellerInSpace(L, 'main').map(p => p.id).join() === 'a,c' && S.sellerInSpace(L, 'depot').map(p => p.id).join() === 'b,d', 'vendeur : chaque stockage ne montre que ses produits');
   ok(S.sellerSpaces([mk('x', '', 1), mk('y', 'main', 1)]).length === 1 && S.sellerSpaces([]).length === 0, 'vendeur : un seul stockage ou aucun produit = pas de choix');
   const page = read('src/views/PosSellerPage.tsx');
+  ok(/<PosSettingsButton[^]*?extra=\{spaces\.length > 1/.test(page) && !/chips=\{spaces/.test(page), 'vendeur : le choix du stockage est dans les réglages (engrenage), plus dans la barre du haut');
   ok(/data-pos-seller-spaces/.test(page) && /disabled=\{cart\.length > 0 && current\?\.id !== s\.id\}/.test(page) && /sellerInSpace\(list, current\.id\)/.test(page), 'vendeur : sélecteur de stockage, bloqué tant que le ticket n\'est pas vide, liste filtrée');
   ok(!/localStorage/.test(page) && /loadPosSpace/.test(page), 'vendeur : le choix passe par posDevice (la page ne touche jamais le stockage local)');
 }
