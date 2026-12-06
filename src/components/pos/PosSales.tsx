@@ -11,6 +11,7 @@ import { allowsDecimal, buildReturn, createSaleLock, dayClosing, listSales, type
 import { creditSoldOn } from '../../utils/posCredit';
 import { PosReceiptSheet } from './PosReceiptSheet';
 import { closingByMethod, payOfSale } from '../../utils/posClosing';
+import { countDifference, countSummary, expectedCashWithFund, parseCount, purgePosCounts, readPosCount, savePosCount } from '../../utils/posCount';
 import { buildReceipt } from '../../utils/posReceipt';
 import { readCompany } from '../../utils/companyRules';
 import { closingText, fmtDay, pickAmount, picksToLines, saleItems, saleTimes, salesOfDay, shiftDate } from '../../utils/posSales';
@@ -31,7 +32,14 @@ export const PosSales: React.FC<Props> = ({ t, lang, onRepeat }) => {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [receiptNo, setReceiptNo] = useState(''); // ticket d'une vente de la liste (réglage « Ticket », C9)
+  const [countDraft, setCountDraft] = useState<{ fond: string; counted: string }>({ fond: '', counted: '' });
   const lock = useMemo(() => createSaleLock(), []);
+  useEffect(() => {
+    const storage = typeof localStorage === 'undefined' ? null : localStorage;
+    purgePosCounts(storage, today);
+    const saved = readPosCount(storage, date);
+    setCountDraft({ fond: saved?.fond == null ? '' : String(saved.fond), counted: saved?.counted == null ? '' : String(saved.counted) });
+  }, [date, today]);
 
   const moves = db.getStockMoves(), cash = db.getCashNet(), products = db.getProducts(); // getCashNet = la caisse qui compte (sans les paiements annulés et leurs corrections)
   const all = listSales(moves);
@@ -45,6 +53,16 @@ export const PosSales: React.FC<Props> = ({ t, lang, onRepeat }) => {
   const creditToday = posSet.client_link === true ? creditSoldOn(all, date) : { count: 0, total: 0 };
   const clientName = (id: string): string => db.getClients().find(c => c.id === id)?.name || t('Client supprimé', 'Deleted client');
   const creditPreview = (s: SaleView, pickLines: CartLine[], kind: 'return' | 'cancel') => { const c = credits.get(s.no); const r = buildReturn({ sale: s, picks: pickLines, date: today, kind, credit: { paid: c?.paid ?? 0, refunded: c?.refunded ?? 0 } }); return r.ok ? { value: r.value, refund: r.amount } : { value: 0, refund: 0 }; };
+  const baseExpectedCash = showMethods ? byMethod.expectedCash : closing.expectedCash;
+  const fond = parseCount(countDraft.fond), counted = parseCount(countDraft.counted);
+  const countedExpected = expectedCashWithFund(fond, baseExpectedCash);
+  const countedState = countDifference(counted, countedExpected);
+  const updateCount = (field: 'fond' | 'counted', value: string) => {
+    const next = { ...countDraft, [field]: value };
+    setCountDraft(next);
+    const storage = typeof localStorage === 'undefined' ? null : localStorage;
+    savePosCount(storage, date, { fond: parseCount(next.fond), counted: parseCount(next.counted) }, today);
+  };
   const nameOf = (id: string): string => products.find(p => p.id === id)?.name || t('Produit supprimé', 'Deleted product');
   const unitOf = (id: string): string => products.find(p => p.id === id)?.unit || '';
 
@@ -107,7 +125,7 @@ export const PosSales: React.FC<Props> = ({ t, lang, onRepeat }) => {
     });
   };
   const copy = async () => {
-    const text = closingText(closing, lang, showMethods ? byMethod : undefined, creditToday);
+    const text = `${closingText(closing, lang, showMethods ? byMethod : undefined, creditToday)}\n${t('Fond de caisse (matin)', 'Opening cash float')}: ${fond === null ? '—' : formatCurrencyAr(fond)}\n${t('Espèces attendues', 'Cash expected')}: ${countedExpected === null ? '—' : formatCurrencyAr(countedExpected)}\n${t('Espèces comptées (soir)', 'Cash counted (evening)')}: ${counted === null ? '—' : formatCurrencyAr(counted)}\n${countSummary(fond, countedExpected, counted, lang === 'fr')}`;
     try { await navigator.clipboard.writeText(text); showToast(t('Récapitulatif copié', 'Summary copied'), 'success'); }
     catch { showToast(t('Copie impossible sur cet appareil', 'Copy not possible on this device'), 'error'); }
   };
@@ -143,6 +161,15 @@ export const PosSales: React.FC<Props> = ({ t, lang, onRepeat }) => {
             {byMethod.debtCash + byMethod.debtMobile + byMethod.debtCard + byMethod.debtOther > 0 && <div>{t('Dettes encaissées', 'Debts collected')} : {formatCurrencyAr(byMethod.debtCash + byMethod.debtMobile + byMethod.debtCard + byMethod.debtOther)}</div>}
           </div>
         )}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1" data-pos-cash-count>
+          <label className="rounded-lg border border-slate-700 bg-white/5 p-2 text-left"><span className="block text-[11px] text-slate-400">{t('Fond de caisse (matin)', 'Opening cash float')}</span><input inputMode="decimal" value={countDraft.fond} onChange={e => updateCount('fond', e.target.value)} placeholder="0" aria-label={t('Fond de caisse (matin)', 'Opening cash float')} data-pos-count-fond className="mt-1 w-full min-h-[44px] rounded-lg border border-slate-600 bg-slate-900/70 px-3 text-lg font-bold text-white" /></label>
+          <label className="rounded-lg border border-slate-700 bg-white/5 p-2 text-left"><span className="block text-[11px] text-slate-400">{t('Espèces comptées (soir)', 'Cash counted (evening)')}</span><input inputMode="decimal" value={countDraft.counted} onChange={e => updateCount('counted', e.target.value)} placeholder="0" aria-label={t('Espèces comptées (soir)', 'Cash counted (evening)')} data-pos-count-counted className="mt-1 w-full min-h-[44px] rounded-lg border border-slate-600 bg-slate-900/70 px-3 text-lg font-bold text-white" /></label>
+        </div>
+        <div className="rounded-lg border p-2 space-y-1" data-pos-count-result aria-live="polite">
+          <div className="flex justify-between gap-2 text-sm"><span className="text-slate-300">{t('Attendu dans le tiroir', 'Expected in drawer')}</span><b className="text-white">{countedExpected === null ? '—' : formatCurrencyAr(countedExpected)}</b></div>
+          <div className={`text-sm font-extrabold ${countedState.status === 'exact' ? 'text-emerald-300' : countedState.status === 'short' ? 'text-red-300' : countedState.status === 'over' ? 'text-orange-300' : 'text-slate-400'}`}>{countSummary(fond, countedExpected, counted, lang === 'fr')}{countedState.delta !== null && countedState.status !== 'exact' ? ` · ${formatCurrencyAr(Math.abs(countedState.delta))}` : ''}</div>
+          <p className="text-[11px] text-slate-500">{t('Ce comptage reste sur cet appareil et ne modifie ni la base ni la trésorerie.', 'This count stays on this device and changes neither the database nor treasury.')}</p>
+        </div>
         <button type="button" onClick={copy} className="w-full min-h-[44px] rounded-lg border border-slate-600 text-sm font-semibold text-slate-100 flex items-center justify-center gap-2"><ClipboardCopy className="w-4 h-4" aria-hidden="true" />{t('Copier le récapitulatif', 'Copy the summary')}</button>
       </section>
 

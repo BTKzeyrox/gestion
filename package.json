@@ -225,6 +225,7 @@
     "check:pos-credit": "npx --yes tsx scripts/check-pos-credit.ts",
     "check:pos-repeat": "npx --yes tsx scripts/check-pos-repeat.ts",
     "check:pos-hold": "npx --yes tsx scripts/check-pos-hold.ts",
+    "check:pos-count": "npx --yes tsx scripts/check-pos-count.ts",
     "check:pos": "esbuild scripts/check-pos.ts --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos.mjs && node node_modules/.cache/check-pos.mjs",
     "check:stock": "esbuild scripts/check-stock.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-stock.mjs && node node_modules/.cache/check-stock.mjs",
     "check:phase4": "esbuild scripts/check-phase4.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-phase4.mjs && node node_modules/.cache/check-phase4.mjs",

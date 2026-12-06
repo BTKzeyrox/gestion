@@ -240,13 +240,14 @@ Une vente = un **numéro** `V-AAAAMMJJ-NNN` (compteur du jour, calculé sur les 
 - **Tablette 2 Go** : la pastille est un petit composant **à part** (il s'abonne seul) : une vente ne redessine pas la page entière.
 - **Contrôles** : `check:pos-day-chip` (arrondis, un seul jour, retours déduits, vendeur sans marge, hors ligne) ; essai manuel.
 
-**C11.6. Fond de caisse et espèces comptées** (point 7)
+**C11.6. Fond de caisse et espèces comptées** (point 7) — **CODE FAIT le 06/12** (`src/utils/posCount.ts`, stockage local uniquement)
 - **But** : le soir, compter les billets et voir l'**écart** avec ce qui est attendu : ça rassure le responsable et **protège le vendeur** d'un reproche injuste.
 - **Où** : dans la carte « Clôture du jour » de l'onglet « Ventes du jour » (responsable). Deux champs : **« Fond de caisse (matin) »** (argent déjà dans le tiroir) et **« Espèces comptées (soir) »**.
 - **Règle pure** (`utils/posCount.ts`) : **attendu en espèces = fond + ventes payées en espèces − retours rendus en espèces** (**seulement les espèces** : le mobile money, la carte et le crédit n'entrent pas dans le tiroir, la clôture par moyen de C9 donne ce chiffre) ; **écart = compté − attendu** : 0 = vert « Compte juste », négatif = rouge « Il manque X Ar », positif = orange « En trop X Ar ». Le récapitulatif à copier reprend fond, attendu, compté et écart.
 - **Stockage (D5)** : par défaut **sur l'appareil, un jour par ligne** (`delta_pos_count_AAAA-MM-JJ`, toujours dans un try/catch, purge au bout de 30 jours) : **aucune écriture dans la base ni dans l'argent** (un « fond de caisse » dans l'argent fausserait la trésorerie). Limite à dire clairement : un autre appareil ne voit pas ce comptage. **D5** : si le responsable veut le voir **depuis un autre appareil**, il faut un stockage serveur (réglage ou table) : **non prévu sans ton accord**.
 - **Écran vendeur** : pas de clôture aujourd'hui (le vendeur ne voit que ses ventes) ; à décider plus tard.
 - **Contrôles** : `check:pos-count` (écart juste, négatif, positif, espèces seulement avec une vente mixte, crédit exclu, montants invalides, jour sans vente) ; essai manuel.
+- **Fait** : dans la clôture responsable, le fond du matin et les espèces comptées du soir sont gardés par date sur l’appareil, avec purge à 30 jours. L’attendu ajoute uniquement le fond aux espèces nettes calculées par C9 ; mobile money, carte et crédit encaissé hors espèces restent exclus du tiroir. L’écart est affiché en « Compte juste », « Il manque » ou « En trop », et le résumé copié reprend les quatre montants. Rien n’est écrit dans la base ou dans l’argent, et aucune clôture n’est ajoutée au vendeur. Contrôle `check:pos-count`.
 
 **Hors de ce lot** (non retenus par BTK le 3/12, gardés pour plus tard) : tickets en attente (mettre un ticket de côté pour servir un autre client), thème clair de la Caisse, scan par la caméra, interface en malgache (relecture nécessaire), vente d'un article libre sans produit du catalogue.
 

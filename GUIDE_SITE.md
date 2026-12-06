@@ -247,7 +247,7 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
 - **Chiffres et formules** :
   - Total d'une vente : Somme des lignes ; chaque ligne = quantité × prix de vente, arrondie à l'Ar.
   - À rendre : Montant reçu − total (refusé si le reçu est plus petit).
-- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosHoldQuantity.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/views/PosSellerPage.tsx`, `src/views/SellerApp.tsx`, `src/Root.tsx`, `src/utils/posSeller.ts`, `src/components/pos/PosCalculator.tsx`, `src/components/pos/PosFloatingPanel.tsx`, `src/components/pos/PosSales.tsx`, `src/utils/pos.ts`, `src/utils/posSales.ts`, `src/utils/posFloat.ts`, `src/utils/posHold.ts`, `src/utils/posTile.ts`, `src/utils/posCalc.ts`, `src/utils/posCalcHistory.ts`, `src/utils/posCalcSession.ts`, `src/utils/posCash.ts`, `src/components/pos/PosUndoLast.tsx`, `src/utils/posUndo.ts`, `src/components/pos/PosDayChip.tsx`, `src/utils/posDayChip.ts`
+- **Dans le code** : `src/views/admin/PosPage.tsx`, `src/components/pos/PosProductCard.tsx`, `src/components/pos/PosHoldQuantity.tsx`, `src/components/pos/PosTicket.tsx`, `src/components/pos/PosPaySheet.tsx`, `src/views/PosSellerPage.tsx`, `src/views/SellerApp.tsx`, `src/Root.tsx`, `src/utils/posSeller.ts`, `src/components/pos/PosCalculator.tsx`, `src/components/pos/PosFloatingPanel.tsx`, `src/components/pos/PosSales.tsx`, `src/utils/pos.ts`, `src/utils/posSales.ts`, `src/utils/posFloat.ts`, `src/utils/posHold.ts`, `src/utils/posCount.ts`, `src/utils/posTile.ts`, `src/utils/posCalc.ts`, `src/utils/posCalcHistory.ts`, `src/utils/posCalcSession.ts`, `src/utils/posCash.ts`, `src/components/pos/PosUndoLast.tsx`, `src/utils/posUndo.ts`, `src/components/pos/PosDayChip.tsx`, `src/utils/posDayChip.ts`
 
 ### Statistiques  `stats`
 - **Qui** : responsable
@@ -791,6 +791,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `posCash.ts` | Caisse : paiement en ESPÈCES avec les vraies coupures de l'Ariary (100, 200, 500, 1 000, 2 000, 5 000, 10 000, 20 000 Ar) qui s'ADDITIONNENT : 20 000 + 20 000 = 40 000 reçus. Plan : TODO_CAISSE.md. |
 | `posClosing.ts` | Caisse C9 : clôture du jour PAR MOYEN DE PAIEMENT (espèces, mobile money, carte, autre) et espèces attendues dans le tiroir. Règle PURE : lit seulement les lignes d'argent. |
 | `posCols.ts` | Nombre de colonnes de la grille de la Caisse (C13, étape P2) : règles pures, sans écran ni réseau. |
+| `posCount.ts` | Caisse C11.6 : fond de caisse et espèces comptées, sans écriture serveur ni argent. Règles pures et stockage local protégé. |
 | `posCredit.ts` | Caisse C9-crédit : vente à crédit liée à une fiche client, HORS LIGNE. Règle PURE : aucun écran, aucun réseau, aucune horloge, aucune écriture. |
 | `posDayChip.ts` | Caisse C11.5 : la petite pastille « Aujourd'hui · 12 ventes · 184 500 Ar » toujours visible sous le titre. Règles pures. Plan : TODO_CAISSE.md (C11.5, décision D4 : total NET des retours). |
 | `posDevice.ts` | Réglages de la Caisse gardés SUR L'APPAREIL (tri, colonnes de la grille) : l'unique porte d'accès au stockage local pour la Caisse du vendeur. |
@@ -1407,6 +1408,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:pos-credit` | Caisse C9-crédit : vente à crédit liée à un client, HORS LIGNE. La dette se lit dans les écritures déjà synchronisées ; l'argent ne se perd jamais. Lancer : npm run check:pos-credit |
 | `npm run check:pos-repeat` | Contrôle C11.2 : reconstruire une vente avec le catalogue et le stock actuels, sans encaisser. |
 | `npm run check:pos-hold` | Contrôle C11.3 : appui court/long, mouvement, deux doigts, clavier et branchement des deux Caisses. |
+| `npm run check:pos-count` | Contrôle C11.6 : comptage des espèces, écart et stockage local sans écriture financière. |
 | `npm run check:pos` | Contrôle de la Caisse, étape C1 (règles pures `src/utils/pos.ts`), sans réseau ni écran. |
 | `npm run check:stock` | Contrôle du stock (S3), sans réseau : règles du serveur (extraites du vrai fichier df-api), calculs, store en démo, démo cohérente, rendu FR/EN. |
 | `npm run check:phase4` | Contrôle de la phase 4 (objectifs, alertes, prévision, export, rapport), sans réseau. Lancer : npm run check:phase4 |
