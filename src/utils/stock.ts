@@ -97,6 +97,11 @@ export function stockRows(products: Product[], moves: StockMove[]): StockRow[] {
 }
 
 export const stockValue = (rows: StockRow[]): number => rows.reduce((t, r) => t + r.value, 0);
+/** Valeur d'un produit au PRIX DE VENTE (quantité × prix de vente, jamais négative) : se remplit même sans prix d'achat. */
+export const sellValueOf = (r: StockRow): number => Math.round(Math.max(0, r.qty) * r.product.sell_price_ar);
+export const stockSellValue = (rows: StockRow[]): number => rows.reduce((t, r) => t + sellValueOf(r), 0);
+/** Produits en stock sans prix d'achat : leur valeur d'achat (0) et leur bénéfice ne sont pas calculés. */
+export const withoutBuyPrice = (rows: StockRow[]): number => rows.filter(r => r.qty > 0 && !(r.product.buy_price_ar > 0)).length;
 
 /** Valeur du stock à la fin de chacun des `n` derniers mois (prix d'achat actuels appliqués aux quantités de l'époque). */
 export function valueByMonth(products: Product[], moves: StockMove[], today: string, n = 12): { labels: string[]; keys: string[]; values: number[] } {

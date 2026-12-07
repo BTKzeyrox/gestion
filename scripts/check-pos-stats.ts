@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import type { CashEntry, Product, StockMove } from '../src/types';
 import { buildReturn, buildSale, dayClosing, listSales, nextSaleNumber, SALES_CATEGORY, RETURN_CATEGORY } from '../src/utils/pos';
 import { lossSummary, marginSummary, productResults, profitSummary, salesPerDay, soldAmount, soldProducts, storageTotals, sumDays, topMargin, topSold, unsoldProducts } from '../src/utils/posStats';
-import { ALL_SPACES, inSpace, stockRows } from '../src/utils/stock';
+import { ALL_SPACES, inSpace, stockRows, stockSellValue, stockValue, withoutBuyPrice } from '../src/utils/stock';
 
 let fails = 0;
 const ok = (c: boolean, m: string) => { if (!c) { fails++; console.log('ECHEC', m); } else console.log('OK   ', m); };
@@ -152,6 +152,11 @@ eq(marginSummary([]), { amount: 0, cost: 0, margin: 0, pct: null, withoutCost: 0
   const sumBuy = tot.reduce((t, x) => t + x.buyValue, 0), allRows = stockRows(products3, moves);
   ok(tot.length === 2 && tot[0].products === 1 && tot[1].products === 2 && sumBuy === allRows.reduce((t, r) => t + r.value, 0), 'valeur par stockage : la somme des stockages = la valeur de tous les produits (aucun compté deux fois)');
   ok(tot[1].sellValue === Math.round(53 * 300 + 9 * 50) && tot[1].buyValue === 53 * 200, 'valeur par stockage : au prix d\'achat et au prix de vente de chaque produit');
+  const r3 = stockRows(products3, moves);
+  ok(stockSellValue(r3) === tot.reduce((t, x) => t + x.sellValue, 0) && stockSellValue(r3) > 0, 'valeur de vente : quantité × prix de vente, la même que « Par stockage »');
+  const noBuyRows = stockRows([mk('x', 0, 500, 'main'), mk('y', 0, 100, 'main')], [mv('m1', 'x', 'in', 4, '2026-11-01'), mv('m2', 'y', 'in', 3, '2026-11-01')]);
+  ok(stockValue(noBuyRows) === 0 && stockSellValue(noBuyRows) === 4 * 500 + 3 * 100 && withoutBuyPrice(noBuyRows) === 2, 'sans prix d\'achat : valeur d\'achat 0, mais valeur de vente comptée et produits signalés');
+  ok(withoutBuyPrice(stockRows([mk('z', 0, 100, 'main')], [])) === 0, 'sans prix d\'achat : un produit sans stock n\'est pas signalé');
   const only = inSpace(products3, moves, 's2'), every = inSpace(products3, moves, ALL_SPACES);
   ok(only.products.length === 2 && every.products.length === 3 && every.moves.length === moves.length, '« Tous les stockages » : tous les produits et leurs mouvements ; un stockage : seulement les siens');
 }

@@ -11,7 +11,7 @@ import { useLockBodyScroll } from '../../utils/useLockBodyScroll';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { todayMada } from '../../utils/stats';
 import { compressImageToDataUrl } from '../../utils/imageUtils';
-import { ALL_SPACES, categoryKey, categoryOptions, checkMoveDraft, cleanCategoryName, DEFAULT_STORAGE_ID, inSpace, productStorage, purchaseAmount, runOutSoon, stockRows, stockValue } from '../../utils/stock';
+import { ALL_SPACES, sellValueOf, stockSellValue, withoutBuyPrice, categoryKey, categoryOptions, checkMoveDraft, cleanCategoryName, DEFAULT_STORAGE_ID, inSpace, productStorage, purchaseAmount, runOutSoon, stockRows, stockValue } from '../../utils/stock';
 import { StockCategoriesDialog } from './StockCategoriesDialog';
 import { productNavId, STORAGE_FLASH_MS } from '../../utils/storageNav';
 import type { Product, StockMoveType } from '../../types';
@@ -59,6 +59,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
   const today = todayMada();
   const rows = useMemo(() => stockRows(products, moves), [products, moves]);
   const total = stockValue(rows);
+  const sellTotal = stockSellValue(rows), noBuy = withoutBuyPrice(rows);
   const red = rows.filter(r => r.low).length;
   const emptyCount = rows.filter(r => r.empty).length;
   const lowCount = rows.filter(r => r.low && !r.empty).length;
@@ -149,12 +150,14 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
   return (
     <div className="space-y-3" {...(lang === 'en' ? { 'data-notranslate': '' } : {})}>
       <div className={card}>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
           {tile(t('Valeur du stock', 'Stock value'), ar(total), 'text-sky-300')}
+          {tile(t('Valeur de vente', 'Sale value'), ar(sellTotal), 'text-emerald-300')}
           {tile(t('Produits', 'Products'), String(products.length), 'text-white')}
           {tile(t('Sous le seuil', 'Below threshold'), String(red), red > 0 ? 'text-rose-400' : 'text-emerald-400')}
           {tile(t('Épuisés', 'Out of stock'), String(emptyCount), emptyCount > 0 ? 'text-rose-400' : 'text-emerald-400')}
         </div>
+        {noBuy > 0 && <p role="status" className="text-[11px] text-amber-300" data-no-buy-price>{t(`${noBuy} produit${noBuy > 1 ? 's' : ''} en stock sans prix d'achat : leur valeur d'achat et leur bénéfice ne sont pas calculés (la valeur de vente l'est).`, `${noBuy} product${noBuy > 1 ? 's' : ''} in stock without a purchase price: purchase value and profit are not computed (sale value is).`)}</p>}
         <p className="text-[11px] text-slate-500">{t('Valeur = quantité × prix d\'achat. La quantité se calcule avec les entrées, sorties et ajustements : on ne la saisit jamais.', 'Value = quantity × purchase price. The quantity is calculated from entries, exits and adjustments: it is never typed in.')}</p>
         <div className="flex flex-col sm:flex-row gap-2">
           {!all && <button type="button" onClick={newProduct} className="w-full min-h-[44px] rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-semibold flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" />{t('Nouveau produit', 'New product')}</button>}
@@ -207,7 +210,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
                     <div className="min-w-0 flex-1">
                       <div className="text-sm text-white truncate">{p.name}{p.category ? <span className="text-slate-500"> · {p.category}</span> : null}{p.code ? <span className="text-slate-500"> · #{p.code}</span> : null}{p.favorite ? <span className="text-amber-400" title={t('Favori de la Caisse', 'Cash register favorite')}> ★</span> : null}</div>
                       <div className="text-[11px] text-slate-400 truncate">
-                        {t('Valeur', 'Value')} {ar(r.value)}{all ? ` · ${spaceLabel(p)}` : ''}{p.alert_threshold > 0 ? ` · ${t('seuil', 'threshold')} ${num(p.alert_threshold)}` : ''}
+                        {p.buy_price_ar > 0 ? `${t('Valeur', 'Value')} ${ar(r.value)}` : `${t('Valeur de vente', 'Sale value')} ${ar(sellValueOf(r))}`}{all ? ` · ${spaceLabel(p)}` : ''}{p.alert_threshold > 0 ? ` · ${t('seuil', 'threshold')} ${num(p.alert_threshold)}` : ''}
                         {r.low && <span className="text-rose-400 font-semibold"> · {r.empty ? t('en rupture', 'out of stock') : t('stock bas', 'low stock')}</span>}
                       </div>
                     </div>

@@ -6,7 +6,7 @@ import { AlertTriangle, Plus } from 'lucide-react';
 import { db } from '../../db/store';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { todayMada } from '../../utils/stats';
-import { ALL_SPACES, DEFAULT_STORAGE_ID, inSpace, runOutSoon, stockRows, stockValue } from '../../utils/stock';
+import { ALL_SPACES, DEFAULT_STORAGE_ID, inSpace, runOutSoon, stockRows, stockSellValue, stockValue, withoutBuyPrice } from '../../utils/stock';
 import { storageTotals } from '../../utils/posStats';
 import { StorageTotalsTable } from '../../components/StorageTotalsTable';
 import { OpenGraphsButton } from '../../components/OpenGraphsButton';
@@ -24,6 +24,7 @@ export const StockDashboard: React.FC<Props> = ({ lang, onOpenProducts, spaceId 
   const today = todayMada();
   const rows = useMemo(() => stockRows(products, moves), [products, moves]);
   const total = stockValue(rows);
+  const sellTotal = stockSellValue(rows), noBuy = withoutBuyPrice(rows);
   const empty = rows.filter(r => r.empty);
   const low = rows.filter(r => r.low && !r.empty);
   const soon = useMemo(() => runOutSoon(rows, moves, today), [rows, moves, today]);
@@ -61,9 +62,11 @@ export const StockDashboard: React.FC<Props> = ({ lang, onOpenProducts, spaceId 
         <div className="grid grid-cols-2 gap-2">
           {kpi(t('Produits', 'Products'), String(products.length), 'text-white')}
           {kpi(t('Valeur du stock', 'Stock value'), ar(total), 'text-emerald-300')}
+          {kpi(t('Valeur de vente', 'Sale value'), ar(sellTotal), 'text-sky-300')}
           {kpi(t('Épuisés', 'Out of stock'), String(empty.length), empty.length > 0 ? 'text-rose-300' : 'text-white', empty.length > 0 ? () => onOpenProducts('empty') : undefined)}
           {kpi(t('Stock bas', 'Low stock'), String(low.length), low.length > 0 ? 'text-amber-300' : 'text-white', low.length > 0 ? () => onOpenProducts('low') : undefined)}
         </div>
+        {noBuy > 0 && <p role="status" className="text-[11px] text-amber-300" data-no-buy-price>{t(`${noBuy} produit${noBuy > 1 ? 's' : ''} en stock sans prix d'achat : leur valeur d'achat et leur bénéfice ne sont pas calculés (la valeur de vente l'est).`, `${noBuy} product${noBuy > 1 ? 's' : ''} in stock without a purchase price: purchase value and profit are not computed (sale value is).`)}</p>}
       </div>
 
       <div className={card}>
