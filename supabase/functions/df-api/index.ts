@@ -644,6 +644,15 @@ function posCleanLines(raw: unknown): { ok: true; lines: PosLine[] } | { ok: fal
   }
   return { ok: true, lines };
 }
+/** Heure d'une vente faite SANS réseau (C14), envoyée plus tard : reprise seulement si elle est lisible, pas dans le futur (10 min de tolérance pour l'horloge de l'appareil) et pas plus vieille que 8 jours.
+ *  Sinon `null` : on garde l'heure du serveur. `date` et `time` = jour et heure de Madagascar (UTC+3). Copie exacte de `soldAtInfo` de src/utils/posSeller.ts (contrôlée par scripts/check-pos-seller.tsx). */
+function posSoldAt(raw: unknown, nowMs: number): { iso: string; date: string; time: string } | null {
+  if (typeof raw !== "string" || raw.length < 20 || raw.length > 40) return null;
+  const ms = Date.parse(raw);
+  if (!Number.isFinite(ms) || ms > nowMs + 10 * 60_000 || ms < nowMs - 8 * 86_400_000) return null;
+  const mada = new Date(ms + 3 * 3_600_000).toISOString();
+  return { iso: new Date(ms).toISOString(), date: mada.slice(0, 10), time: mada.slice(11, 16) };
+}
 /** Vente : identifiant choisi par l'appareil (une même vente renvoyée ne s'écrit qu'une fois), lignes (produit + quantité), montant reçu entier en Ar. */
 function posCleanSale(body: any): { ok: true; sale_id: string; lines: PosLine[]; received: number } | { ok: false; code: string } {
   if (!body || typeof body !== "object") return { ok: false, code: "bad_line" };
@@ -4415,8 +4424,15 @@ async function posSaleRoute(req: any, res: any, me: any) {
   if (!posCanSell(me)) return posForbidden(res);
   const v = posCleanSale(req.body);
   if (!v.ok) return posFail(res, v.code);
-  const { data, error } = await sb.rpc("df_make_sale", { p_sale_id: v.sale_id, p_date: invTodayMada(), p_lines: v.lines, p_received: v.received, p_by: me.id, p_allow_below_zero: false });
+  const at = posSoldAt(req.body && req.body.sold_at, Date.now()); // vente faite sans réseau (C14) : le jour et l'heure de l'appareil, SEULEMENT s'ils sont plausibles ; sinon l'heure du serveur
+  const { data, error } = await sb.rpc("df_make_sale", { p_sale_id: v.sale_id, p_date: at ? at.date : invTodayMada(), p_lines: v.lines, p_received: v.received, p_by: me.id, p_allow_below_zero: false });
   if (error) return posFail(res, error.message);
+  if (at && data && !data.duplicate && data.sale && typeof data.sale.id === "string") {
+    // L'heure de la vente (la base écrit l'heure de la réception) et la marque « faite sans réseau », pour que le responsable la voie. Jamais bloquant : la vente est déjà écrite.
+    const fixed = { ...data.sale, time: at.time, sold_at: at.iso, offline: true };
+    const up: any = await sb.from(POS_SALES).update({ data: fixed }).eq("id", data.sale.id);
+    if (!up || !up.error) data.sale = fixed;
+  }
   if (data && data.duplicate && me.role !== "admin" && data.sale && data.sale.by !== me.id) return res.status(409).json({ error: "Cette vente appartient à quelqu'un d'autre.", code: "bad_id" });
   const full = me.role === "admin" && !(data && data.duplicate);
   return res.json({ ok: true, duplicate: !!(data && data.duplicate), sale: data.sale, ...(full ? { moves: data.moves, cash: data.cash } : {}) });

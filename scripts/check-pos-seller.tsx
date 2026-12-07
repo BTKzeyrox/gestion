@@ -28,13 +28,18 @@ const tFr = (fr: string, _en: string) => fr, tEn = (_fr: string, en: string) => 
 // ---------- 1) Qui peut vendre (et le serveur dit pareil) ----------
 const src = read('supabase/functions/df-api/index.ts');
 const blockStart = src.indexOf('// ===== BEGIN POS'), blockEnd = src.indexOf('// ===== END POS =====');
-const server = new Function(`${transformSync(src.slice(blockStart, blockEnd), { loader: 'ts' }).code}\nreturn { posCanSell, posCleanSale };`)() as { posCanSell: (me: any) => boolean; posCleanSale: (b: any) => any };
+const server = new Function(`${transformSync(src.slice(blockStart, blockEnd), { loader: 'ts' }).code}\nreturn { posCanSell, posCleanSale, posSoldAt };`)() as { posCanSell: (me: any) => boolean; posCleanSale: (b: any) => any; posSoldAt: (raw: unknown, now: number) => unknown };
 const users: any[] = [
   null, undefined, {}, { role: 'admin' }, { role: 'admin', can_sell: false }, { role: 'accountant', can_sell: true }, { role: 'employee' }, { role: 'employee', can_sell: true }, { role: 'employee', can_sell: false },
   { role: 'team_lead', can_sell: true }, { role: 'team_lead' }, { role: 'employee', can_sell: true, entry_only: true }, { role: 'employee', can_sell: 'true' }, { role: 'employee', can_sell: 1 },
   { role: 'inconnu', can_sell: true }, { role: 'employee', can_sell: true, entry_only: false }, { role: 'team_lead', can_sell: true, entry_only: true },
 ];
 ok(users.every(u => S.canSellUser(u) === server.posCanSell(u)), `canSellUser = posCanSell du serveur sur ${users.length} cas (rien d'écart)`);
+{
+  const NOW = Date.parse('2026-12-07T10:00:00Z'), H = 3600_000;
+  const cases: unknown[] = [undefined, null, 5, '', 'hier', '2026-12-07', {}, 'x'.repeat(50), ...[-300, -49, -24, -1, 0, 0.1, 0.16, 0.17, 1, 5].map(h => new Date(NOW + h * H).toISOString()), new Date(NOW - 8 * 24 * H + 1000).toISOString(), new Date(NOW - 8 * 24 * H - 1000).toISOString(), '2026-12-06T22:30:00.000Z', '2026-12-07T10:09:00Z', '2026-12-07T10:11:00Z', '2026-12-07T08:30:00+03:00'];
+  ok(cases.every(c => JSON.stringify(S.soldAtInfo(c, NOW)) === JSON.stringify(server.posSoldAt(c, NOW))), `soldAtInfo (site) = posSoldAt (serveur) sur ${cases.length} cas (heure d'une vente hors ligne : mêmes règles)`);
+}
 ok(S.isSeller({ role: 'employee', can_sell: true }) && S.isSeller({ role: 'team_lead', can_sell: true }) && !S.isSeller({ role: 'admin' }) && !S.isSeller({ role: 'employee' }) && !S.isSeller(null), 'vendeur = autorisé et pas le responsable');
 ok(JSON.stringify(S.sellerViews({ role: 'employee', can_sell: true })) === '["pos"]' && S.sellerViews({ role: 'employee' }).length === 0 && S.sellerViews({ role: 'admin' }).length === 0 && S.sellerViews({ role: 'accountant', can_sell: true }).length === 0, 'pages en plus d\'un vendeur : « pos » seulement ; rien pour les autres');
 

@@ -13,7 +13,7 @@ const sql = fs.readFileSync('supabase/migrations/20261129_create_df_sales.sql', 
 const grab = (a: string, b: string): string => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error(`bloc introuvable : ${a}`); return src.slice(i, j); };
 const block = grab('// ===== BEGIN POS', '// ===== END POS =====');
 const routes = grab('// ---------- Caisse (C8) : vendre, rendre, lister ----------', "// ---------- Journal d'audit : écriture");
-const js = transformSync(`${block}\n${routes}\nreturn { posCleanSale, posCleanReturn, posErrorOf, posSellerProduct, posCanSell, posCanReturn, posSalesScope, posDelta, POS_ERRORS, posSaleRoute, posReturnRoute, posProductsRoute, posSalesRoute };`.replace(/^return /m, 'export const __r = '), { loader: 'ts' }).code.replace('export const __r = ', 'return ');
+const js = transformSync(`${block}\n${routes}\nreturn { posCleanSale, posCleanReturn, posErrorOf, posSellerProduct, posCanSell, posCanReturn, posSalesScope, posDelta, POS_ERRORS, posSaleRoute, posReturnRoute, posProductsRoute, posSalesRoute, posSoldAt };`.replace(/^return /m, 'export const __r = '), { loader: 'ts' }).code.replace('export const __r = ', 'return ');
 
 // ---- fausse base ----
 interface Call { fn: string; args: any }
@@ -21,13 +21,15 @@ let calls: Call[] = [];
 let rpcResult: { data?: any; error?: { message: string } | null } = { data: null, error: null };
 let tables: Record<string, any[]> = {};
 let salesEq: [string, string][] = [];
+let salesUpdates: { table: string; value: any; id?: string }[] = [];
 const audit: any[] = [];
 const sb = {
   rpc: async (fn: string, args: any) => { calls.push({ fn, args }); return rpcResult; },
   from: (table: string) => {
     const rows = tables[table] || [];
     const chain: any = {
-      select: () => chain, eq: (k: string, v: string) => { if (table === 'df_sales') salesEq.push([k, v]); return chain; }, order: () => chain,
+      select: () => chain, eq: (k: string, v: string) => { if (table === 'df_sales') salesEq.push([k, v]); if (salesUpdates.length && salesUpdates[salesUpdates.length - 1].id === undefined) salesUpdates[salesUpdates.length - 1].id = v; return chain; }, order: () => chain,
+      update: (value: any) => { salesUpdates.push({ table, value }); return chain; },
       range: async (a: number, b: number) => ({ data: rows.slice(a, b + 1).map((d: any) => ({ id: d.id, data: d })), error: null }),
       limit: async () => ({ data: rows.map((d: any) => ({ data: d })), error: null }),
     };
@@ -104,7 +106,7 @@ ok(delta, 'calcul du stock du serveur = celui du site (entrée +, sortie −, aj
 
 // ---------- 6) Les routes, avec une fausse base ----------
 const saleRow = { id: 'sale-1', no: 'V-20261129-001', by: 's1', date: '2026-11-29', total: 7000, lines: [] };
-const reset = () => { calls = []; audit.length = 0; salesEq = []; tables = {}; rpcResult = { data: { sale: saleRow, moves: [{ id: 'm' }], cash: { id: 'c' }, duplicate: false }, error: null }; };
+const reset = () => { calls = []; audit.length = 0; salesEq = []; salesUpdates = []; tables = {}; rpcResult = { data: { sale: saleRow, moves: [{ id: 'm' }], cash: { id: 'c' }, duplicate: false }, error: null }; };
 const body = { sale_id: 'sale-1', lines: [{ product_id: 'p1', qty: 2 }], received: 8000, date: '2001-01-01', total: 1, price: 1 };
 reset(); let r = res(); await R.posSaleRoute({ body }, r, plain);
 ok(r.code === 403 && r.body.code === 'forbidden' && calls.length === 0, 'vente par un employé non autorisé : 403, la base n\'est même pas appelée');
@@ -115,6 +117,25 @@ ok(JSON.stringify(c0.args.p_lines) === '[{"product_id":"p1","qty":2}]' && !JSON.
 ok(r.body.sale.no === 'V-20261129-001' && !('moves' in r.body) && !('cash' in r.body) && r.body.duplicate === false, 'le vendeur reçoit sa vente, sans les écritures d\'argent');
 reset(); r = res(); await R.posSaleRoute({ body }, r, admin);
 ok(r.body.moves.length === 1 && r.body.cash.id === 'c', 'le responsable reçoit aussi les écritures (pour sa copie locale)');
+
+// ---------- 6 bis) Vente faite SANS réseau (C14) : l'heure de l'appareil, seulement si elle est plausible ----------
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+const madaOf = (iso: string) => new Date(Date.parse(iso) + 3 * 3600_000).toISOString();
+const t5 = hoursAgo(5);
+reset(); r = res(); await R.posSaleRoute({ body: { ...body, sold_at: t5 } }, r, seller);
+ok(r.code === 200 && calls[0].args.p_date === madaOf(t5).slice(0, 10) && calls[0].args.p_date !== '2026-11-29' || madaOf(t5).slice(0, 10) === '2026-11-29', 'vente hors ligne : la base reçoit le JOUR de l\'appareil (Madagascar), pas celui de la réception');
+ok(salesUpdates.length === 1 && salesUpdates[0].table === 'df_sales' && salesUpdates[0].id === 'sale-1' && salesUpdates[0].value.data.time === madaOf(t5).slice(11, 16) && salesUpdates[0].value.data.offline === true && salesUpdates[0].value.data.sold_at === t5 && r.body.sale.time === madaOf(t5).slice(11, 16) && r.body.sale.offline === true, 'vente hors ligne : l\'heure et la marque « hors ligne » sont écrites sur la vente (le responsable la voit) et renvoyées');
+ok(!JSON.stringify(calls[0].args).includes('sold_at') && JSON.stringify(calls[0].args.p_lines) === '[{"product_id":"p1","qty":2}]' && calls[0].args.p_by === 's1', 'la base ne reçoit toujours ni prix, ni total, ni auteur du navigateur (seulement le jour)');
+for (const [label, v] of [['dans le futur (+1 h)', hoursAgo(-1)], ['trop vieille (9 jours)', hoursAgo(9 * 24)], ['illisible', 'hier'], ['un nombre', 12345], ['vide', ''], ['un objet', {}]] as const) {
+  reset(); r = res(); await R.posSaleRoute({ body: { ...body, sold_at: v } }, r, seller);
+  ok(r.code === 200 && calls[0].args.p_date === '2026-11-29' && salesUpdates.length === 0 && r.body.sale.offline === undefined, `heure refusée (${label}) : la vente prend la date et l'heure du SERVEUR, rien n'est réécrit`);
+}
+reset(); rpcResult = { data: { sale: saleRow, duplicate: true }, error: null }; r = res(); await R.posSaleRoute({ body: { ...body, sold_at: t5 } }, r, seller);
+ok(r.code === 200 && r.body.duplicate === true && salesUpdates.length === 0, 'vente déjà enregistrée (renvoyée) : elle n\'est pas réécrite');
+reset(); r = res(); await R.posSaleRoute({ body }, r, seller);
+ok(r.code === 200 && salesUpdates.length === 0 && calls[0].args.p_date === '2026-11-29', 'vente en ligne (sans heure) : comme avant, date du serveur, aucune réécriture');
+reset(); rpcResult = { data: null, error: { message: 'stock:p1:0' } }; r = res(); await R.posSaleRoute({ body: { ...body, sold_at: t5 } }, r, seller);
+ok(r.code === 409 && r.body.code === 'stock' && salesUpdates.length === 0, 'vente hors ligne refusée par le stock : 409 « stock », rien n\'est écrit');
 reset(); rpcResult = { data: { sale: { ...saleRow, by: 'autre' }, duplicate: true }, error: null }; r = res(); await R.posSaleRoute({ body }, r, seller);
 ok(r.code === 409 && !r.body.sale, 'un vendeur ne peut pas relire la vente d\'un autre en réutilisant son identifiant');
 reset(); rpcResult = { data: { sale: saleRow, duplicate: true }, error: null }; r = res(); await R.posSaleRoute({ body }, r, seller);
@@ -164,7 +185,7 @@ ok(authAt > 0 && routeAt > authAt, 'les routes de la Caisse viennent après l\'i
 const handler = (name: string): string => { const m = new RegExp(`async function ${name}\\([\\s\\S]*?\\n}\\n`).exec(src); if (!m) throw new Error(name); return m[0]; };
 ok(/^[^\n]*\n\s*if \(!posCanSell\(me\)\) return posForbidden\(res\);/.test(handler('posSaleRoute')) && /^[^\n]*\n\s*if \(!posCanReturn\(me\)\)/.test(handler('posReturnRoute')) && /^[^\n]*\n\s*if \(!posCanSell\(me\)\) return posForbidden/.test(handler('posProductsRoute')), 'chaque route vérifie le droit en PREMIER');
 const allH = ['posSaleRoute', 'posReturnRoute'].map(handler).join('\n');
-ok(/p_date: invTodayMada\(\)/.test(allH) && !/req\.body\??\.(date|total|price|by|amount)/.test(allH) && !/sell_price|buy_price/.test(handler('posSaleRoute')), 'la date vient du serveur ; total, prix et auteur ne viennent jamais du navigateur');
+ok(/p_date: (at \? at\.date : )?invTodayMada\(\)/.test(allH) && !/req\.body\??\.(date|total|price|by|amount)/.test(allH) && !/sell_price|buy_price/.test(handler('posSaleRoute')), 'la date vient du serveur ; total, prix et auteur ne viennent jamais du navigateur');
 ok(/can_sell/.test(src) && /const wantSell = admin \? \(rec as any\)\.can_sell === true : \(existing as any\)\?\.can_sell === true;/.test(src), 'can_sell : seul le responsable le change ; un employé ne se l\'accorde pas (sa valeur existante est gardée)');
 ok(/sellRole = \(toSave as any\)\.role === 'employee' \|\| \(toSave as any\)\.role === 'team_lead'/.test(src) && /!isEntryOnly\(existing\)\) \(toSave as any\)\.can_sell = true; else delete/.test(src), 'can_sell : seulement pour un opérateur ou un chef d\'équipe avec compte, effacé sinon');
 ok(parseSaleNote('Vente V-20261129-001 · prix 3500')?.price === 3500, 'les notes écrites par la base restent lisibles par le site');
