@@ -73,10 +73,11 @@ export const removeFloor = (p: Plan, floorId: string): Plan => (floorOf(p, floor
 
 // ---------- cubes et boîtes ----------
 /** Ajoute un cube de cette forme à la première place libre de l'étage. Pas de place (ou trop de cubes) : null. */
-export function addCube(p: Plan, floorId: string, shape: CubeShape, label: string, color: string, id: IdGen = newId): { plan: Plan; cubeId: string } | null {
+export function addCube(p: Plan, floorId: string, shape: CubeShape, label: string, color: string, id: IdGen = newId, at?: { x: number; y: number }): { plan: Plan; cubeId: string } | null {
   const f = floorOf(p, floorId); const s = SHAPES[shape];
   if (!f || !s || f.cubes.length >= MAX_CUBES) return null;
-  const spot = freeSpot(f, s.w, s.h); if (!spot) return null;
+  const want = at ? clampXY(at.x, at.y, s.w, s.h) : null; // posé là où on l'a lâché ; si la place est prise : première place libre
+  const spot = want && fits(f, { ...want, w: s.w, h: s.h }) ? want : freeSpot(f, s.w, s.h); if (!spot) return null;
   const cubeId = id('cb');
   const cube: Cube = { id: cubeId, label: clean(label) || SHAPES[shape].fr, x: spot.x, y: spot.y, w: s.w, h: s.h, shape, color: COLORS.includes(color) ? color : COLORS[0], products: [] };
   return { plan: mapFloor(p, floorId, fl => ({ ...fl, cubes: [...fl.cubes, cube] })), cubeId };

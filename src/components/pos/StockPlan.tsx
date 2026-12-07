@@ -51,9 +51,9 @@ export const StockPlan: React.FC<Props> = ({ plan, onChange, products, query, li
     const r = addFloor(plan, `${t('Étage', 'Floor')} ${plan.floors.length + 1}`);
     if (r) { onChange(r.plan); setFloorId(r.floorId); setCubeId(''); }
   };
-  const newCube = (shape: CubeShape) => {
+  const newCube = (shape: CubeShape, at?: { x: number; y: number }) => {
     if (!floor) return;
-    const r = addCube(plan, floor.id, shape, `${t(SHAPES[shape].fr, SHAPES[shape].en)} ${floor.cubes.length + 1}`, COLORS[floor.cubes.length % COLORS.length]);
+    const r = addCube(plan, floor.id, shape, `${t(SHAPES[shape].fr, SHAPES[shape].en)} ${floor.cubes.length + 1}`, COLORS[floor.cubes.length % COLORS.length], undefined, at);
     if (r) { onChange(r.plan); setCubeId(r.cubeId); } else showFull();
   };
   const [full, setFull] = useState(false);
@@ -70,6 +70,47 @@ export const StockPlan: React.FC<Props> = ({ plan, onChange, products, query, li
     confirmLabel: t('Supprimer', 'Delete'), danger: true,
     onConfirm: () => { change(removeCube(planRef.current, floor.id, cube.id)); setCubeId(''); },
   });
+
+  // ----- tenir un produit ou un bouton « + cube » et le DÉPOSER sur le plan (doigt ou souris) -----
+  // Un petit fantôme suit le doigt (déplacé par transform, aucun rendu React) ; la cible sous le doigt s'entoure en jaune ; au relâchement on appelle `drop`. Sans mouvement : `tap` (un simple toucher).
+  const suppressClick = useRef(false);
+  const cubeAtPoint = (x: number, y: number): HTMLElement | null => (document.elementFromPoint(x, y) as HTMLElement | null)?.closest?.('[data-stock-cube]') as HTMLElement | null;
+  const startCarry = (e: React.PointerEvent<HTMLElement>, label: string, drop: (x: number, y: number) => void) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    suppressClick.current = false; // un nouveau geste repart de zéro (après un glissement au doigt, le navigateur n'envoie aucun « clic »)
+    const el = e.currentTarget, pid = e.pointerId, sx = e.clientX, sy = e.clientY;
+    let ghost: HTMLDivElement | null = null, hl: HTMLElement | null = null, moved = false;
+    try { el.setPointerCapture?.(pid); } catch { /* sans capture le geste marche quand même */ }
+    const clearHl = () => { if (hl) { hl.style.outline = ''; hl = null; } };
+    const mv = (ev: PointerEvent) => {
+      if (ev.pointerId !== pid) return;
+      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+      if (!ghost) { ghost = document.createElement('div'); ghost.textContent = label; ghost.setAttribute('data-stock-ghost', ''); ghost.style.cssText = 'position:fixed;left:0;top:0;z-index:9999;pointer-events:none;padding:6px 10px;border-radius:10px;background:#fbbf24;color:#111827;font:700 13px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.5);max-width:60vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'; document.body.appendChild(ghost); }
+      moved = true;
+      ghost.style.transform = `translate3d(${ev.clientX + 10}px, ${ev.clientY + 10}px, 0)`;
+      const c = cubeAtPoint(ev.clientX, ev.clientY);
+      if (c !== hl) { clearHl(); if (c) { c.style.outline = '3px solid #fbbf24'; hl = c; } }
+    };
+    const done = (ev: PointerEvent, cancelled: boolean) => {
+      if (ev.pointerId !== pid) return;
+      el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', cancel);
+      try { el.releasePointerCapture?.(pid); } catch { /* déjà relâché */ }
+      ghost?.remove(); clearHl();
+      if (moved) { suppressClick.current = true; if (!cancelled) drop(ev.clientX, ev.clientY); }
+    };
+    const up = (ev: PointerEvent) => done(ev, false), cancel = (ev: PointerEvent) => done(ev, true);
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', cancel);
+  };
+  const dropCube = (shape: CubeShape) => (x: number, y: number) => {
+    const r = canvas.current?.getBoundingClientRect(); if (!r || !r.width || x < r.left || x > r.right || y < r.top || y > r.bottom) return; // lâché hors du plan : rien
+    const s = SHAPES[shape], cw = r.width / PLAN_COLS, ch = r.height / PLAN_ROWS;
+    newCube(shape, { x: Math.round((x - r.left) / cw - s.w / 2), y: Math.round((y - r.top) / ch - s.h / 2) });
+  };
+  const dropProduct = (productId: string) => (x: number, y: number) => {
+    const id = cubeAtPoint(x, y)?.getAttribute('data-stock-cube'); if (!id || !floor) return; // lâché hors d'un cube : rien
+    change(assignProduct(planRef.current, floor.id, id, productId)); setCubeId(id);
+  };
+  const [pfilter, setPfilter] = useState('');
 
   // ----- glisser un cube (doigt ou souris) -----
   const reset = (d: Drag) => { d.el.style.transform = ''; d.el.style.outline = ''; d.el.style.zIndex = ''; };
@@ -158,7 +199,7 @@ export const StockPlan: React.FC<Props> = ({ plan, onChange, products, query, li
             <button type="button" onClick={delFloor} aria-label={t('Supprimer l\'étage', 'Delete floor')} data-stock-del-floor className="shrink-0 min-h-[40px] min-w-[40px] rounded-xl border border-red-500/60 text-red-300 flex items-center justify-center"><Trash2 className="w-4 h-4" aria-hidden="true" /></button>
           </div>
           <div className="flex flex-wrap gap-1.5" data-stock-add-cubes>
-            {SHAPE_ORDER.map(s => <button key={s} type="button" onClick={() => newCube(s)} disabled={floor.cubes.length >= MAX_CUBES} data-stock-add-cube={s} className={`${btn} ${off}`}><Plus className="w-4 h-4" aria-hidden="true" />{t(SHAPES[s].fr, SHAPES[s].en)}</button>)}
+            {SHAPE_ORDER.map(s => <button key={s} type="button" onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } newCube(s); }} onPointerDown={e => startCarry(e, t(SHAPES[s].fr, SHAPES[s].en), dropCube(s))} disabled={floor.cubes.length >= MAX_CUBES} data-stock-add-cube={s} className={`${btn} ${off}`}><Plus className="w-4 h-4" aria-hidden="true" />{t(SHAPES[s].fr, SHAPES[s].en)}</button>)}
           </div>
           {full && <p role="alert" className="text-sm text-amber-300">{t('Plus de place sur cet étage : réduisez ou déplacez un cube, ou ouvrez un autre étage.', 'No room left on this floor: shrink or move a cube, or open another floor.')}</p>}
 
@@ -218,6 +259,18 @@ export const StockPlan: React.FC<Props> = ({ plan, onChange, products, query, li
                 </>
               )}
             </div>
+          </div>
+          <div className="space-y-1.5 rounded-xl border border-slate-700 bg-slate-900/40 p-3" data-stock-carry>
+            <p className="text-xs font-bold text-slate-200">{t('Tenez un produit et déposez-le sur un cube', 'Hold a product and drop it on a cube')}</p>
+            <input value={pfilter} onChange={e => setPfilter(e.target.value)} placeholder={t('Chercher un produit…', 'Find a product…')} aria-label={t('Chercher un produit à déposer', 'Find a product to drop')} autoComplete="off" data-stock-chip-filter className="w-full min-h-[40px] rounded-xl border border-slate-700 bg-slate-900/60 px-3 text-sm text-white" />
+            <div className="flex flex-wrap gap-1.5">
+              {[...products].filter(p => !norm(pfilter) || norm(p.name).includes(norm(pfilter))).sort((a, b) => Number(!!locate(plan, a.id)) - Number(!!locate(plan, b.id))).slice(0, 30).map(p => {
+                const at = locate(plan, p.id);
+                return <div key={p.id} role="button" tabIndex={0} data-stock-chip={p.id} title={at ? placeText(at) : t('Pas encore rangé', 'Not stored yet')} onPointerDown={e => startCarry(e, p.name, dropProduct(p.id))}
+                  className={`min-h-[40px] max-w-full px-3 rounded-xl border text-sm font-semibold flex items-center gap-1.5 cursor-grab select-none ${at ? 'border-slate-700 text-slate-400 bg-slate-900/40' : 'border-amber-500 text-amber-100 bg-amber-950/40'}`}><span className="truncate">{p.name}</span>{at && <span aria-hidden="true">✓</span>}</div>;
+              })}
+            </div>
+            <p className="text-[11px] text-slate-400">{t('Jaune = pas encore rangé. ✓ = déjà dans un cube (le déposer ailleurs le déplace).', 'Yellow = not stored yet. ✓ = already in a cube (dropping it elsewhere moves it).')}</p>
           </div>
         </>
       )}

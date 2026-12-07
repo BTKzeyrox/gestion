@@ -172,5 +172,21 @@ ok(!/StockPlan|useStockPlan/.test(read('src/views/admin/PosPage.tsx')), 'la Cais
 ok(!/fetch\(|db\./.test(comp + rules + dev + read('src/utils/stockPlanSync.ts')), 'l\'écran, les règles et la copie sur l\'appareil ne font aucun appel réseau');
 ok(/db\.posSellerPlan\(/.test(hook) && /db\.posSellerPlanSave\(/.test(hook) && !/fetch\(/.test(hook), 'seul le hook parle au serveur, par les deux méthodes du store (pos-plan, pos-plan-save)');
 
+// ---------- Glisser-déposer au doigt : produit sur un cube, nouveau cube sur le plan ----------
+{
+  const comp = read('src/components/pos/StockPlan.tsx'), css = read('src/index.css');
+  ok(/\[data-stock-cube\]\[role="button"\][^{]*\{ touch-action: none; \}/.test(css) && css.indexOf('data-stock-cube][role="button"]') > css.indexOf('[role="button"], input, select, textarea, label { touch-action: manipulation; }'), 'le doigt ne fait plus défiler la page sur un cube, un produit ou un bouton « + cube » (règle placée APRÈS la règle générale « manipulation »)');
+  ok(/data-stock-chip=\{p\.id\}/.test(comp) && /startCarry\(e, p\.name, dropProduct\(p\.id\)\)/.test(comp) && /assignProduct\(planRef\.current, floor\.id, id, productId\)/.test(comp), 'un produit tenu puis déposé sur un cube y est rangé');
+  ok(/onPointerDown=\{e => startCarry\(e, t\(SHAPES\[s\]\.fr, SHAPES\[s\]\.en\), dropCube\(s\)\)\}/.test(comp) && /suppressClick/.test(comp), 'un bouton « + cube » tenu puis déposé sur le plan crée le cube à cet endroit ; un simple toucher l\'ajoute comme avant');
+  const f0 = P.addFloor(P.emptyPlan(), 'E', id)!;
+  const a = P.addCube(f0.plan, f0.floorId, 'square', 'A', P.COLORS[0], id, { x: 10, y: 5 })!;
+  const c1 = a.plan.floors[0].cubes[0];
+  ok(c1.x === 10 && c1.y === 5, 'cube déposé à une place libre : il y reste');
+  const b = P.addCube(a.plan, f0.floorId, 'square', 'B', P.COLORS[1], id, { x: 11, y: 6 })!;
+  ok(noOverlap(b.plan) && b.plan.floors[0].cubes.length === 2, 'cube déposé sur un autre : il prend la première place libre, jamais de chevauchement');
+  const c = P.addCube(f0.plan, f0.floorId, 'big', 'C', P.COLORS[0], id, { x: 99, y: -4 })!;
+  ok(P.inBounds(c.plan.floors[0].cubes[0]), 'cube déposé hors de l\'étage : ramené dans l\'étage');
+}
+
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 process.exit(fails ? 1 : 0);

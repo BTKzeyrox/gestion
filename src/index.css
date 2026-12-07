@@ -385,6 +385,8 @@ html.theme-light header.df-topbar {
 
 /* Appui visible sur les boutons + pas de délai du toucher sur téléphone */
 button, a, [role="button"], input, select, textarea, label { touch-action: manipulation; }
+/* Plan du stock : un cube, une boîte ou un produit qu'on GLISSE au doigt ne doit pas faire défiler la page (sans ça le navigateur annule le geste : le cube ne bougeait pas sur téléphone et tablette). */
+[data-stock-cube][role="button"], [data-stock-chip], [data-stock-add-cube] { touch-action: none; }
 button:not(:disabled):active, [role="button"]:active { transform: scale(0.97); transition: transform 0.06s ease-out; }
 html { -webkit-tap-highlight-color: rgba(59, 130, 246, 0.22); }
 
