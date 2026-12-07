@@ -244,6 +244,12 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
   - Plus vendu : un badge « Top sem. » ou « Top mois » marque le produit le plus vendu des 7 ou 30 derniers jours (argent net, retours déduits, 2 produits vendus au moins). Tri « Plus vendus 7 j / 30 j ».
   - Favoris : l'étoile de la carte (ou la case de la fiche Stockage) marque un produit favori, vu par tous (vendeur compris). Tri « Favoris » = favoris d'abord. Seul le responsable marque.
   - Recherche : une faute ou la même prononciation suffit (« sukre » = Sucre, « sez » = chaisse), dès 3 lettres ; les exacts d'abord. « Entrée » n'ajoute jamais un résultat proche : touchez la carte.
+  - Plan du stock (vendeur) : le bouton « Plan du stock » ouvre, dans la Caisse, un plan par stockage : des étages (12 au plus) avec des cubes et des boîtes que le vendeur crée et supprime.
+  - Plan du stock : le vendeur renomme et DÉPLACE chaque cube (doigt, souris, flèches du clavier ; Maj = 3 cases), change sa forme, sa taille et sa couleur.
+  - Plan du stock : deux cubes ne se chevauchent jamais et un cube ne sort jamais de l'étage ; poser sur un autre cube = il revient (contour rouge pendant le glissement).
+  - Plan du stock : un produit n'a qu'UN emplacement (le ranger ailleurs le déplace). La carte écrit « 📍 Étage · Cube » ; chercher un produit allume son cube.
+  - Plan du stock : supprimer un cube ou un étage ne touche jamais les produits. Aucun prix, stock ni montant n'est écrit dans le plan.
+  - Plan du stock : pour l'instant gardé SEULEMENT sur l'appareil (un plan par stockage) : changer de téléphone l'efface. La base viendra ensuite (PLAN_STOCK_EMPLACEMENTS.md, partie B).
 - **Chiffres et formules** :
   - Total d'une vente : Somme des lignes ; chaque ligne = quantité × prix de vente, arrondie à l'Ar.
   - À rendre : Montant reçu − total (refusé si le reçu est plus petit).
