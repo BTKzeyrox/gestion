@@ -1,5 +1,5 @@
 // Caisse : carte d'un produit (un toucher = l'ajoute au panier). Utilisé par : views/admin/PosPage.tsx. Plan : TODO_CAISSE.md (C2).
-// Pour modifier : nom, photo, prix de vente, stock restant (rouge si bas, grisé et marqué « Épuisé » si zéro). Les règles de recherche et de panier sont dans utils/pos.ts.
+// Pour modifier : nom, photo, prix de vente, stock restant (rouge si bas, grisé et marqué « Épuisé » si zéro), emplacement dans le plan du stock (`place`, seulement pour le vendeur ; vide = rien d'affiché). Les règles de recherche et de panier sont dans utils/pos.ts.
 import React, { useRef } from 'react';
 import { Star, Trophy } from 'lucide-react';
 import { SafeImage } from '../SafeImage';
@@ -10,7 +10,7 @@ import type { BestKind } from '../../utils/posBest';
 import { holdCancel, holdDown, holdMove, holdTimeout, holdUp, type HoldState } from '../../utils/posHold';
 import { tap } from '../../utils/haptic';
 
-interface Props { product: Product; qty: number; inCart: number; onAdd: () => void; onHold?: () => void; t: (fr: string, en: string) => string; belowZero?: boolean; best?: BestKind | null; onToggleFavorite?: () => void }
+interface Props { product: Product; qty: number; inCart: number; onAdd: () => void; onHold?: () => void; t: (fr: string, en: string) => string; belowZero?: boolean; best?: BestKind | null; onToggleFavorite?: () => void; place?: string }
 const BEST: Record<BestKind, { fr: string; en: string; frLong: string; enLong: string }> = {
   week: { fr: 'Top sem.', en: 'Top wk', frLong: 'Le plus vendu de la semaine (7 derniers jours)', enLong: 'Best seller of the week (last 7 days)' },
   month: { fr: 'Top mois', en: 'Top mo', frLong: 'Le plus vendu du mois (30 derniers jours)', enLong: 'Best seller of the month (last 30 days)' },
@@ -18,7 +18,7 @@ const BEST: Record<BestKind, { fr: string; en: string; frLong: string; enLong: s
 };
 const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
 
-export const PosProductCard: React.FC<Props> = ({ product, qty, inCart, onAdd, onHold, t, belowZero = false, best = null, onToggleFavorite }) => {
+export const PosProductCard: React.FC<Props> = ({ product, qty, inCart, onAdd, onHold, t, belowZero = false, best = null, onToggleFavorite, place = '' }) => {
   const hold = useRef<HoldState>({ phase: 'idle', pointerId: null, x: 0, y: 0 });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suppressClick = useRef(false);
@@ -62,6 +62,7 @@ export const PosProductCard: React.FC<Props> = ({ product, qty, inCart, onAdd, o
       <span className={`text-[11px] font-semibold ${showStar ? 'pr-9' : ''} ${empty ? 'text-red-300' : low ? 'text-amber-300' : 'text-slate-400'}`}>
         {empty ? t('Épuisé', 'Out of stock') : `${num(qty)} ${product.unit}${low ? ` · ${t('bas', 'low')}` : ''}`}
       </span>
+      {place && <span data-pos-place className="text-[11px] font-semibold text-sky-300 truncate">📍 {place}</span>}
     </button>
     {onToggleFavorite ? (
       <button type="button" onClick={onToggleFavorite} aria-pressed={fav} data-pos-fav={fav ? 'on' : 'off'}

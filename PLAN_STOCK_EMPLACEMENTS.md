@@ -1,6 +1,6 @@
 # Plan : emplacements du stock (étages, boîtes, cubes) — page vendeur
 
-> État : **PLAN seulement. Aucun code n'est écrit.** On code seulement après le « GO » de BTK.
+> État : **Partie A faite** (sans base de données, plan gardé sur l'appareil). **Partie B pas commencée** (script SQL pour Supabase). Pas encore essayé sur un vrai téléphone ou une vraie tablette : voir « À essayer par BTK » en bas.
 
 ## Le besoin (mots de BTK)
 - Il y a des **étages** pour placer le stockage.
@@ -41,12 +41,22 @@
 - Aucun mot de passe, clé ou token dans le dépôt.
 
 ## Cases à cocher
-- [ ] Plan validé par BTK (GO)
-- [ ] A1 écran plan du stock
-- [ ] A2 déplacer, forme, taille, couleur
-- [ ] A3 recherche et cube qui s'allume
-- [ ] A4 données locales prêtes à brancher
+- [x] Plan validé par BTK (GO)
+- [x] A1 écran plan du stock (bouton « Plan du stock » dans la Caisse du vendeur)
+- [x] A2 déplacer, forme, taille, couleur
+- [x] A3 recherche et cube qui s'allume (+ emplacement écrit sur la carte du produit)
+- [x] A4 données locales prêtes à brancher (seul fichier à changer en partie B : `src/utils/stockPlanDevice.ts`)
 - [ ] B1 script SQL écrit
 - [ ] B2 script lancé par BTK dans Supabase
 - [ ] B3 écran branché sur la base
-- [ ] `GUIDE_SITE.md` mis à jour
+- [x] `GUIDE_SITE.md` mis à jour
+
+## À essayer par BTK (seul BTK peut le faire)
+- Ouvrir la Caisse du vendeur sur un vrai téléphone et une tablette : bouton « Plan du stock », créer un étage, un cube, le glisser avec le doigt.
+- Vérifier que la page ne défile pas pendant qu'on glisse un cube, et que le plan est assez grand sur téléphone en portrait.
+- Chercher un produit rangé : son cube doit s'allumer.
+
+## Ce qui a été vérifié (honnêtement)
+- `npm run build` passe ; `npm run check:stock-plan` 61/61 ; essai de glissement dans un faux navigateur (jsdom) `npm run test:dom:stock-plan` 33/33. Les deux échouent bien quand on casse volontairement la règle « pas de chevauchement ».
+- Les contrôles `check:pos-seller`, `check:pos-layout`, `check:pos-topbar`… passent toujours. Déjà en échec AVANT ce travail (pas touchés) : `check:seller-role` (3), `check:pos-settings` (1), `check:pos-repeat` (1), `check:guide` (fichier `supabase/setup-complete.sql` cité mais introuvable).
+- PAS essayé sur un vrai appareil.

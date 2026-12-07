@@ -5,7 +5,7 @@
 // et « Mes ventes » liste ses ventes d'aujourd'hui (`pos-sales`). Sans réseau, la vente n'est PAS enregistrée (on le dit) ; l'identifiant de vente est gardé : renvoyée, elle ne s'écrit qu'une fois.
 // Les règles sont dans utils/posSeller.ts et utils/pos.ts ; les composants (carte produit, ticket, paiement, calculatrice) sont ceux de la Caisse du responsable. FR/EN avec t(fr, en).
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Calculator, LogOut, RefreshCw, Search, ShoppingCart, X } from 'lucide-react';
+import { Calculator, LayoutGrid, LogOut, RefreshCw, Search, ShoppingCart, X } from 'lucide-react';
 import { db } from '../db/store';
 import { applyUpdate, hasUpdatePending, onUpdateAvailable } from '../utils/updateWatcher';
 import { useApp } from '../context/AppContext';
@@ -25,6 +25,9 @@ import { PosDayChipSeller } from '../components/pos/PosDayChip';
 import { PosSellerSales } from '../components/pos/PosSellerSales';
 import { PosSellerDone } from '../components/pos/PosSellerDone';
 import { PosFloatingPanel } from '../components/pos/PosFloatingPanel';
+import { StockPlan } from '../components/pos/StockPlan';
+import { useStockPlan } from '../utils/useStockPlan'; // le plan du stock est gardé sur l'appareil par ce hook (la page ne touche jamais le stockage local)
+import { locate, placeText } from '../utils/stockPlan';
 import { cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type Cart } from '../utils/pos';
 import { cleanSellerProducts, createSaleIdKeeper, sellerAsProducts, sellerErrorText, sellerReceiptText, sellerInSpace, sellerQty, sellerSpaces, type SellerProduct, type SellerSale } from '../utils/posSeller';
 import { rebuildCart, repeatChangeNames } from '../utils/posRepeat';
@@ -63,6 +66,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const [salesState, setSalesState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [calcOpen, setCalcOpen] = useState(false);
   const [holdId, setHoldId] = useState<string | null>(null);
+  const [planOpen, setPlanOpen] = useState(false); // plan du stock (étages, cubes) ouvert au-dessus des produits
   const updateReady = useSyncExternalStore(onUpdateAvailable, hasUpdatePending, () => false); // le vendeur n'a pas d'en-tête : le bouton « Mettre à jour » est dans la page
   useEffect(() => () => calcSession.reset(), []); // quitter la Caisse remet la calculatrice à 0 ; son état vit hors de la page (utils/posCalcSession.ts) : appuyer sur une touche ne redessine plus la page
   const searchRef = useRef<HTMLInputElement>(null);
@@ -78,6 +82,9 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const products = useMemo(() => sellerAsProducts(shown), [shown]);
   const qty = useMemo(() => sellerQty(shown), [shown]);
   const hits = useMemo(() => searchProducts(products, qty, query, 60, sort), [products, qty, query, sort]);
+  const [plan, setPlan] = useStockPlan(current?.id ?? '');
+  const planProducts = useMemo(() => products.map(p => ({ id: p.id, name: p.name })), [products]);
+  const litIds = useMemo(() => new Set(query.trim() ? hits.filter(h => !h.fuzzy).map(h => h.product.id) : []), [hits, query]); // les cubes des produits trouvés s'allument
   const total = cartTotal(cart, products);
   const count = cartCount(cart);
   const inCart = (id: string): number => cart.find(x => x.product_id === id)?.qty ?? 0;
@@ -231,6 +238,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
             {cart.length > 0 && <p className="text-[11px] text-amber-300 mt-1.5">{t('Videz le ticket pour changer de stockage.', 'Empty the ticket to change storage.')}</p>}
           </div> : undefined} />
           {fullscreen && updateReady && <button type="button" onClick={requestUpdate} data-pos-seller-update title={t('Une nouvelle version est prête', 'A new version is ready')} className="shrink-0 min-h-[44px] px-3 rounded-lg border border-blue-400 bg-blue-600 text-white text-sm font-semibold flex items-center gap-1.5"><RefreshCw className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Mettre à jour', 'Update')}</span><span className="sm:hidden">{t('Mise à jour', 'Update')}</span></button>}
+          <button type="button" onClick={() => { setTab('sell'); setPlanOpen(v => !v); }} aria-pressed={planOpen} aria-label={t('Plan du stock', 'Stock plan')} title={t('Plan du stock', 'Stock plan')} data-pos-plan-toggle className={`shrink-0 min-h-[44px] px-3 rounded-lg border text-sm font-semibold flex items-center gap-1.5 ${planOpen ? 'border-emerald-400 bg-emerald-700 text-white' : 'border-slate-700 bg-slate-900/60 text-slate-200'}`}><LayoutGrid className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Plan du stock', 'Stock plan')}</span></button>
           <button type="button" onClick={() => void (tab === 'sales' ? loadSales() : loadProducts())} disabled={loading || salesState === 'loading'} aria-label={t('Actualiser', 'Refresh')} data-pos-refresh className="shrink-0 min-h-[44px] min-w-[44px] rounded-lg border border-slate-700 bg-slate-900/60 text-slate-200 flex items-center justify-center disabled:opacity-50"><RefreshCw className={`w-5 h-5 ${(loading || salesState === 'loading') ? 'animate-spin' : ''}`} aria-hidden="true" /></button>
           {fullscreen && onLogout && <button type="button" onClick={requestLogout} data-pos-seller-logout aria-label={t('Déconnexion', 'Log out')} className="shrink-0 min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-900/60 text-slate-200 text-sm font-semibold flex items-center gap-1.5"><LogOut className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Déconnexion', 'Log out')}</span></button>}
         </div>
@@ -244,6 +252,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(340px,26vw,420px)] lg:gap-5 items-start" data-pos-seller-split>
           <section className="space-y-3 min-w-0">
             {topBar(true)}
+            {planOpen && <StockPlan plan={plan} onChange={setPlan} products={planProducts} query={query} litIds={litIds} onClose={() => setPlanOpen(false)} t={t} />}
             {msg && <p role="alert" className="text-sm text-amber-300">{msg}</p>}
             {loadError && <p role="alert" className="text-sm text-amber-300" data-pos-seller-error>{loadError}</p>}
             {loading && list.length === 0 && !loadError ? (
@@ -256,7 +265,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
               <>
                 {hits.every(h => h.fuzzy) && <p role="status" className="text-xs text-amber-300 pb-2" data-pos-fuzzy-note>{t('Résultats proches de votre recherche (faute de frappe ?). Touchez le bon produit.', 'Results close to your search (typo?). Tap the right product.')}</p>}
               <div className={gridClass(cols)} data-pos-grid>
-                {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} onHold={() => setHoldId(h.product.id)} t={t} />)}
+                {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} onHold={() => setHoldId(h.product.id)} place={placeText(locate(plan, h.product.id))} t={t} />)}
               </div>
               </>
             )}
