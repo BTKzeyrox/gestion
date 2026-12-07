@@ -173,6 +173,13 @@ ok(!sr.ok && sr.code === 'bad_answer', 'réponse du serveur illisible : échec, 
   ok(/data-pos-line-img/.test(tk) && /<SafeImage src=\{p\.photo_url\}/.test(tk) && /tileOf\(p\.name\)\.letter/.test(tk), 'ticket : petite image du produit à côté du nom, ou pastille avec la première lettre sans photo');
   ok(/alt=""/.test(tk.slice(tk.indexOf('data-pos-line-img'), tk.indexOf('data-pos-line-img') + 400)), 'ticket : image décorative (le nom reste lu à part)');
 }
+{
+  const hq = fs.readFileSync('src/components/pos/PosHoldQuantity.tsx', 'utf8');
+  ok(/data-pos-hold-photo/.test(hq) && /<SafeImage src=\{product\.photo_url\}/.test(hq) && /object-contain/.test(hq), 'appui long : grande photo du produit entière (sans coupure) en haut de la fenêtre Quantité');
+  ok(/data-pos-hold-tile/.test(hq) && /tile\.letter/.test(hq), 'appui long : sans photo, grande pastille avec la première lettre');
+  ok(/data-pos-hold-fullscreen/.test(hq) && /e\.key === 'Escape'/.test(hq) && /e\.stopPropagation\(\); setBig\(false\)/.test(hq), 'appui long : toucher la photo = plein écran ; un toucher ou Échap ferme la photo seulement (pas la fenêtre Quantité)');
+  ok(/max-h-\[94vh\] overflow-y-auto/.test(hq), 'appui long : écran bas (paysage) → la fenêtre défile, le clavier reste utilisable');
+}
 calls.length = 0;
 const bad1 = await db.posSellerSale('s', [], pr, 100), bad2 = await db.posSellerSale('s', cart2, pr, 5);
 ok(!bad1.ok && !bad2.ok && bad2.code === 'short' && calls.length === 0, 'ticket vide ou reçu trop petit : refusé SANS appeler le serveur');
