@@ -1,9 +1,10 @@
 // Plan du stock du vendeur, DANS la page vendeur (Caisse) : étages, cubes et boîtes que le vendeur crée, déplace (doigt ou souris, flèches du clavier), dont il change la forme, la taille et la couleur, et où il range ses produits.
-// Utilisé par : views/PosSellerPage.tsx (bouton « Plan du stock »). Règles : utils/stockPlan.ts. Le plan est gardé par utils/useStockPlan.ts (ce fichier ne touche JAMAIS le stockage). Contrôlé par : npm run check:stock-plan. FR/EN avec t(fr, en).
+// Utilisé par : views/PosSellerPage.tsx (bouton « Plan du stock »). Règles : utils/stockPlan.ts. Le plan est partagé et gardé par utils/useStockPlan.ts (ce fichier ne touche JAMAIS le stockage ni le réseau). Contrôlé par : npm run check:stock-plan. FR/EN avec t(fr, en).
 // PERFORMANCE : pendant le glissement, AUCUN rendu React : tout est mesuré une fois au début, le cube suit avec `transform`, le plan n'est écrit qu'au relâchement.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, Plus, Trash2, X } from 'lucide-react';
 import { askConfirm } from '../ConfirmModal';
+import type { PlanNotice, SyncState } from '../../utils/stockPlanSync';
 import {
   COLORS, MAX_CUBES, MAX_FLOORS, MAX_NAME, PLAN_COLS, PLAN_ROWS, SHAPES, SHAPE_ORDER,
   addCube, addFloor, assignProduct, clampXY, fits, litUp, locate, moveCube, norm, placeText, removeCube, removeFloor, renameCube, renameFloor, resizeCube, setColor, setShape, unassignProduct, unplacedCount,
@@ -17,6 +18,7 @@ interface Props {
   query: string; litIds: ReadonlySet<string>; // recherche en cours : les cubes qui contiennent un produit trouvé s'allument
   onClose: () => void; t: T;
   startCubeId?: string; // cube déjà choisi à l'ouverture (sert aux contrôles) ; absent = aucun
+  sync?: SyncState; notice?: PlanNotice; onRetry?: () => void; onDismissNotice?: () => void; // état du partage avec le serveur (utils/useStockPlan.ts) ; absents = rien d'affiché
 }
 interface Drag { pid: number; el: HTMLElement; cube: Cube; x0: number; y0: number; cw: number; ch: number; moved: boolean; to: { x: number; y: number } }
 
@@ -24,7 +26,7 @@ const btn = 'min-h-[40px] px-3 rounded-xl border text-sm font-bold inline-flex i
 const off = 'bg-slate-900/60 border-slate-700 text-slate-200';
 const on = 'bg-emerald-600 border-emerald-500 text-white';
 
-export const StockPlan: React.FC<Props> = ({ plan, onChange, products, query, litIds, onClose, t, startCubeId = '' }) => {
+export const StockPlan: React.FC<Props> = ({ plan, onChange, products, query, litIds, onClose, t, startCubeId = '', sync, notice = '', onRetry, onDismissNotice }) => {
   const [floorId, setFloorId] = useState('');
   const [cubeId, setCubeId] = useState(startCubeId);
   const [filter, setFilter] = useState('');
@@ -120,6 +122,27 @@ export const StockPlan: React.FC<Props> = ({ plan, onChange, products, query, li
         </div>
         <button type="button" onClick={onClose} aria-label={t('Fermer le plan', 'Close the plan')} data-stock-plan-close className="shrink-0 min-h-[44px] min-w-[44px] rounded-lg border border-slate-700 text-slate-200 flex items-center justify-center"><X className="w-5 h-5" aria-hidden="true" /></button>
       </div>
+
+      {sync && (
+        <div className="flex items-center gap-2 flex-wrap text-xs" data-stock-sync={sync} role="status">
+          <span className={sync === 'saved' ? 'text-emerald-300' : sync === 'error' ? 'text-red-300' : sync === 'offline' ? 'text-amber-300' : 'text-slate-300'}>
+            {sync === 'saved' ? t('✓ Plan enregistré, partagé avec les autres appareils', '✓ Plan saved, shared with the other devices')
+              : sync === 'saving' ? t('Enregistrement…', 'Saving…')
+              : sync === 'loading' ? t('Chargement du plan…', 'Loading the plan…')
+              : sync === 'offline' ? t('Pas de réseau : vos changements sont gardés sur cet appareil et partiront au retour du réseau.', 'No network: your changes are kept on this device and will be sent when the network is back.')
+              : t('Le plan n\'a pas pu être enregistré.', 'The plan could not be saved.')}
+          </span>
+          {(sync === 'offline' || sync === 'error') && onRetry && <button type="button" onClick={onRetry} data-stock-retry className="min-h-[36px] px-3 rounded-lg border border-slate-600 text-slate-200 font-semibold">{t('Réessayer', 'Retry')}</button>}
+        </div>
+      )}
+      {notice && (
+        <div role="alert" data-stock-notice={notice} className="flex items-start gap-2 rounded-lg border border-amber-500/60 bg-amber-950/40 p-2 text-xs text-amber-100">
+          <span className="flex-1">{notice === 'conflict' ? t('Un autre appareil venait d\'enregistrer le plan : vous voyez maintenant sa version. Refaites votre dernier changement si besoin.', 'Another device had just saved the plan: you now see its version. Redo your last change if needed.')
+            : notice === 'lost' ? t('Un plan partagé existait déjà : il remplace celui qui était seulement sur cet appareil.', 'A shared plan already existed: it replaces the one that was only on this device.')
+            : t('Le serveur a refusé ce plan. Vérifiez vos étages et vos cubes, puis réessayez.', 'The server refused this plan. Check your floors and cubes, then retry.')}</span>
+          {onDismissNotice && <button type="button" onClick={onDismissNotice} aria-label={t('Fermer ce message', 'Close this message')} data-stock-notice-close className="shrink-0 min-h-[32px] min-w-[32px] rounded-md border border-amber-500/60 flex items-center justify-center"><X className="w-4 h-4" aria-hidden="true" /></button>}
+        </div>
+      )}
 
       <div className="flex items-center gap-2 overflow-x-auto flex-nowrap pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label={t('Étages', 'Floors')} data-stock-floors>
         {plan.floors.map((f, i) => <button key={f.id} type="button" role="tab" aria-selected={floor?.id === f.id} onClick={() => { setFloorId(f.id); setCubeId(''); }} data-stock-floor={f.id} className={`shrink-0 ${btn} ${floor?.id === f.id ? on : off}`}>{floorName(i)}{lit.floors.has(f.id) && <span className="w-2.5 h-2.5 rounded-full bg-amber-400" aria-label={t('produit trouvé ici', 'product found here')} />}</button>)}

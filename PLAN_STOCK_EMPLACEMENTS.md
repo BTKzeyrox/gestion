@@ -1,6 +1,6 @@
 # Plan : emplacements du stock (étages, boîtes, cubes) — page vendeur
 
-> État : **Partie A faite** (sans base de données, plan gardé sur l'appareil). **B1 faite** (script SQL écrit et essayé dans un vrai Postgres, PAS encore lancé dans Supabase). B2 (BTK lance le script) et B3 (brancher l'écran) restent à faire. Pas encore essayé sur un vrai téléphone ou une vraie tablette : voir « À essayer par BTK » en bas.
+> État : **A faite. B1 faite. B3 écrite et testée (code poussé), PAS encore déployée** (serveur `df-api` à redéployer par BTK). B2 : BTK a lancé le script SQL, la vérification (`select public.df_get_stock_plan('main');`) reste à confirmer. Pas essayé sur un vrai téléphone.
 
 ## Le besoin (mots de BTK)
 - Il y a des **étages** pour placer le stockage.
@@ -47,8 +47,9 @@
 - [x] A3 recherche et cube qui s'allume (+ emplacement écrit sur la carte du produit)
 - [x] A4 données locales prêtes à brancher (seul fichier à changer en partie B : `src/utils/stockPlanDevice.ts`)
 - [x] B1 script SQL écrit : `supabase/migrations/20261207_create_df_stock_plans.sql` (une table `df_stock_plans` + 2 fonctions ; AJOUTE seulement, ne touche à aucune table existante)
-- [ ] B2 script lancé par BTK dans Supabase
-- [ ] B3 écran branché sur la base
+- [x] B2 script lancé par BTK dans Supabase (BTK a dit « done » ; réponse de la vérification à confirmer)
+- [x] B3 écran branché sur la base (code) : routes `pos-plan` et `pos-plan-save` dans `df-api`, hook `useStockPlan` partagé, copie sur l'appareil, conflit, hors ligne
+- [ ] B3 déployée : redéployer `df-api` (voir « B3 — déploiement » ci-dessous)
 - [x] `GUIDE_SITE.md` mis à jour
 
 ## B2 — mode d'emploi pour BTK (lancer le script dans Supabase)
@@ -60,6 +61,15 @@
    - `select proname from pg_proc where proname in ('df_get_stock_plan','df_save_stock_plan') order by 1;`  → attendu : 2 lignes
 4. Dire à Claude « B2 fait » (ou coller le message d'erreur s'il y en a un). Le script peut être relancé sans dégât. Retour en arrière : voir les 3 lignes `drop` en haut du fichier.
 Rien ne change à l'écran tant que B3 (routes du serveur + branchement de l'écran) n'est pas fait : le plan reste sur l'appareil.
+
+## B3 — déploiement (BTK)
+Le site (GitHub) appelle déjà `pos-plan` et `pos-plan-save` ; tant que `df-api` n'est pas redéployé, le plan marche sur l'appareil mais affiche « Le plan n'a pas pu être enregistré » (rien n'est perdu : les changements restent « à envoyer »).
+1. Vérifier que le SQL (B2) est bien en place : `select public.df_get_stock_plan('main');` → `{"plan": {"floors": []}, "version": 0}`.
+2. Sauvegarde : `select public.df_take_backup();` (noter le numéro).
+3. Redéployer `df-api` : Supabase → projet `nprojet` → Edge Functions → `df-api` → coller TOUT le contenu de `supabase/functions/df-api/index.ts` (GitHub, « Copy raw file ») → **Deploy**. Garder « Verify JWT » désactivé. (Ou en ligne de commande : `supabase functions deploy df-api --no-verify-jwt --project-ref fvkusbdhetxleimtdzqm`.)
+4. Essayer : ouvrir la Caisse vendeur → « Plan du stock » → créer un étage et un cube → la ligne d'état doit dire « ✓ Plan enregistré, partagé avec les autres appareils ». Ouvrir la Caisse sur un 2e appareil : le même plan doit apparaître.
+5. Retour en arrière du serveur : redéployer la version précédente de `df-api` (la table et les fonctions SQL peuvent rester, elles ne gênent rien).
+Le serveur contient aussi la remise vendeur (commit `a5adb5a`, migration `20261207_sale_discount.sql` « pas encore déployés côté base ») : si elle n'est pas encore lancée dans la base, le faire AVANT de redéployer `df-api`.
 
 ## À essayer par BTK (seul BTK peut le faire)
 - Ouvrir la Caisse du vendeur sur un vrai téléphone et une tablette : bouton « Plan du stock », créer un étage, un cube, le glisser avec le doigt.

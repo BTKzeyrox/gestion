@@ -1,6 +1,6 @@
 // Écran COMPLET du rôle Vendeur (C10) : la Caisse du vendeur, rien d'autre. Pas d'en-tête, pas de menu latéral, pas de barre du bas, pas de notifications, pas de messagerie, pas de visite guidée. PLEINE LARGEUR : aucune largeur maximale, la page remplit tout l'écran (tablette en paysage comprise).
 // Utilisé par : Root.tsx (quand l'utilisateur connecté a le rôle « seller »). Plan : TODO_CAISSE.md (C10). Contrôlé par : npm run check:pos-seller.
-// Le serveur applique la même règle : un Vendeur n'a accès qu'à ses routes (state, pos-products, pos-sales, pos-sale, logout) ; tout le reste est refusé (403), même si quelqu'un retirait cet écran.
+// Le serveur applique la même règle : un Vendeur n'a accès qu'à ses routes (state, pos-products, pos-sales, pos-sale, pos-plan, pos-plan-save, logout) ; tout le reste est refusé (403), même si quelqu'un retirait cet écran.
 // Seuls la boîte de messages (ToastHost) et la boîte de confirmation (ConfirmHost) sont montées, car la Caisse les utilise. La déconnexion est un bouton dans la page.
 import React, { useEffect, useState } from 'react';
 import { db } from '../db/store';

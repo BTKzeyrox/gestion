@@ -10,6 +10,8 @@ import { allowsDecimal, buildReturn, buildSale, cartTotal, listSales, nextSaleNu
 import { computeDiscount, DEFAULT_MAX_PCT, totalCap, type DiscountInput } from '../../utils/posDiscount';
 import { cleanSellerProducts, cleanSellerSales, sellerSaleBody, type SellerProduct, type SellerSale } from '../../utils/posSeller';
 import { refundMethodFor } from '../../utils/posClosing';
+import { cleanPlan, emptyPlan, type Plan } from '../../utils/stockPlan';
+import { cleanVersion } from '../../utils/stockPlanSync';
 import type { PayMethod, PayParts, SalePay } from '../../utils/posPay';
 import { buildClientPayment, buildPayment, clientDebts, creditSales, paymentsOf, refundsOf, type ClientDebt, type CreditSale } from '../../utils/posCredit';
 import { todayMada } from '../../utils/stats';
@@ -278,6 +280,20 @@ export const stockMethods = defineMethods({
     const sale = cleanSellerSales([r.data?.sale])[0];
     if (!sale) return { ok: false, status: 502, code: 'bad_answer' };
     return { ok: true, status: r.status, duplicate: r.data?.duplicate === true, sale, change: sale.change };
+  },
+  /** Plan du stock d'un stockage (étages, cubes, produits rangés), partagé entre les appareils : lu par le SERVEUR (route pos-plan). Une réponse qui n'a pas la forme d'un plan est refusée ; le plan est toujours nettoyé. */
+  async posSellerPlan(storageId: string): Promise<{ ok: boolean; status: number; plan: Plan; version: number }> {
+    const r = await this.api(`pos-plan?storage=${encodeURIComponent(storageId)}`);
+    if (!r.ok) return { ok: false, status: r.status, plan: emptyPlan(), version: 0 };
+    if (!r.data || !r.data.plan || !Array.isArray(r.data.plan.floors)) return { ok: false, status: 502, plan: emptyPlan(), version: 0 };
+    return { ok: true, status: r.status, plan: cleanPlan(r.data.plan), version: cleanVersion(r.data.version) };
+  },
+  /** Enregistre le plan en disant de quelle version on part. `conflict: true` = quelqu'un avait enregistré entre-temps : RIEN n'a été écrit, `plan` et `version` sont ceux du serveur. */
+  async posSellerPlanSave(storageId: string, plan: Plan, baseVersion: number): Promise<{ ok: boolean; status: number; conflict: boolean; plan: Plan; version: number; code?: string }> {
+    const r = await this.api('pos-plan-save', { method: 'POST', body: JSON.stringify({ storage_id: storageId, plan, base_version: baseVersion }) });
+    if (!r.ok) return { ok: false, status: r.status, conflict: false, plan, version: baseVersion, code: typeof r.data?.code === 'string' ? r.data.code : undefined };
+    if (!r.data || !r.data.plan || !Array.isArray(r.data.plan.floors)) return { ok: false, status: 502, conflict: false, plan, version: baseVersion, code: 'bad_answer' };
+    return { ok: true, status: r.status, conflict: r.data.conflict === true, plan: cleanPlan(r.data.plan), version: cleanVersion(r.data.version) };
   },
   /** Ventes d'aujourd'hui du vendeur (le serveur ne donne que les siennes et que ce jour-là). */
   async posSellerSales(): Promise<{ ok: boolean; status: number; sales: SellerSale[]; date?: string }> {

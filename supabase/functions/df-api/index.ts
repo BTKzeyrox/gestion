@@ -46,7 +46,7 @@ const canReadCol = (role: unknown, col: string): boolean => role === "admin" || 
 const canWriteMoneyCol = (role: unknown, col: string): boolean => !MONEY_COLS.includes(col) || isMoneyRole(role);
 const seesClientPrice = (role: unknown): boolean => isMoneyRole(role);
 const MONEY_ROUTES = ["invoice-issue", "invoice-cancel", "invoice-pay", "invoice-void-payment", "accounting-sync", "accounting-post"];
-const SELLER_ROUTES = ["state", "pos-products", "pos-sales", "pos-sale", "logout"];
+const SELLER_ROUTES = ["state", "pos-products", "pos-sales", "pos-sale", "pos-plan", "pos-plan-save", "logout"];
 const canRoute = (role: unknown, action: string): boolean => (role === "seller" ? SELLER_ROUTES.includes(action) : !MONEY_ROUTES.includes(action) || isMoneyRole(role));
 const cleanTeam = (v: unknown): string => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
 const sameTeam = (a: any, b: any): boolean => { const x = cleanTeam(a && a.team).toLowerCase(), y = cleanTeam(b && b.team).toLowerCase(); return !!x && x === y; };
@@ -4480,6 +4480,91 @@ async function posSalesRoute(req: any, res: any, me: any) {
 }
 
 
+// ===== BEGIN STOCKPLAN (plan du stock du vendeur, partie B3 : routes pos-plan et pos-plan-save ; ce bloc est contrôlé par scripts/check-stock-plan-server.ts) =====
+// Le plan = des étages, des cubes et des boîtes (place, forme, couleur, nom) et des identifiants de produits. JAMAIS un prix, un stock ni un montant. Table df_stock_plans et fonctions SQL : supabase/migrations/20261207_create_df_stock_plans.sql.
+// `planClean` est la COPIE de `cleanPlan` de src/utils/stockPlan.ts : les deux sont comparées sur des milliers de cas au hasard par check:stock-plan-server. Le serveur ne croit RIEN du navigateur : il nettoie le plan avant de l'écrire.
+// df_stock_plans n'est JAMAIS dans T : ni la synchro ni state ne la lisent ni ne l'écrivent ; seulement ces deux routes et les fonctions SQL.
+const PLAN_COLS = 16, PLAN_ROWS = 10, PLAN_MAX_FLOORS = 12, PLAN_MAX_CUBES = 60, PLAN_MAX_PRODUCTS = 100, PLAN_MAX_NAME = 24, PLAN_MAX_SIDE = 8, PLAN_MAX_CHARS = 300000;
+const PLAN_SHAPES = ["small", "square", "wide", "tall", "big"];
+const PLAN_COLORS = ["#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#a855f7", "#ec4899", "#64748b", "#14b8a6"];
+const planFin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+const planText = (s: unknown): string => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, PLAN_MAX_NAME) : "");
+type PlanRect = { x: number; y: number; w: number; h: number };
+const planOverlaps = (a: PlanRect, b: PlanRect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const planInBounds = (r: PlanRect): boolean => r.x >= 0 && r.y >= 0 && r.w >= 1 && r.h >= 1 && r.x + r.w <= PLAN_COLS && r.y + r.h <= PLAN_ROWS;
+const planFits = (cubes: PlanRect[], r: PlanRect): boolean => planInBounds(r) && !cubes.some(c => planOverlaps(c, r));
+/** Remet un plan en état sûr : tout ce qui est faux est ignoré ; un cube hors de l'étage ou qui en touche un autre est écarté ; limites respectées ; un produit n'a qu'UN emplacement. Ne plante jamais. */
+function planClean(raw: unknown): { floors: any[] } {
+  const floorsRaw = raw && typeof raw === "object" && Array.isArray((raw as any).floors) ? (raw as any).floors : [];
+  const floors: any[] = [];
+  const seenFloor = new Set<string>(), seenCube = new Set<string>();
+  for (const fr of floorsRaw) {
+    if (floors.length >= PLAN_MAX_FLOORS) break;
+    if (!fr || typeof fr !== "object") continue;
+    if (typeof fr.id !== "string" || !fr.id || seenFloor.has(fr.id)) continue;
+    seenFloor.add(fr.id);
+    const floor: any = { id: fr.id, name: planText(fr.name), cubes: [] };
+    for (const c of Array.isArray(fr.cubes) ? fr.cubes : []) {
+      if (floor.cubes.length >= PLAN_MAX_CUBES) break;
+      if (!c || typeof c !== "object") continue;
+      if (typeof c.id !== "string" || !c.id || seenCube.has(c.id)) continue;
+      if (!planFin(c.x) || !planFin(c.y) || !planFin(c.w) || !planFin(c.h)) continue;
+      const rect = { x: Math.round(c.x), y: Math.round(c.y), w: Math.round(c.w), h: Math.round(c.h) };
+      if (rect.w > PLAN_MAX_SIDE || rect.h > PLAN_MAX_SIDE || !planFits(floor.cubes, rect)) continue;
+      seenCube.add(c.id);
+      const prods = Array.isArray(c.products) ? [...new Set(c.products.filter((x: unknown): x is string => typeof x === "string" && x.length > 0 && x.length <= 80))].slice(0, PLAN_MAX_PRODUCTS) : [];
+      floor.cubes.push({ id: c.id, label: planText(c.label), ...rect, shape: PLAN_SHAPES.includes(c.shape) ? c.shape : "square", color: typeof c.color === "string" && PLAN_COLORS.includes(c.color) ? c.color : PLAN_COLORS[0], products: prods });
+    }
+    floors.push(floor);
+  }
+  const placed = new Set<string>();
+  for (const f of floors) for (const c of f.cubes) c.products = c.products.filter((x: string) => (placed.has(x) ? false : (placed.add(x), true)));
+  return { floors };
+}
+const planVersion = (v: unknown): number => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 1_000_000_000 ? (v as number) : 0);
+const PLAN_ERRORS: Record<string, [number, string]> = {
+  bad_storage: [400, "Demande invalide."], bad_version: [400, "Demande invalide."], bad_plan: [400, "Plan invalide."],
+  plan_too_big: [422, "Le plan est trop grand."], too_many_floors: [422, "Trop d'étages (12 au plus)."], too_many_cubes: [422, "Trop de cubes dans un étage (60 au plus)."],
+  storage_unknown: [404, "Stockage inconnu."],
+};
+/** Traduit le texte d'une erreur de la base (« bad_plan », « plan_too_big »…) en réponse claire. Une erreur inconnue ne montre jamais le texte technique. */
+function planErrorOf(message: string): { status: number; error: string; code: string } {
+  const m = String(message || "").trim();
+  const e = Object.prototype.hasOwnProperty.call(PLAN_ERRORS, m) ? PLAN_ERRORS[m] : null;
+  return e ? { status: e[0], error: e[1], code: m } : { status: 500, error: "Le plan n'a pas pu être lu ou enregistré. Rien n'a été changé.", code: "error" };
+}
+const planFail = (res: any, message: string) => { const e = planErrorOf(message); return res.status(e.status).json({ error: e.error, code: e.code }); };
+/** Un plan ne s'écrit que pour un stockage qui existe : « main », ou un stockage où il y a au moins un produit (un vendeur ne crée pas de lignes au hasard). */
+async function planStorageKnown(id: string): Promise<boolean> {
+  if (id === "main") return true;
+  const { data, error } = await sb.from(T.products).select("id").eq("data->>storage_id", id).limit(1);
+  return !error && Array.isArray(data) && data.length > 0;
+}
+/** Lire le plan d'un stockage : tous ceux qui peuvent vendre (vendeur, responsable, opérateur autorisé). */
+async function posPlanRoute(req: any, res: any, me: any) {
+  if (!posCanSell(me)) return posForbidden(res);
+  const id = req.query && req.query.storage;
+  if (!posIdOk(id)) return planFail(res, "bad_storage");
+  const { data, error } = await sb.rpc("df_get_stock_plan", { p_storage_id: id });
+  if (error) return planFail(res, error.message);
+  return res.json({ plan: planClean(data && data.plan), version: planVersion(data && data.version) });
+}
+/** Enregistrer le plan : le navigateur dit « je pars de la version N ». Version périmée = RIEN n'est écrit, on renvoie le plan actuel avec `conflict: true`. Un plan qui n'a pas la forme d'un plan est REFUSÉ (jamais nettoyé en plan vide : il effacerait tout). */
+async function posPlanSaveRoute(req: any, res: any, me: any) {
+  if (!posCanSell(me)) return posForbidden(res);
+  const b = req.body;
+  if (!b || typeof b !== "object" || !posIdOk(b.storage_id)) return planFail(res, "bad_storage");
+  if (typeof b.base_version !== "number" || !Number.isInteger(b.base_version) || b.base_version < 0 || b.base_version > 1_000_000_000) return planFail(res, "bad_version");
+  if (!b.plan || typeof b.plan !== "object" || !Array.isArray(b.plan.floors)) return planFail(res, "bad_plan");
+  let size = 0; try { size = JSON.stringify(b.plan).length; } catch { return planFail(res, "bad_plan"); }
+  if (size > PLAN_MAX_CHARS) return planFail(res, "plan_too_big");
+  if (!(await planStorageKnown(b.storage_id))) return planFail(res, "storage_unknown");
+  const { data, error } = await sb.rpc("df_save_stock_plan", { p_storage_id: b.storage_id, p_plan: planClean(b.plan), p_base_version: b.base_version, p_by: me.id });
+  if (error) return planFail(res, error.message);
+  return res.json({ ok: true, conflict: !!(data && data.conflict), version: planVersion(data && data.version), plan: planClean(data && data.plan) });
+}
+// ===== END STOCKPLAN =====
+
 // ---------- Journal d'audit : écriture (jamais bloquante) et lecture (admin) ----------
 const AUDIT = "df_audit";
 async function auditLog(me: any, action: string, target: { type?: string; id?: string; label?: string } | undefined, detail?: unknown) {
@@ -7062,6 +7147,8 @@ Deno.serve(async (request: Request) => {
     if (action === "invoice-void-payment" && req.method === "POST") return await invoiceVoidPayment(req, res, me);
     if (action === "pos-products" && req.method === "GET") return await posProductsRoute(req, res, me);
     if (action === "pos-sales" && req.method === "GET") return await posSalesRoute(req, res, me);
+    if (action === "pos-plan" && req.method === "GET") return await posPlanRoute(req, res, me);
+    if (action === "pos-plan-save" && req.method === "POST") return await posPlanSaveRoute(req, res, me);
     if (action === "pos-sale" && req.method === "POST") return await posSaleRoute(req, res, me);
     if (action === "pos-return" && req.method === "POST") return await posReturnRoute(req, res, me);
     if (action === "accounting-sync" && req.method === "POST") return await accountingSync(req, res, me);

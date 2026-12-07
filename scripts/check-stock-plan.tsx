@@ -11,6 +11,7 @@ g.window = g; g.document = { hidden: false, documentElement: {}, addEventListene
 
 const P = await import('../src/utils/stockPlan');
 const D = await import('../src/utils/stockPlanDevice');
+const S = await import('../src/utils/stockPlanSync');
 const { StockPlan } = await import('../src/components/pos/StockPlan');
 const { PosProductCard } = await import('../src/components/pos/PosProductCard');
 
@@ -112,8 +113,25 @@ ok(JSON.stringify(P.cleanPlan(null)) === '{"floors":[]}' && JSON.stringify(P.cle
 ok(Object.keys(P.parsePlans('{pas du json')).length === 0 && Object.keys(P.parsePlans(null)).length === 0 && Object.keys(P.parsePlans('[1,2]')).length === 0, 'texte cassé sur l\'appareil = aucun plan');
 const round = P.parsePlans(P.serializePlans({ main: plan }));
 ok(JSON.stringify(round.main) === JSON.stringify(plan), 'écrire puis relire un plan donne le même plan');
-D.savePlans({ main: plan, autre: P.emptyPlan() });
-ok(JSON.stringify(D.loadPlans().main) === JSON.stringify(plan) && 'df_stock_plan' in mem && !/"qty"|"price"|sell_price|received|total/.test(mem.df_stock_plan), 'appareil : un plan par stockage, clé « df_stock_plan », jamais un prix, un stock ni un montant');
+D.saveEntries({ main: { plan, version: 3, dirty: true }, autre: S.emptyEntry() });
+const back = D.loadEntries();
+ok(JSON.stringify(back.main) === JSON.stringify({ plan, version: 3, dirty: true }) && 'df_stock_plan' in mem && !/"qty"|"price"|sell_price|received|total/.test(mem.df_stock_plan), 'appareil : une copie par stockage (plan, version, « à envoyer »), clé « df_stock_plan », jamais un prix, un stock ni un montant');
+
+// ---------- 6b) Synchronisation appareil ↔ serveur (B3) ----------
+const legacy = S.parseEntries(JSON.stringify({ main: plan, vide: { floors: [] }, cassé: 5 }));
+ok(legacy.main.version === 0 && legacy.main.dirty === true && JSON.stringify(legacy.main.plan) === JSON.stringify(plan), 'ancien format (plan seul, avant B3) : lu comme « version 0, à envoyer » : le plan déjà fait n\'est pas perdu');
+ok(legacy.vide.dirty === false && !('cassé' in legacy), 'ancien format : un plan vide n\'est pas « à envoyer » ; une valeur cassée est ignorée');
+ok(Object.keys(S.parseEntries('{pas du json')).length === 0 && Object.keys(S.parseEntries(null)).length === 0 && Object.keys(S.parseEntries('[1]')).length === 0, 'copie cassée sur l\'appareil = aucune copie, jamais de plantage');
+const ent = S.parseEntries(S.serializeEntries({ a: { plan, version: 7, dirty: false } }));
+ok(ent.a.version === 7 && ent.a.dirty === false && S.cleanVersion(-1) === 0 && S.cleanVersion(1.5) === 0 && S.cleanVersion('3') === 0 && S.cleanVersion(2e9) === 0 && S.cleanVersion(4) === 4, 'copie : version relue telle quelle ; une version fausse devient 0');
+const srv = { plan: P.emptyPlan(), version: 4 }, srvFull = { plan, version: 4 };
+ok(S.decideLoad(null, srv).kind === 'use-server' && S.decideLoad({ plan, version: 4, dirty: false }, srv).kind === 'use-server', 'rien à envoyer : le serveur gagne');
+ok(JSON.stringify(S.decideLoad({ plan, version: 4, dirty: true }, srv)) === '{"kind":"push-local","base":4}', 'changements pas encore envoyés, partis de la MÊME version : ils partent au serveur (base = version du serveur)');
+ok(S.decideLoad({ plan, version: 3, dirty: true }, srv).kind === 'lost', 'changements pas envoyés mais le serveur est plus récent : le serveur gagne (et on le dit)');
+ok(S.decideLoad({ plan, version: 0, dirty: true }, { plan: P.emptyPlan(), version: 0 }).kind === 'push-local', 'ancien plan de l\'appareil, rien sur le serveur (version 0) : il est envoyé UNE fois');
+ok(S.decideLoad({ plan, version: 0, dirty: true }, srvFull).kind === 'use-server' && S.decideLoad({ plan: P.emptyPlan(), version: 2, dirty: true }, srv).kind === 'use-server', 'même contenu, ou ancien plan vide : le serveur gagne sans message');
+ok(S.samePlan(plan, JSON.parse(JSON.stringify(plan))) && !S.samePlan(plan, P.emptyPlan()) && S.samePlan({ floors: [{ name: 'a', id: 'f', cubes: [] }] }, { floors: [{ id: 'f', name: 'a', cubes: [] }] }), 'deux plans : même contenu = identiques, même si les clés sont dans un autre ordre');
+ok(S.isTransient(0) && S.isTransient(500) && S.isTransient(503) && !S.isTransient(400) && !S.isTransient(403) && !S.isTransient(422), 'pas de réseau ou serveur en panne : on garde et on réessaie ; refus (400, 403, 422) : on ne réessaie pas en boucle');
 
 // ---------- 7) Écran ----------
 const bad = (html: string) => /NaN|Infinity|undefined|\[object|\bnull\b/.test(html);
@@ -125,6 +143,11 @@ const vFull = view(plan, '', [], tFr);
 if (process.env.DBG) console.log(['data-stock-canvas','data-stock-cube=','data-stock-add-cube="wide"','data-stock-shape=','data-stock-colors','data-stock-del-floor'].map(x=>x+':'+vFull.includes(x)).join(' '), 'bad=', (vFull.match(/NaN|Infinity|undefined|\[object|\bnull\b/)||[])[0]);
 ok(vFull.includes('data-stock-canvas') && vFull.includes('data-stock-cube=') && vFull.includes('data-stock-add-cube="wide"') && vFull.includes('data-stock-del-floor') && vFull.includes('data-stock-floor-name') && !bad(vFull), 'écran : étages, cubes, boutons d\'ajout par forme, nom, supprimer ; aucun NaN ni « undefined »');
 ok(vFull.includes('1 produit sans emplacement') || vFull.includes('produits sans emplacement'), 'écran : dit combien de produits n\'ont pas d\'emplacement');
+const viewS = (sync: any, notice: any) => renderToString(<StockPlan plan={plan} onChange={() => {}} products={prods} query="" litIds={new Set<string>()} onClose={() => {}} t={tFr} sync={sync} notice={notice} onRetry={() => {}} onDismissNotice={() => {}} />).replace(/<!-- -->/g, '').replace(/&#x27;/g, "'");
+ok(!vFull.includes('data-stock-sync') && !vFull.includes('data-stock-notice'), 'sans état de partage (props absentes) : rien n\'est affiché de plus');
+ok(viewS('saved', '').includes('Plan enregistré, partagé') && viewS('saving', '').includes('Enregistrement') && viewS('loading', '').includes('Chargement du plan'), 'état : chargement, enregistrement, enregistré et partagé');
+ok(viewS('offline', '').includes('Pas de réseau') && viewS('offline', '').includes('data-stock-retry') && viewS('error', '').includes('data-stock-retry') && !viewS('saved', '').includes('data-stock-retry'), 'hors ligne ou en erreur : message clair et bouton « Réessayer » (jamais quand tout va bien)');
+ok(viewS('saved', 'conflict').includes('data-stock-notice="conflict"') && viewS('saved', 'conflict').includes('Un autre appareil venait d\'enregistrer') && viewS('saved', 'lost').includes('Un plan partagé existait déjà') && viewS('error', 'rejected').includes('Le serveur a refusé ce plan') && viewS('saved', 'conflict').includes('data-stock-notice-close'), 'messages : conflit, plan partagé déjà là, plan refusé ; on peut les fermer');
 const vEdit = view(plan, '', [], tFr, b.cubeId);
 ok(vEdit.includes('data-stock-cube-name') && vEdit.includes('data-stock-shape="small"') && vEdit.includes('data-stock-shape="big"') && vEdit.includes('data-stock-colors') && vEdit.includes('data-stock-size-plus="w"') && vEdit.includes('data-stock-size-minus="h"') && vEdit.includes('data-stock-del-cube') && vEdit.includes('data-stock-filter') && vEdit.includes('data-stock-unassign="p1"') && vEdit.includes('Produits dans ce cube') && !bad(vEdit), 'cube choisi : nom, 5 formes, taille, 8 couleurs, supprimer, produits rangés (retirer) et recherche pour en ranger');
 ok(vEdit.includes('data-stock-assign="p2"') && vEdit.includes('data-stock-assign="p3"') && !vEdit.includes('data-stock-assign="p1"'), 'cube choisi : on propose les produits pas encore dedans, pas celui déjà dedans');
@@ -143,10 +166,11 @@ ok(card('Étage 1 · B1').includes('data-pos-place') && card('Étage 1 · B1').i
 // ---------- 8) Branchement et garanties ----------
 const page = read('src/views/PosSellerPage.tsx'), comp = read('src/components/pos/StockPlan.tsx'), hook = read('src/utils/useStockPlan.ts'), rules = read('src/utils/stockPlan.ts'), dev = read('src/utils/stockPlanDevice.ts');
 ok(!/localStorage|sessionStorage|indexedDB/.test(page + comp + hook + rules), 'la page vendeur, l\'écran, le hook et les règles ne touchent jamais le stockage local');
-ok(/localStorage/.test(dev) && /'df_stock_plan'/.test(dev) && /import \{ loadPlans, savePlans \} from '\.\/stockPlanDevice'/.test(hook), 'seule porte vers l\'appareil : utils/stockPlanDevice.ts');
-ok(/<StockPlan /.test(page) && /data-pos-plan-toggle/.test(page) && /place=\{placeText\(locate\(plan, h\.product\.id\)\)\}/.test(page) && /useStockPlan\(current\?\.id \?\? ''\)/.test(page), 'page vendeur : bouton « Plan du stock », plan ouvert dans la page, emplacement sur la carte, un plan par stockage');
+ok(/localStorage/.test(dev) && /'df_stock_plan'/.test(dev) && /import \{ loadEntries, saveEntries \} from '\.\/stockPlanDevice'/.test(hook), 'seule porte vers l\'appareil : utils/stockPlanDevice.ts');
+ok(/<StockPlan /.test(page) && /data-pos-plan-toggle/.test(page) && /place=\{placeText\(locate\(plan, h\.product\.id\)\)\}/.test(page) && /useStockPlan\(current\?\.id \?\? '', planOpen\)/.test(page) && /onChange=\{sp\.setPlan\}/.test(page) && /sync=\{sp\.sync\}/.test(page), 'page vendeur : bouton « Plan du stock », plan ouvert dans la page, emplacement sur la carte, un plan par stockage');
 ok(!/StockPlan|useStockPlan/.test(read('src/views/admin/PosPage.tsx')), 'la Caisse du responsable n\'est pas touchée');
-ok(!/fetch\(|db\./.test(comp + hook + rules + dev), 'aucun appel réseau ni base : partie A (la base viendra en partie B)');
+ok(!/fetch\(|db\./.test(comp + rules + dev + read('src/utils/stockPlanSync.ts')), 'l\'écran, les règles et la copie sur l\'appareil ne font aucun appel réseau');
+ok(/db\.posSellerPlan\(/.test(hook) && /db\.posSellerPlanSave\(/.test(hook) && !/fetch\(/.test(hook), 'seul le hook parle au serveur, par les deux méthodes du store (pos-plan, pos-plan-save)');
 
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 process.exit(fails ? 1 : 0);
