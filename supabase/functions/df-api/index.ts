@@ -654,14 +654,16 @@ function posSoldAt(raw: unknown, nowMs: number): { iso: string; date: string; ti
   return { iso: new Date(ms).toISOString(), date: mada.slice(0, 10), time: mada.slice(11, 16) };
 }
 /** Vente : identifiant choisi par l'appareil (une même vente renvoyée ne s'écrit qu'une fois), lignes (produit + quantité), montant reçu entier en Ar. */
-function posCleanSale(body: any): { ok: true; sale_id: string; lines: PosLine[]; received: number } | { ok: false; code: string } {
+function posCleanSale(body: any): { ok: true; sale_id: string; lines: PosLine[]; received: number; discount: number } | { ok: false; code: string } {
   if (!body || typeof body !== "object") return { ok: false, code: "bad_line" };
   if (!posIdOk(body.sale_id)) return { ok: false, code: "bad_id" };
   const l = posCleanLines(body.lines);
   if (!l.ok) return l;
   const r = body.received;
   if (typeof r !== "number" || !Number.isFinite(r) || r < 0 || r > POS_MAX_AMOUNT) return { ok: false, code: "bad_received" };
-  return { ok: true, sale_id: body.sale_id, lines: l.lines, received: Math.round(r) };
+  const d = body.discount === undefined || body.discount === null ? 0 : body.discount; // remise sur toute la vente, en Ar entiers ; la base la revérifie (réglage allumé, plafond)
+  if (typeof d !== "number" || !Number.isInteger(d) || d < 0 || d > POS_MAX_AMOUNT) return { ok: false, code: "bad_discount" };
+  return { ok: true, sale_id: body.sale_id, lines: l.lines, received: Math.round(r), discount: d };
 }
 /** Retour (lignes choisies) ou annulation (tout ce qui reste). */
 function posCleanReturn(body: any): { ok: true; return_id: string; sale_id: string; kind: "return" | "cancel"; picks: PosLine[] } | { ok: false; code: string } {
@@ -679,6 +681,7 @@ const POS_ERRORS: Record<string, [number, string]> = {
   bad_received: [400, "Montant reçu invalide (un nombre entier d'Ar)."], empty: [422, "Le ticket est vide."],
   product_missing: [409, "Un produit du ticket n'existe plus."], price_missing: [409, "Un produit du ticket n'a pas de prix de vente."],
   qty_decimal: [422, "Une quantité décimale n'est permise que pour kg, litre ou mètre."], stock: [409, "Stock insuffisant."],
+  bad_discount: [400, "Remise invalide (un nombre entier d'Ar)."], discount_off: [403, "Les remises ne sont pas permises."], discount_cap: [422, "Remise trop grande."],
   total: [422, "Le total de la vente doit être supérieur à 0."], short: [409, "Le montant reçu est plus petit que le total."],
   sale_missing: [404, "Vente introuvable."], sale: [422, "Une ligne du retour n'est pas dans cette vente."],
   qty: [422, "On ne peut pas rendre plus que le reste retournable."], already: [409, "Il n'y a plus rien à rendre sur cette vente."],
@@ -4419,13 +4422,22 @@ async function posAllRows(table: string): Promise<any[]> {
   }
   return out;
 }
+/** Remise vendeur : le réglage « Remises » (Caisse) et le plafond en %, lus à chaque fois (pas de copie gardée : éteindre le réglage coupe la remise tout de suite). */
+async function posDiscountRule(): Promise<{ on: boolean; max_pct: number }> {
+  try {
+    const { data } = await sb.from(T.settings).select("data").eq("id", "general").maybeSingle();
+    const pos = cleanPosSettings(data && data.data && data.data.pos);
+    return { on: pos.discounts === true, max_pct: pos.discount_max_pct || 20 };
+  } catch { return { on: false, max_pct: 20 }; }
+}
 /** Vente : tout est recalculé ici et dans la base (prix, total, monnaie, stock, date, numéro). Le vendeur ne reçoit que sa vente ; le responsable reçoit aussi les écritures pour sa copie locale. */
 async function posSaleRoute(req: any, res: any, me: any) {
   if (!posCanSell(me)) return posForbidden(res);
   const v = posCleanSale(req.body);
   if (!v.ok) return posFail(res, v.code);
   const at = posSoldAt(req.body && req.body.sold_at, Date.now()); // vente faite sans réseau (C14) : le jour et l'heure de l'appareil, SEULEMENT s'ils sont plausibles ; sinon l'heure du serveur
-  const { data, error } = await sb.rpc("df_make_sale", { p_sale_id: v.sale_id, p_date: at ? at.date : invTodayMada(), p_lines: v.lines, p_received: v.received, p_by: me.id, p_allow_below_zero: false });
+  const rule = await posDiscountRule();
+  const { data, error } = await sb.rpc("df_make_sale", { p_sale_id: v.sale_id, p_date: at ? at.date : invTodayMada(), p_lines: v.lines, p_received: v.received, p_by: me.id, p_allow_below_zero: false, p_discount: v.discount, p_max_pct: rule.on ? rule.max_pct : null });
   if (error) return posFail(res, error.message);
   if (at && data && !data.duplicate && data.sale && typeof data.sale.id === "string") {
     // L'heure de la vente (la base écrit l'heure de la réception) et la marque « faite sans réseau », pour que le responsable la voie. Jamais bloquant : la vente est déjà écrite.
@@ -4453,7 +4465,8 @@ async function posProductsRoute(_req: any, res: any, me: any) {
   const [products, moves] = await Promise.all([posAllRows(T.products), posAllRows(T.stock)]);
   const q = new Map<string, number>();
   for (const m of moves) if (m && typeof m.product_id === "string") q.set(m.product_id, posRound2((q.get(m.product_id) || 0) + posDelta(m)));
-  return res.json({ products: products.filter((p: any) => p && p.id && Number(p.sell_price_ar) > 0).map((p: any) => posSellerProduct(p, q.get(String(p.id)) || 0)) });
+  const rule = await posDiscountRule(); // le vendeur apprend seulement : remise permise ou non, et le plafond en % (rien d'autre des réglages)
+  return res.json({ products: products.filter((p: any) => p && p.id && Number(p.sell_price_ar) > 0).map((p: any) => posSellerProduct(p, q.get(String(p.id)) || 0)), discount: { on: rule.on, max_pct: rule.max_pct } });
 }
 /** Ventes d'un jour : le vendeur voit les siennes, aujourd'hui seulement ; le responsable voit tout, le jour de son choix. */
 async function posSalesRoute(req: any, res: any, me: any) {

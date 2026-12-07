@@ -195,7 +195,7 @@ ok(html.includes('data-pos-calc-toggle') && !html.includes('data-pos-calc-panel'
 const page = read('src/views/PosSellerPage.tsx');
 ok(!/db\.(getProducts|getStockMoves|getCash|getStockSpaces|sellCart|getPosSettings|getUsers|getInvoices|getClients|getSuppliers)\b/.test(page) && !/buy_price|supplier/.test(page.replace(/\/\/.*$/gm, '')), 'le vendeur ne lit JAMAIS la copie locale (produits, stock, argent, clients, fournisseurs) et ne touche à aucun prix d\'achat');
 ok(/db\.posSellerProducts\(\)/.test(page) && /db\.posSellerSale\(/.test(page) && /db\.posSellerSales\(\)/.test(page), 'tout passe par les trois appels au serveur');
-ok(/createSaleIdKeeper/.test(page) && /keeper\.idFor\(cart, received\)/.test(page) && /keeper\.clear\(\)/.test(page) && /createSaleLock\(\)/.test(page) && /lock\.take\(\)/.test(page), 'identifiant de vente gardé après une coupure, double toucher bloqué');
+ok(/createSaleIdKeeper/.test(page) && /keeper\.idFor\(cart, received, dr\.discount\)/.test(page) && /keeper\.clear\(\)/.test(page) && /createSaleLock\(\)/.test(page) && /lock\.take\(\)/.test(page), 'identifiant de vente gardé après une coupure, double toucher bloqué');
 ok(!/localStorage|sessionStorage|indexedDB/.test(page), 'aucune vente n\'est gardée sur l\'appareil (sans réseau : pas enregistrée)');
 
 // ---------- 10) Branchement ----------
@@ -233,6 +233,24 @@ ok(JSON.stringify(menuFor('employee', '', S.sellerViews(asView({ id: 'a', role: 
 }
 
 ok(netCalls === 0, `aucun appel réseau réel (${netCalls})`);
+
+// ---- Remise du vendeur : vers le bas seulement, plafond du serveur, jamais de prix envoyé ----
+{
+  const { sellerSaleBody: body, createSaleIdKeeper: mkKeeper } = await import('../src/utils/posSeller');
+  const prods = [{ id: 'p1', name: 'A', sell_price_ar: 1000 }] as any;
+  const cart1 = [{ product_id: 'p1', qty: 2 }] as any;
+  const b0 = body('s1', cart1, prods, 2000);
+  ok(b0.ok && b0.total === 2000 && !('discount' in b0.body), 'sans remise : corps comme avant (pas de champ remise)');
+  const b1 = body('s1', cart1, prods, 1800, 200);
+  ok(b1.ok && b1.total === 1800 && b1.body.discount === 200 && b1.body.received === 1800, 'remise 200 : à payer 1800, la remise part au serveur');
+  ok(!body('s1', cart1, prods, 2000, 2000).ok && !body('s1', cart1, prods, 2000, -5).ok && !body('s1', cart1, prods, 2000, 1.5).ok, 'remise refusée : toute la vente, négative (hausse de prix) ou décimale');
+  ok(!body('s1', cart1, prods, 1500, 200).ok, 'reçu plus petit que le total après remise : refusé');
+  const kp = mkKeeper(() => 'X' + Math.random());
+  ok(kp.idFor(cart1, '2000', 0) === kp.idFor(cart1, '2000', 0) && kp.idFor(cart1, '2000', 0) !== kp.idFor(cart1, '2000', 100), 'autre remise = autre identifiant de vente');
+  const pg = read('src/views/PosSellerPage.tsx'), pay = read('src/components/pos/PosPaySheet.tsx');
+  ok(/discountOn=\{discountCfg\.on\}/.test(pg) && /maxPct=\{discountCfg\.max_pct\}/.test(pg) && /round50: false/.test(pg), 'page vendeur : remise seulement si le serveur la permet, plafond du serveur, pas d\'arrondi');
+  ok(/data-pos-discount/.test(pay), 'fenêtre de paiement : champ remise présent');
+}
 
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 process.exit(fails ? 1 : 0);

@@ -32,12 +32,14 @@ const sb = {
       update: (value: any) => { salesUpdates.push({ table, value }); return chain; },
       range: async (a: number, b: number) => ({ data: rows.slice(a, b + 1).map((d: any) => ({ id: d.id, data: d })), error: null }),
       limit: async () => ({ data: rows.map((d: any) => ({ data: d })), error: null }),
+      maybeSingle: async () => ({ data: table === 'df_settings' && rows[0] ? { data: rows[0] } : null, error: null }),
     };
     return chain;
   },
 };
-const mk = new Function('sb', 'invTodayMada', 'auditLog', 'auditLabelOf', 'T', js);
-const R = mk(sb, () => '2026-11-29', async (_me: any, action: string, target: any, detail: any) => { audit.push({ action, target, detail }); }, (d: any) => String(d?.id || ''), { products: 'df_products', stock: 'df_stock_moves' });
+const cleanPosSettings = (v: any) => ({ ...(v && v.discounts === true ? { discounts: true } : {}), ...(v && Number.isInteger(v.discount_max_pct) ? { discount_max_pct: v.discount_max_pct } : {}) });
+const mk = new Function('sb', 'invTodayMada', 'auditLog', 'auditLabelOf', 'T', 'cleanPosSettings', js);
+const R = mk(sb, () => '2026-11-29', async (_me: any, action: string, target: any, detail: any) => { audit.push({ action, target, detail }); }, (d: any) => String(d?.id || ''), { products: 'df_products', stock: 'df_stock_moves', settings: 'df_settings' }, cleanPosSettings);
 const res = () => { const r: any = { code: 200, body: null }; r.status = (c: number) => { r.code = c; return r; }; r.json = (b: any) => { r.body = b; return r; }; return r; };
 const admin = { id: 'a1', role: 'admin' }, seller = { id: 's1', role: 'employee', can_sell: true }, plain = { id: 'e1', role: 'employee' };
 
@@ -189,6 +191,34 @@ ok(/p_date: (at \? at\.date : )?invTodayMada\(\)/.test(allH) && !/req\.body\??\.
 ok(/can_sell/.test(src) && /const wantSell = admin \? \(rec as any\)\.can_sell === true : \(existing as any\)\?\.can_sell === true;/.test(src), 'can_sell : seul le responsable le change ; un employé ne se l\'accorde pas (sa valeur existante est gardée)');
 ok(/sellRole = \(toSave as any\)\.role === 'employee' \|\| \(toSave as any\)\.role === 'team_lead'/.test(src) && /!isEntryOnly\(existing\)\) \(toSave as any\)\.can_sell = true; else delete/.test(src), 'can_sell : seulement pour un opérateur ou un chef d\'équipe avec compte, effacé sinon');
 ok(parseSaleNote('Vente V-20261129-001 · prix 3500')?.price === 3500, 'les notes écrites par la base restent lisibles par le site');
+
+// ---------- 7) Remise vendeur ----------
+{
+  const mig = fs.readFileSync('supabase/migrations/20261207_sale_discount.sql', 'utf8').replace(/^--.*$/gm, '');
+  ok(R.posCleanSale({ ...good, discount: 500 }).discount === 500 && R.posCleanSale(good).discount === 0, 'demande de vente : remise lue (0 si absente)');
+  ok(['x', -1, 1.5, 1e15, NaN].every(d => !R.posCleanSale({ ...good, discount: d }).ok && R.posCleanSale({ ...good, discount: d }).code === 'bad_discount'), 'remise illisible, négative, décimale ou énorme : refusée (bad_discount)');
+  const dbody = { ...body, discount: 800 };
+  reset(); tables = { df_settings: [{ pos: { discounts: true, discount_max_pct: 10 } }] }; r = res(); await R.posSaleRoute({ body: dbody }, r, seller);
+  ok(calls[0].args.p_discount === 800 && calls[0].args.p_max_pct === 10, 'réglage allumé : la base reçoit la remise et le plafond du réglage (10 %)');
+  reset(); tables = { df_settings: [{ pos: { discounts: true } }] }; r = res(); await R.posSaleRoute({ body: dbody }, r, seller);
+  ok(calls[0].args.p_max_pct === 20, 'plafond non réglé : 20 %');
+  reset(); tables = { df_settings: [{ pos: { discounts: false } }] }; r = res(); await R.posSaleRoute({ body: dbody }, r, seller);
+  ok(calls[0].args.p_max_pct === null && calls[0].args.p_discount === 800, 'réglage éteint : plafond vide, la base refuse toute remise');
+  reset(); r = res(); await R.posSaleRoute({ body }, r, seller);
+  ok(calls[0].args.p_discount === 0, 'sans remise : 0');
+  reset(); rpcResult = { data: null, error: { message: 'discount_cap' } }; r = res(); await R.posSaleRoute({ body: dbody }, r, seller);
+  ok(r.code === 422 && r.body.code === 'discount_cap', 'remise trop grande : 422');
+  reset(); rpcResult = { data: null, error: { message: 'discount_off' } }; r = res(); await R.posSaleRoute({ body: dbody }, r, seller);
+  ok(r.code === 403 && r.body.code === 'discount_off', 'remise non permise : 403');
+  reset(); tables = { df_settings: [{ pos: { discounts: true, discount_max_pct: 15 } }], df_products: [{ id: 'p1', name: 'A', sell_price_ar: 1000, unit: 'unité' }] }; r = res(); await R.posProductsRoute({}, r, seller);
+  ok(r.body.discount && r.body.discount.on === true && r.body.discount.max_pct === 15 && Object.keys(r.body.discount).length === 2, 'liste des produits : le vendeur apprend seulement « remise permise » et le plafond');
+  ok(/p_discount numeric default 0, p_max_pct numeric default null/.test(mig) && /drop function if exists public\.df_make_sale\(text, text, jsonb, numeric, text, boolean\)/.test(mig), 'base : nouveaux paramètres avec valeurs par défaut, ancienne signature retirée (pas de doublon)');
+  ok(/raise exception 'discount_off'/.test(mig) && /raise exception 'discount_cap'/.test(mig) && /raise exception 'bad_discount'/.test(mig) && /disc >= gross/.test(mig), 'base : refuse remise coupée, trop grande, illisible ou égale à toute la vente');
+  ok(/'amount_ar', total/.test(mig) && /total := gross - disc/.test(mig), 'base : l\'argent entré est ce que le client paie (net)');
+  ok(/revoke all on function public\.df_make_sale\(text, text, jsonb, numeric, text, boolean, numeric, numeric\)/.test(mig), 'base : la nouvelle fonction reste fermée au navigateur');
+  ok(/stotal \/ sgross/.test(mig) && /p_kind = 'cancel' and sdisc > 0/.test(mig), 'retour : au prorata du payé ; annulation : rend exactement le reste du payé');
+  ok(parseSaleNote('Vente V-20261207-001 · prix 1000 · remise 200')?.discount === 200, 'la note écrite par la base (« · remise 200 ») est lue par le site');
+}
 
 console.log(`\n${n - fails}/${n} contrôles OK`);
 process.exit(fails ? 1 : 0);

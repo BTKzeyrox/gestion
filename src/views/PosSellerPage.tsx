@@ -19,6 +19,7 @@ import { gridClass, type PosCols } from '../utils/posCols';
 import { loadPosCols, loadPosSort, loadPosSpace, savePosCols, savePosSort, savePosSpace } from '../utils/posDevice'; // réglages d'affichage seulement ; jamais de stockage local dans cette page
 import { PosTicket } from '../components/pos/PosTicket';
 import { PosPaySheet } from '../components/pos/PosPaySheet';
+import { computeDiscount, type DiscountInput } from '../utils/posDiscount';
 import { PosCalculator } from '../components/pos/PosCalculator';
 import { calcSession } from '../utils/posCalcSession';
 import { PosDayChipSeller } from '../components/pos/PosDayChip';
@@ -65,6 +66,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const [sales, setSales] = useState<SellerSale[]>([]);
   const [salesState, setSalesState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [calcOpen, setCalcOpen] = useState(false);
+  const [discountCfg, setDiscountCfg] = useState<{ on: boolean; max_pct: number }>({ on: false, max_pct: 20 }); // donné par le serveur avec la liste des produits : remise permise ou non, et plafond en %
   const [holdId, setHoldId] = useState<string | null>(null);
   const [planOpen, setPlanOpen] = useState(false); // plan du stock (étages, cubes) ouvert au-dessus des produits
   const updateReady = useSyncExternalStore(onUpdateAvailable, hasUpdatePending, () => false); // le vendeur n'a pas d'en-tête : le bouton « Mettre à jour » est dans la page
@@ -93,7 +95,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const loadProducts = useCallback(async () => {
     setLoading(true);
     const r = await db.posSellerProducts();
-    if (r.ok) { setList(r.products); setLoadError(''); }
+    if (r.ok) { setList(r.products); setLoadError(''); if (r.discount) setDiscountCfg(r.discount); }
     else setLoadError(r.status === 0 ? t('Pas de réseau : la liste des produits n\'a pas pu être chargée.', 'No network: the product list could not be loaded.') : r.status === 403 ? t('Vous n\'avez pas (ou plus) le droit de vendre. Prévenez le responsable.', 'You are not (or no longer) allowed to sell. Tell the manager.') : t('La liste des produits n\'a pas pu être chargée.', 'The product list could not be loaded.'));
     setLoading(false);
   }, [l]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -125,12 +127,14 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const setQty = (id: string, v: string): boolean => { const p = products.find(x => x.id === id); return p ? apply(cartSetQty(cart, p, v), p.name) : false; };
   const remove = (id: string) => { const r = cartRemove(cart, id); if (r.ok) { setCart(r.cart); setMsg(''); } };
 
-  const confirmSale = async (received: string) => {
+  const confirmSale = async (received: string, dIn?: DiscountInput) => {
     if (!lock.take()) return; // double toucher : une seule vente
     setBusy(true); setPayError('');
     try {
-      const id = keeper.idFor(cart, received); // même ticket + même montant = même identifiant : une vente renvoyée après une coupure ne s'écrit qu'une fois
-      const r = await db.posSellerSale(id, cart, products, received);
+      const dr = computeDiscount(total, dIn, { enabled: discountCfg.on, maxPct: discountCfg.max_pct, round50: false }); // remise du vendeur : seulement vers le bas, avec le plafond ; le serveur revérifie
+      if (!dr.ok) { setPayError(sellerErrorText('discount', 400, [], t)); return; }
+      const id = keeper.idFor(cart, received, dr.discount); // même ticket + même montant = même identifiant : une vente renvoyée après une coupure ne s'écrit qu'une fois
+      const r = await db.posSellerSale(id, cart, products, received, dr.discount);
       if (r.ok && r.sale) {
         keeper.clear();
         tap('success');
@@ -304,7 +308,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
         </PosFloatingPanel>
       )}
       {holdId && products.find(p => p.id === holdId) && <PosHoldQuantity product={products.find(p => p.id === holdId)!} stock={qty.get(holdId) ?? 0} inCart={inCart(holdId)} onAdd={value => addHeldQuantity(holdId, value)} onClose={() => setHoldId(null)} t={t} />}
-      {paying && <PosPaySheet total={total} busy={busy} error={payError} onClose={() => setPaying(false)} onConfirm={r => { void confirmSale(r); }} t={t} />}
+      {paying && <PosPaySheet total={total} busy={busy} error={payError} onClose={() => setPaying(false)} discountOn={discountCfg.on} maxPct={discountCfg.max_pct} onConfirm={(r, _pay, d) => { void confirmSale(r, d); }} t={t} />}
     </div>
   );
 };

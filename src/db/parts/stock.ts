@@ -264,13 +264,14 @@ export const stockMethods = defineMethods({
 
   // ---------- Caisse du vendeur (C8, côté site) : produits, vente et ventes du jour passent par le SERVEUR (routes pos-*), jamais par la copie locale ----------
   /** Produits vendables avec leur stock, sans prix d'achat (le vendeur ne reçoit jamais la collection « products »). */
-  async posSellerProducts(): Promise<{ ok: boolean; status: number; products: SellerProduct[]; error?: string }> {
+  async posSellerProducts(): Promise<{ ok: boolean; status: number; products: SellerProduct[]; discount?: { on: boolean; max_pct: number }; error?: string }> {
     const r = await this.api('pos-products');
-    return r.ok ? { ok: true, status: r.status, products: cleanSellerProducts(r.data?.products) } : { ok: false, status: r.status, products: [], error: typeof r.data?.error === 'string' ? r.data.error : 'Erreur.' };
+    const dc = r.data?.discount;
+    return r.ok ? { ok: true, status: r.status, products: cleanSellerProducts(r.data?.products), discount: { on: dc?.on === true, max_pct: typeof dc?.max_pct === 'number' && dc.max_pct >= 1 && dc.max_pct <= 100 ? dc.max_pct : 20 } } : { ok: false, status: r.status, products: [], error: typeof r.data?.error === 'string' ? r.data.error : 'Erreur.' };
   },
   /** Vend le ticket par le serveur. `saleId` identifie la vente : renvoyée après une coupure, elle ne s'écrit qu'une fois. Rien n'est écrit sur l'appareil. */
-  async posSellerSale(saleId: string, cart: Cart, products: Product[], received: string | number): Promise<{ ok: boolean; status: number; code?: string; ids?: string[]; error?: string; duplicate?: boolean; sale?: SellerSale; change?: number }> {
-    const b = sellerSaleBody(saleId, cart, products, received);
+  async posSellerSale(saleId: string, cart: Cart, products: Product[], received: string | number, discount = 0): Promise<{ ok: boolean; status: number; code?: string; ids?: string[]; error?: string; duplicate?: boolean; sale?: SellerSale; change?: number }> {
+    const b = sellerSaleBody(saleId, cart, products, received, undefined, discount);
     if (!b.ok) return { ok: false, status: 400, code: b.error };
     const r = await this.api('pos-sale', { method: 'POST', body: JSON.stringify(b.body) });
     if (!r.ok) return { ok: false, status: r.status, code: typeof r.data?.code === 'string' ? r.data.code : undefined, ids: typeof r.data?.id === 'string' ? [r.data.id] : undefined, error: typeof r.data?.error === 'string' ? r.data.error : undefined };
