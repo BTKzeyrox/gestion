@@ -1,10 +1,13 @@
 // Caisse : le ticket (lignes du panier, boutons + / − de taille moyenne (36 px), quantité au clavier, total bien lisible, boutons Encaisser et Annuler). Utilisé par : views/admin/PosPage.tsx. Plan : TODO_CAISSE.md (C2).
+// Chaque ligne a une petite image du produit (40 px) à gauche du nom ; sans photo : la pastille avec la première lettre, comme sur la carte produit.
 // Pour modifier : l'affichage seulement ; les règles (quantités, total, stock) sont dans utils/pos.ts et le parent applique les changements.
 import React, { useEffect, useState } from 'react';
 import { Minus, Plus, ShoppingCart, X } from 'lucide-react';
 import { lineTotal, type Cart } from '../../utils/pos';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import type { Product } from '../../types';
+import { SafeImage } from '../SafeImage';
+import { tileOf } from '../../utils/posTile';
 
 interface Props {
   cart: Cart;
@@ -60,6 +63,9 @@ export const PosTicket: React.FC<Props> = ({ cart, products, total, count, busy,
             return (
               <li key={l.product_id} className="rounded-lg border border-slate-700 bg-slate-900/50 p-1.5 space-y-1">
                 <div className="flex items-start gap-2">
+                  <div className="w-10 h-10 shrink-0 rounded-md overflow-hidden bg-slate-800 flex items-center justify-center" data-pos-line-img>
+                    {p.photo_url ? <SafeImage src={p.photo_url} alt="" className="w-full h-full object-cover" loading="lazy" /> : <span className={`text-lg font-extrabold ${tileOf(p.name).tone}`} aria-hidden="true" data-pos-line-tile>{tileOf(p.name).letter}</span>}
+                  </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-semibold text-white truncate">{p.name}</div>
                     <div className="text-[11px] text-slate-400">{formatCurrencyAr(p.sell_price_ar)} / {p.unit}</div>

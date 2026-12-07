@@ -163,6 +163,11 @@ ok(!sr.ok && sr.code === 'bad_answer', 'réponse du serveur illisible : échec, 
   ok(txt.includes('Reçu V-12') && txt.includes('2 × Riz : 3000 Ar') && txt.includes('Total : 3000 Ar') && txt.includes('Monnaie rendue : 500 Ar') && txt.includes('Rina'), 'reçu texte : numéro, vendeur, ligne, total et monnaie');
   ok(!/achat|buy/i.test(txt), 'reçu texte : aucun prix d\'achat');
 }
+{
+  const tk = fs.readFileSync('src/components/pos/PosTicket.tsx', 'utf8');
+  ok(/data-pos-line-img/.test(tk) && /<SafeImage src=\{p\.photo_url\}/.test(tk) && /tileOf\(p\.name\)\.letter/.test(tk), 'ticket : petite image du produit à côté du nom, ou pastille avec la première lettre sans photo');
+  ok(/alt=""/.test(tk.slice(tk.indexOf('data-pos-line-img'), tk.indexOf('data-pos-line-img') + 400)), 'ticket : image décorative (le nom reste lu à part)');
+}
 calls.length = 0;
 const bad1 = await db.posSellerSale('s', [], pr, 100), bad2 = await db.posSellerSale('s', cart2, pr, 5);
 ok(!bad1.ok && !bad2.ok && bad2.code === 'short' && calls.length === 0, 'ticket vide ou reçu trop petit : refusé SANS appeler le serveur');
