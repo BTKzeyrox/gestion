@@ -1,4 +1,4 @@
-// Page « Graphiques » (responsable) : tous les graphiques sur une seule page, 20 cartes, filtres clairs, une période pour toutes.
+// Page « Graphiques » (responsable) : tous les graphiques sur une seule page, 23 cartes, filtres clairs, une période pour toutes.
 // Lecture seule : aucune saisie, aucun serveur, aucun minuteur. Les fusions gardent la vérité : avec ou sans salaires, un seul stockage à la fois.
 import { readFileSync } from 'node:fs';
 import { GRAPH_CARDS, GRAPH_GROUPS, GRAPH_GRANS, graphCount, graphNav, visibleCards, isGraphFilter, isGraphGran, cashRangeFor, cashRangeIsMonthOfYear } from '../src/utils/graphsPage';
@@ -10,19 +10,19 @@ const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.log('ECH
 const r = (f: string) => readFileSync(f, 'utf8');
 
 // ---------- Règles pures ----------
-ok(GRAPH_CARDS.length === 20 && new Set(GRAPH_CARDS.map(c => c.id)).size === 20, '20 cartes, toutes avec un identifiant différent');
-ok(graphCount('all') === 20 && graphCount('missions') === 3 && graphCount('money') === 8 && graphCount('stock') === 9, 'filtres : Tout 20, Missions 3, Argent 8, Stock 9 (ces chiffres sont affichés sur les boutons)');
+ok(GRAPH_CARDS.length === 23 && new Set(GRAPH_CARDS.map(c => c.id)).size === 23, '23 cartes, toutes avec un identifiant différent');
+ok(graphCount('all') === 23 && graphCount('missions') === 3 && graphCount('money') === 8 && graphCount('stock') === 12, 'filtres : Tout 23, Missions 3, Argent 8, Stock 12 (ces chiffres sont affichés sur les boutons)');
 ok(GRAPH_GROUPS.map(g => g.id).join() === 'all,missions,money,stock' && GRAPH_GROUPS.every(g => g.label.fr && g.label.en), 'filtres : Tout, Missions, Argent, Stock, en français et en anglais');
 ok(GRAPH_CARDS.every(c => c.title.fr.trim() && c.title.en.trim() && !/[àâçéèêëîïôùûœ]/i.test(c.title.en.replace(/'/g, ''))), 'chaque carte a un titre FR et un titre EN (l\'anglais sans accent)');
-ok(visibleCards('all').length === 20 && visibleCards('missions').every(c => c.group === 'missions') && visibleCards('money').every(c => c.group === 'money') && visibleCards('stock').every(c => c.group === 'stock') && visibleCards('money').length === 8, 'visibleCards : chaque filtre ne montre que son groupe');
-ok(graphNav('flow') === 'gr-flow' && new Set(GRAPH_CARDS.map(c => graphNav(c.id))).size === 20, 'chaque carte a une adresse gr-<carte> différente (un lien pourra la faire clignoter)');
+ok(visibleCards('all').length === 23 && visibleCards('missions').every(c => c.group === 'missions') && visibleCards('money').every(c => c.group === 'money') && visibleCards('stock').every(c => c.group === 'stock') && visibleCards('money').length === 8, 'visibleCards : chaque filtre ne montre que son groupe');
+ok(graphNav('flow') === 'gr-flow' && new Set(GRAPH_CARDS.map(c => graphNav(c.id))).size === 23, 'chaque carte a une adresse gr-<carte> différente (un lien pourra la faire clignoter)');
 ok(isGraphFilter('all') && isGraphFilter('stock') && !isGraphFilter('x') && !isGraphFilter(null) && !isGraphFilter(undefined) && isGraphGran('week') && isGraphGran('year') && !isGraphGran('day') && !isGraphGran('') && GRAPH_GRANS.join() === 'week,month,year', 'filtres et périodes mémorisés : une valeur inconnue (ou « jour ») est refusée, on retombe sur la valeur par défaut');
 // Caisse : jour par jour, donc un mois pour une année
 ok(JSON.stringify(cashRangeFor('month', '2026-10-15', '2026-11-03')) === '{"start":"2026-10-01","end":"2026-10-31"}' && JSON.stringify(cashRangeFor('week', '2026-11-03', '2026-11-03')) === '{"start":"2026-11-02","end":"2026-11-08"}', 'caisse : un mois ou une semaine = la même période que la page');
 ok(JSON.stringify(cashRangeFor('year', '2026-03-10', '2026-11-03')) === '{"start":"2026-11-01","end":"2026-11-30"}' && JSON.stringify(cashRangeFor('year', '2025-03-10', '2026-11-03')) === '{"start":"2025-12-01","end":"2025-12-31"}', 'caisse : pour l\'année en cours, le mois du jour ; pour une année passée, décembre');
 ok(cashRangeIsMonthOfYear('year') && !cashRangeIsMonthOfYear('month') && !cashRangeIsMonthOfYear('week'), 'caisse : la note « affiche un mois » ne sort que pour une année');
 
-// ---------- Les 20 cartes sont dans le code, chacune derrière son filtre ----------
+// ---------- Les 23 cartes sont dans le code, chacune derrière son filtre ----------
 const files: Record<string, string> = { missions: r('src/views/admin/graphs/GraphsMissions.tsx'), money: r('src/views/admin/graphs/GraphsMoney.tsx'), stock: r('src/views/admin/graphs/GraphsStock.tsx') };
 for (const c of GRAPH_CARDS) ok(new RegExp(`show\\('${c.id}'\\) && \\(\\s*<GraphCard id="${c.id}"`).test(files[c.group]), `carte « ${c.id} » : dans le fichier ${c.group}, derrière son filtre`);
 const page = r('src/views/admin/GraphsPage.tsx'), card = r('src/views/admin/graphs/GraphCard.tsx');

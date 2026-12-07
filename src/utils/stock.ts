@@ -194,6 +194,8 @@ export interface StockSpace { id: string; name: string }
 export const DEFAULT_STORAGE_ID = 'main';
 export const DEFAULT_STOCK_SPACES: StockSpace[] = [{ id: DEFAULT_STORAGE_ID, name: 'Stockage 1' }];
 export const STOCK_SPACE_MAX = 10;
+/** Choix « Tous les stockages » : tous les produits ensemble (lecture, suivi, bénéfice et pertes). Ce n'est PAS un vrai stockage : un produit n'y est jamais créé ni déplacé. */
+export const ALL_SPACES = '__all__';
 export const isStorageId = (s: unknown): s is string => typeof s === 'string' && /^[a-z0-9_-]{1,32}$/.test(s);
 /** Le stockage d'un produit ; un produit sans stockage (ancien) est dans le premier. */
 export const productStorage = (p: { storage_id?: string }): string => p.storage_id || DEFAULT_STORAGE_ID;
@@ -220,9 +222,9 @@ export function newSpaceId(existing: StockSpace[]): string {
   for (let n = 2; n < 1000; n++) if (!used.has(`s${n}`)) return `s${n}`;
   return `s${Date.now().toString(36)}`;
 }
-/** Les produits d'UN stockage et leurs mouvements (jamais ceux des autres stockages). */
+/** Les produits d'UN stockage et leurs mouvements (jamais ceux des autres stockages). `ALL_SPACES` = tous les produits ensemble. */
 export function inSpace<P extends { id: string; storage_id?: string }, M extends { product_id: string }>(products: P[], moves: M[], spaceId: string): { products: P[]; moves: M[] } {
-  const mine = products.filter(p => productStorage(p) === spaceId);
+  const mine = spaceId === ALL_SPACES ? products.slice() : products.filter(p => productStorage(p) === spaceId);
   const ids = new Set(mine.map(p => p.id));
   return { products: mine, moves: moves.filter(m => ids.has(m.product_id)) };
 }

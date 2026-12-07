@@ -2,10 +2,10 @@
 // Source : les ventes de la Caisse (utils/pos.ts : listSales, dayClosing). Les ventes par jour se lisent dans l'ARGENT (comme la clôture du jour) ; les classements se lisent dans les ventes reconstruites ; les deux donnent le même total (contrôlé).
 // Utilisé par : views/admin/graphs/GraphsStock.tsx. Contrôlé par : npm run check:pos-stats.
 // Pour modifier : un retour compte pour le jour où l'argent a été rendu (par jour) et pour le jour de la vente (par produit) ; sur une période qui contient les deux, les totaux sont égaux.
-import type { CashEntry, Product } from '../types';
-import { dayClosing, lineTotal, type DayClosing, type SaleView } from './pos';
+import type { CashEntry, Product, StockMove } from '../types';
+import { dayClosing, lineTotal, parseSaleNote, type DayClosing, type SaleView } from './pos';
 import { shiftDate } from './posSales';
-import type { StockRow } from './stock';
+import { productStorage, stockRows, type StockRow } from './stock';
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
@@ -94,3 +94,53 @@ export function marginSummary(rows: SoldProduct[]): MarginSummary {
 
 /** Les meilleures marges (en argent), seulement les produits avec un prix d'achat. */
 export const topMargin = (rows: SoldProduct[], n = 5): SoldProduct[] => rows.filter(r => r.margin !== null).sort((a, b) => (b.margin as number) - (a.margin as number) || a.product.name.localeCompare(b.product.name)).slice(0, n);
+
+// ---------- Pertes, bénéfice net, résultat par produit, valeur par stockage ----------
+export interface LossRow { product: Product; qty: number; cost: number | null }
+export interface LossSummary { rows: LossRow[]; cost: number; withoutCost: number }
+
+/**
+ * Pertes entre `start` et `end` : les ajustements négatifs (après comptage) et les sorties qui ne sont ni des ventes (ni leurs retours) ni des lignes de travail,
+ * comptés au prix d'achat actuel. Un produit sans prix d'achat est listé sans coût (null) et compté à part : on ne devine pas. Un produit inconnu (supprimé) n'est pas compté.
+ */
+export function lossSummary(moves: StockMove[], products: Product[], start: string, end: string): LossSummary {
+  const byId = new Map(products.map(p => [p.id, p]));
+  const acc = new Map<string, number>();
+  for (const m of moves) {
+    if (m.date < start || m.date > end || !byId.has(m.product_id) || m.work_post_id || parseSaleNote(m.note)) continue;
+    const q = m.type === 'out' ? Math.abs(m.qty) : m.type === 'adjust' && m.qty < 0 ? Math.abs(m.qty) : 0;
+    if (q > 0) acc.set(m.product_id, round2((acc.get(m.product_id) ?? 0) + q));
+  }
+  const rows: LossRow[] = [...acc].map(([id, qty]) => { const p = byId.get(id)!; return { product: p, qty, cost: p.buy_price_ar > 0 ? Math.round(qty * p.buy_price_ar) : null }; })
+    .sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0) || a.product.name.localeCompare(b.product.name));
+  return { rows, cost: rows.reduce((t, r) => t + (r.cost ?? 0), 0), withoutCost: rows.filter(r => r.cost === null).length };
+}
+
+export interface ProfitSummary { sold: number; cost: number; margin: number; loss: number; net: number; withoutCost: number }
+/** Bénéfice net = marge des ventes − pertes. Les produits sans prix d'achat (vente ou perte) sont comptés à part, jamais mélangés au calcul. */
+export const profitSummary = (m: MarginSummary, l: LossSummary): ProfitSummary => ({ sold: m.amount, cost: m.cost, margin: m.margin, loss: l.cost, net: m.margin - l.cost, withoutCost: m.withoutCost + l.withoutCost });
+
+export interface ProductResult { product: Product; qtySold: number; amount: number; margin: number | null; lossQty: number; lossCost: number; net: number | null; stockQty: number; storage: string }
+/** Une ligne par produit qui a vendu ou perdu quelque chose : vendu, marge, pertes, net (null sans prix d'achat) et stock restant. Les meilleurs d'abord, les produits sans net à la fin. */
+export function productResults(sold: SoldProduct[], loss: LossSummary, rows: StockRow[]): ProductResult[] {
+  const s = new Map(sold.map(x => [x.product.id, x])), l = new Map(loss.rows.map(x => [x.product.id, x]));
+  const out: ProductResult[] = [];
+  for (const r of rows) {
+    const a = s.get(r.product.id), b = l.get(r.product.id);
+    if (!a && !b) continue;
+    const lossCost = b?.cost ?? 0;
+    const margin = a ? a.margin : null;
+    out.push({ product: r.product, qtySold: a?.qty ?? 0, amount: a?.amount ?? 0, margin, lossQty: b?.qty ?? 0, lossCost, net: margin === null ? (a ? null : b && b.cost !== null ? -b.cost : null) : margin - lossCost, stockQty: r.qty, storage: productStorage(r.product) });
+  }
+  return out.sort((x, y) => (x.net === null ? 1 : 0) - (y.net === null ? 1 : 0) || (y.net ?? 0) - (x.net ?? 0) || x.product.name.localeCompare(y.product.name));
+}
+
+export interface StorageTotal { id: string; name: string; products: number; buyValue: number; sellValue: number }
+/** Valeur de chaque stockage : au prix d'achat et au prix de vente (quantité en stock, jamais négative). Chaque produit est dans UN seul stockage : aucun produit n'est compté deux fois. */
+export function storageTotals(products: Product[], moves: StockMove[], spaces: { id: string; name: string }[]): StorageTotal[] {
+  const rows = stockRows(products, moves);
+  return spaces.map(sp => {
+    const mine = rows.filter(r => productStorage(r.product) === sp.id);
+    return { id: sp.id, name: sp.name, products: mine.length, buyValue: mine.reduce((t, r) => t + r.value, 0), sellValue: mine.reduce((t, r) => t + Math.round(Math.max(0, r.qty) * r.product.sell_price_ar), 0) };
+  });
+}

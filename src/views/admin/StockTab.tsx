@@ -11,7 +11,7 @@ import { useLockBodyScroll } from '../../utils/useLockBodyScroll';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { todayMada } from '../../utils/stats';
 import { compressImageToDataUrl } from '../../utils/imageUtils';
-import { categoryKey, categoryOptions, checkMoveDraft, cleanCategoryName, DEFAULT_STORAGE_ID, inSpace, purchaseAmount, runOutSoon, stockRows, stockValue } from '../../utils/stock';
+import { ALL_SPACES, categoryKey, categoryOptions, checkMoveDraft, cleanCategoryName, DEFAULT_STORAGE_ID, inSpace, productStorage, purchaseAmount, runOutSoon, stockRows, stockValue } from '../../utils/stock';
 import { StockCategoriesDialog } from './StockCategoriesDialog';
 import { productNavId, STORAGE_FLASH_MS } from '../../utils/storageNav';
 import type { Product, StockMoveType } from '../../types';
@@ -53,7 +53,9 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
   const [zoom, setZoom] = useState<{ url: string; name: string } | null>(null);
   useLockBodyScroll(!!pEdit || !!mEdit);
 
-  const { products, moves } = inSpace(db.getProducts(), db.getStockMoves(), spaceId); // un seul stockage à la fois : jamais mélangés
+  const { products, moves } = inSpace(db.getProducts(), db.getStockMoves(), spaceId); // un seul stockage à la fois : jamais mélangés (sauf « Tous les stockages » : lecture et suivi)
+  const all = spaceId === ALL_SPACES; // « Tous » : on ne crée ni n'importe de produit, et un produit modifié reste dans son stockage
+  const spaceLabel = (p: Product): string => db.getStockSpaces().find(sp => sp.id === productStorage(p))?.name ?? '';
   const today = todayMada();
   const rows = useMemo(() => stockRows(products, moves), [products, moves]);
   const total = stockValue(rows);
@@ -86,7 +88,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
   const rememberCategory = (raw: string) => { const name = cleanCategoryName(raw); const list = db.getStockCategories(); if (name && list.length < 30 && !list.some(c => categoryKey(c) === categoryKey(name))) db.setStockCategories([...list, name]); };
   const saveProduct = (another = false) => {
     if (!pEdit) return;
-    const draft = { name: pEdit.name, category: pEdit.category, unit: pEdit.unit, buy_price: pEdit.buy, sell_price: pEdit.sell, alert_threshold: pEdit.threshold, photo_url: pEdit.photo, code: pEdit.code, favorite: pEdit.favorite, storage_id: spaceId };
+    const draft = { name: pEdit.name, category: pEdit.category, unit: pEdit.unit, buy_price: pEdit.buy, sell_price: pEdit.sell, alert_threshold: pEdit.threshold, photo_url: pEdit.photo, code: pEdit.code, favorite: pEdit.favorite, storage_id: all ? productStorage(products.find(x => x.id === pEdit.id) ?? {}) : spaceId };
     if (pEdit.id) {
       const r = db.updateProduct(pEdit.id, draft);
       if (!r.success) { setError(say(r.error)); return; }
@@ -155,8 +157,8 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
         </div>
         <p className="text-[11px] text-slate-500">{t('Valeur = quantité × prix d\'achat. La quantité se calcule avec les entrées, sorties et ajustements : on ne la saisit jamais.', 'Value = quantity × purchase price. The quantity is calculated from entries, exits and adjustments: it is never typed in.')}</p>
         <div className="flex flex-col sm:flex-row gap-2">
-          <button type="button" onClick={newProduct} className="w-full min-h-[44px] rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-semibold flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" />{t('Nouveau produit', 'New product')}</button>
-          <button type="button" onClick={() => setImporting(true)} className="w-full sm:w-auto sm:px-4 min-h-[44px] rounded-lg border border-slate-700 text-slate-200 text-sm flex items-center justify-center gap-1.5 whitespace-nowrap"><FileSpreadsheet className="w-4 h-4" />{t('Importer (Excel, CSV)', 'Import (Excel, CSV)')}</button>
+          {!all && <button type="button" onClick={newProduct} className="w-full min-h-[44px] rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-semibold flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" />{t('Nouveau produit', 'New product')}</button>}
+          {!all && <button type="button" onClick={() => setImporting(true)} className="w-full sm:w-auto sm:px-4 min-h-[44px] rounded-lg border border-slate-700 text-slate-200 text-sm flex items-center justify-center gap-1.5 whitespace-nowrap"><FileSpreadsheet className="w-4 h-4" />{t('Importer (Excel, CSV)', 'Import (Excel, CSV)')}</button>}
           <button type="button" onClick={() => setCatOpen(true)} className="w-full sm:w-auto sm:px-4 min-h-[44px] rounded-lg border border-slate-700 text-slate-200 text-sm flex items-center justify-center gap-1.5 whitespace-nowrap"><Tag className="w-4 h-4" />{t('Catégories', 'Categories')}</button>
         </div>
       </div>
@@ -205,7 +207,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
                     <div className="min-w-0 flex-1">
                       <div className="text-sm text-white truncate">{p.name}{p.category ? <span className="text-slate-500"> · {p.category}</span> : null}{p.code ? <span className="text-slate-500"> · #{p.code}</span> : null}{p.favorite ? <span className="text-amber-400" title={t('Favori de la Caisse', 'Cash register favorite')}> ★</span> : null}</div>
                       <div className="text-[11px] text-slate-400 truncate">
-                        {t('Valeur', 'Value')} {ar(r.value)}{p.alert_threshold > 0 ? ` · ${t('seuil', 'threshold')} ${num(p.alert_threshold)}` : ''}
+                        {t('Valeur', 'Value')} {ar(r.value)}{all ? ` · ${spaceLabel(p)}` : ''}{p.alert_threshold > 0 ? ` · ${t('seuil', 'threshold')} ${num(p.alert_threshold)}` : ''}
                         {r.low && <span className="text-rose-400 font-semibold"> · {r.empty ? t('en rupture', 'out of stock') : t('stock bas', 'low stock')}</span>}
                       </div>
                     </div>
@@ -268,7 +270,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
         </div>
       )}
 
-      {importing && <ImportDialog kind="products" storageId={spaceId} onClose={() => setImporting(false)} />}
+      {importing && <ImportDialog kind="products" storageId={all ? DEFAULT_STORAGE_ID : spaceId} onClose={() => setImporting(false)} />}
       {catOpen && <StockCategoriesDialog lang={lang} onClose={() => setCatOpen(false)} />}
 
       {pEdit && createPortal(

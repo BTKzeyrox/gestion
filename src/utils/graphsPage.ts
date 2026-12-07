@@ -31,6 +31,9 @@ export const GRAPH_CARDS: GraphCardDef[] = [
   { id: 'topsold', group: 'stock', title: b('Produits les plus vendus', 'Best-selling products') },
   { id: 'unsold', group: 'stock', title: b('Produits qui ne se vendent pas', 'Products that do not sell') },
   { id: 'salesmargin', group: 'stock', title: b('Marge des ventes', 'Sales margin') },
+  { id: 'storagevalue', group: 'stock', title: b('Valeur par stockage', 'Value by storage') },
+  { id: 'profitloss', group: 'stock', title: b('Bénéfice et pertes', 'Profit and losses') },
+  { id: 'productresults', group: 'stock', title: b('Résultat par produit', 'Result by product') },
 ];
 export const GRAPH_GROUPS: { id: GraphFilter; label: Bi }[] = [
   { id: 'all', label: b('Tout', 'All') }, { id: 'missions', label: b('Missions', 'Missions') }, { id: 'money', label: b('Argent', 'Money') }, { id: 'stock', label: b('Stock', 'Stock') },

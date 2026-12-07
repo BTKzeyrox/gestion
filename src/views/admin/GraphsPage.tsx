@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react';
 import { db } from '../../db/store';
 import { useApp } from '../../context/AppContext';
 import { comparableRanges, periodLabel, shiftAnchor, todayMada, type StatsGranularity } from '../../utils/stats';
-import { DEFAULT_STORAGE_ID } from '../../utils/stock';
+import { ALL_SPACES, DEFAULT_STORAGE_ID } from '../../utils/stock';
 import { GRAPH_GRANS, GRAPH_GROUPS, graphCount, groupOfGraphNav, isGraphFilter, isGraphGran, visibleCards, type GraphFilter } from '../../utils/graphsPage';
 import { OPEN_GRAPHS_EVENT, takeGraphsIntent } from '../../utils/graphsNav';
 import { peekNavTarget } from '../../utils/navTarget';
@@ -39,7 +39,7 @@ export const GraphsPage: React.FC<{ onOpenEmployee?: (u: User) => void }> = ({ o
   const spaces = db.getStockSpaces();
   const [pickedSpace, setPickedSpace] = useState('');
   if (db.getCurrentUser()?.role !== 'admin') return null; // page réservée à l'admin
-  const spaceId = spaces.some(s => s.id === pickedSpace) ? pickedSpace : spaces[0]?.id || DEFAULT_STORAGE_ID;
+  const spaceId = spaces.length > 1 ? (spaces.some(s => s.id === pickedSpace) ? pickedSpace : ALL_SPACES) : spaces[0]?.id || DEFAULT_STORAGE_ID; // plusieurs stockages : « Tous » au départ
   const ranges = comparableRanges(g, anchor, today), range = ranges.cur;
   const atPresent = today >= range.start && today <= range.end || ranges.isFuture;
   const ids = new Set(visibleCards(filter).map(c => c.id)), show = (id: string) => ids.has(id);
@@ -74,6 +74,7 @@ export const GraphsPage: React.FC<{ onOpenEmployee?: (u: User) => void }> = ({ o
         {showStockPick && (
           <label className="flex items-center gap-2 text-sm text-slate-300">{t('Stockage', 'Storage')}
             <select value={spaceId} onChange={e => setPickedSpace(e.target.value)} className="min-h-[44px] flex-1 rounded-lg border border-slate-700 bg-slate-900/60 text-white px-2">
+              <option value={ALL_SPACES}>{t('Tous les stockages', 'All storages')}</option>
               {spaces.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </label>

@@ -4,13 +4,14 @@ import React, { useMemo, useState } from 'react';
 import { db } from '../../../db/store';
 import { formatCurrencyAr } from '../../../utils/formatUtils';
 import { supplierRanking, topPurchased } from '../../../utils/purchasing';
-import { categoryKey, inSpace, stockRows, topUsed, valueByMonth } from '../../../utils/stock';
+import { ALL_SPACES, categoryKey, inSpace, stockRows, topUsed, valueByMonth } from '../../../utils/stock';
 import { BarChart, LineChart, RankBars, compactNumber } from '../../../components/charts/Charts';
 import { monthTitle } from '../../../utils/chartData';
 import { GraphCard, GraphToggle } from './GraphCard';
 import { listSales } from '../../../utils/pos';
 import { fmtDay } from '../../../utils/posSales';
-import { marginSummary, salesPerDay, soldProducts, sumDays, topMargin, topSold, unsoldProducts } from '../../../utils/posStats';
+import { lossSummary, marginSummary, productResults, profitSummary, salesPerDay, soldProducts, storageTotals, sumDays, topMargin, topSold, unsoldProducts } from '../../../utils/posStats';
+import { StorageTotalsTable } from '../../../components/StorageTotalsTable';
 
 const num = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
 interface Props { range: { start: string; end: string }; today: string; lang: 'fr' | 'en'; spaceId: string; show: (id: string) => boolean }
@@ -42,12 +43,20 @@ export const GraphsStock: React.FC<Props> = ({ range, today, lang, spaceId, show
   const unsold = useMemo(() => unsoldProducts(stockRows(products, moves), sold, 5), [products, moves, sold]);
   const margin = marginSummary(sold);
   const bestMargin = topMargin(sold, 5);
+  // Bénéfice et pertes (lecture seule) : pertes = ajustements négatifs + sorties qui ne sont pas des ventes, au prix d'achat actuel ; net = marge − pertes.
+  const loss = useMemo(() => lossSummary(moves, products, range.start, end), [moves, products, range.start, end]);
+  const profit = profitSummary(margin, loss);
+  const results = useMemo(() => productResults(sold, loss, stockRows(products, moves)), [sold, loss, products, moves]);
+  const spaces = db.getStockSpaces();
+  const spaceName = (id: string) => spaces.find(sp => sp.id === id)?.name ?? '';
+  const totals = storageTotals(db.getProducts(), db.getStockMoves(), spaces); // « Par stockage » montre toujours tous les stockages, quel que soit le choix du haut
+  const scope = spaceId === ALL_SPACES ? t('Tous les stockages ensemble.', 'All storages together.') : t('Stockage choisi seulement.', 'Chosen storage only.');
   const salesNone = t('Aucune vente sur cette période.', 'No sales in this period.');
   const none = (fr: string, en: string) => <div className="text-sm text-slate-400">{t(fr, en)}</div>;
   return (
     <>
       {show('stockvalue') && (
-        <GraphCard id="stockvalue" title={t('Valeur du stock dans le temps', 'Stock value over time')} note={t('Les 12 derniers mois, avec les prix d\'achat actuels.', 'The last 12 months, using current purchase prices.')}>
+        <GraphCard id="stockvalue" title={t('Valeur du stock dans le temps', 'Stock value over time')} note={`${t('Les 12 derniers mois, avec les prix d\'achat actuels.', 'The last 12 months, using current purchase prices.')} ${scope}`}>
           <LineChart values={months.values} labels={months.labels} fullLabels={months.keys.map(k => monthTitle(k, lang))} format={v => ar(v)} ariaLabel={t('Valeur du stock à la fin de chaque mois', 'Stock value at the end of each month')} emptyText={t('Pas encore de stock.', 'No stock yet.')} lang={lang} />
         </GraphCard>
       )}
@@ -59,7 +68,7 @@ export const GraphsStock: React.FC<Props> = ({ range, today, lang, spaceId, show
         </GraphCard>
       )}
       {show('stockcat') && (
-        <GraphCard id="stockcat" title={t('Valeur du stock par catégorie', 'Stock value by category')} note={t('Aujourd\'hui : quantité × prix d\'achat, par catégorie.', 'Today: quantity × purchase price, by category.')}>
+        <GraphCard id="stockcat" title={t('Valeur du stock par catégorie', 'Stock value by category')} note={`${t('Aujourd\'hui : quantité × prix d\'achat, par catégorie.', 'Today: quantity × purchase price, by category.')} ${scope}`}>
           {byCategory.length === 0 ? none('Pas encore de stock en valeur.', 'No stock value yet.') : (
             <RankBars lang={lang} ariaLabel={t('Valeur du stock par catégorie', 'Stock value by category')} barClass="bg-emerald-500"
               items={byCategory.map(x => ({ key: x.key, label: x.name, value: x.value, valueText: `${compactNumber(x.value)} Ar · ${t(`${x.n} produit${x.n > 1 ? 's' : ''}`, `${x.n} product${x.n > 1 ? 's' : ''}`)}` }))} />
@@ -94,14 +103,14 @@ export const GraphsStock: React.FC<Props> = ({ range, today, lang, spaceId, show
         </GraphCard>
       )}
       {show('topsold') && (
-        <GraphCard id="topsold" title={t('Produits les plus vendus', 'Best-selling products')} note={t('Argent net vendu par produit sur la période de la page, retours déduits.', 'Net money sold per product in the page period, returns removed.')}>
+        <GraphCard id="topsold" title={t('Produits les plus vendus', 'Best-selling products')} note={`${t('Argent net vendu par produit sur la période de la page, retours déduits.', 'Net money sold per product in the page period, returns removed.')} ${scope}`}>
           {topSellers.length === 0 ? none('Aucune vente sur cette période.', 'No sales in this period.') : (
             <RankBars lang={lang} ariaLabel={t('Produits les plus vendus', 'Best-selling products')} barClass="bg-emerald-500" items={topSellers.map(x => ({ key: x.product.id, label: x.product.name, value: x.amount, valueText: `${compactNumber(x.amount)} Ar · ${num(x.qty)} ${x.product.unit}` }))} />
           )}
         </GraphCard>
       )}
       {show('unsold') && (
-        <GraphCard id="unsold" title={t('Produits qui ne se vendent pas', 'Products that do not sell')} note={t('En stock mais aucune vente sur la période de la page ; les plus chers en stock d\'abord (argent immobilisé).', 'In stock but no sale in the page period; the most expensive in stock first (money tied up).')}>
+        <GraphCard id="unsold" title={t('Produits qui ne se vendent pas', 'Products that do not sell')} note={`${t('En stock mais aucune vente sur la période de la page ; les plus chers en stock d\'abord (argent immobilisé).', 'In stock but no sale in the page period; the most expensive in stock first (money tied up).')} ${scope}`}>
           {sold.length === 0 ? none('Aucune vente sur cette période.', 'No sales in this period.') : unsold.length === 0 ? none('Tout ce qui est en stock s\'est vendu sur cette période.', 'Everything in stock has sold in this period.') : (
             <RankBars lang={lang} ariaLabel={t('Produits en stock sans vente', 'Products in stock with no sale')} barClass="bg-amber-500" items={unsold.map(x => ({ key: x.product.id, label: x.product.name, value: x.value, valueText: `${compactNumber(x.value)} Ar · ${num(x.qty)} ${x.product.unit}` }))} />
           )}
@@ -109,7 +118,7 @@ export const GraphsStock: React.FC<Props> = ({ range, today, lang, spaceId, show
       )}
       {show('salesmargin') && (
         <GraphCard id="salesmargin" title={t('Marge des ventes', 'Sales margin')}
-          note={[t('Vente − achat sur les produits vendus (prix d\'achat actuel), retours déduits.', 'Sale − purchase on the products sold (current purchase price), returns removed.'), margin.withoutCost > 0 ? t(`${margin.withoutCost} produit${margin.withoutCost > 1 ? 's' : ''} sans prix d'achat non compté${margin.withoutCost > 1 ? 's' : ''} (${ar(margin.withoutCostAmount)} vendus).`, `${margin.withoutCost} product${margin.withoutCost > 1 ? 's' : ''} without purchase price not counted (${ar(margin.withoutCostAmount)} sold).`) : ''].filter(Boolean).join(' ')}>
+          note={`${[t('Vente − achat sur les produits vendus (prix d\'achat actuel), retours déduits.', 'Sale − purchase on the products sold (current purchase price), returns removed.'), margin.withoutCost > 0 ? t(`${margin.withoutCost} produit${margin.withoutCost > 1 ? 's' : ''} sans prix d'achat non compté${margin.withoutCost > 1 ? 's' : ''} (${ar(margin.withoutCostAmount)} vendus).`, `${margin.withoutCost} product${margin.withoutCost > 1 ? 's' : ''} without purchase price not counted (${ar(margin.withoutCostAmount)} sold).`) : ''].filter(Boolean).join(' ')} ${scope}`}>
           {sold.length === 0 ? none('Aucune vente sur cette période.', 'No sales in this period.') : bestMargin.length === 0 ? none('Aucun produit vendu n\'a de prix d\'achat : la marge ne peut pas être calculée.', 'No product sold has a purchase price: the margin cannot be computed.') : (
             <>
               <div className="grid grid-cols-3 gap-2 text-center">
@@ -119,6 +128,46 @@ export const GraphsStock: React.FC<Props> = ({ range, today, lang, spaceId, show
               </div>
               <RankBars lang={lang} ariaLabel={t('Meilleures marges par produit', 'Best margins by product')} barClass="bg-sky-500" items={bestMargin.map(x => ({ key: x.product.id, label: x.product.name, value: x.margin as number, valueText: `${compactNumber(x.margin as number)} Ar` }))} />
             </>
+          )}
+        </GraphCard>
+      )}
+      {show('storagevalue') && (
+        <GraphCard id="storagevalue" title={t('Valeur par stockage', 'Value by storage')} note={t('Aujourd\'hui, tous les stockages : valeur au prix d\'achat, au prix de vente, et bénéfice possible si tout se vend.', 'Today, all storages: value at purchase price, at sale price, and the possible profit if everything sells.')}>
+          {totals.every(x => x.products === 0) ? none('Pas encore de produit.', 'No products yet.') : <StorageTotalsTable totals={totals} lang={lang} />}
+        </GraphCard>
+      )}
+      {show('profitloss') && (
+        <GraphCard id="profitloss" title={t('Bénéfice et pertes', 'Profit and losses')}
+          note={`${t('Marge des ventes moins pertes (ajustements négatifs et sorties qui ne sont pas des ventes), au prix d\'achat actuel. Les sorties du travail ne sont pas des pertes.', 'Sales margin minus losses (negative adjustments and exits that are not sales), at current purchase price. Work exits are not losses.')} ${scope}`}>
+          {sold.length === 0 && loss.rows.length === 0 ? none('Aucune vente ni perte sur cette période.', 'No sales or losses in this period.') : (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+                {([[t('Vendu', 'Sold'), ar(profit.sold), ''], [t('Achat', 'Purchase'), ar(profit.cost), ''], [t('Marge', 'Margin'), ar(profit.margin), ''], [t('Pertes', 'Losses'), ar(profit.loss), profit.loss > 0 ? 'text-rose-300' : ''], [t('Bénéfice net', 'Net profit'), ar(profit.net), profit.net < 0 ? 'text-rose-300' : 'text-emerald-300']] as [string, string, string][]).map(([k, v, tone]) => (
+                  <div key={k} className="rounded-lg border border-slate-700 bg-slate-900/60 p-2 min-w-0"><div className="text-[11px] text-slate-400">{k}</div><div className={`text-xs sm:text-sm font-bold break-words ${tone || 'text-white'}`}>{v}</div></div>
+                ))}
+              </div>
+              {profit.withoutCost > 0 && <div className="text-[11px] text-amber-300">{t(`${profit.withoutCost} produit${profit.withoutCost > 1 ? 's' : ''} sans prix d'achat : pas compté${profit.withoutCost > 1 ? 's' : ''} dans le coût.`, `${profit.withoutCost} product${profit.withoutCost > 1 ? 's' : ''} without a purchase price: not counted in the cost.`)}</div>}
+              {loss.rows.some(r => r.cost !== null) ? (
+                <RankBars lang={lang} ariaLabel={t('Pertes par produit', 'Losses by product')} barClass="bg-rose-500" items={loss.rows.filter(r => r.cost !== null).slice(0, 5).map(x => ({ key: x.product.id, label: x.product.name, value: x.cost as number, valueText: `${compactNumber(x.cost as number)} Ar · ${num(x.qty)} ${x.product.unit}` }))} />
+              ) : none('Aucune perte sur cette période.', 'No losses in this period.')}
+            </>
+          )}
+        </GraphCard>
+      )}
+      {show('productresults') && (
+        <GraphCard id="productresults" title={t('Résultat par produit', 'Result by product')} note={`${t('Net = marge − pertes, les 10 meilleurs d\'abord. Vendu, perdu et stock restant de chaque produit.', 'Net = margin − losses, the 10 best first. Sold, lost and stock left for each product.')} ${scope}`}>
+          {results.length === 0 ? none('Aucune vente ni perte sur cette période.', 'No sales or losses in this period.') : (
+            <ul className="space-y-1.5">
+              {results.slice(0, 10).map(x => (
+                <li key={x.product.id} className="rounded-lg border border-slate-700 bg-slate-900/60 p-2 text-xs" data-product-result>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-white truncate min-w-0 flex-1">{x.product.name}{spaceId === ALL_SPACES && spaces.length > 1 ? <span className="text-slate-500"> · {spaceName(x.storage)}</span> : null}</span>
+                    <span className={`font-bold whitespace-nowrap ${x.net === null ? 'text-slate-400' : x.net < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>{x.net === null ? t('sans prix d\'achat', 'no purchase price') : ar(x.net)}</span>
+                  </div>
+                  <div className="text-slate-400">{t('vendu', 'sold')} {num(x.qtySold)} {x.product.unit} · {ar(x.amount)} · {t('perdu', 'lost')} {num(x.lossQty)} · {t('reste', 'left')} {num(x.stockQty)}</div>
+                </li>
+              ))}
+            </ul>
           )}
         </GraphCard>
       )}

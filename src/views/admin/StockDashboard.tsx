@@ -1,12 +1,14 @@
 // Tableau de bord du Stockage : valeur du stock, produits épuisés ou bas, ruptures proches, derniers mouvements. Les graphiques sont dans la page Graphiques (bouton en bas).
 // Utilisé par : StoragePage.tsx.
-// Pour modifier : lecture seule, un seul stockage à la fois (prop spaceId). Un clic sur Épuisés ou Stock bas ouvre l'onglet Produits avec le bon filtre (onOpenProducts). Textes FR/EN avec t(fr, en).
+// Pour modifier : lecture seule, un seul stockage à la fois (prop spaceId), ou tous ensemble (ALL_SPACES : avec le tableau « Par stockage »). Un clic sur Épuisés ou Stock bas ouvre l'onglet Produits avec le bon filtre (onOpenProducts). Textes FR/EN avec t(fr, en).
 import React, { useMemo } from 'react';
 import { AlertTriangle, Plus } from 'lucide-react';
 import { db } from '../../db/store';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { todayMada } from '../../utils/stats';
-import { DEFAULT_STORAGE_ID, inSpace, runOutSoon, stockRows, stockValue } from '../../utils/stock';
+import { ALL_SPACES, DEFAULT_STORAGE_ID, inSpace, runOutSoon, stockRows, stockValue } from '../../utils/stock';
+import { storageTotals } from '../../utils/posStats';
+import { StorageTotalsTable } from '../../components/StorageTotalsTable';
 import { OpenGraphsButton } from '../../components/OpenGraphsButton';
 import type { StockFilter } from './StockTab';
 import { fb } from '../../utils/actionFeedback';
@@ -28,6 +30,7 @@ export const StockDashboard: React.FC<Props> = ({ lang, onOpenProducts, spaceId 
   const names = useMemo(() => new Map(products.map(p => [p.id, p])), [products]);
   const recent = useMemo(() => [...moves].sort((a, b) => (b.date + (b.created_at || '')).localeCompare(a.date + (a.created_at || ''))).slice(0, 8), [moves]);
   const ar = (n: number) => formatCurrencyAr(n);
+  const showTotals = spaceId === ALL_SPACES && db.getStockSpaces().length > 1;
 
   if (products.length === 0) {
     return (
@@ -48,6 +51,12 @@ export const StockDashboard: React.FC<Props> = ({ lang, onOpenProducts, spaceId 
 
   return (
     <div className="space-y-3">
+      {showTotals && (
+        <div className={card} data-stock-by-storage>
+          <h3 className="text-sm font-bold text-white">{t('Par stockage', 'By storage')}</h3>
+          <StorageTotalsTable totals={storageTotals(db.getProducts(), db.getStockMoves(), db.getStockSpaces())} lang={lang} />
+        </div>
+      )}
       <div className={card}>
         <div className="grid grid-cols-2 gap-2">
           {kpi(t('Produits', 'Products'), String(products.length), 'text-white')}

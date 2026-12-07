@@ -2,8 +2,8 @@
 import { readFileSync } from 'node:fs';
 import type { CashEntry, Product, StockMove } from '../src/types';
 import { buildReturn, buildSale, dayClosing, listSales, nextSaleNumber, SALES_CATEGORY, RETURN_CATEGORY } from '../src/utils/pos';
-import { marginSummary, salesPerDay, soldAmount, soldProducts, sumDays, topMargin, topSold, unsoldProducts } from '../src/utils/posStats';
-import { stockRows } from '../src/utils/stock';
+import { lossSummary, marginSummary, productResults, profitSummary, salesPerDay, soldAmount, soldProducts, storageTotals, sumDays, topMargin, topSold, unsoldProducts } from '../src/utils/posStats';
+import { ALL_SPACES, inSpace, stockRows } from '../src/utils/stock';
 
 let fails = 0;
 const ok = (c: boolean, m: string) => { if (!c) { fails++; console.log('ECHEC', m); } else console.log('OK   ', m); };
@@ -121,9 +121,44 @@ eq(marginSummary([]), { amount: 0, cost: 0, margin: 0, pct: null, withoutCost: 0
   ok(bad === 0, `300 magasins tirés au hasard : ventes par jour = produits vendus = argent de la caisse (${bad} différence(s))`);
 }
 
+// 6b) Tous les stockages : pertes, bénéfice net, résultat par produit, valeur par stockage
+{
+  const mk = (id: string, buy: number, sell: number, storage: string): Product => ({ id, name: id.toUpperCase(), category: '', unit: 'unité', buy_price_ar: buy, sell_price_ar: sell, alert_threshold: 0, photo_url: '', storage_id: storage } as Product);
+  const pa = mk('a', 100, 150, 'main'), pb = mk('b', 200, 300, 's2'), pc = mk('c', 0, 50, 's2');
+  const mv = (id: string, product_id: string, type: 'in' | 'out' | 'adjust', qty: number, date: string, extra: Partial<StockMove> = {}): StockMove => ({ id, product_id, type, qty, date, note: '', ...extra } as StockMove);
+  const moves: StockMove[] = [
+    mv('1', 'a', 'in', 100, '2026-11-01'), mv('2', 'b', 'in', 50, '2026-11-01'), mv('3', 'c', 'in', 10, '2026-11-01'),
+    mv('4', 'a', 'out', 3, '2026-11-05', { note: 'casse' }),                  // perte : sortie qui n'est pas une vente
+    mv('5', 'b', 'adjust', -2, '2026-11-06', { reason: 'inventory' }),         // perte : ajustement négatif
+    mv('6', 'b', 'adjust', 5, '2026-11-06'),                                    // ajustement positif : pas une perte
+    mv('7', 'a', 'out', 4, '2026-11-07', { work_post_id: 'w1' }),               // sortie de travail : pas une perte
+    mv('8', 'c', 'out', 1, '2026-11-08', { note: 'perdu' }),                    // perte d'un produit sans prix d'achat
+    mv('9', 'a', 'out', 2, '2026-12-20', { note: 'hors période' }),
+  ];
+  const products3 = [pa, pb, pc];
+  const loss = lossSummary(moves, products3, '2026-11-01', '2026-11-30');
+  ok(loss.cost === 3 * 100 + 2 * 200 && loss.rows.length === 3 && loss.withoutCost === 1, 'pertes : casse + ajustement négatif au prix d\'achat ; le travail, l\'ajustement positif et l\'autre période ne comptent pas ; sans prix d\'achat = à part');
+  const empty = lossSummary(moves, products3, '2027-01-01', '2027-01-31');
+  ok(empty.cost === 0 && empty.rows.length === 0, 'pertes : période sans perte = 0');
+  const ms = marginSummary([{ product: pa, qty: 10, amount: 1500, cost: 1000, margin: 500 }, { product: pc, qty: 2, amount: 100, cost: null, margin: null }]);
+  const pr = profitSummary(ms, loss);
+  ok(pr.margin === 500 && pr.loss === 700 && pr.net === -200 && pr.withoutCost === 2, 'bénéfice net = marge − pertes (ici une perte nette), produits sans prix d\'achat comptés à part');
+  const res = productResults([{ product: pa, qty: 10, amount: 1500, cost: 1000, margin: 500 }], loss, stockRows(products3, moves));
+  const ra = res.find(x => x.product.id === 'a')!, rb = res.find(x => x.product.id === 'b')!, rc = res.find(x => x.product.id === 'c')!;
+  ok(ra.net === 200 && ra.lossCost === 300 && rb.net === -400 && rc.net === null, 'résultat par produit : net = marge − pertes ; perte seule = net négatif ; sans prix d\'achat = pas de net');
+  ok(res[res.length - 1].product.id === 'c' && res[0].product.id === 'a', 'résultat par produit : meilleurs d\'abord, sans net à la fin');
+  const spaces = [{ id: 'main', name: 'Stockage 1' }, { id: 's2', name: 'Stockage 2' }];
+  const tot = storageTotals(products3, moves, spaces);
+  const sumBuy = tot.reduce((t, x) => t + x.buyValue, 0), allRows = stockRows(products3, moves);
+  ok(tot.length === 2 && tot[0].products === 1 && tot[1].products === 2 && sumBuy === allRows.reduce((t, r) => t + r.value, 0), 'valeur par stockage : la somme des stockages = la valeur de tous les produits (aucun compté deux fois)');
+  ok(tot[1].sellValue === Math.round(53 * 300 + 9 * 50) && tot[1].buyValue === 53 * 200, 'valeur par stockage : au prix d\'achat et au prix de vente de chaque produit');
+  const only = inSpace(products3, moves, 's2'), every = inSpace(products3, moves, ALL_SPACES);
+  ok(only.products.length === 2 && every.products.length === 3 && every.moves.length === moves.length, '« Tous les stockages » : tous les produits et leurs mouvements ; un stockage : seulement les siens');
+}
+
 // 7) l'écran : 4 cartes, derrière leur filtre, en lecture seule
 const g = readFileSync('src/views/admin/graphs/GraphsStock.tsx', 'utf8');
-for (const id of ['salesperday', 'topsold', 'unsold', 'salesmargin']) ok(new RegExp(`show\\('${id}'\\) && \\(\\s*<GraphCard id="${id}"`).test(g), `carte « ${id} » : dans GraphsStock, derrière son filtre`);
+for (const id of ['salesperday', 'topsold', 'unsold', 'salesmargin', 'storagevalue', 'profitloss', 'productresults']) ok(new RegExp(`show\\('${id}'\\) && \\(\\s*<GraphCard id="${id}"`).test(g), `carte « ${id} » : dans GraphsStock, derrière son filtre`);
 ok(/salesPerDay\(db\.getCashNet\(\)/.test(g) && !/db\.getCash\(\)/.test(g) && /listSales\(db\.getStockMoves\(\)\)/.test(g), 'les cartes lisent la caisse qui compte (getCashNet, sans les paiements annulés) et les ventes reconstruites (rien de nouveau dans la base)');
 ok(!/db\.(sellCart|returnSale|add|save|update|delete|remove)/.test(g), 'les cartes ne font que lire : aucune écriture');
 ok(!/setInterval|setTimeout|Date\.now\(\)|fetch\(/.test(readFileSync('src/utils/posStats.ts', 'utf8')), 'règles pures : ni horloge cachée ni réseau');
