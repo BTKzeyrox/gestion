@@ -1423,6 +1423,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:pos-hold` | Contrôle C11.3 : appui court/long, mouvement, deux doigts, clavier et branchement des deux Caisses. |
 | `npm run check:pos-count` | Contrôle C11.6 : comptage des espèces, écart et stockage local sans écriture financière. |
 | `npm run check:pos-offline` | Contrôle C14 : Caisse du vendeur HORS LIGNE, sans réseau réel. Règles pures (file, stock estimé, verdicts), envoi sans doublon ni perte sous coupures aléatoires |
+| `npm run check:pos-offline-store` | Contrôle C14 (O3) : rouvrir la Caisse du Vendeur SANS réseau, sur le VRAI magasin de données, avec un faux serveur que l'on coupe. |
 | `npm run check:pos` | Contrôle de la Caisse, étape C1 (règles pures `src/utils/pos.ts`), sans réseau ni écran. |
 | `npm run check:stock` | Contrôle du stock (S3), sans réseau : règles du serveur (extraites du vrai fichier df-api), calculs, store en démo, démo cohérente, rendu FR/EN. |
 | `npm run check:phase4` | Contrôle de la phase 4 (objectifs, alertes, prévision, export, rapport), sans réseau. Lancer : npm run check:phase4 |

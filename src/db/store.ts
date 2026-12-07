@@ -38,6 +38,7 @@ import { settingsMethods, type SettingsMethods } from './parts/settings';
 import { sheetOutboxMethods, type SheetOutboxMethods } from './parts/sheetOutbox';
 import { sheetsMethods, type SheetsMethods } from './parts/sheets';
 import { stockMethods, type StockMethods } from './parts/stock';
+import { clearSellerMe, loadSellerMe, pendingCount, saveSellerMe } from '../utils/posSellerDevice';
 
 export { DEFAULT_SETTINGS } from './storeShared';
 
@@ -280,6 +281,7 @@ export class AppStore {
     void this.offline.onSessionExpired(); // fige les actions en attente AVANT de vider les données : elles sont gardées pour la prochaine connexion
     this.token = null;
     try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
+    clearSellerMe(); // la file des ventes en attente RESTE (une par personne) ; seule l'identité de réouverture sans réseau part
     this.stopPolling();
     this.resetLocal();
     this.emit();
@@ -291,7 +293,11 @@ export class AppStore {
     // Pas de réseau (ou serveur en panne) : on ouvre l'appli avec la dernière copie gardée sur l'appareil, au lieu de renvoyer à la connexion.
     // La synchro reprend toute seule dès que la connexion revient.
     if (this.token && (this.lastPullStatus === 0 || this.lastPullStatus >= 500)) {
-      if (await this.offline.openOffline()) this.startPolling();
+      if (await this.offline.openOffline()) { this.startPolling(); return; }
+      // Un Vendeur n'a aucune copie des données (il ne garde que sa Caisse) : sa propre fiche, gardée à sa dernière connexion, rouvre la Caisse sans réseau (C14).
+      // Elle ne sert que si le jeton de connexion est encore là ; au retour du réseau le serveur retrouve le compte (ou le refuse : retour à la connexion).
+      const seller = loadSellerMe();
+      if (seller) { this.currentUser = seller as unknown as User; this.emit(); this.startPolling(); }
     }
   }
 
@@ -480,6 +486,7 @@ export class AppStore {
       const prev = JSON.stringify(this.currentUser);
       this.currentUser = me;
       if (prev !== JSON.stringify(me)) changedAny = true;
+      if (me.role === 'seller') saveSellerMe(me); // Caisse hors ligne (C14) : sa propre fiche, gardée pour rouvrir la Caisse sans réseau
     }
     if (this.dropSettledDecisions()) changedAny = true; // l'état officiel du serveur est là : l'affichage immédiat d'une décision peut partir
     if (changedAny) this.emit();
@@ -681,6 +688,7 @@ export class AppStore {
     try { localStorage.setItem(TOKEN_KEY, r.data.token); } catch { /* ignore */ }
     await this.pull(true);
     this.currentUser = this.users.find(u => u.id === r.data.user.id) || r.data.user;
+    if (this.currentUser?.role === 'seller') saveSellerMe(this.currentUser); // Caisse hors ligne (C14)
     this.startPolling();
     this.emit();
     return { success: true, user: this.currentUser as User };
@@ -695,9 +703,14 @@ export class AppStore {
       const st = this.offline.status();
       if (!this.demo && st.enabled && (this.offline.unsent(true).count > 0 || st.review.length > 0)) { try { sessionStorage.setItem('df_login_notice', 'Des actions faites hors ligne sont gardées sur cet appareil. Elles partiront quand tu te reconnecteras avec le même compte.'); } catch { /* ignore */ } }
     }
+    { // Caisse hors ligne (C14) : des ventes pas encore envoyées restent sur l'appareil pour CE compte ; on le dit avant de quitter
+      const me = this.currentUser;
+      if (!this.demo && me && pendingCount(me.id) > 0) { try { sessionStorage.setItem('df_login_notice', 'Des ventes faites hors ligne sont gardées sur cet appareil. Elles partiront quand tu te reconnecteras avec le même compte.'); } catch { /* ignore */ } }
+    }
     void this.offline.beforeLogout(); // fige les actions en attente (synchrone) avant de vider les données ; efface la copie ; garde ce qui n'est pas encore parti
     this.token = null;
     try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
+    clearSellerMe();
     this.stopPolling();
     this.resetLocal();
     this.emit();
