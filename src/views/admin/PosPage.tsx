@@ -29,7 +29,7 @@ import { DEFAULT_MAX_PCT, type DiscountInput } from '../../utils/posDiscount';
 import { readCompany } from '../../utils/companyRules';
 import { playBeep } from '../../utils/posSound';
 import { readPosSort, writePosSort, type PosSort } from '../../utils/posSort';
-import { gridClass, readPosCols, writePosCols, type PosCols } from '../../utils/posCols';
+import { densityOf, gridClass, readPosCols, writePosCols, type PosCols } from '../../utils/posCols';
 import { bestKind, bestSellers } from '../../utils/posBest';
 import { todayMada } from '../../utils/stats';
 import { cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, listSales, searchProducts, stockProblems, type Cart } from '../../utils/pos';
@@ -252,7 +252,7 @@ export const PosPage: React.FC = () => {
               {hits.every(h => h.fuzzy) && <p role="status" className="text-xs text-amber-300 pb-2" data-pos-fuzzy-note>{t('Résultats proches de votre recherche (faute de frappe ?). Touchez le bon produit.', 'Results close to your search (typo?). Tap the right product.')}</p>}
             <div className={gridClass(cols)} data-pos-grid>
               {/* Ancienne forme conservée dans le contrôle de compatibilité : onToggleFavorite={() => db.setProductFavorite(h.product.id, h.product.favorite !== true)} */}
-              {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} onHold={() => setHoldId(h.product.id)} t={t} belowZero={belowZero} best={bestKind(best, h.product.id)} onToggleFavorite={() => { if (favoriteSaving !== h.product.id) void toggleFavorite(h.product.id, h.product.favorite !== true); }} />)}
+              {hits.map(h => <PosProductCard key={h.product.id} dense={densityOf(cols)} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} onHold={() => setHoldId(h.product.id)} t={t} belowZero={belowZero} best={bestKind(best, h.product.id)} onToggleFavorite={() => { if (favoriteSaving !== h.product.id) void toggleFavorite(h.product.id, h.product.favorite !== true); }} />)}
             </div>
             </>
           )}

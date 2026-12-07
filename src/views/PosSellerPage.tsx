@@ -15,7 +15,7 @@ import { PosProductCard } from '../components/pos/PosProductCard';
 import { PosHoldQuantity } from '../components/pos/PosHoldQuantity';
 import { PosSettingsButton, PosTopBar } from '../components/pos/PosTopBar';
 import { type PosSort } from '../utils/posSort';
-import { gridClass, type PosCols } from '../utils/posCols';
+import { densityOf, gridClass, type PosCols } from '../utils/posCols';
 import { loadPosCols, loadPosSort, loadPosSpace, savePosCols, savePosSort, savePosSpace } from '../utils/posDevice'; // réglages d'affichage seulement ; jamais de stockage local dans cette page
 import { PosTicket } from '../components/pos/PosTicket';
 import { PosPaySheet } from '../components/pos/PosPaySheet';
@@ -270,7 +270,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
               <>
                 {hits.every(h => h.fuzzy) && <p role="status" className="text-xs text-amber-300 pb-2" data-pos-fuzzy-note>{t('Résultats proches de votre recherche (faute de frappe ?). Touchez le bon produit.', 'Results close to your search (typo?). Tap the right product.')}</p>}
               <div className={gridClass(cols)} data-pos-grid>
-                {hits.map(h => <PosProductCard key={h.product.id} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} onHold={() => setHoldId(h.product.id)} place={placeText(locate(plan, h.product.id))} t={t} />)}
+                {hits.map(h => <PosProductCard key={h.product.id} dense={densityOf(cols)} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} onHold={() => setHoldId(h.product.id)} place={placeText(locate(plan, h.product.id))} t={t} />)}
               </div>
               </>
             )}
