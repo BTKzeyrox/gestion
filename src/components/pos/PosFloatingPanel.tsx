@@ -112,7 +112,7 @@ export const PosFloatingPanel: React.FC<Props> = ({ title, icon, onClose, closeL
           aria-label={moveLabel}
           title={moveLabel}
           data-pos-float-handle
-          className="flex-1 min-h-[44px] flex items-center gap-2 rounded-lg text-left text-sm font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400"
+          className="flex-1 min-h-[48px] flex items-center justify-center gap-2 rounded-lg border-2 border-dashed border-amber-400/70 bg-amber-400/10 text-sm font-bold text-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400"
           onKeyDown={e => {
             const next = stepPos(currentPos(), e.key, e.shiftKey ? FLOAT_KEY_STEP_BIG : FLOAT_KEY_STEP);
             if (!next) return;
@@ -121,13 +121,13 @@ export const PosFloatingPanel: React.FC<Props> = ({ title, icon, onClose, closeL
             setPos(p); save(p);
           }}
         >
-          <GripHorizontal className="w-5 h-5 text-slate-400 shrink-0" aria-hidden="true" />
-          {icon}{title}
+          <GripHorizontal className="w-8 h-8 text-amber-300 shrink-0" strokeWidth={3} aria-hidden="true" data-pos-float-grip />
+          <span className="sr-only">{icon}{title}</span>
         </button>
         {moved && (
           <button type="button" onClick={() => { setPos(null); save(null); }} aria-label={resetLabel} title={resetLabel} data-pos-float-reset className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><RotateCcw className="w-4 h-4" /></button>
         )}
-        <button type="button" onClick={onClose} aria-label={closeLabel} data-pos-float-close className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>
+        <button type="button" onClick={onClose} aria-label={closeLabel} title={closeLabel} data-pos-float-close className="min-h-[48px] min-w-[56px] ml-1 rounded-lg bg-red-600 hover:bg-red-500 active:scale-95 text-white flex items-center justify-center shadow"><X className="w-7 h-7" strokeWidth={3} /></button>
       </div>
       {children}
     </div>

@@ -15,10 +15,13 @@ interface Props {
   useLabel?: string;
   t: (fr: string, en: string) => string;
 }
-const ROWS: CalcKey[][] = [['C', '⌫', '%', '÷'], ['7', '8', '9', '×'], ['4', '5', '6', '-'], ['1', '2', '3', '+'], ['0', ',', '=']];
+type Key = CalcKey | '00';
+const ROWS: Key[][] = [['C', '⌫', '%', '÷'], ['7', '8', '9', '×'], ['4', '5', '6', '-'], ['1', '2', '3', '+'], ['0', '00', ',', '=']];
+/** Affichage seulement : « 500000 » → « 500 000 » (partie entière groupée par 3, virgule et chiffres après inchangés). Le calcul garde les vrais nombres. */
+export const spaced = (s: string): string => s.replace(/\d+(?:,\d*)?/g, m => { const [i, d] = m.split(','); return i.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f') + (d === undefined ? '' : ',' + d); });
 const isOp = (k: string): boolean => k === '÷' || k === '×' || k === '-' || k === '+';
 const shownOp = (k: string): string => (k === '-' ? '−' : k);
-const sizeCls = (value: string): string => (value.length <= 9 ? 'text-3xl' : value.length <= 13 ? 'text-2xl' : 'text-xl');
+const sizeCls = (value: string): string => (value.length <= 9 ? 'text-5xl' : value.length <= 13 ? 'text-4xl' : 'text-3xl');
 
 export const PosCalculator: React.FC<Props> = ({ state, onChange, onUse, useLabel, t }) => {
   const session = useSyncExternalStore(calcSession.subscribe, calcSession.get, calcSession.getServer);
@@ -46,13 +49,13 @@ export const PosCalculator: React.FC<Props> = ({ state, onChange, onUse, useLabe
     press(k);
   };
   return (
-    <div className="space-y-2 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" data-pos-calc role="group" aria-label={t('Calculatrice', 'Calculator')} tabIndex={0} onKeyDown={onKey} aria-keyshortcuts="0 1 2 3 4 5 6 7 8 9 , . + - * / % Enter Backspace Delete" data-pos-calc-keys>
-      <div className="rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2" data-pos-calc-field>
+    <div className="space-y-2 rounded-xl bg-amber-100 border-2 border-amber-300 p-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" data-pos-calc role="group" aria-label={t('Calculatrice', 'Calculator')} tabIndex={0} onKeyDown={onKey} aria-keyshortcuts="0 1 2 3 4 5 6 7 8 9 , . + - * / % Enter Backspace Delete" data-pos-calc-keys>
+      <div className="rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-4 min-h-[104px] flex flex-col justify-center" data-pos-calc-field>
         <div className="flex items-baseline gap-2">
-          <span className="flex-1 min-w-0 truncate text-left text-xs text-slate-400" data-pos-calc-expr title={live.expr}>{tailExpr(live.expr)}</span>
-          <span className={`shrink-0 max-w-[75%] text-right font-extrabold break-all leading-tight ${sizeCls(live.value)} ${live.error ? 'text-red-300' : 'text-white'}`} aria-live="polite" data-pos-calc-result>
-            {live.preview && <span className="text-slate-400 text-lg font-bold mr-1" aria-hidden="true">=</span>}
-            <span data-pos-calc-display>{live.error ? t('Erreur', 'Error') : live.value}</span>
+          <span className="flex-1 min-w-0 truncate text-left text-base text-slate-600" data-pos-calc-expr title={live.expr}>{spaced(tailExpr(live.expr))}</span>
+          <span className={`shrink-0 max-w-[75%] text-right font-extrabold break-all leading-tight ${sizeCls(live.value)} ${live.error ? 'text-red-600' : 'text-slate-900'}`} aria-live="polite" data-pos-calc-result>
+            {live.preview && <span className="text-slate-500 text-lg font-bold mr-1" aria-hidden="true">=</span>}
+            <span data-pos-calc-display>{live.error ? t('Erreur', 'Error') : spaced(live.value)}</span>
           </span>
         </div>
       </div>
@@ -61,13 +64,13 @@ export const PosCalculator: React.FC<Props> = ({ state, onChange, onUse, useLabe
           <button
             key={k}
             type="button"
-            onClick={() => press(k)}
-            aria-label={k === '⌫' ? t('Effacer un chiffre', 'Delete a digit') : k === 'C' ? t('Tout effacer', 'Clear all') : k === '-' ? t('Moins', 'Minus') : k === '+' ? t('Plus', 'Plus') : k === '×' ? t('Multiplier', 'Multiply') : k === '÷' ? t('Diviser', 'Divide') : k === '=' ? t('Égale', 'Equals') : k === '%' ? t('Pourcentage', 'Percent') : k === ',' ? t('Virgule', 'Decimal comma') : k}
-            className={`min-h-[52px] rounded-lg text-xl font-bold active:scale-95 ${k === '0' ? 'col-span-2' : ''} ${k === '=' ? 'bg-emerald-600 text-white' : isOp(k) ? 'bg-sky-700 text-white' : k === 'C' ? 'bg-red-900/60 text-red-200 border border-red-500/50' : 'bg-slate-800 text-white border border-slate-600'}`}
+            onClick={() => { if (k === '00') { press('0'); press('0'); } else press(k); }}
+            aria-label={k === '⌫' ? t('Effacer un chiffre', 'Delete a digit') : k === 'C' ? t('Tout effacer', 'Clear all') : k === '-' ? t('Moins', 'Minus') : k === '+' ? t('Plus', 'Plus') : k === '×' ? t('Multiplier', 'Multiply') : k === '÷' ? t('Diviser', 'Divide') : k === '=' ? t('Égale', 'Equals') : k === '%' ? t('Pourcentage', 'Percent') : k === ',' ? t('Virgule', 'Decimal comma') : k === '00' ? t('Double zéro', 'Double zero') : k}
+            className={`min-h-[52px] rounded-lg text-xl font-bold active:scale-95 ${k === '=' ? 'bg-emerald-600 text-white' : isOp(k) ? 'bg-sky-700 text-white' : k === 'C' ? 'bg-red-100 text-red-700 border border-red-400' : 'bg-white text-slate-900 border border-amber-300'}`}
           >{shownOp(k)}</button>
         ))}
       </div>
-      <p className="hidden md:block text-[11px] text-slate-400" data-pos-calc-keys-hint>{t('Clavier : chiffres, + − × ÷, Entrée, Retour arrière, Suppr', 'Keyboard: digits, + − × ÷, Enter, Backspace, Delete')}</p>
+      <p className="hidden md:block text-[11px] text-slate-600" data-pos-calc-keys-hint>{t('Clavier : chiffres, + − × ÷, Entrée, Retour arrière, Suppr', 'Keyboard: digits, + − × ÷, Enter, Backspace, Delete')}</p>
       {onUse && (
         <button type="button" disabled={amount === null} onClick={() => amount !== null && onUse(amount)} className="w-full min-h-[48px] rounded-lg border border-emerald-500 text-emerald-200 disabled:opacity-40 text-sm font-semibold">{useLabel || t('Utiliser ce résultat', 'Use this result')}{amount !== null ? ` (${Number(amount).toLocaleString('fr-FR')} Ar)` : ''}</button>
       )}
@@ -84,9 +87,9 @@ export const PosCalculator: React.FC<Props> = ({ state, onChange, onUse, useLabe
               <ul className="space-y-1 max-h-44 overflow-y-auto overscroll-contain">
                 {history.map(h => (
                   <li key={h.id}>
-                    <button type="button" onClick={() => change(calcRecall(h.result))} data-pos-calc-history-item aria-label={`${t('Reprendre', 'Reuse')} ${h.result} (${h.expr})`} className="w-full min-h-[44px] rounded-lg bg-slate-800/70 border border-slate-700 px-3 py-1 flex items-baseline gap-2 text-left active:scale-[0.99]">
-                      <span className="flex-1 min-w-0 truncate text-xs text-slate-300" title={h.expr}>{tailExpr(h.expr, 30)}</span>
-                      <span className="shrink-0 text-base font-extrabold text-white">= {h.result}</span>
+                    <button type="button" onClick={() => change(calcRecall(h.result))} data-pos-calc-history-item aria-label={`${t('Reprendre', 'Reuse')} ${spaced(h.result)} (${h.expr})`} className="w-full min-h-[44px] rounded-lg bg-slate-800/70 border border-slate-700 px-3 py-1 flex items-baseline gap-2 text-left active:scale-[0.99]">
+                      <span className="flex-1 min-w-0 truncate text-xs text-slate-300" title={h.expr}>{spaced(tailExpr(h.expr, 30))}</span>
+                      <span className="shrink-0 text-base font-extrabold text-white">= {spaced(h.result)}</span>
                     </button>
                   </li>
                 ))}

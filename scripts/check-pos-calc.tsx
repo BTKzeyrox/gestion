@@ -208,13 +208,13 @@ ok(/aria-live="polite"[^>]*data-pos-calc-result/.test(withExpr), 'le résultat e
 const done = strip(renderToString(<PosCalculator state={run('2+3=')} onChange={noop} t={tFr} />));
 ok(/data-pos-calc-display="true">5<\/span>/.test(done) && !/aria-hidden="true">=<\/span>/.test(done), 'après « = » : 5, sans le petit « = »');
 const err = strip(renderToString(<PosCalculator state={run('5÷0=')} onChange={noop} t={tFr} />));
-ok(/data-pos-calc-display="true">Erreur<\/span>/.test(err) && /text-red-300/.test(err), '« Erreur » en rouge');
+ok(/data-pos-calc-display="true">Erreur<\/span>/.test(err) && /text-red-600/.test(err), '« Erreur » en rouge');
 const big = strip(renderToString(<PosCalculator state={run('123456789012345')} onChange={noop} t={tFr} />));
-ok(/text-xl/.test(big) && /text-3xl/.test(initial), 'un grand nombre (15 chiffres) rétrécit pour tenir ; un petit reste gros');
+ok(/text-3xl/.test(big) && !/text-5xl/.test(big) && /text-5xl/.test(initial), 'un grand nombre (15 chiffres) rétrécit pour tenir ; un petit reste gros');
 const fr = strip(renderToString(<PosCalculator state={calcInitial()} onChange={noop} onUse={noop} t={tFr} />)), en = strip(renderToString(<PosCalculator state={calcInitial()} onChange={noop} t={tEn} />));
 ok(fr.includes('data-pos-calc-history-toggle') && fr.includes('Historique') && en.includes('History') && !en.includes('Historique') && !/Effacer|Calculatrice|Reprendre/.test(en), 'bouton « Historique » (FR) / « History » (EN), fermé au départ, sans mélange de langues');
 ok(!fr.includes('data-pos-calc-history>') && !fr.includes('data-pos-calc-history-item'), 'liste d\'historique fermée au départ');
-ok((fr.match(/<button/g) || []).length === 21 && (en.match(/<button/g) || []).length === 20, '19 touches + Historique (+ « Utiliser » dans la fenêtre Encaisser)');
+ok((fr.match(/<button/g) || []).length === 22 && (en.match(/<button/g) || []).length === 21, '20 touches (dont 00) + Historique (+ « Utiliser » dans la fenêtre Encaisser)');
 ok(/Utiliser ce résultat \(3.000 Ar\)/.test(strip(renderToString(<PosCalculator state={run('2500+500')} onChange={noop} onUse={noop} t={tFr} />))), '« Utiliser ce résultat (3 000 Ar) » dès « 2500 + 500 », sans « = »');
 ok(!/NaN|undefined|\[object/.test(fr + en + withExpr + err + big), 'aucun NaN ni undefined');
 
@@ -227,5 +227,14 @@ const seller = fs.readFileSync('src/views/PosSellerPage.tsx', 'utf8');
 ok(/<PosCalculator t=\{t\} \/>/.test(seller) && !/useState<CalcState>|calcInitial|setCalc\b/.test(seller) && /calcSession\.reset\(\)/.test(seller) && !/PosPaySheet[^\n]*calc=\{calc\}/.test(seller), 'écran vendeur : même correction (l\'état de la calculatrice hors de la page, remis à 0 en quittant)');
 ok(/useSyncExternalStore\(calcSession\.subscribe/.test(src) && /calcSession\.get\(\)/.test(src) && /controlled/.test(src), 'calculatrice : lit et écrit l\'état partagé, toujours à partir de la valeur la plus récente');
 ok(!/state\.acc !== null && state\.op \? /.test(src), 'l\'ancienne ligne « acc op » (souvent vide) n\'existe plus');
+// ---- Touche 00, nombres avec espaces, fond jaune, poignée et Fermer rouge ----
+{
+  const { spaced } = await import('../src/components/pos/PosCalculator');
+  ok(spaced('500000') === '500\u202f000' && spaced('1234567,25') === '1\u202f234\u202f567,25' && spaced('999') === '999' && spaced('12 × 3000') === '12 × 3\u202f000', 'espaces : 500 000, 1 234 567,25, petits nombres inchangés');
+  ok(/data-pos-calc-key-00|aria-label="Double zéro"/.test(fr) && /bg-amber-100/.test(fr), 'touche 00 présente, fond jaune doux');
+  const pan = fs.readFileSync('src/components/pos/PosFloatingPanel.tsx', 'utf8');
+  ok(/data-pos-float-grip/.test(pan) && /bg-red-600[^"]*"[^>]*><X/.test(pan) && /sr-only/.test(pan), 'panneau : poignée à points visible, Fermer rouge, titre caché');
+}
+
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 process.exit(fails ? 1 : 0);

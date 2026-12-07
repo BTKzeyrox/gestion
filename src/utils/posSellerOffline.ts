@@ -53,7 +53,7 @@ export const tempNo = (saleId: string): string => `HL-${saleId.replace(/[^A-Za-z
 export const madaDate = (at: string): string => new Date(Date.parse(at) + 3 * 3600_000).toISOString().slice(0, 10);
 export const madaTime = (at: string): string => new Date(Date.parse(at) + 3 * 3600_000).toISOString().slice(11, 16);
 
-export type MakeResult = { ok: true; sale: PendingSale } | { ok: false; error: 'empty' | 'received' | 'short' };
+export type MakeResult = { ok: true; sale: PendingSale } | { ok: false; error: 'empty' | 'received' | 'short' | 'discount' };
 /** Fabrique la vente en attente (mêmes règles que `sellerSaleBody` : ticket non vide, montant reçu entier et suffisant). Prix, total et monnaie sont calculés ICI pour le client ; le serveur les recalculera à l'envoi. */
 export function makePending(saleId: string, cart: Cart, products: Product[], received: string | number, at: string): MakeResult {
   const b = sellerSaleBody(saleId, cart, products, received);
