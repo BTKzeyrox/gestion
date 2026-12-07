@@ -4,7 +4,7 @@
 // Pour modifier : l'affichage et les gestes seulement. La position est retenue sur CET appareil (localStorage, avec try/catch) ; sans position retenue, le panneau est au coin en bas à droite (en bas sur téléphone), comme avant.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { GripHorizontal, RotateCcw, X } from 'lucide-react';
+import { GripHorizontal, X } from 'lucide-react';
 import { clampPos, dragPos, FLOAT_KEY_STEP, FLOAT_KEY_STEP_BIG, parsePos, serializePos, stepPos, type Box, type Pos } from '../../utils/posFloat';
 
 export const FLOAT_STORAGE_KEY = 'delta_pos_calc_pos';
@@ -12,6 +12,7 @@ interface Props {
   title: string; icon?: React.ReactNode;
   onClose: () => void; closeLabel: string; moveLabel: string; resetLabel: string;
   storageKey?: string;
+  actions?: React.ReactNode; // boutons de la barre du haut (ex. l'icône historique), à la place de l'ancien ↺
   extra?: Record<string, string | boolean>; // attributs data-* de test (ex. data-pos-calc-panel)
   children: React.ReactNode;
 }
@@ -20,7 +21,7 @@ const cssPx = (name: string, fallback: number): number => {
   try { const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)); return Number.isFinite(v) ? v : fallback; } catch { return fallback; }
 };
 
-export const PosFloatingPanel: React.FC<Props> = ({ title, icon, onClose, closeLabel, moveLabel, resetLabel, storageKey = FLOAT_STORAGE_KEY, extra, children }) => {
+export const PosFloatingPanel: React.FC<Props> = ({ title, icon, onClose, closeLabel, moveLabel, resetLabel, storageKey = FLOAT_STORAGE_KEY, actions, extra, children }) => {
   const ref = useRef<HTMLDivElement>(null);
   // Glissement en cours : tout est mesuré une seule fois au début (taille du panneau, de l'écran, barre du haut) ; `last` = dernier point du doigt, `cur` = dernière position appliquée.
   const drag = useRef<{ id: number; start: Pos; from: Pos; size: Box; view: Box; top: number; last: Pos; cur: Pos; raf: number | null } | null>(null);
@@ -81,7 +82,7 @@ export const PosFloatingPanel: React.FC<Props> = ({ title, icon, onClose, closeL
   };
   useEffect(() => () => { const d = drag.current; if (d && d.raf !== null) cancelAnimationFrame(d.raf); }, []); // panneau fermé en plein glissement
 
-  const panelCls = `fixed z-[60] rounded-2xl border border-slate-600 bg-[#0f1722] p-3 shadow-2xl max-h-[80vh] overflow-y-auto ${moved ? '' : 'left-2 right-2 sm:left-auto sm:w-80 sm:right-4 bottom-[calc(var(--bnh,0px)+0.5rem)]'}`;
+  const panelCls = `fixed z-[60] rounded-2xl bg-[#0f1722] p-3 shadow-2xl ${moved ? '' : 'left-2 right-2 sm:left-auto sm:w-80 sm:right-4 bottom-[calc(var(--bnh,0px)+0.5rem)]'}`;
   return (
     <div ref={ref} className={panelCls} style={moved ? { left: pos!.x, top: pos!.y, width: 'min(20rem, calc(100vw - 1rem))' } : undefined} data-pos-float {...(moved ? { 'data-pos-float-moved': true } : {})} {...extra}>
       <div
@@ -89,7 +90,7 @@ export const PosFloatingPanel: React.FC<Props> = ({ title, icon, onClose, closeL
         data-pos-float-header
         onPointerDown={e => {
           if (e.pointerType === 'mouse' && e.button !== 0) return;
-          if ((e.target as Element).closest('[data-pos-float-reset],[data-pos-float-close]')) return; // ↺ et ✕ sont de vrais boutons, pas la poignée
+          if ((e.target as Element).closest('[data-pos-float-actions],[data-pos-float-close]')) return; // ↺ et ✕ sont de vrais boutons, pas la poignée
           const el = ref.current;
           if (!el) return;
           const r = el.getBoundingClientRect(); // les seules mesures du glissement : une fois, ici
@@ -112,7 +113,8 @@ export const PosFloatingPanel: React.FC<Props> = ({ title, icon, onClose, closeL
           aria-label={moveLabel}
           title={moveLabel}
           data-pos-float-handle
-          className="flex-1 min-h-[48px] flex items-center justify-center gap-2 rounded-lg border-2 border-dashed border-amber-400/70 bg-amber-400/10 text-sm font-bold text-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400"
+          className="flex-1 min-h-[48px] flex items-center justify-center gap-2 rounded-lg bg-amber-400/15 text-sm font-bold text-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400"
+          onDoubleClick={() => { if (moved) { setPos(null); save(null); } }}
           onKeyDown={e => {
             const next = stepPos(currentPos(), e.key, e.shiftKey ? FLOAT_KEY_STEP_BIG : FLOAT_KEY_STEP);
             if (!next) return;
@@ -124,9 +126,7 @@ export const PosFloatingPanel: React.FC<Props> = ({ title, icon, onClose, closeL
           <GripHorizontal className="w-8 h-8 text-amber-300 shrink-0" strokeWidth={3} aria-hidden="true" data-pos-float-grip />
           <span className="sr-only">{icon}{title}</span>
         </button>
-        {moved && (
-          <button type="button" onClick={() => { setPos(null); save(null); }} aria-label={resetLabel} title={resetLabel} data-pos-float-reset className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><RotateCcw className="w-4 h-4" /></button>
-        )}
+        {actions && <div className="shrink-0" data-pos-float-actions>{actions}</div>}
         <button type="button" onClick={onClose} aria-label={closeLabel} title={closeLabel} data-pos-float-close className="min-h-[48px] min-w-[56px] ml-1 rounded-lg bg-red-600 hover:bg-red-500 active:scale-95 text-white flex items-center justify-center shadow"><X className="w-7 h-7" strokeWidth={3} /></button>
       </div>
       {children}

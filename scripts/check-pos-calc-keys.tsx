@@ -44,7 +44,7 @@ const src = fs.readFileSync('src/components/pos/PosCalculator.tsx', 'utf8');
 ok(/tabIndex=\{0\} onKeyDown=\{onKey\}/.test(src) && /data-pos-calc-keys/.test(src), 'calculatrice : le clavier marche quand le focus est dans la calculatrice');
 ok(/const k = calcKeyFromEvent\(e\);\s*if \(k === null\) return;\s*e\.preventDefault\(\);[^\n]*\s*e\.stopPropagation\(\);\s*press\(k\);/.test(src), 'touche de calcul : pas de double clic sur le bouton qui a le focus, pas de fuite vers la page');
 ok(!/window\.addEventListener\('keydown'|document\.addEventListener\('keydown'/.test(src), 'aucun écouteur global : la recherche, les champs de montant et les fenêtres ne sont jamais gênés');
-ok(/focus-visible:ring-2/.test(src) && /data-pos-calc-keys-hint/.test(src) && /hidden md:block/.test(src), 'le focus se voit ; l\'aide du clavier n\'apparaît que sur ordinateur');
+ok(/focus-visible:ring-2/.test(src) && !/data-pos-calc-keys-hint/.test(src), 'le focus se voit ; plus de texte d\'aide du clavier (retiré à la demande de BTK)');
 const rule = fs.readFileSync('src/utils/posCalc.ts', 'utf8');
 ok(!/setTimeout|setInterval|Date\.now|fetch\(|document\.|window\./.test(rule.slice(rule.indexOf('export function calcKeyFromEvent'))), 'règle du clavier : pure (ni horloge, ni réseau, ni page)');
 console.log(`\n${n - fails}/${n} contrôles réussis`);

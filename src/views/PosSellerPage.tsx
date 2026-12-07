@@ -26,6 +26,7 @@ import { PosDayChipSeller } from '../components/pos/PosDayChip';
 import { PosSellerSales } from '../components/pos/PosSellerSales';
 import { PosSellerDone } from '../components/pos/PosSellerDone';
 import { PosFloatingPanel } from '../components/pos/PosFloatingPanel';
+import { PosCalcHistory } from '../components/pos/PosCalcHistory';
 import { StockPlan } from '../components/pos/StockPlan';
 import { useStockPlan } from '../utils/useStockPlan'; // le plan du stock est gardé sur l'appareil par ce hook (la page ne touche jamais le stockage local)
 import { locate, placeText } from '../utils/stockPlan';
@@ -302,9 +303,9 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
           onClose={() => setCalcOpen(false)} closeLabel={t('Masquer la calculatrice', 'Hide calculator')}
           moveLabel={t('Déplacer la calculatrice (glisser avec le doigt ou la souris, ou flèches du clavier)', 'Move the calculator (drag with finger or mouse, or keyboard arrows)')}
           resetLabel={t('Remettre la calculatrice à sa place', 'Put the calculator back in place')}
-          extra={{ 'data-pos-calc-panel': true }}
+          actions={<PosCalcHistory t={t} />} extra={{ 'data-pos-calc-panel': true }}
         >
-          <PosCalculator t={t} />
+          <PosCalculator t={t} history={false} />
         </PosFloatingPanel>
       )}
       {holdId && products.find(p => p.id === holdId) && <PosHoldQuantity product={products.find(p => p.id === holdId)!} stock={qty.get(holdId) ?? 0} inCart={inCart(holdId)} onAdd={value => addHeldQuantity(holdId, value)} onClose={() => setHoldId(null)} t={t} />}

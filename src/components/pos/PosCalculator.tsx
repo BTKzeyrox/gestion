@@ -13,6 +13,7 @@ interface Props {
   onChange?: (next: CalcState) => void;
   onUse?: (amount: string) => void; // « Utiliser comme montant reçu » (fenêtre de paiement)
   useLabel?: string;
+  history?: boolean; // false = pas de bouton « Historique » ici (le panneau flottant a son icône dans sa barre)
   t: (fr: string, en: string) => string;
 }
 type Key = CalcKey | '00';
@@ -20,11 +21,12 @@ const ROWS: Key[][] = [['C', '⌫', '%', '÷'], ['7', '8', '9', '×'], ['4', '5'
 /** Affichage seulement : « 500000 » → « 500 000 » (partie entière groupée par 3, virgule et chiffres après inchangés). Le calcul garde les vrais nombres. */
 export const spaced = (s: string): string => s.replace(/\d+(?:,\d*)?/g, m => { const [i, d] = m.split(','); return i.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f') + (d === undefined ? '' : ',' + d); });
 const isOp = (k: string): boolean => k === '÷' || k === '×' || k === '-' || k === '+';
-const keyCls = (k: string): string => k === '+' ? 'bg-emerald-600 text-white' : k === '-' ? 'bg-orange-500 text-white' : k === '×' ? 'bg-violet-600 text-white' : k === '÷' ? 'bg-sky-600 text-white' : k === '=' ? 'bg-emerald-800 text-white text-3xl' : k === '⌫' ? 'bg-red-600 text-white' : k === 'C' ? 'bg-red-100 text-red-700 border-2 border-red-500' : k === '%' ? 'bg-slate-300 text-slate-900' : 'bg-white text-slate-900 border border-amber-300';
+const keyBg = (k: string): React.CSSProperties | undefined => (k === '+' ? { background: '#16a34a' } : k === '=' ? { background: '#047857' } : undefined); // couleurs fixes : le thème de l'application ne doit pas les changer en bleu
+const keyCls = (k: string): string => k === '+' ? 'bg-emerald-600 text-white' : k === '-' ? 'bg-orange-500 text-white' : k === '×' ? 'bg-violet-600 text-white' : k === '÷' ? 'bg-sky-600 text-white' : k === '=' ? 'bg-emerald-800 text-white text-3xl' : k === '⌫' ? 'bg-red-600 text-white' : k === 'C' ? 'bg-red-100 text-red-700' : k === '%' ? 'bg-slate-300 text-slate-900' : 'bg-white text-slate-900';
 const shownOp = (k: string): string => (k === '-' ? '−' : k);
-const sizeCls = (value: string): string => (value.length <= 9 ? 'text-5xl' : value.length <= 13 ? 'text-4xl' : 'text-3xl');
+const sizeCls = (value: string): string => (value.length <= 7 ? 'text-5xl' : value.length <= 10 ? 'text-4xl' : value.length <= 13 ? 'text-3xl' : 'text-2xl'); // la taille baisse, la largeur ne change jamais
 
-export const PosCalculator: React.FC<Props> = ({ state, onChange, onUse, useLabel, t }) => {
+export const PosCalculator: React.FC<Props> = ({ state, onChange, onUse, useLabel, history: showHistoryBtn = true, t }) => {
   const session = useSyncExternalStore(calcSession.subscribe, calcSession.get, calcSession.getServer);
   const controlled = state !== undefined; // un état donné (essais, ancien usage) est respecté tel quel
   const st = (controlled ? state : session) as CalcXState;
@@ -51,30 +53,31 @@ export const PosCalculator: React.FC<Props> = ({ state, onChange, onUse, useLabe
     press(k);
   };
   return (
-    <div className="space-y-2 rounded-xl bg-amber-100 border-2 border-amber-300 p-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" data-pos-calc role="group" aria-label={t('Calculatrice', 'Calculator')} tabIndex={0} onKeyDown={onKey} aria-keyshortcuts="0 1 2 3 4 5 6 7 8 9 , . + - * / % Enter Backspace Delete" data-pos-calc-keys>
-      <div className="rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2 min-h-[84px] flex flex-col justify-center" data-pos-calc-field>
-        <div className="truncate text-left text-base text-slate-600" data-pos-calc-expr title={live.expr}>{spaced(tailExpr(live.expr)) || '\u00a0'}</div>
+    <div style={{ background: '#fde68a' }} className="space-y-2 rounded-xl p-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" data-pos-calc role="group" aria-label={t('Calculatrice', 'Calculator')} tabIndex={0} onKeyDown={onKey} aria-keyshortcuts="0 1 2 3 4 5 6 7 8 9 , . + - * / % Enter Backspace Delete" data-pos-calc-keys>
+      <div style={{ background: '#fffbeb', color: '#111827' }} className="rounded-xl px-3 py-2 h-[88px] overflow-hidden flex flex-col justify-center" data-pos-calc-field>
+        <div className="truncate text-left text-sm" style={{ color: '#4b5563' }} data-pos-calc-expr title={live.expr}>{spaced(tailExpr(live.expr, 22)) || '\u00a0'}</div>
         {/* Le gros chiffre = ce que l'on TAPE ; le résultat en direct est en petit dessous (après « = » il redevient le gros chiffre) */}
-        <div className={`text-right font-extrabold break-all leading-tight ${sizeCls(typed)} ${live.error ? 'text-red-600' : 'text-slate-900'}`} aria-live="polite" data-pos-calc-result>
+        <div className={`text-right font-extrabold leading-none whitespace-nowrap overflow-hidden ${sizeCls(spaced(typed))}`} style={{ color: live.error ? '#dc2626' : '#111827' }} aria-live="polite" data-pos-calc-result>
           <span data-pos-calc-display>{live.error ? t('Erreur', 'Error') : spaced(typed)}</span>
         </div>
-        {live.preview && <div className="text-right text-lg font-bold text-emerald-700" data-pos-calc-preview><span aria-hidden="true">= </span>{spaced(live.value)}</div>}
+        <div className="text-right text-base font-bold leading-tight h-5 truncate" style={{ color: '#047857' }} data-pos-calc-preview>{live.preview ? <><span aria-hidden="true">= </span>{spaced(live.value)}</> : '\u00a0'}</div>
       </div>
-      <div className="grid grid-cols-4 gap-1.5">
+      <div className="grid grid-cols-4 gap-2">
         {ROWS.flat().map(k => (
           <button
             key={k}
             type="button"
             onClick={() => { if (k === '00') { press('0'); press('0'); } else press(k); }}
             aria-label={k === '⌫' ? t('Effacer un chiffre', 'Delete a digit') : k === 'C' ? t('Tout effacer', 'Clear all') : k === '-' ? t('Moins', 'Minus') : k === '+' ? t('Plus', 'Plus') : k === '×' ? t('Multiplier', 'Multiply') : k === '÷' ? t('Diviser', 'Divide') : k === '=' ? t('Égale', 'Equals') : k === '%' ? t('Pourcentage', 'Percent') : k === ',' ? t('Virgule', 'Decimal comma') : k === '00' ? t('Double zéro', 'Double zero') : k}
-            className={`min-h-[56px] rounded-lg font-extrabold active:scale-95 ${isOp(k) ? 'text-5xl leading-none' : 'text-2xl'} ${keyCls(k)}`}
+            style={keyBg(k)}
+            className={`min-h-[54px] rounded-lg font-extrabold active:scale-95 ${isOp(k) ? 'text-5xl leading-none' : 'text-2xl'} ${keyCls(k)}`}
           >{k === '⌫' ? <Delete className="w-8 h-8 mx-auto" strokeWidth={2.5} aria-hidden="true" /> : shownOp(k)}</button>
         ))}
       </div>
-      <p className="hidden md:block text-[11px] text-slate-600" data-pos-calc-keys-hint>{t('Clavier : chiffres, + − × ÷, Entrée, Retour arrière, Suppr', 'Keyboard: digits, + − × ÷, Enter, Backspace, Delete')}</p>
       {onUse && (
         <button type="button" disabled={amount === null} onClick={() => amount !== null && onUse(amount)} className="w-full min-h-[48px] rounded-lg border border-emerald-500 text-emerald-200 disabled:opacity-40 text-sm font-semibold">{useLabel || t('Utiliser ce résultat', 'Use this result')}{amount !== null ? ` (${Number(amount).toLocaleString('fr-FR')} Ar)` : ''}</button>
       )}
+      {showHistoryBtn && (
       <div data-pos-calc-history-box>
         <button type="button" aria-expanded={showHistory} onClick={() => setShowHistory(v => !v)} data-pos-calc-history-toggle className="w-full min-h-[44px] rounded-lg border border-slate-600 text-slate-200 text-sm font-semibold flex items-center justify-center gap-2">
           <History className="w-4 h-4" aria-hidden="true" />{t('Historique', 'History')}{history.length > 0 ? ` (${history.length})` : ''}
@@ -103,6 +106,7 @@ export const PosCalculator: React.FC<Props> = ({ state, onChange, onUse, useLabe
           </div>
         )}
       </div>
+      )}
     </div>
   );
 };

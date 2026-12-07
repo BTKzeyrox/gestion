@@ -38,9 +38,9 @@ ok(!/NaN|undefined|\[object/.test(html), 'aucun NaN ni undefined');
 
 // ---------- câblage ----------
 const page = fs.readFileSync('src/views/admin/PosPage.tsx', 'utf8'), panel = fs.readFileSync('src/components/pos/PosFloatingPanel.tsx', 'utf8');
-ok(/<PosFloatingPanel[\s\S]*?data-pos-calc-panel[\s\S]*?<PosCalculator t=\{t\} \/>/.test(page) && !/className="fixed z-\[60\] left-2 right-2/.test(page), 'PosPage : la calculatrice est dans le panneau déplaçable (plus de bloc fixe)');
+ok(/<PosFloatingPanel[\s\S]*?data-pos-calc-panel[\s\S]*?<PosCalculator t=\{t\} history=\{false\} \/>/.test(page) && !/className="fixed z-\[60\] left-2 right-2/.test(page), 'PosPage : la calculatrice est dans le panneau déplaçable (plus de bloc fixe)');
 ok(/calcOpen && !paying/.test(page) && /setCalcOpen\(false\)/.test(page), 'PosPage : la calculatrice se masque et se réaffiche comme avant (son état reste)');
-ok(/data-pos-float-header/.test(panel) && /closest\('\[data-pos-float-reset\],\[data-pos-float-close\]'\)/.test(panel) && /setPointerCapture/.test(panel) && /onPointerCancel/.test(panel) && /stepPos\(/.test(panel) && /parsePos\(/.test(panel), 'panneau : glisser avec capture du doigt, geste interrompu géré, flèches, mémoire relue');
+ok(/data-pos-float-header/.test(panel) && /closest\('\[data-pos-float-actions\],\[data-pos-float-close\]'\)/.test(panel) && /setPointerCapture/.test(panel) && /onPointerCancel/.test(panel) && /stepPos\(/.test(panel) && /parsePos\(/.test(panel), 'panneau : glisser avec capture du doigt, geste interrompu géré, flèches, mémoire relue');
 ok(/try \{[^}]*localStorage\.getItem/.test(panel) && /try \{ if \(p\) localStorage\.setItem/.test(panel), 'panneau : le stockage est toujours dans un try/catch (stockage refusé = pas d\'erreur)');
 ok(/window\.addEventListener\('resize'/.test(panel) && /visualViewport\?\.addEventListener\('resize'/.test(panel), 'panneau : se remet dans l\'écran quand la fenêtre change de taille');
 ok(/cssPx\('--hdr', 65\) \+ 4/.test(panel), 'panneau : ne passe jamais sous la barre du site (--hdr)');

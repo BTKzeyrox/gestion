@@ -15,6 +15,7 @@ import { PosTicket } from '../../components/pos/PosTicket';
 import { PosPaySheet } from '../../components/pos/PosPaySheet';
 import { PosCalculator } from '../../components/pos/PosCalculator';
 import { PosFloatingPanel } from '../../components/pos/PosFloatingPanel';
+import { PosCalcHistory } from '../../components/pos/PosCalcHistory';
 import { PosUndoLast } from '../../components/pos/PosUndoLast';
 import { PosDayChipAdmin } from '../../components/pos/PosDayChip';
 import { calcSession } from '../../utils/posCalcSession';
@@ -284,9 +285,9 @@ export const PosPage: React.FC = () => {
           onClose={() => setCalcOpen(false)} closeLabel={t('Masquer la calculatrice', 'Hide calculator')}
           moveLabel={t('Déplacer la calculatrice (glisser avec le doigt ou la souris, ou flèches du clavier)', 'Move the calculator (drag with finger or mouse, or keyboard arrows)')}
           resetLabel={t('Remettre la calculatrice à sa place', 'Put the calculator back in place')}
-          extra={{ 'data-pos-calc-panel': true }}
+          actions={<PosCalcHistory t={t} />} extra={{ 'data-pos-calc-panel': true }}
         >
-          <PosCalculator t={t} />
+          <PosCalculator t={t} history={false} />
         </PosFloatingPanel>
       )}
       {receiptOpen && done && (() => {

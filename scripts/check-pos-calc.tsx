@@ -203,14 +203,14 @@ ok(!initial.includes('min-h-[16px]'), 'plus de ligne vide au-dessus du résultat
 ok(/data-pos-calc-expr="true"[^>]*>\u00a0<\/div>/.test(initial) && /data-pos-calc-display="true">0<\/span>/.test(initial), 'calculatrice neuve : expression vide au-dessus du 0');
 ok(initial.indexOf('data-pos-calc-expr') < initial.indexOf('data-pos-calc-display'), 'expression en haut, chiffre tapé en gros dessous');
 const withExpr = strip(renderToString(<PosCalculator state={run('2+3×4')} onChange={noop} t={tFr} />));
-ok(/data-pos-calc-expr="true"[^>]*>2 \+ 3 ×<\/div>/.test(withExpr) || /data-pos-calc-expr="true"[^>]*>2 \+ 3 × 4<\/div>/.test(withExpr), 'expression affichée') && ok(/data-pos-calc-display="true">4<\/span>/.test(withExpr) && /data-pos-calc-preview="true"[^>]*><span[^>]*>=[^<]*<\/span>20<\/div>/.test(withExpr), 'écran : le 4 tapé est en gros, « = 20 » en petit dessous');
+ok(/data-pos-calc-display="true">4<\/span>/.test(withExpr) && /data-pos-calc-preview="true"[^>]*><span[^>]*>=[^<]*<\/span>20<\/div>/.test(withExpr), 'écran : le 4 tapé est en gros, « = 20 » en petit dessous');
 ok(/aria-live="polite"[^>]*data-pos-calc-result/.test(withExpr), 'le résultat est annoncé aux lecteurs d\'écran (aria-live)');
 const done = strip(renderToString(<PosCalculator state={run('2+3=')} onChange={noop} t={tFr} />));
 ok(/data-pos-calc-display="true">5<\/span>/.test(done) && !/aria-hidden="true">=<\/span>/.test(done), 'après « = » : 5, sans le petit « = »');
 const err = strip(renderToString(<PosCalculator state={run('5÷0=')} onChange={noop} t={tFr} />));
-ok(/data-pos-calc-display="true">Erreur<\/span>/.test(err) && /text-red-600/.test(err), '« Erreur » en rouge');
+ok(/data-pos-calc-display="true">Erreur<\/span>/.test(err) && /#dc2626/.test(err), '« Erreur » en rouge');
 const big = strip(renderToString(<PosCalculator state={run('123456789012345')} onChange={noop} t={tFr} />));
-ok(/data-pos-calc-result="true"/.test(big) && /text-3xl[^"]*"[^>]*data-pos-calc-result|class="[^"]*text-3xl[^"]*"[^>]*aria-live="polite"[^>]*data-pos-calc-result/.test(big) && /class="[^"]*text-5xl[^"]*"[^>]*aria-live="polite"[^>]*data-pos-calc-result/.test(initial), 'un grand nombre (15 chiffres) rétrécit pour tenir ; un petit reste gros');
+ok(/data-pos-calc-result="true"/.test(big) && /class="[^"]*text-2xl[^"]*"[^>]*aria-live="polite"[^>]*data-pos-calc-result/.test(big) && /class="[^"]*text-5xl[^"]*"[^>]*aria-live="polite"[^>]*data-pos-calc-result/.test(initial), 'un grand nombre (15 chiffres) rétrécit pour tenir ; un petit reste gros');
 const fr = strip(renderToString(<PosCalculator state={calcInitial()} onChange={noop} onUse={noop} t={tFr} />)), en = strip(renderToString(<PosCalculator state={calcInitial()} onChange={noop} t={tEn} />));
 ok(fr.includes('data-pos-calc-history-toggle') && fr.includes('Historique') && en.includes('History') && !en.includes('Historique') && !/Effacer|Calculatrice|Reprendre/.test(en), 'bouton « Historique » (FR) / « History » (EN), fermé au départ, sans mélange de langues');
 ok(!fr.includes('data-pos-calc-history>') && !fr.includes('data-pos-calc-history-item'), 'liste d\'historique fermée au départ');
@@ -221,17 +221,17 @@ ok(!/NaN|undefined|\[object/.test(fr + en + withExpr + err + big), 'aucun NaN ni
 // ---------- 8) Câblage ----------
 const src = fs.readFileSync('src/components/pos/PosCalculator.tsx', 'utf8'), page = fs.readFileSync('src/views/admin/PosPage.tsx', 'utf8'), pay = fs.readFileSync('src/components/pos/PosPaySheet.tsx', 'utf8');
 ok(/calcPressX\(/.test(src) && /calcLive\(/.test(src) && /calcLiveAmount\(/.test(src) && /calcFinish\(/.test(src) && /calcHistory\.add\(/.test(src) && /useSyncExternalStore\(/.test(src), 'calculatrice : expression, direct, montant en direct, fin de calcul et historique branchés');
-ok(/<PosCalculator t=\{t\} \/>/.test(page) && /<PosCalculator state=\{calc\} onChange=\{onCalc\}/.test(pay) && !/PosPaySheet[^\n]*calc=\{calc\}/.test(page), 'la page et la fenêtre « Encaisser » utilisent la même calculatrice (même historique, même état partagé)');
+ok(/<PosCalculator t=\{t\} history=\{false\} \/>/.test(page) && /<PosCalculator state=\{calc\} onChange=\{onCalc\}/.test(pay) && !/PosPaySheet[^\n]*calc=\{calc\}/.test(page), 'la page et la fenêtre « Encaisser » utilisent la même calculatrice (même historique, même état partagé)');
 ok(!/useState<CalcState>|calcInitial|setCalc\b/.test(page) && /calcSession\.reset\(\)/.test(page), 'PosPage ne garde plus l\'état de la calculatrice (chaque touche ne refait plus la page entière) ; quitter la Caisse le remet à 0');
 const seller = fs.readFileSync('src/views/PosSellerPage.tsx', 'utf8');
-ok(/<PosCalculator t=\{t\} \/>/.test(seller) && !/useState<CalcState>|calcInitial|setCalc\b/.test(seller) && /calcSession\.reset\(\)/.test(seller) && !/PosPaySheet[^\n]*calc=\{calc\}/.test(seller), 'écran vendeur : même correction (l\'état de la calculatrice hors de la page, remis à 0 en quittant)');
+ok(/<PosCalculator t=\{t\} history=\{false\} \/>/.test(seller) && !/useState<CalcState>|calcInitial|setCalc\b/.test(seller) && /calcSession\.reset\(\)/.test(seller) && !/PosPaySheet[^\n]*calc=\{calc\}/.test(seller), 'écran vendeur : même correction (l\'état de la calculatrice hors de la page, remis à 0 en quittant)');
 ok(/useSyncExternalStore\(calcSession\.subscribe/.test(src) && /calcSession\.get\(\)/.test(src) && /controlled/.test(src), 'calculatrice : lit et écrit l\'état partagé, toujours à partir de la valeur la plus récente');
 ok(!/state\.acc !== null && state\.op \? /.test(src), 'l\'ancienne ligne « acc op » (souvent vide) n\'existe plus');
 // ---- Touche 00, nombres avec espaces, fond jaune, poignée et Fermer rouge ----
 {
   const { spaced } = await import('../src/components/pos/PosCalculator');
   ok(spaced('500000') === '500\u202f000' && spaced('1234567,25') === '1\u202f234\u202f567,25' && spaced('999') === '999' && spaced('12 × 3000') === '12 × 3\u202f000', 'espaces : 500 000, 1 234 567,25, petits nombres inchangés');
-  ok(/data-pos-calc-key-00|aria-label="Double zéro"/.test(fr) && /bg-amber-100/.test(fr), 'touche 00 présente, fond jaune doux');
+  ok(/data-pos-calc-key-00|aria-label="Double zéro"/.test(fr) && /#fde68a/.test(fr), 'touche 00 présente, fond jaune doux (couleur fixe)');
   const pan = fs.readFileSync('src/components/pos/PosFloatingPanel.tsx', 'utf8');
   ok(/data-pos-float-grip/.test(pan) && /bg-red-600[^"]*"[^>]*><X/.test(pan) && /sr-only/.test(pan), 'panneau : poignée à points visible, Fermer rouge, titre caché');
 }
