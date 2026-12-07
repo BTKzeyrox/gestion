@@ -1301,3 +1301,33 @@ html.theme-light [data-topbar-gap] { background: var(--gp-page); }
 
 /* Dès 1280 px les onglets des menus à sous-menus sont dans l'en-tête : la messagerie ne réserve plus la rangée du dessous */
 @media (min-width: 1280px) { [data-main-view="chat"] { --mtabs: 0px !important; } }
+
+/* Caisse : fenêtre « Quantité » (appui long, components/pos/PosHoldQuantity.tsx). Photo À GAUCHE, chiffres À DROITE ; la forme change selon l'écran :
+   téléphone en hauteur (défaut) · tablette en hauteur · tablette couchée et grand écran · téléphone couché (tout l'écran, sans défilement). */
+.hq-wrap { display: flex; align-items: flex-end; justify-content: center; }
+.hq-sheet { display: flex; gap: .75rem; width: 100%; max-height: 94dvh; overflow-y: auto; padding: .75rem; border-radius: 1.5rem 1.5rem 0 0; }
+.hq-photo { flex: 0 0 40%; align-self: stretch; min-height: 15rem; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: .75rem; background: #1e293b; }
+.hq-side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: .5rem; }
+.hq-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.hq-key { min-height: 46px; }
+@media (min-width: 640px) and (orientation: portrait) {
+  .hq-wrap { align-items: center; padding: 1rem; }
+  .hq-sheet { max-width: 680px; border-radius: 1.5rem; }
+  .hq-photo { flex-basis: 50%; min-height: 22rem; }
+  .hq-key { min-height: 56px; }
+}
+@media (min-width: 640px) and (orientation: landscape) and (min-height: 541px) {
+  .hq-wrap { align-items: center; padding: 1rem; }
+  .hq-sheet { max-width: 980px; border-radius: 1.5rem; }
+  .hq-photo { flex-basis: 55%; min-height: 24rem; }
+  .hq-key { min-height: 60px; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .hq-wrap { align-items: stretch; padding: 0; }
+  .hq-sheet { max-width: none; height: 100dvh; max-height: 100dvh; border-radius: 0; padding: .5rem; overflow: hidden; }
+  .hq-photo { flex-basis: 50%; min-height: 0; }
+  .hq-side { gap: .35rem; }
+  .hq-keys { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem; }
+  .hq-key { min-height: 44px; }
+  .hq-value > div:first-child { min-height: 32px; font-size: 1.5rem; line-height: 2rem; }
+}

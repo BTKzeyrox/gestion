@@ -178,7 +178,12 @@ ok(!sr.ok && sr.code === 'bad_answer', 'réponse du serveur illisible : échec, 
   ok(/data-pos-hold-photo/.test(hq) && /<SafeImage src=\{product\.photo_url\}/.test(hq) && /object-contain/.test(hq), 'appui long : grande photo du produit entière (sans coupure) en haut de la fenêtre Quantité');
   ok(/data-pos-hold-tile/.test(hq) && /tile\.letter/.test(hq), 'appui long : sans photo, grande pastille avec la première lettre');
   ok(/data-pos-hold-fullscreen/.test(hq) && /e\.key === 'Escape'/.test(hq) && /e\.stopPropagation\(\); setBig\(false\)/.test(hq), 'appui long : toucher la photo = plein écran ; un toucher ou Échap ferme la photo seulement (pas la fenêtre Quantité)');
-  ok(/max-h-\[94vh\] overflow-y-auto/.test(hq), 'appui long : écran bas (paysage) → la fenêtre défile, le clavier reste utilisable');
+  const css = fs.readFileSync('src/index.css', 'utf8');
+  ok(hq.indexOf('data-pos-hold-photo') < hq.indexOf('data-pos-hold-keypad') && hq.indexOf('className="hq-photo') < hq.indexOf('className="hq-side"'), 'appui long : la photo est à GAUCHE (avant) et les chiffres à DROITE (après)');
+  ok(/\.hq-sheet \{ display: flex;/.test(css) && /flex: 0 0 40%/.test(css), 'appui long : téléphone en hauteur : photo 40 % à gauche, chiffres à droite');
+  ok(/min-width: 640px\) and \(orientation: portrait\)[\s\S]*?max-width: 680px/.test(css), 'appui long : tablette en hauteur : fenêtre centrée de 680 px, photo 50 %');
+  ok(/min-width: 640px\) and \(orientation: landscape\) and \(min-height: 541px\)[\s\S]*?max-width: 980px[\s\S]*?flex-basis: 55%/.test(css), 'appui long : tablette couchée et grand écran : fenêtre de 980 px, photo 55 %');
+  ok(/orientation: landscape\) and \(max-height: 540px\)[\s\S]*?height: 100dvh[\s\S]*?repeat\(4/.test(css) && /\.hq-key \{ min-height: 44px; \}/.test(css), 'appui long : téléphone couché : tout l\'écran, photo 50 %, clavier sur 4 colonnes, touches d\'au moins 44 px');
 }
 calls.length = 0;
 const bad1 = await db.posSellerSale('s', [], pr, 100), bad2 = await db.posSellerSale('s', cart2, pr, 5);
