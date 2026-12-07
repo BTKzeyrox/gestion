@@ -2,6 +2,8 @@
 // Utilisé par : views/PosSellerPage.tsx (bouton « Plan du stock »). Règles : utils/stockPlan.ts. Le plan est partagé et gardé par utils/useStockPlan.ts (ce fichier ne touche JAMAIS le stockage ni le réseau). Contrôlé par : npm run check:stock-plan. FR/EN avec t(fr, en).
 // PERFORMANCE : pendant le glissement, AUCUN rendu React : tout est mesuré une fois au début, le cube suit avec `transform`, le plan n'est écrit qu'au relâchement.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { tap } from '../../utils/haptic';
 import { Minus, Plus, Trash2, X } from 'lucide-react';
 import { askConfirm } from '../ConfirmModal';
 import type { PlanNotice, SyncState } from '../../utils/stockPlanSync';
@@ -18,15 +20,17 @@ interface Props {
   query: string; litIds: ReadonlySet<string>; // recherche en cours : les cubes qui contiennent un produit trouvé s'allument
   onClose: () => void; t: T;
   startCubeId?: string; // cube déjà choisi à l'ouverture (sert aux contrôles) ; absent = aucun
+  chipsHost?: HTMLElement | null; // si donné, la liste des produits à déposer s'affiche LÀ (à la place du ticket) au lieu de sous le plan
   sync?: SyncState; notice?: PlanNotice; onRetry?: () => void; onDismissNotice?: () => void; // état du partage avec le serveur (utils/useStockPlan.ts) ; absents = rien d'affiché
 }
-interface Drag { pid: number; el: HTMLElement; cube: Cube; x0: number; y0: number; cw: number; ch: number; moved: boolean; to: { x: number; y: number } }
+const HOLD_MS = 450, HOLD_SLOP = 8; // appui long (doigt) avant de pouvoir déplacer ; avant ça, un mouvement = la page défile
+interface Drag { armed: boolean; timer: ReturnType<typeof setTimeout> | null; pid: number; el: HTMLElement; cube: Cube; x0: number; y0: number; cw: number; ch: number; moved: boolean; to: { x: number; y: number } }
 
 const btn = 'min-h-[40px] px-3 rounded-xl border text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40';
 const off = 'bg-slate-900/60 border-slate-700 text-slate-200';
 const on = 'bg-emerald-600 border-emerald-500 text-white';
 
-export const StockPlan: React.FC<Props> = ({ plan, onChange, products, query, litIds, onClose, t, startCubeId = '', sync, notice = '', onRetry, onDismissNotice }) => {
+export const StockPlan: React.FC<Props> = ({ plan, onChange, products, query, litIds, onClose, t, startCubeId = '', chipsHost = null, sync, notice = '', onRetry, onDismissNotice }) => {
   const [floorId, setFloorId] = useState('');
   const [cubeId, setCubeId] = useState(startCubeId);
   const [filter, setFilter] = useState('');
@@ -74,16 +78,27 @@ export const StockPlan: React.FC<Props> = ({ plan, onChange, products, query, li
   // ----- tenir un produit ou un bouton « + cube » et le DÉPOSER sur le plan (doigt ou souris) -----
   // Un petit fantôme suit le doigt (déplacé par transform, aucun rendu React) ; la cible sous le doigt s'entoure en jaune ; au relâchement on appelle `drop`. Sans mouvement : `tap` (un simple toucher).
   const suppressClick = useRef(false);
+  // Une fois « attrapé » (appui long), le doigt ne doit plus faire défiler la page : un seul écouteur actif (non passif) sur le document, qui n'agit que pendant un geste attrapé.
+  const lock = useRef(false);
+  useEffect(() => {
+    const stop = (ev: TouchEvent) => { if (lock.current && ev.cancelable) ev.preventDefault(); };
+    document.addEventListener('touchmove', stop, { passive: false });
+    return () => { document.removeEventListener('touchmove', stop); lock.current = false; };
+  }, []);
   const cubeAtPoint = (x: number, y: number): HTMLElement | null => (document.elementFromPoint(x, y) as HTMLElement | null)?.closest?.('[data-stock-cube]') as HTMLElement | null;
   const startCarry = (e: React.PointerEvent<HTMLElement>, label: string, drop: (x: number, y: number) => void) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     suppressClick.current = false; // un nouveau geste repart de zéro (après un glissement au doigt, le navigateur n'envoie aucun « clic »)
     const el = e.currentTarget, pid = e.pointerId, sx = e.clientX, sy = e.clientY;
     let ghost: HTMLDivElement | null = null, hl: HTMLElement | null = null, moved = false;
-    try { el.setPointerCapture?.(pid); } catch { /* sans capture le geste marche quand même */ }
+    let armed = e.pointerType === 'mouse', timer: ReturnType<typeof setTimeout> | null = null; // souris : tout de suite ; doigt ou stylet : après l'appui long
+    const grab = () => { armed = true; lock.current = true; tap('light'); el.style.outline = '3px solid #fbbf24'; try { el.setPointerCapture?.(pid); } catch { /* sans capture le geste marche quand même */ } };
+    if (!armed) timer = setTimeout(grab, HOLD_MS); else try { el.setPointerCapture?.(pid); } catch { /* idem */ }
     const clearHl = () => { if (hl) { hl.style.outline = ''; hl = null; } };
+    const stopAll = () => { if (timer) { clearTimeout(timer); timer = null; } el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', cancel); lock.current = false; el.style.outline = ''; try { el.releasePointerCapture?.(pid); } catch { /* déjà relâché */ } };
     const mv = (ev: PointerEvent) => {
       if (ev.pointerId !== pid) return;
+      if (!armed) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > HOLD_SLOP) stopAll(); return; } // le doigt a bougé avant l'appui long : c'est un défilement, on laisse faire
       if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
       if (!ghost) { ghost = document.createElement('div'); ghost.textContent = label; ghost.setAttribute('data-stock-ghost', ''); ghost.style.cssText = 'position:fixed;left:0;top:0;z-index:9999;pointer-events:none;padding:6px 10px;border-radius:10px;background:#fbbf24;color:#111827;font:700 13px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.5);max-width:60vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'; document.body.appendChild(ghost); }
       moved = true;
@@ -93,8 +108,7 @@ export const StockPlan: React.FC<Props> = ({ plan, onChange, products, query, li
     };
     const done = (ev: PointerEvent, cancelled: boolean) => {
       if (ev.pointerId !== pid) return;
-      el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', cancel);
-      try { el.releasePointerCapture?.(pid); } catch { /* déjà relâché */ }
+      stopAll();
       ghost?.remove(); clearHl();
       if (moved) { suppressClick.current = true; if (!cancelled) drop(ev.clientX, ev.clientY); }
     };
@@ -117,14 +131,17 @@ export const StockPlan: React.FC<Props> = ({ plan, onChange, products, query, li
   const down = (e: React.PointerEvent<HTMLDivElement>, c: Cube) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const r = canvas.current?.getBoundingClientRect(); if (!r || !r.width) return; // les seules mesures du glissement : une fois, ici
-    drag.current = { pid: e.pointerId, el: e.currentTarget, cube: c, x0: e.clientX, y0: e.clientY, cw: r.width / PLAN_COLS, ch: r.height / PLAN_ROWS, moved: false, to: { x: c.x, y: c.y } };
-    e.currentTarget.style.zIndex = '5';
-    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* sans capture le glissement marche quand même */ }
+    const touch = e.pointerType !== 'mouse';
+    drag.current = { armed: !touch, timer: null, pid: e.pointerId, el: e.currentTarget, cube: c, x0: e.clientX, y0: e.clientY, cw: r.width / PLAN_COLS, ch: r.height / PLAN_ROWS, moved: false, to: { x: c.x, y: c.y } };
+    const d0 = drag.current;
+    if (touch) d0.timer = setTimeout(() => { if (drag.current === d0) { d0.armed = true; lock.current = true; tap('light'); d0.el.style.zIndex = '5'; d0.el.style.outline = '3px solid #fbbf24'; try { d0.el.setPointerCapture?.(d0.pid); } catch { /* sans capture le glissement marche quand même */ } } }, HOLD_MS);
+    else { e.currentTarget.style.zIndex = '5'; try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* idem */ } }
     setCubeId(c.id);
   };
   const move = (e: React.PointerEvent<HTMLDivElement>) => {
     const d = drag.current; if (!d || e.pointerId !== d.pid || !floor) return;
     const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+    if (!d.armed) { if (Math.hypot(dx, dy) > HOLD_SLOP) { if (d.timer) clearTimeout(d.timer); drag.current = null; } return; } // bougé avant l'appui long : la page défile
     if (!d.moved && Math.hypot(dx, dy) < 5) return; // un simple toucher n'est pas un déplacement
     d.moved = true;
     d.to = clampXY(d.cube.x + Math.round(dx / d.cw), d.cube.y + Math.round(dy / d.ch), d.cube.w, d.cube.h);
@@ -134,12 +151,12 @@ export const StockPlan: React.FC<Props> = ({ plan, onChange, products, query, li
   };
   const up = (e: React.PointerEvent<HTMLDivElement>) => {
     const d = drag.current; if (!d || e.pointerId !== d.pid) return;
-    drag.current = null;
+    drag.current = null; if (d.timer) clearTimeout(d.timer); lock.current = false;
     try { d.el.releasePointerCapture?.(e.pointerId); } catch { /* déjà relâché */ }
     if (d.moved && floor) change(moveCube(planRef.current, floor.id, d.cube.id, d.to.x, d.to.y));
     reset(d);
   };
-  const cancel = () => { const d = drag.current; drag.current = null; if (d) reset(d); };
+  const cancel = () => { const d = drag.current; drag.current = null; lock.current = false; if (d) { if (d.timer) clearTimeout(d.timer); reset(d); } };
   const key = (e: React.KeyboardEvent<HTMLDivElement>, c: Cube) => {
     if (!floor) return;
     const step = e.shiftKey ? 3 : 1;
@@ -154,6 +171,20 @@ export const StockPlan: React.FC<Props> = ({ plan, onChange, products, query, li
   const unplaced = unplacedCount(plan, products.map(p => p.id));
   const found = query.trim() ? plan.floors.flatMap(f => f.cubes.filter(c => lit.cubes.has(c.id)).map(c => `${f.name.trim() || floorName(plan.floors.indexOf(f))} · ${cubeName(c)}`)) : [];
 
+  const chips = (
+    <div className="space-y-1.5 rounded-xl border border-slate-700 bg-slate-900/40 p-3" data-stock-carry>
+            <p className="text-xs font-bold text-slate-200">{t('Tenez un produit (appui long) puis déposez-le sur un cube', 'Press and hold a product, then drop it on a cube')}</p>
+            <input value={pfilter} onChange={e => setPfilter(e.target.value)} placeholder={t('Chercher un produit…', 'Find a product…')} aria-label={t('Chercher un produit à déposer', 'Find a product to drop')} autoComplete="off" data-stock-chip-filter className="w-full min-h-[40px] rounded-xl border border-slate-700 bg-slate-900/60 px-3 text-sm text-white" />
+            <div className="flex flex-wrap gap-1.5">
+              {[...products].filter(p => !norm(pfilter) || norm(p.name).includes(norm(pfilter))).sort((a, b) => Number(!!locate(plan, a.id)) - Number(!!locate(plan, b.id))).slice(0, 30).map(p => {
+                const at = locate(plan, p.id);
+                return <div key={p.id} role="button" tabIndex={0} data-stock-chip={p.id} title={at ? placeText(at) : t('Pas encore rangé', 'Not stored yet')} onPointerDown={e => startCarry(e, p.name, dropProduct(p.id))}
+                  className={`min-h-[40px] max-w-full px-3 rounded-xl border text-sm font-semibold flex items-center gap-1.5 cursor-grab select-none ${at ? 'border-slate-700 text-slate-400 bg-slate-900/40' : 'border-amber-500 text-amber-100 bg-amber-950/40'}`}><span className="truncate">{p.name}</span>{at && <span aria-hidden="true">✓</span>}</div>;
+              })}
+            </div>
+            <p className="text-[11px] text-slate-400">{t('Jaune = pas encore rangé. ✓ = déjà dans un cube (le déposer ailleurs le déplace).', 'Yellow = not stored yet. ✓ = already in a cube (dropping it elsewhere moves it).')}</p>
+          </div>
+  );
   return (
     <section className="bg-[#0f1722] border rounded-xl border-slate-700 p-3 sm:p-4 space-y-3" data-stock-plan aria-label={t('Plan du stock', 'Stock plan')}>
       <div className="flex items-start gap-2">
@@ -260,18 +291,7 @@ export const StockPlan: React.FC<Props> = ({ plan, onChange, products, query, li
               )}
             </div>
           </div>
-          <div className="space-y-1.5 rounded-xl border border-slate-700 bg-slate-900/40 p-3" data-stock-carry>
-            <p className="text-xs font-bold text-slate-200">{t('Tenez un produit et déposez-le sur un cube', 'Hold a product and drop it on a cube')}</p>
-            <input value={pfilter} onChange={e => setPfilter(e.target.value)} placeholder={t('Chercher un produit…', 'Find a product…')} aria-label={t('Chercher un produit à déposer', 'Find a product to drop')} autoComplete="off" data-stock-chip-filter className="w-full min-h-[40px] rounded-xl border border-slate-700 bg-slate-900/60 px-3 text-sm text-white" />
-            <div className="flex flex-wrap gap-1.5">
-              {[...products].filter(p => !norm(pfilter) || norm(p.name).includes(norm(pfilter))).sort((a, b) => Number(!!locate(plan, a.id)) - Number(!!locate(plan, b.id))).slice(0, 30).map(p => {
-                const at = locate(plan, p.id);
-                return <div key={p.id} role="button" tabIndex={0} data-stock-chip={p.id} title={at ? placeText(at) : t('Pas encore rangé', 'Not stored yet')} onPointerDown={e => startCarry(e, p.name, dropProduct(p.id))}
-                  className={`min-h-[40px] max-w-full px-3 rounded-xl border text-sm font-semibold flex items-center gap-1.5 cursor-grab select-none ${at ? 'border-slate-700 text-slate-400 bg-slate-900/40' : 'border-amber-500 text-amber-100 bg-amber-950/40'}`}><span className="truncate">{p.name}</span>{at && <span aria-hidden="true">✓</span>}</div>;
-              })}
-            </div>
-            <p className="text-[11px] text-slate-400">{t('Jaune = pas encore rangé. ✓ = déjà dans un cube (le déposer ailleurs le déplace).', 'Yellow = not stored yet. ✓ = already in a cube (dropping it elsewhere moves it).')}</p>
-          </div>
+          {chipsHost ? createPortal(chips, chipsHost) : chips}
         </>
       )}
 

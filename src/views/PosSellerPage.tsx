@@ -42,6 +42,8 @@ import { tap } from '../utils/haptic';
 
 const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
 /** Pointeur fin (souris, trackpad) : seulement là on met le curseur dans la recherche ; sur tablette ou téléphone le clavier à l'écran cacherait les produits. */
+/** Écran large (tablette en paysage, ordinateur) : la colonne de droite existe. */
+const useWide = (): boolean => useSyncExternalStore(cb => { try { const m = window.matchMedia('(min-width: 1024px)'); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); } catch { return () => {}; } }, () => { try { return window.matchMedia('(min-width: 1024px)').matches; } catch { return false; } }, () => false);
 const finePointer = (): boolean => { try { return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(pointer: fine)').matches; } catch { return false; } };
 interface Done { no: string; total: number; change: number; count: number; lines: SellerSale['lines']; pending?: boolean }
 
@@ -75,6 +77,8 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const [calcOpen, setCalcOpen] = useState(false);
   const [discountCfg, setDiscountCfg] = useState<{ on: boolean; max_pct: number }>({ on: false, max_pct: 20 }); // donné par le serveur avec la liste des produits : remise permise ou non, et plafond en %
   const [holdId, setHoldId] = useState<string | null>(null);
+  const wide = useWide();
+  const [chipsHost, setChipsHost] = useState<HTMLElement | null>(null); // colonne de droite : quand le plan est ouvert, les produits à ranger y remplacent le ticket
   const [planOpen, setPlanOpen] = useState(false); // plan du stock (étages, cubes) ouvert au-dessus des produits
   const updateReady = useSyncExternalStore(onUpdateAvailable, hasUpdatePending, () => false); // le vendeur n'a pas d'en-tête : le bouton « Mettre à jour » est dans la page
   useEffect(() => () => calcSession.reset(), []); // quitter la Caisse remet la calculatrice à 0 ; son état vit hors de la page (utils/posCalcSession.ts) : appuyer sur une touche ne redessine plus la page
@@ -291,7 +295,8 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(340px,26vw,420px)] lg:gap-5 items-start" data-pos-seller-split>
           <section className="space-y-3 min-w-0">
             {topBar(true)}
-            {planOpen && <StockPlan plan={plan} onChange={sp.setPlan} products={planProducts} query={query} litIds={litIds} onClose={() => setPlanOpen(false)} sync={sp.sync} notice={sp.notice} onRetry={sp.retry} onDismissNotice={sp.dismissNotice} t={t} />}
+            {planOpen && <StockPlan plan={plan} onChange={sp.setPlan} products={planProducts} query={query} litIds={litIds} chipsHost={wide ? chipsHost : null} onClose={() => setPlanOpen(false)} sync={sp.sync} notice={sp.notice} onRetry={sp.retry} onDismissNotice={sp.dismissNotice} t={t} />}
+            {!planOpen && (<>
             {msg && <p role="alert" className="text-sm text-amber-300">{msg}</p>}
             {loadError && <p role="alert" className="text-sm text-amber-300" data-pos-seller-error>{loadError}</p>}
             {loading && list.length === 0 && !loadError ? (
@@ -308,12 +313,13 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
               </div>
               </>
             )}
+            </>)}
           </section>
-          <aside className="hidden lg:block lg:sticky lg:top-2">{ticket}</aside>
+          {planOpen ? <aside ref={setChipsHost} className="hidden lg:block lg:sticky lg:top-2" data-pos-plan-side /> : <aside className="hidden lg:block lg:sticky lg:top-2">{ticket}</aside>}
         </div>
       )}
 
-      {cart.length > 0 && tab === 'sell' && (
+      {cart.length > 0 && tab === 'sell' && !planOpen && (
         <div className="lg:hidden fixed left-0 right-0 z-20 bottom-[var(--bnh,0px)] bg-[#0f1e3a] border-t border-slate-600 p-2 flex items-center gap-2" style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }} data-pos-bar>
           <button type="button" onClick={() => setDrawer(true)} className="flex-1 min-w-0 min-h-[60px] portrait:min-h-[68px] text-left px-2 rounded-lg" aria-label={t('Ouvrir le ticket', 'Open the ticket')}>
             <div className="text-[11px] text-slate-300">{num(count)} {count > 1 ? t('articles', 'items') : t('article', 'item')} · {t('voir le ticket', 'view ticket')}</div>
@@ -323,7 +329,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
           <button type="button" disabled={busy} onClick={() => { setPayError(''); setPaying(true); }} className="min-h-[52px] px-5 rounded-xl bg-emerald-600 text-white text-base font-bold active:scale-95">{t('Encaisser', 'Charge')}</button>
         </div>
       )}
-      {drawer && tab === 'sell' && (
+      {drawer && tab === 'sell' && !planOpen && (
         <div className="lg:hidden fixed inset-0 z-[90] bg-black/70 flex items-end" role="dialog" aria-modal="true" aria-label={t('Ticket', 'Ticket')} onClick={() => setDrawer(false)}>
           <div className="w-full max-h-[90vh] overflow-y-auto rounded-t-2xl bg-[#0b1220] p-2" onClick={e => e.stopPropagation()}>
             <button type="button" onClick={() => setDrawer(false)} className="w-full min-h-[44px] text-sm text-slate-300">{t('Fermer le ticket', 'Close ticket')}</button>

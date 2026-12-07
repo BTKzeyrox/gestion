@@ -175,7 +175,7 @@ ok(/db\.posSellerPlan\(/.test(hook) && /db\.posSellerPlanSave\(/.test(hook) && !
 // ---------- Glisser-déposer au doigt : produit sur un cube, nouveau cube sur le plan ----------
 {
   const comp = read('src/components/pos/StockPlan.tsx'), css = read('src/index.css');
-  ok(/\[data-stock-cube\]\[role="button"\][^{]*\{ touch-action: none; \}/.test(css) && css.indexOf('data-stock-cube][role="button"]') > css.indexOf('[role="button"], input, select, textarea, label { touch-action: manipulation; }'), 'le doigt ne fait plus défiler la page sur un cube, un produit ou un bouton « + cube » (règle placée APRÈS la règle générale « manipulation »)');
+  ok(/\[data-stock-cube\]\[role="button"\][^{]*\{ touch-action: pan-y; \}/.test(css) && css.indexOf('data-stock-cube][role="button"]') > css.indexOf('[role="button"], input, select, textarea, label { touch-action: manipulation; }'), 'cube, produit et bouton « + cube » : la page défile tant qu\'on n\'a pas maintenu (règle placée APRÈS la règle générale « manipulation »)');
   ok(/data-stock-chip=\{p\.id\}/.test(comp) && /startCarry\(e, p\.name, dropProduct\(p\.id\)\)/.test(comp) && /assignProduct\(planRef\.current, floor\.id, id, productId\)/.test(comp), 'un produit tenu puis déposé sur un cube y est rangé');
   ok(/onPointerDown=\{e => startCarry\(e, t\(SHAPES\[s\]\.fr, SHAPES\[s\]\.en\), dropCube\(s\)\)\}/.test(comp) && /suppressClick/.test(comp), 'un bouton « + cube » tenu puis déposé sur le plan crée le cube à cet endroit ; un simple toucher l\'ajoute comme avant');
   const f0 = P.addFloor(P.emptyPlan(), 'E', id)!;
@@ -186,6 +186,18 @@ ok(/db\.posSellerPlan\(/.test(hook) && /db\.posSellerPlanSave\(/.test(hook) && !
   ok(noOverlap(b.plan) && b.plan.floors[0].cubes.length === 2, 'cube déposé sur un autre : il prend la première place libre, jamais de chevauchement');
   const c = P.addCube(f0.plan, f0.floorId, 'big', 'C', P.COLORS[0], id, { x: 99, y: -4 })!;
   ok(P.inBounds(c.plan.floors[0].cubes[0]), 'cube déposé hors de l\'étage : ramené dans l\'étage');
+}
+
+// ---------- Appui long avant de déplacer ; ticket remplacé par les produits quand le plan est ouvert ----------
+{
+  const comp = read('src/components/pos/StockPlan.tsx'), page = read('src/views/PosSellerPage.tsx');
+  ok(/HOLD_MS = 450/.test(comp) && /armed/.test(comp) && /e\.pointerType === 'mouse'/.test(comp), 'doigt : il faut maintenir (450 ms) avant que le cube, le produit ou le bouton se détache ; souris : tout de suite');
+  ok(/Math\.hypot\(dx, dy\) > HOLD_SLOP/.test(comp) && /Math\.hypot\(ev\.clientX - sx, ev\.clientY - sy\) > HOLD_SLOP/.test(comp), 'bouger avant la fin de l\'appui long = la page défile (le geste est abandonné)');
+  ok(/lock\.current/.test(comp) && /addEventListener\('touchmove', stop, \{ passive: false \}\)/.test(comp), 'une fois attrapé, le défilement de la page est bloqué (écouteur actif sur le document)');
+  ok(/\{planOpen \? <aside ref=\{setChipsHost\}/.test(page) && /chipsHost=\{wide \? chipsHost : null\}/.test(page), 'plan ouvert (écran large) : les produits à ranger remplacent le ticket dans la colonne de droite');
+  ok(/tab === 'sell' && !planOpen && \(/.test(page) && /drawer && tab === 'sell' && !planOpen/.test(page), 'plan ouvert (téléphone) : barre du ticket et tiroir masqués');
+  ok(/\{!planOpen && \(<>/.test(page), 'plan ouvert : la grille des produits à vendre est masquée');
+  ok(/createPortal\(chips, chipsHost\)/.test(comp), 'la liste des produits se pose dans la colonne de droite, ou sous le plan sans colonne');
 }
 
 console.log(`\n${n - fails}/${n} contrôles réussis`);
