@@ -201,14 +201,25 @@ const htmlEn = renderToString(<AppProvider><PosSellerPage /></AppProvider>).repl
 ok(!bad(html) && !bad(htmlEn) && html.length > 800, 'écran vendeur : s\'affiche en FR et EN sans NaN ni undefined');
 ok(html.includes('Caisse') && html.includes('Mes ventes') && html.includes('Nom du produit') && html.includes('Chargement des produits') && html.includes('data-pos-seller-page'), 'FR : titre, onglets, recherche, chargement');
 ok(htmlEn.includes('Cash register') && htmlEn.includes('My sales') && htmlEn.includes('Product name') && htmlEn.includes('Loading products') && !/Mes ventes|Nom du produit|Chargement/.test(htmlEn), 'EN : mêmes éléments en anglais, aucun libellé français');
-ok(html.includes('Il faut du réseau') && htmlEn.includes('A network is needed'), 'l\'écran dit qu\'il faut du réseau');
+ok(html.includes('Sans réseau, vous pouvez continuer') && htmlEn.includes('Without a network you can keep going') && !html.includes('Il faut du réseau'), 'l\'écran dit que la Caisse marche sans réseau (C14)');
 ok(html.includes('data-pos-calc-toggle') && !html.includes('data-pos-calc-panel'), 'calculatrice : bouton présent, masquée au départ');
 // Garantie : jamais la copie locale
 const page = read('src/views/PosSellerPage.tsx');
 ok(!/db\.(getProducts|getStockMoves|getCash|getStockSpaces|sellCart|getPosSettings|getUsers|getInvoices|getClients|getSuppliers)\b/.test(page) && !/buy_price|supplier/.test(page.replace(/\/\/.*$/gm, '')), 'le vendeur ne lit JAMAIS la copie locale (produits, stock, argent, clients, fournisseurs) et ne touche à aucun prix d\'achat');
-ok(/db\.posSellerProducts\(\)/.test(page) && /db\.posSellerSale\(/.test(page) && /db\.posSellerSales\(\)/.test(page), 'tout passe par les trois appels au serveur');
+ok(/db\.posSellerProducts\(\)/.test(page) && /db\.posSellerSale\(/.test(page) && /db\.posSellerSales\(\)/.test(page) && /db\.posSellerSendBody\(pendingBody\(/.test(page), 'tout passe par les appels au serveur (produits, vente, ventes du jour, renvoi d\'une vente gardée)');
 ok(/createSaleIdKeeper/.test(page) && /keeper\.idFor\(cart, received, dr\.discount\)/.test(page) && /keeper\.clear\(\)/.test(page) && /createSaleLock\(\)/.test(page) && /lock\.take\(\)/.test(page), 'identifiant de vente gardé après une coupure, double toucher bloqué');
-ok(!/localStorage|sessionStorage|indexedDB/.test(page), 'aucune vente n\'est gardée sur l\'appareil (sans réseau : pas enregistrée)');
+ok(!/localStorage|sessionStorage|indexedDB/.test(page), 'la page ne touche JAMAIS le stockage local elle-même (la file des ventes sans réseau passe par utils/useSellerOffline.ts puis utils/posSellerDevice.ts)');
+ok(/useSellerOffline\(/.test(page) && /PosSellerOfflineBar/.test(page) && /off\.queueSale\(mk\.sale\)/.test(page) && /\} else if \(r\.status === 0 \|\| r\.status >= 500 \|\| r\.status === 401\) \{/.test(page), 'C14 : sans réseau, panne du serveur ou session expirée → la vente est gardée dans la file ; un refus clair du serveur (stock, prix…) ne l\'est JAMAIS');
+ok(/stockAfterPending\(serverList, off\.box\.pending\)/.test(page) && /pendingAsSales\(off\.box\.pending/.test(page) && /makePending\(id, cart, products, received/.test(page), 'C14 : stock affiché = dernier stock − ventes en attente ; « Mes ventes » montre celles en attente ; même identifiant que l\'envoi en ligne');
+{
+  const hook = read('src/utils/useSellerOffline.ts');
+  ok(!/setInterval/.test(hook) && /\.stopped && alive\.current\) timer\.current = setTimeout/.test(hook) && /if \(busy\.current \|\| !ownerId\) return;/.test(hook), 'C14 : jamais de minuteur à répétition ; un seul envoi à la fois ; un nouvel essai seulement après un échec ET s\'il reste des ventes');
+  ok(/addEventListener\('online'/.test(hook) && /visibilitychange/.test(hook) && /if \(!saved && must\) return false;/.test(hook), 'C14 : envoi au retour du réseau et de l\'écran ; une vente n\'est jamais annoncée « gardée » si l\'appareil refuse de l\'écrire');
+}
+{
+  const bar = read('src/components/pos/PosSellerOfflineBar.tsx');
+  ok(/data-pos-offline-send/.test(bar) && /data-pos-review-retry/.test(bar) && /data-pos-review-drop/.test(bar) && /return null;/.test(bar) && !/localStorage|fetch\(/.test(bar), 'C14 : le bandeau a « Envoyer maintenant », « Renvoyer », « Supprimer », ne montre rien quand tout va bien et ne touche ni au stockage ni au réseau');
+}
 
 // ---------- 10) Branchement ----------
 const app = read('src/App.tsx'), side = read('src/components/Sidebar.tsx'), emp = read('src/views/admin/EmployeesManagement.tsx'), types = read('src/types/index.ts');

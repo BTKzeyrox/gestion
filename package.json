@@ -217,6 +217,7 @@
     "test:dom:pos-undo": "npm i --no-save --no-audit --no-fund jsdom && node scripts/manual/run-dom.mjs pos-undo-dom",
     "test:dom:pos-day-chip": "npm i --no-save --no-audit --no-fund jsdom && node scripts/manual/run-dom.mjs pos-day-chip-dom",
     "test:dom:pos-float": "npm i --no-save --no-audit --no-fund jsdom && node scripts/manual/run-dom.mjs pos-float-dom",
+    "test:dom:pos-seller-offline": "npm i --no-save --no-audit --no-fund jsdom && node scripts/manual/run-dom.mjs pos-seller-offline-dom",
     "check:pos-sales": "esbuild scripts/check-pos-sales.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos-sales.mjs && node node_modules/.cache/check-pos-sales.mjs",
     "check:pos-stats": "npx --yes tsx scripts/check-pos-stats.ts",
     "check:pos-settings": "npx --yes tsx scripts/check-pos-settings.ts",

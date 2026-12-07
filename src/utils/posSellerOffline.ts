@@ -9,10 +9,11 @@ import { cleanSellerProducts, sellerErrorText, sellerSaleBody, type SellerProduc
 
 export interface PendingLine { product_id: string; name: string; qty: number; price: number }
 /** Une vente faite sans réseau. `at` = heure de l'appareil (ISO) : le serveur la reprend si elle est plausible. `no` = numéro PROVISOIRE (le vrai vient du serveur à l'envoi). */
-export interface PendingSale { sale_id: string; at: string; no: string; lines: PendingLine[]; received: number; total: number; change: number; count: number; tries: number }
+export interface PendingSale { sale_id: string; at: string; no: string; lines: PendingLine[]; received: number; total: number; change: number; count: number; tries: number; discount: number }
 /** Une vente que le serveur a refusée pour de bon (ou trop vieille) : gardée, lisible, à renvoyer ou à supprimer par la personne. */
 export interface ReviewSale extends PendingSale { code: string; status: number }
-export interface OfflineBox { v: 1; owner: string; products: { at: string; list: SellerProduct[] } | null; pending: PendingSale[]; review: ReviewSale[] }
+export interface DiscountCfg { on: boolean; max_pct: number }
+export interface OfflineBox { v: 1; owner: string; products: { at: string; list: SellerProduct[]; discount?: DiscountCfg } | null; pending: PendingSale[]; review: ReviewSale[] }
 
 export const OFFLINE_LIMITS = { maxPending: 300, maxReview: 100, maxDays: 7, maxBytes: 1_500_000 } as const;
 const DAY_MS = 86_400_000;
@@ -31,7 +32,7 @@ function cleanPending(raw: unknown): PendingSale | null {
   const lines: PendingLine[] = (Array.isArray(r.lines) ? r.lines : []).filter(l => l && typeof l === 'object').map((l: any) => ({ product_id: str(l.product_id), name: str(l.name), qty: num(l.qty), price: num(l.price) })).filter(l => l.product_id && l.qty > 0);
   const at = iso(r.at);
   if (!lines.length || !at) return null;
-  return { sale_id, at, no: str(r.no) || tempNo(sale_id), lines, received: num(r.received), total: num(r.total), change: num(r.change), count: num(r.count), tries: Math.max(0, Math.trunc(num(r.tries))) };
+  return { sale_id, at, no: str(r.no) || tempNo(sale_id), lines, received: num(r.received), total: num(r.total), change: num(r.change), count: num(r.count), tries: Math.max(0, Math.trunc(num(r.tries))), discount: Math.max(0, Math.trunc(num(r.discount))) };
 }
 /** Lecture prudente de ce qui est gardé sur l'appareil : tout ce qui n'est pas du bon type est ignoré. Jamais d'erreur, jamais NaN. */
 export function cleanBox(raw: unknown, owner: string): OfflineBox {
@@ -40,7 +41,10 @@ export function cleanBox(raw: unknown, owner: string): OfflineBox {
   const r = raw as Record<string, unknown>;
   if (r.owner !== owner) return box; // la file d'une autre personne n'est jamais lue ni envoyée
   const p = r.products as Record<string, unknown> | null | undefined;
-  if (p && typeof p === 'object' && iso(p.at)) box.products = { at: iso(p.at), list: cleanSellerProducts(p.list) };
+  if (p && typeof p === 'object' && iso(p.at)) {
+    const d = p.discount as Record<string, unknown> | undefined;
+    box.products = { at: iso(p.at), list: cleanSellerProducts(p.list), ...(d && typeof d === 'object' ? { discount: { on: d.on === true, max_pct: typeof d.max_pct === 'number' && d.max_pct >= 1 && d.max_pct <= 100 ? d.max_pct : 20 } } : {}) };
+  }
   const seen = new Set<string>();
   for (const x of Array.isArray(r.pending) ? r.pending : []) { const c = cleanPending(x); if (c && !seen.has(c.sale_id)) { seen.add(c.sale_id); box.pending.push(c); } }
   for (const x of Array.isArray(r.review) ? r.review : []) { const c = cleanPending(x); if (c && !seen.has(c.sale_id)) { seen.add(c.sale_id); box.review.push({ ...c, code: str((x as any).code) || 'error', status: Math.trunc(num((x as any).status)) }); } }
@@ -55,12 +59,12 @@ export const madaTime = (at: string): string => new Date(Date.parse(at) + 3 * 36
 
 export type MakeResult = { ok: true; sale: PendingSale } | { ok: false; error: 'empty' | 'received' | 'short' | 'discount' };
 /** Fabrique la vente en attente (mêmes règles que `sellerSaleBody` : ticket non vide, montant reçu entier et suffisant). Prix, total et monnaie sont calculés ICI pour le client ; le serveur les recalculera à l'envoi. */
-export function makePending(saleId: string, cart: Cart, products: Product[], received: string | number, at: string): MakeResult {
-  const b = sellerSaleBody(saleId, cart, products, received);
+export function makePending(saleId: string, cart: Cart, products: Product[], received: string | number, at: string, discount = 0): MakeResult {
+  const b = sellerSaleBody(saleId, cart, products, received, undefined, discount);
   if (!b.ok) return b;
   const lines: PendingLine[] = cart.map(l => { const p = products.find(x => x.id === l.product_id); return { product_id: l.product_id, name: p?.name ?? '', qty: l.qty, price: p?.sell_price_ar ?? 0 }; });
   const count = Math.round(cart.reduce((t, l) => t + l.qty, 0) * 100) / 100;
-  return { ok: true, sale: { sale_id: saleId, at, no: tempNo(saleId), lines, received: b.body.received, total: b.total, change: b.change, count, tries: 0 } };
+  return { ok: true, sale: { sale_id: saleId, at, no: tempNo(saleId), lines, received: b.body.received, total: b.total, change: b.change, count, tries: 0, discount } };
 }
 
 export type EnqueueResult = { ok: true; box: OfflineBox; duplicate: boolean } | { ok: false; error: 'full' };
@@ -74,8 +78,8 @@ export function enqueue(box: OfflineBox, sale: PendingSale): EnqueueResult {
 }
 
 /** Garde la liste des produits du vendeur (la dernière lue au serveur). Les images en données (data:) sont retirées : elles rempliraient la mémoire de l'appareil. */
-export function withProducts(box: OfflineBox, list: SellerProduct[], at: string): OfflineBox {
-  return { ...box, products: { at, list: list.map(p => (p.photo_url.startsWith('data:') ? { ...p, photo_url: '' } : p)) } };
+export function withProducts(box: OfflineBox, list: SellerProduct[], at: string, discount?: DiscountCfg): OfflineBox {
+  return { ...box, products: { at, list: list.map(p => (p.photo_url.startsWith('data:') ? { ...p, photo_url: '' } : p)), ...(discount ? { discount } : {}) } };
 }
 
 /** Les ventes en attente trop vieilles (plus de 7 jours) passent dans « À revoir » : le serveur les refuserait comme datées d'aujourd'hui, et un stock vieux de 7 jours n'a plus de sens. */
@@ -125,9 +129,9 @@ export function retryReview(box: OfflineBox, saleId: string): OfflineBox {
 }
 export const dropReview = (box: OfflineBox, saleId: string): OfflineBox => ({ ...box, review: box.review.filter(x => x.sale_id !== saleId) });
 
-/** Corps envoyé à `pos-sale` : produit + quantité, montant reçu, identifiant, heure de l'appareil. JAMAIS de prix, de total ni d'auteur (le serveur les recalcule). */
-export const pendingBody = (s: PendingSale): { sale_id: string; lines: { product_id: string; qty: number }[]; received: number; sold_at: string } =>
-  ({ sale_id: s.sale_id, lines: s.lines.map(l => ({ product_id: l.product_id, qty: l.qty })), received: s.received, sold_at: s.at });
+/** Corps envoyé à `pos-sale` : produit + quantité, montant reçu, identifiant, heure de l'appareil, remise en Ar (seulement s'il y en a une ; le serveur revérifie le réglage et le plafond). JAMAIS de prix, de total ni d'auteur (le serveur les recalcule). */
+export const pendingBody = (s: PendingSale): { sale_id: string; lines: { product_id: string; qty: number }[]; received: number; sold_at: string; discount?: number } =>
+  ({ sale_id: s.sale_id, lines: s.lines.map(l => ({ product_id: l.product_id, qty: l.qty })), received: s.received, sold_at: s.at, ...(s.discount > 0 ? { discount: s.discount } : {}) });
 
 export interface SendResult { ok: boolean; status: number; code?: string }
 export interface FlushStats { sent: number; review: number; stopped: boolean }
@@ -165,6 +169,7 @@ export function pendingAsSales(pending: PendingSale[], todayDate: string): Selle
 export function reviewReason(r: { code: string; status: number }, names: string[], t: (fr: string, en: string) => string): string {
   if (r.code === 'old') return t('Vente de plus de 7 jours : elle n\'a pas été envoyée.', 'Sale older than 7 days: it was not sent.');
   if (r.code === 'bad_id') return t('Cette vente appartient à un autre compte.', 'This sale belongs to another account.');
+  if (r.code === 'discount_off' || r.code === 'discount_cap') return sellerErrorText(r.code, r.status || 400, names, t) + t(' Les remises ont changé depuis cette vente : prévenez le responsable.', ' Discount rules changed since this sale: tell the manager.');
   return sellerErrorText(r.code, r.status || 400, names, t);
 }
 /** Combien de jours reste-t-il avant qu'une vente en attente soit trop vieille (0 = dernier jour). */

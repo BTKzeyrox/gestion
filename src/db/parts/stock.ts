@@ -271,11 +271,15 @@ export const stockMethods = defineMethods({
     const dc = r.data?.discount;
     return r.ok ? { ok: true, status: r.status, products: cleanSellerProducts(r.data?.products), discount: { on: dc?.on === true, max_pct: typeof dc?.max_pct === 'number' && dc.max_pct >= 1 && dc.max_pct <= 100 ? dc.max_pct : 20 } } : { ok: false, status: r.status, products: [], error: typeof r.data?.error === 'string' ? r.data.error : 'Erreur.' };
   },
-  /** Vend le ticket par le serveur. `saleId` identifie la vente : renvoyée après une coupure, elle ne s'écrit qu'une fois. Rien n'est écrit sur l'appareil. */
+  /** Vend le ticket par le serveur. `saleId` identifie la vente : renvoyée après une coupure, elle ne s'écrit qu'une fois. Rien n'est écrit sur l'appareil ICI : une vente que le réseau n'a pas laissé passer est gardée par la page (utils/useSellerOffline.ts, C14), pas par cette méthode. */
   async posSellerSale(saleId: string, cart: Cart, products: Product[], received: string | number, discount = 0): Promise<{ ok: boolean; status: number; code?: string; ids?: string[]; error?: string; duplicate?: boolean; sale?: SellerSale; change?: number }> {
     const b = sellerSaleBody(saleId, cart, products, received, undefined, discount);
     if (!b.ok) return { ok: false, status: 400, code: b.error };
-    const r = await this.api('pos-sale', { method: 'POST', body: JSON.stringify(b.body) });
+    return this.posSellerSendBody(b.body);
+  },
+  /** Envoie une vente DÉJÀ prête au serveur (`pos-sale`) : celle d'un ticket validé en ligne, ou une vente gardée sans réseau et renvoyée (avec `sold_at`, l'heure de l'appareil). Même identifiant = jamais écrite deux fois. */
+  async posSellerSendBody(body: { sale_id: string; lines: { product_id: string; qty: number }[]; received: number; sold_at?: string; discount?: number }): Promise<{ ok: boolean; status: number; code?: string; ids?: string[]; error?: string; duplicate?: boolean; sale?: SellerSale; change?: number }> {
+    const r = await this.api('pos-sale', { method: 'POST', body: JSON.stringify(body) });
     if (!r.ok) return { ok: false, status: r.status, code: typeof r.data?.code === 'string' ? r.data.code : undefined, ids: typeof r.data?.id === 'string' ? [r.data.id] : undefined, error: typeof r.data?.error === 'string' ? r.data.error : undefined };
     const sale = cleanSellerSales([r.data?.sale])[0];
     if (!sale) return { ok: false, status: 502, code: 'bad_answer' };

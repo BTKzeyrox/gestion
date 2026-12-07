@@ -68,7 +68,7 @@ killAll(); reset(); a = await open(); await a.login('rina', 'x'); await tick();
 server.state401 = true; await a.pull(true); await tick();
 ok(a.getCurrentUser() === null && D.loadSellerMe() === null, 'jeton refusé au retour du réseau : retour à la connexion, fiche effacée');
 killAll(); reset(); a = await open(); await a.login('rina', 'x'); await tick();
-const ownBox = { ...emptyBox('v1'), pending: [{ sale_id: 's1', at: '2026-12-07T08:00:00.000Z', no: 'HL-0001', lines: [{ product_id: 'p', name: 'P', qty: 1, price: 100 }], received: 100, total: 100, change: 0, count: 1, tries: 0 }] };
+const ownBox = { ...emptyBox('v1'), pending: [{ sale_id: 's1', at: '2026-12-07T08:00:00.000Z', no: 'HL-0001', lines: [{ product_id: 'p', name: 'P', qty: 1, price: 100 }], received: 100, total: 100, change: 0, count: 1, tries: 0, discount: 0 }] };
 D.saveBox(ownBox);
 a.logout(); await tick();
 ok(a.getCurrentUser() === null && D.loadSellerMe() === null, 'déconnexion : la fiche de réouverture est effacée');

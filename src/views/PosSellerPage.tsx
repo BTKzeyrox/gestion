@@ -2,7 +2,8 @@
 // Utilisé par : App.tsx (page « pos » du vendeur). Plan : TODO_CAISSE.md (C8). Contrôlé par : npm run check:pos-seller.
 // Différences avec la Caisse du responsable (views/admin/PosPage.tsx) : le vendeur ne reçoit JAMAIS la copie locale des produits, du stock ni de l'argent.
 // Les produits (sans prix d'achat) et leur stock viennent du serveur (`pos-products`), la vente part au serveur (`pos-sale`, qui recalcule prix, total, monnaie, date et numéro),
-// et « Mes ventes » liste ses ventes d'aujourd'hui (`pos-sales`). Sans réseau, la vente n'est PAS enregistrée (on le dit) ; l'identifiant de vente est gardé : renvoyée, elle ne s'écrit qu'une fois.
+// et « Mes ventes » liste ses ventes d'aujourd'hui (`pos-sales`). SANS RÉSEAU (C14) : la vente est gardée sur l'appareil (file, utils/useSellerOffline.ts) avec son identifiant et l'heure, puis part toute seule au retour du réseau ;
+// le serveur ne l'écrit qu'UNE fois. La liste des produits vient alors de l'appareil, le stock affiché = dernier stock connu − ventes en attente. Ce que le serveur refuse va dans « À revoir ». La page ne touche jamais le stockage local.
 // Les règles sont dans utils/posSeller.ts et utils/pos.ts ; les composants (carte produit, ticket, paiement, calculatrice) sont ceux de la Caisse du responsable. FR/EN avec t(fr, en).
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Calculator, LayoutGrid, LogOut, RefreshCw, Search, ShoppingCart, X } from 'lucide-react';
@@ -33,20 +34,25 @@ import { locate, placeText } from '../utils/stockPlan';
 import { cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type Cart } from '../utils/pos';
 import { cleanSellerProducts, createSaleIdKeeper, sellerAsProducts, sellerErrorText, sellerReceiptText, sellerInSpace, sellerQty, sellerSpaces, type SellerProduct, type SellerSale } from '../utils/posSeller';
 import { rebuildCart, repeatChangeNames } from '../utils/posRepeat';
+import { daysLeft, madaDate, makePending, pendingAsSales, pendingBody, stockAfterPending, type PendingSale } from '../utils/posSellerOffline';
+import { useSellerOffline } from '../utils/useSellerOffline'; // la file des ventes sans réseau (gardée sur l'appareil par ce hook)
+import { PosSellerOfflineBar } from '../components/pos/PosSellerOfflineBar';
 import { formatCurrencyAr } from '../utils/formatUtils';
 import { tap } from '../utils/haptic';
 
 const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
 /** Pointeur fin (souris, trackpad) : seulement là on met le curseur dans la recherche ; sur tablette ou téléphone le clavier à l'écran cacherait les produits. */
 const finePointer = (): boolean => { try { return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(pointer: fine)').matches; } catch { return false; } };
-interface Done { no: string; total: number; change: number; count: number; lines: SellerSale['lines'] }
+interface Done { no: string; total: number; change: number; count: number; lines: SellerSale['lines']; pending?: boolean }
 
 /** `fullscreen` : page du rôle Vendeur (views/SellerApp.tsx) : le nom de la personne et un bouton « Déconnexion » sont dans la page elle-même (il n'y a ni en-tête ni menu). */
 export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; onLogout?: () => void }> = ({ fullscreen = false, userName = '', onLogout }) => {
   const { lang, theme, toggleTheme } = useApp();
   const l = lang === 'en' ? 'en' : 'fr';
   const t = (fr: string, en: string) => (l === 'en' ? en : fr);
-  const [list, setList] = useState<SellerProduct[]>(() => cleanSellerProducts([]));
+  const [serverList, setList] = useState<SellerProduct[]>(() => cleanSellerProducts([]));
+  const [netDown, setNetDown] = useState(false); // le dernier appel au serveur n'a pas abouti (pas de réseau, serveur en panne)
+  const [cachedAt, setCachedAt] = useState(''); // la liste des produits vient de l'appareil (date de sa dernière lecture au serveur)
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [query, setQuery] = useState('');
@@ -75,6 +81,11 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const searchRef = useRef<HTMLInputElement>(null);
   const lock = useMemo(() => createSaleLock(), []);
   const keeper = useMemo(() => createSaleIdKeeper(), []);
+  // Sans réseau (C14) : file des ventes gardée sur l'appareil ; envoi tout seul au retour du réseau.
+  const afterFlush = useRef<() => void>(() => undefined);
+  const sendPending = useCallback((s: PendingSale) => db.posSellerSendBody(pendingBody(s)), []);
+  const off = useSellerOffline(db.getCurrentUser()?.id ?? '', sendPending, () => afterFlush.current());
+  const list = useMemo(() => stockAfterPending(serverList, off.box.pending), [serverList, off.box.pending]); // stock affiché = dernier stock connu − ventes en attente
 
   // Un seul stockage vend à la fois (comme la Caisse du responsable) : liste, recherche, stock et ticket ne montrent que ce stockage.
   const [spaceId, setSpaceId] = useState<string>(() => loadPosSpace());
@@ -96,15 +107,18 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const loadProducts = useCallback(async () => {
     setLoading(true);
     const r = await db.posSellerProducts();
-    if (r.ok) { setList(r.products); setLoadError(''); if (r.discount) setDiscountCfg(r.discount); }
-    else setLoadError(r.status === 0 ? t('Pas de réseau : la liste des produits n\'a pas pu être chargée.', 'No network: the product list could not be loaded.') : r.status === 403 ? t('Vous n\'avez pas (ou plus) le droit de vendre. Prévenez le responsable.', 'You are not (or no longer) allowed to sell. Tell the manager.') : t('La liste des produits n\'a pas pu être chargée.', 'The product list could not be loaded.'));
+    if (r.ok) { setList(r.products); setLoadError(''); setNetDown(false); setCachedAt(''); if (r.discount) setDiscountCfg(r.discount); off.cacheProducts(r.products, r.discount); }
+    else if ((r.status === 0 || r.status >= 500) && off.cachedProducts()?.list.length) { const c = off.cachedProducts()!; setNetDown(true); setList(c.list); if (c.discount) setDiscountCfg(c.discount); setCachedAt(c.at); setLoadError(''); } // sans réseau : la dernière liste connue, avec le réglage des remises connu (C14)
+    else setLoadError(r.status === 0 ? t('Pas de réseau : la liste des produits n\'a pas pu être chargée. Connectez-vous une fois pour la garder sur cet appareil.', 'No network: the product list could not be loaded. Connect once to keep it on this device.') : r.status === 403 ? t('Vous n\'avez pas (ou plus) le droit de vendre. Prévenez le responsable.', 'You are not (or no longer) allowed to sell. Tell the manager.') : t('La liste des produits n\'a pas pu être chargée.', 'The product list could not be loaded.'));
     setLoading(false);
-  }, [l]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [l, off.cacheProducts, off.cachedProducts]); // eslint-disable-line react-hooks/exhaustive-deps
   const loadSales = useCallback(async () => {
     setSalesState('loading');
     const r = await db.posSellerSales();
-    if (r.ok) { setSales(r.sales); setSalesState('idle'); } else setSalesState('error');
+    if (r.ok) { setSales(r.sales); setSalesState('idle'); setNetDown(false); } else { setSalesState('error'); if (r.status === 0) setNetDown(true); }
   }, []);
+  afterFlush.current = () => { void loadProducts(); void loadSales(); }; // des ventes en attente viennent de partir : le stock et « Mes ventes » changent
+  const allSales = useMemo(() => [...pendingAsSales(off.box.pending, madaDate(new Date().toISOString())), ...sales], [off.box.pending, sales]); // « Mes ventes » : celles en attente d'abord
   useEffect(() => { void loadProducts(); }, [loadProducts]);
   useEffect(() => { if (tab === 'sales') void loadSales(); }, [tab, loadSales]);
 
@@ -135,8 +149,9 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
       const dr = computeDiscount(total, dIn, { enabled: discountCfg.on, maxPct: discountCfg.max_pct, round50: false }); // remise du vendeur : seulement vers le bas, avec le plafond ; le serveur revérifie
       if (!dr.ok) { setPayError(sellerErrorText('discount', 400, [], t)); return; }
       const id = keeper.idFor(cart, received, dr.discount); // même ticket + même montant = même identifiant : une vente renvoyée après une coupure ne s'écrit qu'une fois
-      const r = await db.posSellerSale(id, cart, products, received, dr.discount);
+      const r = typeof navigator !== 'undefined' && navigator.onLine === false ? { ok: false, status: 0 } as Awaited<ReturnType<typeof db.posSellerSale>> : await db.posSellerSale(id, cart, products, received, dr.discount); // appareil sans réseau : on ne perd pas de temps à essayer
       if (r.ok && r.sale) {
+        setNetDown(false);
         keeper.clear();
         tap('success');
         setDone({ no: r.sale.no, total: r.sale.total, change: r.sale.change, count: r.sale.count, lines: r.sale.lines });
@@ -144,6 +159,20 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
         setCart([]); setPaying(false); setDrawer(false); setQuery(''); setMsg('');
         void loadProducts(); // le stock a changé
         setTimeout(focusSearch, 50);
+      } else if (r.status === 0 || r.status >= 500 || r.status === 401) {
+        // Pas de réseau, serveur en panne ou session expirée (C14) : la vente est GARDÉE sur l'appareil avec son identifiant, elle partira toute seule ; envoyée deux fois, elle ne s'écrit qu'une fois.
+        setNetDown(true);
+        const mk = makePending(id, cart, products, received, new Date().toISOString(), dr.discount);
+        const q = mk.ok ? off.queueSale(mk.sale) : null;
+        if (mk.ok && q === 'ok') {
+          keeper.clear(); tap('success');
+          setDone({ no: mk.sale.no, total: mk.sale.total, change: mk.sale.change, count: mk.sale.count, lines: mk.sale.lines, pending: true });
+          showToast(t(`Vente ${mk.sale.no} gardée sur l'appareil · À rendre ${formatCurrencyAr(mk.sale.change)}`, `Sale ${mk.sale.no} kept on this device · Change ${formatCurrencyAr(mk.sale.change)}`), 'success');
+          setCart([]); setPaying(false); setDrawer(false); setQuery(''); setMsg('');
+          setTimeout(focusSearch, 50);
+        } else if (q === 'full') setPayError(t('La file des ventes sans réseau est pleine : la vente n\'est PAS gardée. Attendez le retour du réseau.', 'The offline sales queue is full: the sale is NOT kept. Wait for the network to come back.'));
+        else if (q === 'storage') setPayError(t('Pas de réseau et la mémoire de l\'appareil refuse de garder la vente : elle n\'est PAS gardée. Notez-la et réessayez au retour du réseau.', 'No network and the device memory refuses to keep the sale: it is NOT kept. Write it down and retry when the network is back.'));
+        else setPayError(sellerErrorText(mk.ok ? r.code : (mk as { error: string }).error, mk.ok ? r.status : 400, [], t));
       } else {
         const names = (r.ids || []).map(pid => products.find(p => p.id === pid)?.name || '');
         setPayError(sellerErrorText(r.code, r.status, names, t));
@@ -170,8 +199,9 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
 
   const requestLogout = () => askConfirm({
     title: t('Se déconnecter ?', 'Log out?'),
-    message: cart.length ? t('Le ticket en cours sera perdu : rien n\'est enregistré.', 'The current ticket will be lost: nothing is saved.') : t('Vous devrez vous reconnecter avec votre pseudo et votre mot de passe.', 'You will need to sign in again with your username and password.'),
-    confirmLabel: t('Se déconnecter', 'Log out'), danger: cart.length > 0,
+    message: [cart.length ? t('Le ticket en cours sera perdu : rien n\'est enregistré.', 'The current ticket will be lost: nothing is saved.') : t('Vous devrez vous reconnecter avec votre pseudo et votre mot de passe (il faut du réseau).', 'You will need to sign in again with your username and password (a network is needed).'),
+      off.box.pending.length ? t(`${off.box.pending.length} vente(s) pas encore envoyée(s) restent sur cet appareil : elles partiront quand vous vous reconnecterez avec le même compte.`, `${off.box.pending.length} sale(s) not yet sent stay on this device: they will be sent when you sign in again with the same account.`) : ''].filter(Boolean).join(' '),
+    confirmLabel: t('Se déconnecter', 'Log out'), danger: cart.length > 0 || off.box.pending.length > 0,
     onConfirm: () => { onLogout?.(); },
   });
 
@@ -234,8 +264,8 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <h1 className="text-base sm:text-lg font-bold text-white flex items-center gap-2"><ShoppingCart className="w-5 h-5 text-emerald-300" aria-hidden="true" />{t('Caisse', 'Cash register')}{fullscreen && userName ? <span className="text-xs font-normal text-slate-400 truncate"> · {userName}</span> : null}</h1>
-            <p className="text-[11px] text-slate-400">{t('Tapez le nom du produit, touchez-le, encaissez en espèces. Il faut du réseau : la vente est enregistrée par le serveur.', 'Type the product name, tap it, take cash. A network is needed: the sale is saved by the server.')}</p>
-            <PosDayChipSeller t={t} onOpen={() => setTab('sales')} refreshKey={done?.no ?? ''} />
+            <p className="text-[11px] text-slate-400">{t('Tapez le nom du produit, touchez-le, encaissez en espèces. Sans réseau, vous pouvez continuer : les ventes partent toutes seules au retour de la connexion.', 'Type the product name, tap it, take cash. Without a network you can keep going: sales are sent automatically when the connection is back.')}</p>
+            <PosDayChipSeller t={t} onOpen={() => setTab('sales')} refreshKey={`${done?.no ?? ''}|${off.box.pending.length}`} />
           </div>
           <PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} extra={spaces.length > 1 ? <div className="mt-3 pt-3 border-t border-slate-700" role="group" aria-label={t('Stockage qui vend', 'Selling storage')} data-pos-seller-spaces>
             <p className="text-xs text-slate-300 mb-1.5">{t('Stockage qui vend', 'Selling storage')}</p>
@@ -249,10 +279,14 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
         </div>
       </div>
 
+      <PosSellerOfflineBar down={netDown} cachedAt={cachedAt} pending={off.box.pending} review={off.box.review} flushing={off.flushing} days={s => daysLeft(s, Date.now())} names={s => s.lines.map(x => x.name)}
+        onSend={() => void off.flushNow()} onRetry={id => off.retryReviewSale(id)} onShare={s => void shareReceipt(s)} t={t}
+        onDrop={id => askConfirm({ title: t('Supprimer cette vente ?', 'Delete this sale?'), message: t('Le serveur ne l\'a pas enregistrée. Une fois supprimée, il n\'en reste plus aucune trace sur cet appareil : copiez le reçu avant si besoin.', 'The server did not save it. Once deleted, no trace remains on this device: copy the receipt first if needed.'), confirmLabel: t('Supprimer', 'Delete'), danger: true, onConfirm: () => off.dropReviewSale(id) })} />
+
       {done && tab === 'sell' && <PosSellerDone done={done} onRepeat={() => repeatSale(done)} onShare={() => void shareReceipt(done)} onClose={() => setDone(null)} t={t} />}
 
       {tab === 'sales' ? (
-        <PosSellerSales topBar={topBar(false)} sales={sales} state={salesState} onReload={() => void loadSales()} onRepeat={repeatSale} onShare={s => void shareReceipt(s)} t={t} />
+        <PosSellerSales topBar={topBar(false)} sales={allSales} state={salesState} onReload={() => void loadSales()} onRepeat={repeatSale} onShare={s => void shareReceipt(s)} t={t} />
       ) : (
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(340px,26vw,420px)] lg:gap-5 items-start" data-pos-seller-split>
           <section className="space-y-3 min-w-0">

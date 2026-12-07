@@ -904,6 +904,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `useOfflineStatus.ts` | Petits « crochets » React pour le mode hors ligne (module 13, M13.6) : savoir si on est hors ligne, et suivre ce qui n'est pas encore envoyé |
 | `usePasteImages.ts` | Écoute le collage d'images sur toute la page tant que `enabled` est vrai (écrans sans champ de texte, comme la fenêtre des photos de début de mission). |
 | `usePerformance.ts` | Performance des salariés (module 3, M3.3) : branche les règles pures (performanceScore.ts) sur les données du site. |
+| `useSellerOffline.ts` | Caisse du vendeur HORS LIGNE (C14) : branche la file des ventes (règles : utils/posSellerOffline.ts) sur la page. Garde la file sur l'appareil par utils/posSellerDevice.ts (la page ne touche JAMAIS le stockage local). |
 | `useStockPlan.ts` | Plan du stock du vendeur : garde le plan du stockage choisi, le PARTAGE par le serveur (routes pos-plan et pos-plan-save, table df_stock_plans) et en garde une copie sur l'appareil (par stockPlanDevice, seule porte vers le stockage local). |
 | `viewportWidth.ts` | Largeur de l'écran en pixels du site, fiable APRÈS une rotation (téléphone ou tablette). |
 | `workChecks.ts` | Contrôles du travail saisi (module 26, M26.8) : boîtes déclarées contre entrées en Stock, boîtes par heure, régularité. Règles pures, sans écran, sans serveur. |

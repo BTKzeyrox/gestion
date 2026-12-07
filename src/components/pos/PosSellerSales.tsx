@@ -7,7 +7,7 @@ import { sellerDayTotal, type SellerSale } from '../../utils/posSeller';
 
 type T = (fr: string, en: string) => string;
 const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
-const STATE_LABEL: Record<string, [string, string]> = { ok: ['', ''], partial: ['Retour partiel', 'Partly returned'], returned: ['Rendue', 'Returned'], cancelled: ['Annulée', 'Cancelled'] };
+const STATE_LABEL: Record<string, [string, string]> = { ok: ['', ''], pending: ['En attente d\'envoi', 'Waiting to be sent'], partial: ['Retour partiel', 'Partly returned'], returned: ['Rendue', 'Returned'], cancelled: ['Annulée', 'Cancelled'] };
 
 export const PosSellerSales: React.FC<{ topBar: React.ReactNode; sales: SellerSale[]; state: 'idle' | 'loading' | 'error'; onReload: () => void; onRepeat: (sale: SellerSale) => void; onShare: (sale: SellerSale) => void; t: T }> = ({ topBar, sales, state, onReload, onRepeat, onShare, t }) => {
   const day = sellerDayTotal(sales);
@@ -22,7 +22,7 @@ export const PosSellerSales: React.FC<{ topBar: React.ReactNode; sales: SellerSa
         </div>
         <button type="button" onClick={onReload} disabled={state === 'loading'} aria-label={t('Actualiser', 'Refresh')} className="min-h-[44px] min-w-[44px] rounded-lg border border-slate-600 text-slate-200 flex items-center justify-center disabled:opacity-50"><RefreshCw className={`w-5 h-5 ${state === 'loading' ? 'animate-spin' : ''}`} /></button>
       </div>
-      {state === 'error' && <p role="alert" className="text-sm text-amber-300">{t('Les ventes n\'ont pas pu être chargées (pas de réseau ?).', 'Sales could not be loaded (no network?).')}</p>}
+      {state === 'error' && <p role="alert" className="text-sm text-amber-300">{t('Les ventes déjà envoyées n\'ont pas pu être chargées (pas de réseau ?).', 'Sales already sent could not be loaded (no network?).')}</p>}
       {sales.length === 0 && state !== 'loading' && state !== 'error' && <p className="text-sm text-slate-400 py-8 text-center">{t('Aucune vente aujourd\'hui.', 'No sale today.')}</p>}
       <ul className="space-y-2">
         {sales.map(s => (

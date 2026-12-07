@@ -32,6 +32,16 @@ const body = pendingBody(s1);
 ok(JSON.stringify(Object.keys(body).sort()) === JSON.stringify(['lines', 'received', 'sale_id', 'sold_at']) && body.lines.every(l => Object.keys(l).sort().join() === 'product_id,qty'), 'corps envoyé : identifiant, lignes (produit + quantité), reçu, heure ; JAMAIS de prix, total ni auteur');
 ok(body.sold_at === AT && body.sale_id === 'sale-1', 'le corps garde l\'identifiant et l\'heure de la vente');
 
+// ---------- 1 bis) Remise du vendeur (gardée avec la vente, revérifiée par le serveur à l'envoi) ----------
+const sd = (() => { const r = makePending('sale-d', [{ product_id: 'a', qty: 2 }], asProducts(list) as any, 3000, AT, 500); if (!r.ok) throw new Error('remise'); return r.sale; })();
+ok(sd.discount === 500 && sd.total === 2500 && sd.change === 500 && sd.received === 3000, 'vente avec remise 500 Ar : total net 2500, monnaie 500');
+ok(pendingBody(sd).discount === 500 && pendingBody(s1).discount === undefined && !('discount' in pendingBody(s1)), 'la remise part au serveur seulement quand il y en a une (le serveur revérifie réglage et plafond)');
+ok(!makePending('x', [{ product_id: 'a', qty: 1 }], asProducts(list) as any, 3000, AT, 1500).ok && !makePending('x', [{ product_id: 'a', qty: 1 }], asProducts(list) as any, 3000, AT, 2000).ok && !makePending('x', [{ product_id: 'a', qty: 1 }], asProducts(list) as any, 3000, AT, 12.5).ok, 'remise égale ou plus grande que la vente, ou non entière : refusée');
+ok(cleanBox(JSON.parse(JSON.stringify({ ...emptyBox('u1'), pending: [sd] })), 'u1').pending[0].discount === 500 && cleanBox({ v: 1, owner: 'u1', pending: [{ sale_id: 'old', at: AT, lines: [{ product_id: 'a', qty: 1 }] }] }, 'u1').pending[0].discount === 0, 'la remise est relue sur l\'appareil ; une vente sans remise (ancien format) = 0');
+const cfgBox = withProducts(emptyBox('u1'), list, AT, { on: true, max_pct: 30 });
+ok(cleanBox(JSON.parse(JSON.stringify(cfgBox)), 'u1').products?.discount?.max_pct === 30 && cleanBox({ ...JSON.parse(JSON.stringify(cfgBox)), products: { at: AT, list: [], discount: { on: 'oui', max_pct: 500 } } }, 'u1').products?.discount?.on === false && cleanBox({ ...JSON.parse(JSON.stringify(cfgBox)), products: { at: AT, list: [], discount: { on: true, max_pct: 500 } } }, 'u1').products?.discount?.max_pct === 20, 'réglage des remises gardé avec la liste de produits ; valeurs absurdes = valeurs sûres (non, 20 %)');
+ok(/La remise|remise/i.test(reviewReason({ code: 'discount_cap', status: 422 }, [], t)) && /changé/.test(reviewReason({ code: 'discount_off', status: 403 }, [], t)), 'remise refusée au renvoi (réglage changé) : motif en clair dans « À revoir »');
+
 // ---------- 2) File : doublons, limites ----------
 let box = emptyBox('u1');
 const e1 = enqueue(box, s1); ok(e1.ok && !e1.duplicate && e1.box.pending.length === 1, 'enqueue : une vente ajoutée');
