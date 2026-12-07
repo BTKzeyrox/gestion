@@ -805,6 +805,8 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `posRepeat.ts` | Caisse C11.2 : reconstruit un panier à partir d'une vente passée, sans jamais vendre automatiquement. |
 | `posSales.ts` | Caisse C4 : aides pures pour l'onglet « Ventes du jour » (heure d'une vente, jour précédent/suivant, texte de la clôture à copier, choix de retour). |
 | `posSeller.ts` | Caisse du vendeur (C8, côté site) : règles pures, sans écran ni réseau. Plan : TODO_CAISSE.md (C8). Contrôlées par : npm run check:pos-seller. |
+| `posSellerDevice.ts` | Caisse du vendeur HORS LIGNE (C14) : garde SUR L'APPAREIL la file des ventes en attente, la dernière liste de produits et l'identité du vendeur. L'unique porte vers le stockage local pour ces données. |
+| `posSellerOffline.ts` | Caisse du vendeur HORS LIGNE (C14) : règles pures, sans écran, sans réseau, sans stockage. Plan : TODO_CAISSE.md (C14). Contrôlées par : npm run check:pos-offline. |
 | `posSettings.ts` | Réglages de la Caisse (C6, TODO_CAISSE.md) : des interrupteurs, TOUS éteints au départ. Éteint = la Caisse reste comme la version 1. |
 | `posSort.ts` | Tri de la grille de la Caisse (C13, étape P1) : règles pures, sans écran ni réseau. |
 | `posSound.ts` | Son de validation de la Caisse (C6, réglage « Son de validation », éteint au départ) : un petit bip court quand une vente est enregistrée. |
@@ -982,7 +984,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `StockMovements.tsx` | Onglet Mouvements du Stockage : historique des entrées, sorties et ajustements, filtrable par période, type et produit. |
 | `StockSpacesDialog.tsx` | Fenêtre Stockages : créer, renommer ou supprimer un stockage ; chaque stockage a ses propres produits et ne se mélange jamais aux autres. |
 | `StockTab.tsx` | Onglet Produits du Stockage : produits, quantités calculées, entrées, sorties, ajustements, photos, import et voyant sous le seuil. |
-| `StoragePage.tsx` | Page Stockage : un stockage à la fois, avec onglets Tableau de bord, Produits, Mouvements et Analyses, et gestion des stockages. |
+| `StoragePage.tsx` | Page Stockage : un stockage à la fois (ou « Tous les stockages » ensemble pour suivre valeur, bénéfice et pertes), avec onglets Tableau de bord, Produits, Mouvements et Analyses, et gestion des stockages. |
 | `SuppliersSection.tsx` | Section Fournisseurs de la page Achats : fiches (nom, contact, délai habituel, note) avec archivage et chiffres par fournisseur. |
 | `TeamGoalsSection.tsx` | Onglet Objectifs de la page Performance : objectifs d'équipe ou de salarié par mois, avec barre d'avancement et statut. |
 | `TreasuryCharts.tsx` | Graphiques de la Trésorerie : argent reçu et dépenses jour par jour, solde du mois et répartition par catégorie, sans aucun salaire. |
@@ -1119,6 +1121,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `SmartField.tsx` | Champ de saisie intelligent d'une colonne de tableau : dates, nombres, montants, téléphone, heure et suggestions de texte. |
 | `StartAssistant.tsx` | Assistant de départ (E6, TODO_SUIVI_PAIE.md) : une carte en haut du tableau de bord de l'admin, tant qu'aucun métier n'est choisi. 4 questions, une par écran, |
 | `StatCard.tsx` | Carte de chiffre clé : libellé, valeur, unité, variation en pourcentage et mini-courbe. |
+| `StorageTotalsTable.tsx` | Tableau « Par stockage » : nombre de produits, valeur au prix d'achat, valeur au prix de vente et bénéfice possible de chaque stockage, avec le total général. |
 | `Stories.tsx` | Stories (24 h) en haut des Actualités : rangée de ronds, lecteur plein écran, création (photo ou texte sur fond de couleur). |
 | `TaskChecklist.tsx` | Tâches d'une mission : barre de progression sur la carte, liste à cocher pour l'opérateur et éditeur de la liste. |
 | `ThemeLangControls.tsx` | Petit interrupteur soleil et lune pour le thème, et petite liste pour la langue, dans les Réglages. |
@@ -1413,6 +1416,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:pos-repeat` | Contrôle C11.2 : reconstruire une vente avec le catalogue et le stock actuels, sans encaisser. |
 | `npm run check:pos-hold` | Contrôle C11.3 : appui court/long, mouvement, deux doigts, clavier et branchement des deux Caisses. |
 | `npm run check:pos-count` | Contrôle C11.6 : comptage des espèces, écart et stockage local sans écriture financière. |
+| `npm run check:pos-offline` | Contrôle C14 : Caisse du vendeur HORS LIGNE, sans réseau réel. Règles pures (file, stock estimé, verdicts), envoi sans doublon ni perte sous coupures aléatoires |
 | `npm run check:pos` | Contrôle de la Caisse, étape C1 (règles pures `src/utils/pos.ts`), sans réseau ni écran. |
 | `npm run check:stock` | Contrôle du stock (S3), sans réseau : règles du serveur (extraites du vrai fichier df-api), calculs, store en démo, démo cohérente, rendu FR/EN. |
 | `npm run check:phase4` | Contrôle de la phase 4 (objectifs, alertes, prévision, export, rapport), sans réseau. Lancer : npm run check:phase4 |
@@ -1453,7 +1457,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:treasury` | Trésorerie du Comptable : argent reçu et dépenses, JAMAIS de salaires ni de paie. |
 | `npm run check:cash-void` | Contrôle des paiements annulés (Module 23, M23.3a) : la paire « paiement + correction » s'annule partout, et les écrans de chiffres lisent la caisse « nette ». |
 | `npm run check:treasury-charts` | Graphiques de la Trésorerie : calculs purs, jamais de salaires ; et calendrier d'un employé au style du global. |
-| `npm run check:graphs` | Page « Graphiques » (responsable) : tous les graphiques sur une seule page, 20 cartes, filtres clairs, une période pour toutes. |
+| `npm run check:graphs` | Page « Graphiques » (responsable) : tous les graphiques sur une seule page, 23 cartes, filtres clairs, une période pour toutes. |
 | `npm run check:work-types` | Types de travail, modes de paie et modèles d'entreprise (module 26, M26.2) : règles pures, sans réseau. Cas normaux ET cas piégés. |
 | `npm run check:work-stock` | Lien facultatif travail validé -> stock (E8). Lancer : npm run check:work-stock |
 | `npm run check:work-type-edit` | E8 : changer le lien avec le stock d'un type de travail déjà créé. Seul le lien change ; le reste du type et les autres types ne bougent pas. Lancer : npm run check:work-type-edit |
@@ -1478,7 +1482,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:fixed-salary` | Salaire fixe dans la fiche de paie (T1). Lancer : npm run check:fixed-salary |
 | `npm run check:work-cancel` | Annuler une ligne de la feuille du jour (point faible T2). Lancer : npm run check:work-cancel |
 | `npm run check:give-account` | Donner un compte à un employé « saisie seulement » (T3). Lancer : npm run check:give-account |
-| `npm run check:graphs-page` | Essai de la page « Graphiques » dessinée pour de vrai (sans écran réel, sans réseau) : démo admin, 20 cartes, filtres, FR et EN, opérateur sans accès. |
+| `npm run check:graphs-page` | Essai de la page « Graphiques » dessinée pour de vrai (sans écran réel, sans réseau) : démo admin, 23 cartes, filtres, FR et EN, opérateur sans accès. |
 | `npm run check:day-detail` | Détail du jour : connexions (connexion / déconnexion) et missions ; sessions côté serveur. |
 | `npm run check:work-days` | Jours de travail : règle pure, copie du serveur identique, calendrier et Réglages branchés. |
 | `npm run check:access-request` | Connexion hors horaires : règles d'heure de fin, copie serveur identique, routes, une demande par personne, formulaire et carte du responsable. |

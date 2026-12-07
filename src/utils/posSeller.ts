@@ -69,17 +69,18 @@ export function createSaleIdKeeper(gen: () => string = newSaleId): { idFor: (car
   };
 }
 
-export type SellerBodyResult = { ok: true; body: { sale_id: string; lines: { product_id: string; qty: number }[]; received: number }; total: number; change: number } | { ok: false; error: 'empty' | 'received' | 'short' };
+export type SellerBodyResult = { ok: true; body: { sale_id: string; lines: { product_id: string; qty: number }[]; received: number; sold_at?: string }; total: number; change: number } | { ok: false; error: 'empty' | 'received' | 'short' };
 /**
  * Corps de la demande `pos-sale` : seulement produit + quantité par ligne et montant reçu entier. JAMAIS de prix, de total, de date ni d'auteur (le serveur les recalcule).
  * Le site vérifie quand même total et monnaie pour refuser tout de suite un montant trop petit (le serveur le refuse aussi).
+ * `soldAt` (heure de l'appareil, ISO) n'est donné que pour une vente faite SANS réseau puis envoyée plus tard (C14) : le serveur la reprend si elle est plausible (`soldAtInfo`).
  */
-export function sellerSaleBody(saleId: string, cart: Cart, products: Product[], received: string | number): SellerBodyResult {
+export function sellerSaleBody(saleId: string, cart: Cart, products: Product[], received: string | number, soldAt?: string): SellerBodyResult {
   if (!cart.length) return { ok: false, error: 'empty' };
   const total = cartTotal(cart, products);
   const c = changeDue(total, received);
   if (!c.ok) return { ok: false, error: c.error };
-  return { ok: true, total, change: c.change, body: { sale_id: saleId, lines: cart.map(l => ({ product_id: l.product_id, qty: l.qty })), received: total + c.change } };
+  return { ok: true, total, change: c.change, body: { sale_id: saleId, lines: cart.map(l => ({ product_id: l.product_id, qty: l.qty })), received: total + c.change, ...(soldAt ? { sold_at: soldAt } : {}) } };
 }
 
 /** Message en clair pour un refus du serveur (ou une coupure du réseau, status 0). Jamais de texte technique. */
@@ -130,4 +131,14 @@ export function sellerReceiptText(sale: { no: string; total: number; change: num
   const q = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
   const rows = sale.lines.map(x => `${q(x.qty)} × ${x.name} : ${fmt(Math.round(x.qty * x.price))}`);
   return [t(`Reçu ${sale.no}`, `Receipt ${sale.no}`), seller ? t(`Vendeur : ${seller}`, `Seller: ${seller}`) : '', ...rows, t(`Total : ${fmt(sale.total)}`, `Total: ${fmt(sale.total)}`), t(`Monnaie rendue : ${fmt(sale.change)}`, `Change: ${fmt(sale.change)}`)].filter(Boolean).join('\n');
+}
+
+/** Heure d'une vente faite sans réseau, telle que le serveur la reprend (C14) : seulement si elle est lisible, pas dans le futur (10 min de tolérance pour l'horloge de l'appareil) et pas plus vieille que 8 jours.
+ *  Sinon `null` : le serveur garde SON heure (celle de la réception), jamais une date inventée. `date` et `time` = jour et heure de Madagascar (UTC+3). Copie exacte de `posSoldAt` du serveur (bloc POS de df-api) ; check:pos-seller les compare. */
+export function soldAtInfo(raw: unknown, nowMs: number): { iso: string; date: string; time: string } | null {
+  if (typeof raw !== 'string' || raw.length < 20 || raw.length > 40) return null;
+  const ms = Date.parse(raw);
+  if (!Number.isFinite(ms) || ms > nowMs + 10 * 60_000 || ms < nowMs - 8 * 86_400_000) return null;
+  const mada = new Date(ms + 3 * 3_600_000).toISOString();
+  return { iso: new Date(ms).toISOString(), date: mada.slice(0, 10), time: mada.slice(11, 16) };
 }
