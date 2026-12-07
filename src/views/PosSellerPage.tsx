@@ -5,7 +5,7 @@
 // et « Mes ventes » liste ses ventes d'aujourd'hui (`pos-sales`). Sans réseau, la vente n'est PAS enregistrée (on le dit) ; l'identifiant de vente est gardé : renvoyée, elle ne s'écrit qu'une fois.
 // Les règles sont dans utils/posSeller.ts et utils/pos.ts ; les composants (carte produit, ticket, paiement, calculatrice) sont ceux de la Caisse du responsable. FR/EN avec t(fr, en).
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Calculator, CheckCircle2, LogOut, RefreshCw, Search, ShoppingCart, X } from 'lucide-react';
+import { Calculator, LogOut, RefreshCw, Search, ShoppingCart, X } from 'lucide-react';
 import { db } from '../db/store';
 import { applyUpdate, hasUpdatePending, onUpdateAvailable } from '../utils/updateWatcher';
 import { useApp } from '../context/AppContext';
@@ -22,16 +22,19 @@ import { PosPaySheet } from '../components/pos/PosPaySheet';
 import { PosCalculator } from '../components/pos/PosCalculator';
 import { calcSession } from '../utils/posCalcSession';
 import { PosDayChipSeller } from '../components/pos/PosDayChip';
+import { PosSellerSales } from '../components/pos/PosSellerSales';
+import { PosSellerDone } from '../components/pos/PosSellerDone';
 import { PosFloatingPanel } from '../components/pos/PosFloatingPanel';
 import { cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type Cart } from '../utils/pos';
-import { cleanSellerProducts, createSaleIdKeeper, sellerAsProducts, sellerDayTotal, sellerErrorText, sellerInSpace, sellerQty, sellerSpaces, type SellerProduct, type SellerSale } from '../utils/posSeller';
+import { cleanSellerProducts, createSaleIdKeeper, sellerAsProducts, sellerErrorText, sellerReceiptText, sellerInSpace, sellerQty, sellerSpaces, type SellerProduct, type SellerSale } from '../utils/posSeller';
 import { rebuildCart, repeatChangeNames } from '../utils/posRepeat';
 import { formatCurrencyAr } from '../utils/formatUtils';
 import { tap } from '../utils/haptic';
 
 const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
+/** Pointeur fin (souris, trackpad) : seulement là on met le curseur dans la recherche ; sur tablette ou téléphone le clavier à l'écran cacherait les produits. */
+const finePointer = (): boolean => { try { return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(pointer: fine)').matches; } catch { return false; } };
 interface Done { no: string; total: number; change: number; count: number; lines: SellerSale['lines'] }
-const STATE_LABEL: Record<string, [string, string]> = { ok: ['', ''], partial: ['Retour partiel', 'Partly returned'], returned: ['Rendue', 'Returned'], cancelled: ['Annulée', 'Cancelled'] };
 
 /** `fullscreen` : page du rôle Vendeur (views/SellerApp.tsx) : le nom de la personne et un bouton « Déconnexion » sont dans la page elle-même (il n'y a ni en-tête ni menu). */
 export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; onLogout?: () => void }> = ({ fullscreen = false, userName = '', onLogout }) => {
@@ -78,7 +81,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const total = cartTotal(cart, products);
   const count = cartCount(cart);
   const inCart = (id: string): number => cart.find(x => x.product_id === id)?.qty ?? 0;
-  const focusSearch = () => { try { searchRef.current?.focus(); } catch { /* ignore */ } };
+  const focusSearch = () => { if (!finePointer()) return; try { searchRef.current?.focus(); } catch { /* ignore */ } };
 
   const loadProducts = useCallback(async () => {
     setLoading(true);
@@ -186,11 +189,23 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
       onConfirm: applyRepeat,
     });
   };
-  const day = sellerDayTotal(sales);
+  /** Reçu en texte : feuille de partage du téléphone si elle existe, sinon copie dans le presse-papiers. Rien n'est écrit ailleurs. */
+  const shareReceipt = async (sale: { no: string; total: number; change: number; lines: SellerSale['lines'] }) => {
+    const text = sellerReceiptText(sale, userName, t, formatCurrencyAr);
+    try {
+      const nav = navigator as Navigator & { share?: (d: { text: string }) => Promise<void> };
+      if (typeof nav.share === 'function') { await nav.share({ text }); return; }
+      await navigator.clipboard.writeText(text);
+      showToast(t('Reçu copié. Collez-le dans un message.', 'Receipt copied. Paste it in a message.'), 'success');
+    } catch (e) {
+      if ((e as { name?: string } | null)?.name === 'AbortError') return; // la personne a fermé la feuille de partage
+      showToast(t('Le reçu n\'a pas pu être partagé.', 'The receipt could not be shared.'), 'error');
+    }
+  };
   const searchBox = (
     <div className="relative flex-1 min-w-0" data-pos-search>
                     <Search className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
-                    <input ref={searchRef} autoFocus value={query} onChange={e => { setQuery(e.target.value); setMsg(''); }} onKeyDown={onSearchKey} placeholder={t('Nom du produit…', 'Product name…')} aria-label={t('Chercher un produit', 'Search a product')} autoComplete="off" className="w-full min-h-[48px] rounded-xl border border-slate-600 bg-slate-900/60 pl-11 pr-11 text-lg text-white" />
+                    <input ref={searchRef} autoFocus={finePointer()} value={query} onChange={e => { setQuery(e.target.value); setMsg(''); }} onKeyDown={onSearchKey} placeholder={t('Nom du produit…', 'Product name…')} aria-label={t('Chercher un produit', 'Search a product')} autoComplete="off" className="w-full min-h-[48px] rounded-xl border border-slate-600 bg-slate-900/60 pl-11 pr-11 text-lg text-white" />
                     {query && <button type="button" onClick={() => { setQuery(''); focusSearch(); }} aria-label={t('Vider la recherche', 'Clear search')} className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>}
                   </div>
   );
@@ -221,42 +236,10 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
         </div>
       </div>
 
-      {done && tab === 'sell' && (
-        <div role="status" className="bg-emerald-900/30 border border-emerald-500 rounded-xl p-3 flex items-start gap-2" data-pos-done>
-          <CheckCircle2 className="w-6 h-6 text-emerald-300 shrink-0" aria-hidden="true" />
-          <div className="flex-1 text-sm text-white"><b>{t('Vente', 'Sale')} {done.no}</b> {t('enregistrée', 'saved')} · {formatCurrencyAr(done.total)} · <b>{t('À rendre', 'Change')} {formatCurrencyAr(done.change)}</b><button type="button" onClick={() => repeatSale(done)} data-pos-repeat className="mt-2 min-h-[44px] px-3 rounded-lg border border-sky-400 text-sky-100 text-sm font-bold inline-flex items-center">{t('Refaire la même vente', 'Repeat this sale')}</button></div>
-          <button type="button" onClick={() => setDone(null)} aria-label={t('Fermer', 'Close')} className="min-h-[44px] min-w-[44px] -mt-2 -mr-2 flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>
-        </div>
-      )}
+      {done && tab === 'sell' && <PosSellerDone done={done} onRepeat={() => repeatSale(done)} onShare={() => void shareReceipt(done)} onClose={() => setDone(null)} t={t} />}
 
       {tab === 'sales' ? (
-        <section className="space-y-2" data-pos-seller-sales>
-          {topBar(false)}
-          <div className="bg-[#0f1722] border rounded-xl border-slate-700 p-3 flex items-center gap-3">
-            <div className="flex-1 min-w-0">
-              <div className="text-xs text-slate-400">{t('Total de mes ventes d\'aujourd\'hui', 'Total of my sales today')}</div>
-              <div className="text-2xl font-extrabold text-white" data-pos-seller-day-total>{formatCurrencyAr(day.net)}</div>
-              <div className="text-[11px] text-slate-400">{day.count} {day.count > 1 ? t('ventes', 'sales') : t('vente', 'sale')}{day.returned > 0 ? ` · ${t('rendu par le responsable', 'returned by the manager')} ${formatCurrencyAr(day.returned)}` : ''}</div>
-            </div>
-            <button type="button" onClick={() => void loadSales()} disabled={salesState === 'loading'} aria-label={t('Actualiser', 'Refresh')} className="min-h-[44px] min-w-[44px] rounded-lg border border-slate-600 text-slate-200 flex items-center justify-center disabled:opacity-50"><RefreshCw className={`w-5 h-5 ${salesState === 'loading' ? 'animate-spin' : ''}`} /></button>
-          </div>
-          {salesState === 'error' && <p role="alert" className="text-sm text-amber-300">{t('Les ventes n\'ont pas pu être chargées (pas de réseau ?).', 'Sales could not be loaded (no network?).')}</p>}
-          {sales.length === 0 && salesState !== 'loading' && salesState !== 'error' && <p className="text-sm text-slate-400 py-8 text-center">{t('Aucune vente aujourd\'hui.', 'No sale today.')}</p>}
-          <ul className="space-y-2">
-            {sales.map(s => (
-              <li key={s.id} className="bg-[#0f1722] border rounded-xl border-slate-700 p-3" data-pos-seller-sale={s.no}>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold text-white">{s.no}</span>
-                  <span className="text-xs text-slate-400">{s.time}</span>
-                  {s.state !== 'ok' && STATE_LABEL[s.state] && <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-900/40 text-amber-200 border border-amber-500/40">{t(STATE_LABEL[s.state][0], STATE_LABEL[s.state][1])}</span>}
-                  <span className="ml-auto text-base font-bold text-emerald-300">{formatCurrencyAr(s.total)}</span>
-                </div>
-                <div className="text-[11px] text-slate-400 mt-1">{s.lines.map(x => `${num(x.qty)} × ${x.name}`).join(' · ')}</div>
-                {s.lines.length > 0 && <button type="button" onClick={() => repeatSale(s)} data-pos-repeat className="mt-2 w-full min-h-[44px] rounded-lg border border-sky-500/70 text-sky-100 text-sm font-bold">{t('Refaire la même vente', 'Repeat this sale')}</button>}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <PosSellerSales topBar={topBar(false)} sales={sales} state={salesState} onReload={() => void loadSales()} onRepeat={repeatSale} onShare={s => void shareReceipt(s)} t={t} />
       ) : (
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(340px,26vw,420px)] lg:gap-5 items-start" data-pos-seller-split>
           <section className="space-y-3 min-w-0">

@@ -95,6 +95,7 @@ export function sellerErrorText(code: unknown, status: number, names: string[], 
     case 'forbidden': return t('Vous n\'avez plus le droit de vendre. Prévenez le responsable.', 'You are no longer allowed to sell. Tell the manager.');
     case 'bad_received': case 'received': return t('Montant reçu illisible.', 'Amount received is not readable.');
     case 'empty': return t('Le ticket est vide.', 'The ticket is empty.');
+    case 'bad_answer': return t('Réponse du serveur illisible : la vente est peut-être enregistrée. Regardez « Mes ventes », ou touchez « Valider la vente » à nouveau (elle ne sera écrite qu\'une fois).', 'Unreadable server answer: the sale may be saved. Check “My sales”, or tap “Confirm sale” again (it will be saved only once).');
     case 'too_many': return t('Trop de lignes dans le ticket.', 'Too many lines on the ticket.');
     default: return status >= 500 ? t('Le serveur ne répond pas bien. La vente n\'est PAS enregistrée : réessayez dans un instant.', 'The server is not answering well. The sale is NOT saved: try again in a moment.') : t('La vente n\'a pas pu être enregistrée. Rien n\'a été écrit.', 'The sale could not be saved. Nothing was written.');
   }
@@ -123,3 +124,10 @@ export const sellerDayTotal = (sales: SellerSale[]): { count: number; total: num
   const total = sales.reduce((t, s) => t + s.total, 0), returned = sales.reduce((t, s) => t + s.returned, 0);
   return { count: sales.length, total, returned, net: total - returned };
 };
+
+/** Reçu en texte simple à partager (message, WhatsApp) : numéro, vendeur, lignes, total, monnaie. Pas de prix d'achat, rien d'autre que ce que le vendeur voit déjà. */
+export function sellerReceiptText(sale: { no: string; total: number; change: number; lines: { name: string; qty: number; price: number }[] }, seller: string, t: (fr: string, en: string) => string, fmt: (n: number) => string): string {
+  const q = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
+  const rows = sale.lines.map(x => `${q(x.qty)} × ${x.name} : ${fmt(Math.round(x.qty * x.price))}`);
+  return [t(`Reçu ${sale.no}`, `Receipt ${sale.no}`), seller ? t(`Vendeur : ${seller}`, `Seller: ${seller}`) : '', ...rows, t(`Total : ${fmt(sale.total)}`, `Total: ${fmt(sale.total)}`), t(`Monnaie rendue : ${fmt(sale.change)}`, `Change: ${fmt(sale.change)}`)].filter(Boolean).join('\n');
+}

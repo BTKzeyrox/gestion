@@ -155,6 +155,14 @@ ok(!sr.ok && sr.status === 0, 'sans réseau : échec status 0 (l\'écran dira «
 reply = { ok: true, status: 200, data: { ok: true, sale: { id: '', no: '' } } };
 sr = await db.posSellerSale('sale-4', cart2, pr, 20000);
 ok(!sr.ok && sr.code === 'bad_answer', 'réponse du serveur illisible : échec, jamais de faux succès');
+{
+  const { sellerErrorText: errText, sellerReceiptText: rcpt } = await import('../src/utils/posSeller');
+  const tr = (fr: string, _en: string) => fr;
+  ok(/peut-être enregistrée/.test(errText('bad_answer', 502, [], tr)), 'réponse illisible : le message dit « peut-être enregistrée » (pas « pas enregistrée »)');
+  const txt = rcpt({ no: 'V-12', total: 3000, change: 500, lines: [{ name: 'Riz', qty: 2, price: 1500 }] }, 'Rina', tr, n => `${n} Ar`);
+  ok(txt.includes('Reçu V-12') && txt.includes('2 × Riz : 3000 Ar') && txt.includes('Total : 3000 Ar') && txt.includes('Monnaie rendue : 500 Ar') && txt.includes('Rina'), 'reçu texte : numéro, vendeur, ligne, total et monnaie');
+  ok(!/achat|buy/i.test(txt), 'reçu texte : aucun prix d\'achat');
+}
 calls.length = 0;
 const bad1 = await db.posSellerSale('s', [], pr, 100), bad2 = await db.posSellerSale('s', cart2, pr, 5);
 ok(!bad1.ok && !bad2.ok && bad2.code === 'short' && calls.length === 0, 'ticket vide ou reçu trop petit : refusé SANS appeler le serveur');
