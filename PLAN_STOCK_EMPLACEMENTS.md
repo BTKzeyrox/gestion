@@ -53,7 +53,7 @@
 - [x] `GUIDE_SITE.md` mis à jour
 
 ## B2 — mode d'emploi pour BTK (lancer le script dans Supabase)
-1. Supabase → **SQL Editor** → New query. Lancer  `select public.df_take_backup();`  (c'est la sauvegarde ; elle répond un numéro : le noter).
+1. Supabase, projet **`blvuwirzmtmlehafnvew`** (vérifier l'adresse dans le navigateur) → **SQL Editor** → New query. Lancer  `select public.df_take_backup();`  (c'est la sauvegarde ; elle répond un numéro : le noter).
 2. Ouvrir le fichier `supabase/migrations/20261207_create_df_stock_plans.sql` (sur GitHub, bouton « Copy raw file »), tout copier, coller dans une nouvelle requête, **Run**. Réponse attendue : « Success. No rows returned ».
 3. Vérifier, une requête à la fois :
    - `select public.df_get_stock_plan('main');`  → attendu : `{"plan": {"floors": []}, "version": 0}`
@@ -63,13 +63,15 @@
 Rien ne change à l'écran tant que B3 (routes du serveur + branchement de l'écran) n'est pas fait : le plan reste sur l'appareil.
 
 ## B3 — déploiement (BTK)
-Le site (GitHub) appelle déjà `pos-plan` et `pos-plan-save` ; tant que `df-api` n'est pas redéployé, le plan marche sur l'appareil mais affiche « Le plan n'a pas pu être enregistré » (rien n'est perdu : les changements restent « à envoyer »).
-1. Vérifier que le SQL (B2) est bien en place : `select public.df_get_stock_plan('main');` → `{"plan": {"floors": []}, "version": 0}`.
+**Projet Supabase de `gestion` : `blvuwirzmtmlehafnvew`** (https://supabase.com/dashboard/project/blvuwirzmtmlehafnvew). Ne JAMAIS viser `fvkusbdhetxleimtdzqm` : c'est le projet de l'autre site (Nprojet). Le SQL (B2) et le serveur vont dans CE projet-là.
+`df-api` est en PLUSIEURS fichiers (`index.ts`, `totp.ts`, `accounting.ts`, `site-config.ts`) : coller seulement `index.ts` dans le tableau de bord ne suffit pas. On envoie tout le dossier avec `npm run deploy:server`.
+Le site (GitHub/Vercel) appelle déjà `pos-plan` et `pos-plan-save` ; tant que `df-api` n'est pas redéployé, le plan marche sur l'appareil mais affiche « Le plan n'a pas pu être enregistré » (rien n'est perdu : les changements restent « à envoyer »).
+1. Vérifier le SQL (B2), dans le projet `blvuwirzmtmlehafnvew` : `select public.df_get_stock_plan('main');` → `{"plan": {"floors": []}, "version": 0}`. Si « function does not exist » : le script B2 a été lancé dans un autre projet ; le relancer dans le bon (et dans l'autre projet, retirer la table vide avec les lignes `drop` du fichier SQL).
 2. Sauvegarde : `select public.df_take_backup();` (noter le numéro).
-3. Redéployer `df-api` : Supabase → projet `nprojet` → Edge Functions → `df-api` → coller TOUT le contenu de `supabase/functions/df-api/index.ts` (GitHub, « Copy raw file ») → **Deploy**. Garder « Verify JWT » désactivé. (Ou en ligne de commande : `supabase functions deploy df-api --no-verify-jwt --project-ref fvkusbdhetxleimtdzqm`.)
-4. Essayer : ouvrir la Caisse vendeur → « Plan du stock » → créer un étage et un cube → la ligne d'état doit dire « ✓ Plan enregistré, partagé avec les autres appareils ». Ouvrir la Caisse sur un 2e appareil : le même plan doit apparaître.
-5. Retour en arrière du serveur : redéployer la version précédente de `df-api` (la table et les fonctions SQL peuvent rester, elles ne gênent rien).
-Le serveur contient aussi la remise vendeur (commit `a5adb5a`, migration `20261207_sale_discount.sql` « pas encore déployés côté base ») : si elle n'est pas encore lancée dans la base, le faire AVANT de redéployer `df-api`.
+3. Remise vendeur (déjà dans le serveur) : `select count(*) from pg_proc where proname = 'df_make_sale' and pronargs = 8;` → `1` = migration `20261207_sale_discount.sql` déjà lancée ; `0` = la lancer AVANT de redéployer le serveur (sinon les ventes échouent : le serveur appelle `df_make_sale` avec la remise).
+4. Envoyer le serveur, sur un ordinateur avec Node 20+ et git : `git clone https://github.com/BTKzeyrox/gestion.git` (ou `git pull`), `cd gestion`, `npm ci`, puis `SUPABASE_ACCESS_TOKEN=sbp_... npm run deploy:server -- --confirm-ref blvuwirzmtmlehafnvew` (sous Windows PowerShell : `$env:SUPABASE_ACCESS_TOKEN="sbp_..."` puis `npm run deploy:server -- --confirm-ref blvuwirzmtmlehafnvew`). Le token se crée dans Supabase → Account → Access Tokens ; le révoquer ensuite. `--dry-run` montre ce qui serait envoyé sans rien envoyer. Le script finit par un test de santé : « Serveur en ligne ».
+5. Essayer : Caisse vendeur → « Plan du stock » → créer un étage et un cube → la ligne d'état dit « ✓ Plan enregistré, partagé avec les autres appareils » ; sur un 2e appareil, le même plan apparaît.
+6. Retour en arrière du serveur : renvoyer la version précédente du dossier (`git checkout <commit précédent> -- supabase/functions/df-api` puis `npm run deploy:server`). La table et les fonctions SQL peuvent rester.
 
 ## À essayer par BTK (seul BTK peut le faire)
 - Ouvrir la Caisse du vendeur sur un vrai téléphone et une tablette : bouton « Plan du stock », créer un étage, un cube, le glisser avec le doigt.
