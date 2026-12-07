@@ -54,8 +54,8 @@ export const PosTopBar: React.FC<Props> = ({ t, stickyClass, search, calcOpen, o
   const sorted = !!view && view.sort.filter(x => x.key !== 'favorite').length > 0;
   const calc = (
     <button type="button" aria-pressed={calcOpen} aria-label={t('Calculatrice', 'Calculator')} onClick={onCalc} data-pos-calc-toggle
-      className={`shrink-0 ${search ? 'min-h-[48px] min-w-[48px]' : 'min-h-[40px] min-w-[40px]'} rounded-xl border flex items-center justify-center cursor-pointer shadow-sm ${calcOpen ? 'bg-sky-700 border-sky-300 text-white ring-2 ring-sky-300/40' : 'bg-sky-950/70 border-sky-500 text-sky-100'}`}>
-      <Calculator className="w-5 h-5" aria-hidden="true" /></button>
+      className={`shrink-0 min-h-[52px] min-w-[52px] rounded-xl border-2 flex items-center justify-center cursor-pointer shadow-md active:scale-95 ${calcOpen ? 'bg-amber-400 border-amber-200 text-slate-900 ring-2 ring-amber-300/60' : 'bg-amber-300 border-amber-500 text-slate-900'}`}>
+      <Calculator className="w-7 h-7" strokeWidth={2.5} aria-hidden="true" /></button>
   );
   return (
     <div className={`${stickyClass} z-10 -mx-1 px-1 py-1.5 space-y-1.5 bg-[#0b1220]`} data-pos-topbar>
