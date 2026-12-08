@@ -279,6 +279,15 @@ ok(JSON.stringify(menuFor('employee', '', S.sellerViews(asView({ id: 'a', role: 
   const L = [mk('a', '', 5), mk('b', 'depot', 3), mk('c', 'main', 2), mk('d', 'depot', 0)];
   const sp = S.sellerSpaces(L);
   ok(sp.length === 2 && sp[0].id === 'main' && sp[0].name === 'Stockage 1' && sp[1].id === 'depot' && sp[1].name === 'Stockage 2', 'vendeur : deux stockages, « main » en premier, nommés Stockage 1 et 2');
+  const A = await import('../src/utils/posSellerAdd');
+  ok(JSON.stringify(A.checkAddDraft({ name: '  Savon   neuf ', price: '2 500', qty: '12' })) === JSON.stringify({ ok: true, clean: { name: 'Savon neuf', sell_price_ar: 2500, qty: 12 } }), 'nouveau produit : nom propre, prix avec espaces, quantité');
+  ok(A.checkAddDraft({ name: 'A', price: '1000', qty: '' }).ok === true && (A.checkAddDraft({ name: 'A', price: '1000', qty: '' }) as any).clean.qty === 0, 'nouveau produit : quantité vide = 0');
+  ok([['', '100', '1', 'name'], ['A', '', '1', 'price'], ['A', '0', '1', 'price'], ['A', '10,5', '1', 'price'], ['A', '1e3', '1', 'price'], ['A', '5000000000', '1', 'price'], ['A', '100', '-1', 'qty'], ['A', '100', '1,5', 'qty'], ['A', '100', '2000000', 'qty']].every(([n, p, q, e]) => (A.checkAddDraft({ name: n, price: p, qty: q }) as any).error === e), 'nouveau produit : nom vide, prix 0 ou décimal ou énorme, quantité négative ou décimale refusés');
+  ok(A.newProductId() !== A.newProductId() && /^pv-[a-z0-9]+$/.test(A.newProductId()), 'nouveau produit : identifiants uniques');
+  const addSrc = fs.readFileSync('src/components/pos/PosSellerAddProduct.tsx', 'utf8'), pageSrc = fs.readFileSync('src/views/PosSellerPage.tsx', 'utf8');
+  ok(/onKeyDown=\{next\(priceRef\)\}/.test(addSrc) && /onKeyDown=\{next\(qtyRef\)\}/.test(addSrc) && /if \(e\.key === 'Enter'\) \{ e\.preventDefault\(\); void save\(true\)/.test(addSrc), 'nouveau produit : Entrée passe au champ suivant, Entrée dans la quantité = ajouter un autre');
+  ok(/idRef\.current = newProductId\(\);/.test(addSrc) && !/idRef\.current = newProductId\(\);[\s\S]{0,40}if \(!r\.ok\)/.test(addSrc) && /nameRef\.current\?\.focus\(\)/.test(addSrc), 'nouveau produit : l\'identifiant ne change qu\'après un succès, le curseur revient sur le nom');
+  ok(/\{canAdd && <button[\s\S]{0,400}data-pos-add-open/.test(pageSrc) && /setCanAdd\(r\.canAdd === true\)/.test(pageSrc) && /\{addOpen && canAdd && <PosSellerAddProduct/.test(pageSrc), 'caisse vendeur : le bouton « Nouveau produit » n\'apparaît que si le serveur dit que c\'est autorisé');
   const named = S.sellerSpaces(L, { main: 'Boutique', depot: 'Réserve' });
   ok(named[0].name === 'Boutique' && named[1].name === 'Réserve' && S.sellerSpaces(L, { depot: 'Réserve' })[0].name === 'Stockage 1', 'vendeur : les vrais noms des stockages ; « Stockage N » seulement s\'ils manquent');
   ok(JSON.stringify(S.cleanSpaceNames([{ id: 'main', name: '  Ma   boutique ' }, { id: 'BAD id', name: 'x' }, { id: 'a', name: '' }, { id: 'b', name: 5 }, null, 'z'])) === JSON.stringify({ main: 'Ma boutique' }) && JSON.stringify(S.cleanSpaceNames('nope')) === '{}', 'noms reçus : on ne garde que id valide + nom texte court');

@@ -31,7 +31,7 @@ ok(R.ROLES.includes('seller') && R.CREATABLE_ROLES.includes('seller') && rolesSr
 ok(R.ROLE_NAMES.seller[0] === 'Vendeur' && R.ROLE_NAMES.seller[1] === 'Seller', 'nom du rôle : « Vendeur » / « Seller »');
 ok(rolesSrv.roleOf('seller') === 'seller' && !rolesSrv.isOperator('seller') && !rolesSrv.isMoneyRole('seller') && !R.isOperator('seller') && !R.isMoneyRole('seller'), 'le Vendeur n\'est ni opérateur (pas de vacations, présence ni paie d\'opérateur) ni responsable de l\'argent');
 ok(R.isCreatableRole('admin') === false && rolesSrv.isCreatableRole('admin') === false, 'on ne crée toujours jamais un second responsable');
-ok(JSON.stringify(rolesSrv.SELLER_ROUTES) === JSON.stringify(R.SELLER_ROUTES) && R.SELLER_ROUTES.join() === 'state,pos-products,pos-sales,pos-sale,pos-plan,pos-plan-save,pos-return,pos-exchange,pos-space-request,logout', 'routes du Vendeur identiques sur le site et le serveur : state, pos-products, pos-sales, pos-sale, pos-plan, pos-plan-save, pos-return, pos-exchange (réglage éteint = refusées par le serveur), logout');
+ok(JSON.stringify(rolesSrv.SELLER_ROUTES) === JSON.stringify(R.SELLER_ROUTES) && R.SELLER_ROUTES.join() === 'state,pos-products,pos-sales,pos-sale,pos-plan,pos-plan-save,pos-return,pos-exchange,pos-space-request,pos-product-add,pos-upload,logout', 'routes du Vendeur identiques sur le site et le serveur : state, pos-products, pos-sales, pos-sale, pos-plan, pos-plan-save, pos-return, pos-exchange (réglage éteint = refusées par le serveur), logout');
 
 // ---------- 2) Le serveur ne répond au Vendeur que sur SES routes ----------
 const cols = ['users', 'posts', 'contracts', 'settings', 'news', 'messages', 'groups', 'advances', 'payroll', 'securityLogs', 'sheets', 'leaves', 'shifts', 'reviews', ...R.MONEY_COLS];

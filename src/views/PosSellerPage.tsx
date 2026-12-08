@@ -6,7 +6,7 @@
 // le serveur ne l'écrit qu'UNE fois. La liste des produits vient alors de l'appareil, le stock affiché = dernier stock connu − ventes en attente. Ce que le serveur refuse va dans « À revoir ». La page ne touche jamais le stockage local.
 // Les règles sont dans utils/posSeller.ts et utils/pos.ts ; les composants (carte produit, ticket, paiement, calculatrice) sont ceux de la Caisse du responsable. FR/EN avec t(fr, en).
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Calculator, LayoutGrid, LogOut, RefreshCw, Search, ShoppingCart, X } from 'lucide-react';
+import { Calculator, LayoutGrid, LogOut, Plus, RefreshCw, Search, ShoppingCart, X } from 'lucide-react';
 import { db } from '../db/store';
 import { applyUpdate, hasUpdatePending, onUpdateAvailable } from '../utils/updateWatcher';
 import { useApp } from '../context/AppContext';
@@ -26,6 +26,7 @@ import { calcSession } from '../utils/posCalcSession';
 import { PosDayChipSeller } from '../components/pos/PosDayChip';
 import { PosSellerSales } from '../components/pos/PosSellerSales';
 import { PosSellerReturnSheet } from '../components/pos/PosSellerReturnSheet';
+import { PosSellerAddProduct } from '../components/pos/PosSellerAddProduct';
 import { DEFAULT_RETURN_RULE, type ReturnRule } from '../utils/posSellerReturn';
 import { PosSellerDone } from '../components/pos/PosSellerDone';
 import { PosFloatingPanel } from '../components/pos/PosFloatingPanel';
@@ -103,6 +104,8 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const [askOpen, setAskOpen] = useState(false);
   const [askMsg, setAskMsg] = useState('');
   const [askBusy, setAskBusy] = useState(false);
+  const [canAdd, setCanAdd] = useState(false); // le responsable autorise ce vendeur à ajouter des produits
+  const [addOpen, setAddOpen] = useState(false);
   const spaces = useMemo(() => sellerSpaces(list, spaceNames), [list, spaceNames]);
   const current = spaces.find(s => s.id === (mySpace ?? spaceId)) ?? spaces[0]; // inconnu ou disparu = le premier
   const shown = useMemo(() => (current ? sellerInSpace(list, current.id) : list), [list, current]);
@@ -121,7 +124,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const loadProducts = useCallback(async () => {
     setLoading(true);
     const r = await db.posSellerProducts();
-    if (r.ok) { setList(r.products); setLoadError(''); setNetDown(false); setCachedAt(''); if (r.discount) setDiscountCfg(r.discount); if (r.returns) setReturnRule(r.returns); if (r.spaces) setSpaceNames(r.spaces); setMySpace(r.mySpace ?? null); setSpaceReq(r.spaceRequest ?? null); off.cacheProducts(r.products, r.discount, r.spaces, r.mySpace); }
+    if (r.ok) { setList(r.products); setLoadError(''); setNetDown(false); setCachedAt(''); if (r.discount) setDiscountCfg(r.discount); if (r.returns) setReturnRule(r.returns); if (r.spaces) setSpaceNames(r.spaces); setMySpace(r.mySpace ?? null); setSpaceReq(r.spaceRequest ?? null); setCanAdd(r.canAdd === true); off.cacheProducts(r.products, r.discount, r.spaces, r.mySpace); }
     else if ((r.status === 0 || r.status >= 500) && off.cachedProducts()?.list.length) { const c = off.cachedProducts()!; setNetDown(true); setList(c.list); if (c.discount) setDiscountCfg(c.discount); if (c.spaces) setSpaceNames(c.spaces); setMySpace(c.my_space ?? null); setCachedAt(c.at); setLoadError(''); } // sans réseau : la dernière liste connue, avec le réglage des remises connu (C14)
     else setLoadError(r.status === 0 ? t('Pas de réseau : la liste des produits n\'a pas pu être chargée. Connectez-vous une fois pour la garder sur cet appareil.', 'No network: the product list could not be loaded. Connect once to keep it on this device.') : r.status === 403 ? t('Vous n\'avez pas (ou plus) le droit de vendre. Prévenez le responsable.', 'You are not (or no longer) allowed to sell. Tell the manager.') : t('La liste des produits n\'a pas pu être chargée.', 'The product list could not be loaded.'));
     setLoading(false);
@@ -305,6 +308,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
             {cart.length > 0 && <p className="text-[11px] text-amber-300 mt-1.5">{t('Videz le ticket pour changer de stockage.', 'Empty the ticket to change storage.')}</p>}
           </div> : undefined} />
           {fullscreen && updateReady && <button type="button" onClick={requestUpdate} data-pos-seller-update title={t('Une nouvelle version est prête', 'A new version is ready')} className="shrink-0 min-h-[44px] px-3 rounded-lg border border-blue-400 bg-blue-600 text-white text-sm font-semibold flex items-center gap-1.5"><RefreshCw className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Mettre à jour', 'Update')}</span><span className="sm:hidden">{t('Mise à jour', 'Update')}</span></button>}
+          {canAdd && <button type="button" onClick={() => setAddOpen(true)} aria-label={t('Nouveau produit', 'New product')} title={t('Nouveau produit', 'New product')} data-pos-add-open className="shrink-0 min-h-[44px] px-3 rounded-lg border border-emerald-500 bg-emerald-700 text-white text-sm font-semibold flex items-center gap-1.5"><Plus className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Produit', 'Product')}</span></button>}
           <button type="button" onClick={() => { setTab('sell'); setPlanOpen(v => !v); }} aria-pressed={planOpen} aria-label={t('Plan du stock', 'Stock plan')} title={t('Plan du stock', 'Stock plan')} data-pos-plan-toggle className={`shrink-0 min-h-[44px] px-3 rounded-lg border text-sm font-semibold flex items-center gap-1.5 ${planOpen ? 'border-emerald-400 bg-emerald-700 text-white' : 'border-slate-700 bg-slate-900/60 text-slate-200'}`}><LayoutGrid className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Plan du stock', 'Stock plan')}</span></button>
           <button type="button" onClick={() => { void (tab === 'sales' ? loadSales() : loadProducts()); if (tab !== 'sales') sp.retry(); }} disabled={loading || salesState === 'loading'} aria-label={t('Actualiser', 'Refresh')} data-pos-refresh className="shrink-0 min-h-[44px] min-w-[44px] rounded-lg border border-slate-700 bg-slate-900/60 text-slate-200 flex items-center justify-center disabled:opacity-50"><RefreshCw className={`w-5 h-5 ${(loading || salesState === 'loading') ? 'animate-spin' : ''}`} aria-hidden="true" /></button>
           {fullscreen && onLogout && <button type="button" onClick={requestLogout} data-pos-seller-logout aria-label={t('Déconnexion', 'Log out')} className="shrink-0 min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-900/60 text-slate-200 text-sm font-semibold flex items-center gap-1.5"><LogOut className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Déconnexion', 'Log out')}</span></button>}
@@ -378,6 +382,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
       )}
       {holdId && products.find(p => p.id === holdId) && <PosHoldQuantity product={products.find(p => p.id === holdId)!} stock={qty.get(holdId) ?? 0} inCart={inCart(holdId)} onAdd={value => addHeldQuantity(holdId, value)} onClose={() => setHoldId(null)} t={t} />}
       {paying && <PosPaySheet total={total} busy={busy} error={payError} onClose={() => setPaying(false)} discountOn={discountCfg.on} maxPct={discountCfg.max_pct} onConfirm={(r, _pay, d) => { void confirmSale(r, d); }} t={t} />}
+      {addOpen && canAdd && <PosSellerAddProduct spaceName={mySpace ? spaceNames[mySpace] : undefined} onAdded={() => { void loadProducts(); }} onClose={() => setAddOpen(false)} t={t} />}
       {retSheet && <PosSellerReturnSheet sale={retSheet.sale} mode={retSheet.mode} products={list} rule={returnRule} onClose={() => setRetSheet(null)} onDone={msg => { setRetSheet(null); showToast(msg, 'success'); void loadSales(); void loadProducts(); }} t={t} />}
     </div>
   );

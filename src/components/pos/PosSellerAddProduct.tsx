@@ -1,0 +1,103 @@
+// Caisse du vendeur : fenêtre « Nouveau produit » (seulement si le responsable l'a autorisé sur sa fiche). 4 champs : photo, nom, quantité, prix de vente.
+// « Enregistrer » ferme ; « Enregistrer et ajouter un autre » vide les champs et remet le curseur sur le nom. Entrée passe au champ suivant ; Entrée dans la quantité = ajouter un autre.
+// Le produit va dans le stockage du vendeur (le serveur décide). Sans réseau : on le dit, les champs sont gardés. Même demande renvoyée = un seul produit (identifiant gardé).
+// Utilisé par : views/PosSellerPage.tsx. Règles pures : utils/posSellerAdd.ts. Contrôlé par : npm run check:pos-seller. FR/EN avec t(fr, en).
+import React, { useRef, useState } from 'react';
+import { Camera, X } from 'lucide-react';
+import { db } from '../../db/store';
+import { SafeImage } from '../SafeImage';
+import { compressImageToDataUrl } from '../../utils/imageUtils';
+import { checkAddDraft, newProductId } from '../../utils/posSellerAdd';
+
+type T = (fr: string, en: string) => string;
+
+export const PosSellerAddProduct: React.FC<{ spaceName?: string; onAdded: () => void; onClose: () => void; t: T }> = ({ spaceName, onAdded, onClose, t }) => {
+  const [name, setName] = useState('');
+  const [price, setPrice] = useState('');
+  const [qty, setQty] = useState('');
+  const [photo, setPhoto] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState('');
+  const idRef = useRef(newProductId());
+  const nameRef = useRef<HTMLInputElement>(null);
+  const priceRef = useRef<HTMLInputElement>(null);
+  const qtyRef = useRef<HTMLInputElement>(null);
+
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    setError(''); setPhotoBusy(true);
+    try {
+      const r = await db.posUpload(await compressImageToDataUrl(file, 640));
+      if (r.ok && r.url) setPhoto(r.url); else setError(r.error || t('Photo non envoyée. Vérifiez la connexion et réessayez.', 'Photo not sent. Check the connection and try again.'));
+    } catch { setError(t('Image illisible.', 'Unreadable image.')); } finally { setPhotoBusy(false); }
+  };
+
+  const save = async (another: boolean) => {
+    if (busy || photoBusy) return;
+    setError(''); setDone('');
+    const v = checkAddDraft({ name, price, qty });
+    if (!v.ok) {
+      setError(v.error === 'name' ? t('Écrivez le nom du produit.', 'Write the product name.') : v.error === 'price' ? t('Le prix de vente doit être un nombre entier, plus grand que 0.', 'The selling price must be a whole number above 0.') : t('La quantité doit être un nombre entier.', 'The quantity must be a whole number.'));
+      (v.error === 'name' ? nameRef : v.error === 'price' ? priceRef : qtyRef).current?.focus();
+      return;
+    }
+    setBusy(true);
+    const r = await db.posProductAdd({ product_id: idRef.current, name: v.clean.name, sell_price_ar: v.clean.sell_price_ar, qty: v.clean.qty, photo_url: photo });
+    setBusy(false);
+    if (!r.ok) { setError(r.status === 0 ? t('Pas de réseau : rien n\'est parti. Vos champs sont gardés, réessayez.', 'No network: nothing was sent. Your fields are kept, try again.') : (r.error || t('Ajout impossible.', 'Could not add.'))); return; }
+    onAdded();
+    if (another) {
+      idRef.current = newProductId();
+      setName(''); setPrice(''); setQty(''); setPhoto('');
+      setDone(`✓ ${v.clean.name} ${t('ajouté', 'added')}`);
+      setTimeout(() => nameRef.current?.focus(), 0);
+    } else onClose();
+  };
+
+  const next = (ref: React.RefObject<HTMLInputElement | null>) => (e: React.KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); ref.current?.focus(); } };
+  const field = 'w-full min-h-[48px] rounded-lg border border-slate-600 bg-slate-900 px-3 text-base text-white';
+
+  return (
+    <div className="fixed inset-0 z-[120] bg-black/70 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={t('Nouveau produit', 'New product')} data-pos-add-product>
+      <div className="w-full sm:max-w-md max-h-[94dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-slate-700 bg-[#0b1220] p-4 text-slate-100 shadow-2xl space-y-3">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1"><h2 className="text-lg font-bold">{t('Nouveau produit', 'New product')}</h2>{spaceName && <p className="text-xs text-slate-400">{t('Ajouté dans', 'Added to')} « {spaceName} »</p>}</div>
+          <button type="button" onClick={onClose} aria-label={t('Fermer', 'Close')} className="min-h-[44px] min-w-[44px] -mt-1 -mr-1 flex items-center justify-center text-slate-300" data-pos-add-close><X className="w-5 h-5" /></button>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <label className="relative shrink-0 w-20 h-20 rounded-xl border border-dashed border-slate-500 bg-slate-900 flex items-center justify-center overflow-hidden cursor-pointer" data-pos-add-photo>
+            {photo ? <SafeImage src={photo} alt="" className="w-full h-full object-cover" /> : <Camera className={`w-7 h-7 ${photoBusy ? 'animate-pulse text-sky-300' : 'text-slate-300'}`} aria-hidden="true" />}
+            <input type="file" accept="image/*" className="absolute inset-0 opacity-0 cursor-pointer" aria-label={t('Photo du produit', 'Product photo')} onChange={e => { void pickPhoto(e.target.files?.[0]); e.target.value = ''; }} />
+          </label>
+          <div className="min-w-0 flex-1">
+            <label className="block text-xs text-slate-300 mb-1" htmlFor="pos-add-name">{t('Nom', 'Name')}</label>
+            <input id="pos-add-name" ref={nameRef} autoFocus value={name} onChange={e => setName(e.target.value)} onKeyDown={next(priceRef)} enterKeyHint="next" maxLength={80} className={field} data-pos-add-name />
+          </div>
+        </div>
+        <p className="text-[11px] text-slate-400 -mt-1">{photoBusy ? t('Envoi de la photo…', 'Sending the photo…') : t('Photo : touchez le carré (facultatif).', 'Photo: tap the square (optional).')}</p>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs text-slate-300 mb-1" htmlFor="pos-add-price">{t('Prix de vente (Ar)', 'Selling price (Ar)')}</label>
+            <input id="pos-add-price" ref={priceRef} inputMode="numeric" value={price} onChange={e => setPrice(e.target.value.replace(/[^\d\s]/g, ''))} onKeyDown={next(qtyRef)} enterKeyHint="next" className={field} data-pos-add-price />
+          </div>
+          <div>
+            <label className="block text-xs text-slate-300 mb-1" htmlFor="pos-add-qty">{t('Quantité en stock', 'Quantity in stock')}</label>
+            <input id="pos-add-qty" ref={qtyRef} inputMode="numeric" value={qty} onChange={e => setQty(e.target.value.replace(/[^\d\s]/g, ''))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void save(true); } }} enterKeyHint="done" className={field} data-pos-add-qty />
+          </div>
+        </div>
+
+        {error && <p role="alert" className="text-sm text-red-300" data-pos-add-error>{error}</p>}
+        {done && !error && <p role="status" className="text-sm text-emerald-300" data-pos-add-done>{done}</p>}
+
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => void save(false)} disabled={busy || photoBusy} className="min-h-[48px] rounded-xl bg-emerald-600 text-white font-bold disabled:opacity-50" data-pos-add-save>{busy ? t('Envoi…', 'Sending…') : t('Enregistrer', 'Save')}</button>
+          <button type="button" onClick={() => void save(true)} disabled={busy || photoBusy} className="min-h-[48px] rounded-xl border border-emerald-500 text-emerald-100 font-semibold disabled:opacity-50" data-pos-add-another>{t('Enregistrer et ajouter un autre', 'Save and add another')}</button>
+        </div>
+      </div>
+    </div>
+  );
+};

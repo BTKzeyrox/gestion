@@ -13,7 +13,7 @@ const sql = fs.readFileSync('supabase/migrations/20261129_create_df_sales.sql', 
 const grab = (a: string, b: string): string => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error(`bloc introuvable : ${a}`); return src.slice(i, j); };
 const block = grab('// ===== BEGIN POS', '// ===== END POS =====');
 const routes = grab('// ---------- Caisse (C8) : vendre, rendre, lister ----------', "// ---------- Journal d'audit : écriture");
-const js = transformSync(`${block}\n${routes}\nreturn { posCleanSale, posCleanReturn, posCleanExchange, posExchangeRoute, posErrorOf, posSellerProduct, posCanSell, posCanReturn, posSalesScope, posDelta, POS_ERRORS, posSaleRoute, posReturnRoute, posProductsRoute, posSalesRoute, posSoldAt, posSpaceRequestRoute, posSpaceDecisionRoute };`.replace(/^return /m, 'export const __r = '), { loader: 'ts' }).code.replace('export const __r = ', 'return ');
+const js = transformSync(`${block}\n${routes}\nreturn { posCleanSale, posCleanReturn, posCleanExchange, posExchangeRoute, posErrorOf, posSellerProduct, posCanSell, posCanReturn, posSalesScope, posDelta, POS_ERRORS, posSaleRoute, posReturnRoute, posProductsRoute, posSalesRoute, posSoldAt, posSpaceRequestRoute, posSpaceDecisionRoute, posProductAddRoute, posUploadRoute };`.replace(/^return /m, 'export const __r = '), { loader: 'ts' }).code.replace('export const __r = ', 'return ');
 
 // ---- fausse base ----
 interface Call { fn: string; args: any }
@@ -42,8 +42,10 @@ const sb = {
 };
 const cleanPosSettings = (v: any) => ({ ...(v && v.discounts === true ? { discounts: true } : {}), ...(v && Number.isInteger(v.discount_max_pct) ? { discount_max_pct: v.discount_max_pct } : {}), ...(v && v.seller_returns === true ? { seller_returns: true } : {}), ...(v && Number.isInteger(v.seller_return_max_ar) ? { seller_return_max_ar: v.seller_return_max_ar } : {}), ...(v && Number.isInteger(v.seller_return_hours) ? { seller_return_hours: v.seller_return_hours } : {}) });
 const cleanStockSpaces = (raw: any) => (Array.isArray(raw) ? raw.filter((x: any) => x && typeof x.id === 'string' && typeof x.name === 'string' && /^[a-z0-9_-]{1,32}$/.test(x.id)).map((x: any) => ({ id: x.id, name: x.name.replace(/\s+/g, ' ').trim().slice(0, 40) })) : null); // copie simple de celle du serveur
-const mk = new Function('sb', 'invTodayMada', 'auditLog', 'auditLabelOf', 'T', 'cleanPosSettings', 'cleanStockSpaces', 'getUserRow', js);
-const R = mk(sb, () => '2026-11-29', async (_me: any, action: string, target: any, detail: any) => { audit.push({ action, target, detail }); }, (d: any) => String(d?.id || ''), { products: 'df_products', stock: 'df_stock_moves', settings: 'df_settings', users: 'df_users' }, cleanPosSettings, cleanStockSpaces, getUserRow);
+// copie simple de `cleanProduct` du serveur (nom, prix, photo de chez nous seulement)
+const cleanProduct = (rec: any, existing: any, meId: string, now: string) => { const name = String(rec?.name || '').trim().slice(0, 80); if (!name) return { ok: false, reason: 'name' }; const photo = typeof rec.photo_url === 'string' ? rec.photo_url.trim() : ''; if (photo && !photo.startsWith('https://res.cloudinary.com/ok/')) return { ok: false, reason: 'photo' }; return { ok: true, save: { id: rec.id, name, photo_url: photo, sell_price_ar: Math.round(Number(rec.sell_price_ar)), buy_price_ar: 0, storage_id: rec.storage_id, created_by: meId, created_at: now, updated_at: now } }; };
+const mk = new Function('sb', 'invTodayMada', 'auditLog', 'auditLabelOf', 'T', 'cleanPosSettings', 'cleanStockSpaces', 'getUserRow', 'cleanProduct', js);
+const R = mk(sb, () => '2026-11-29', async (_me: any, action: string, target: any, detail: any) => { audit.push({ action, target, detail }); }, (d: any) => String(d?.id || ''), { products: 'df_products', stock: 'df_stock_moves', settings: 'df_settings', users: 'df_users' }, cleanPosSettings, cleanStockSpaces, getUserRow, cleanProduct);
 const res = () => { const r: any = { code: 200, body: null }; r.status = (c: number) => { r.code = c; return r; }; r.json = (b: any) => { r.body = b; return r; }; return r; };
 const admin = { id: 'a1', role: 'admin' }, seller = { id: 's1', role: 'employee', can_sell: true }, plain = { id: 'e1', role: 'employee' };
 
@@ -222,7 +224,7 @@ ok(r.code === 403, 'liste des ventes : refusée à un employé non autorisé');
   ok(r.code === 200 && r.body.duplicate === true && audit.length === 0, 'même échange renvoyé : rien de plus dans le journal');
   // ce que le vendeur apprend du réglage
   reset(); on({ seller_return_max_ar: 12000, seller_return_hours: 6 }); tables.df_products = []; tables.df_stock_moves = []; r = res(); await R.posProductsRoute({}, r, seller);
-  ok(r.code === 200 && JSON.stringify(r.body.returns) === JSON.stringify({ on: true, max_ar: 12000, hours: 6 }) && Object.keys(r.body).sort().join() === 'discount,my_space,products,returns,space_request,spaces', 'produits : le vendeur apprend seulement permis ou non, plafond et durée (rien d\'autre des réglages)');
+  ok(r.code === 200 && JSON.stringify(r.body.returns) === JSON.stringify({ on: true, max_ar: 12000, hours: 6 }) && Object.keys(r.body).sort().join() === 'can_add,discount,my_space,products,returns,space_request,spaces', 'produits : le vendeur apprend seulement permis ou non, plafond et durée (rien d\'autre des réglages)');
   reset(); tables.df_products = []; tables.df_stock_moves = []; r = res(); await R.posProductsRoute({}, r, seller);
   ok(JSON.stringify(r.body.returns) === JSON.stringify({ on: false, max_ar: 20000, hours: 24 }), 'sans réglage : retours du vendeur éteints, 20 000 Ar et 24 h');
 }
@@ -291,6 +293,40 @@ ok(parseSaleNote('Vente V-20261129-001 · prix 3500')?.price === 3500, 'les note
   const rd = (f: string) => fs.readFileSync(f, 'utf8');
   ok(/spaces = db\.getUsers\(\)\.filter\(u => u\.space_request\)/.test(rd('src/utils/pendingCount.ts')) && /\+ spaces \}/.test(rd('src/utils/pendingCount.ts')), 'la demande de stockage est comptée dans les validations (cloche, menu, accueil)');
   ok(rd('src/views/admin/AdminDashboard.tsx').includes("<SpaceRequestsCard />") && rd('src/views/admin/EmployeesManagement.tsx').includes('<SpaceRequestsCard />') && rd('src/components/SpaceRequestsCard.tsx').includes('db.posSpaceDecision'), 'le responsable voit la demande dans Validations et dans Équipe, avec Accepter / Refuser');
+  // ajout de produit par le vendeur (autorisé par le responsable, vendeur par vendeur)
+  const adder = { id: 's1', role: 'employee', can_sell: true, can_add_products: true, sell_space: 's2' };
+  const addBody = (o: any = {}) => ({ body: { product_id: 'pv-1', name: '  Savon   neuf ', sell_price_ar: 2500, qty: 12, photo_url: '', ...o } });
+  const addTables = () => ({ ...spaceTables(), df_stock_moves: [] as any[] });
+  reset(); tables = addTables(); r = res(); await R.posProductAddRoute(addBody(), r, adder);
+  const pu = upserts.find(u => u.table === 'df_products'), mu = upserts.find(u => u.table === 'df_stock_moves');
+  ok(r.code === 200 && !!pu && pu.value.data.name === 'Savon neuf' && pu.value.data.sell_price_ar === 2500 && pu.value.data.buy_price_ar === 0 && pu.value.data.storage_id === 's2' && pu.value.data.created_by === 's1', 'ajout : nom propre, prix de vente, prix d\'achat 0, dans le stockage du vendeur');
+  ok(!!mu && mu.value.data.type === 'in' && mu.value.data.qty === 12 && mu.value.id === 'pv-1-start' && audit.some(a => a.action === 'pos_product_add'), 'ajout : quantité = entrée « stock de départ » (id fixe) et journal d\'audit');
+  reset(); tables = addTables(); r = res(); await R.posProductAddRoute(addBody({ qty: 0 }), r, adder);
+  ok(r.code === 200 && !upserts.some(u => u.table === 'df_stock_moves'), 'ajout sans quantité : pas d\'entrée de stock');
+  reset(); tables = addTables(); r = res(); await R.posProductAddRoute(addBody(), r, { ...adder, can_add_products: false });
+  ok(r.code === 403 && r.body.code === 'add_off' && upserts.length === 0, 'ajout refusé si le responsable ne l\'a pas autorisé');
+  reset(); tables = addTables(); r = res(); await R.posProductAddRoute(addBody(), r, plain);
+  ok(r.code === 403 && upserts.length === 0, 'ajout refusé pour quelqu\'un qui ne vend pas');
+  for (const [label, o, code] of [['nom vide', { name: '   ' }, 'bad_name'], ['prix 0', { sell_price_ar: 0 }, 'bad_price'], ['prix décimal', { sell_price_ar: 10.5 }, 'bad_price'], ['prix texte', { sell_price_ar: 'abc' }, 'bad_price'], ['quantité négative', { qty: -1 }, 'bad_qty'], ['quantité décimale', { qty: 1.5 }, 'bad_qty'], ['quantité folle', { qty: 2e9 }, 'bad_qty'], ['identifiant invalide', { product_id: 'a b/c' }, 'bad_id'], ['photo d\'ailleurs', { photo_url: 'https://evil.example/x.png' }, 'bad_photo']] as const) {
+    reset(); tables = addTables(); r = res(); await R.posProductAddRoute(addBody(o as any), r, adder); ok(r.body.code === code && upserts.length === 0, `ajout refusé : ${label}`);
+  }
+  reset(); tables = addTables(); tables.df_products.push({ id: 'p9', name: 'savon NEUF', sell_price_ar: 1, storage_id: 's2' }); r = res(); await R.posProductAddRoute(addBody(), r, adder);
+  ok(r.code === 409 && r.body.code === 'name_taken' && upserts.length === 0, 'ajout refusé : nom déjà pris dans CE stockage (sans tenir compte des majuscules)');
+  reset(); tables = addTables(); tables.df_products.push({ id: 'p9', name: 'Savon neuf', sell_price_ar: 1, storage_id: 'main' }); r = res(); await R.posProductAddRoute(addBody(), r, adder);
+  ok(r.code === 200, 'même nom dans un AUTRE stockage : permis');
+  reset(); tables = addTables(); tables.df_products.push({ id: 'pv-1', name: 'Savon neuf', sell_price_ar: 2500, storage_id: 's2', created_by: 's1' }); r = res(); await R.posProductAddRoute(addBody(), r, adder);
+  ok(r.code === 200 && r.body.duplicate === true && upserts.length === 0, 'même demande renvoyée : un seul produit, rien d\'écrit deux fois');
+  reset(); tables = addTables(); tables.df_products.push({ id: 'pv-1', name: 'Produit de l\'admin', sell_price_ar: 9999, storage_id: 's2', created_by: 'a1' }); r = res(); await R.posProductAddRoute(addBody(), r, adder);
+  ok(r.code === 409 && upserts.length === 0 && tables.df_products.find((p: any) => p.id === 'pv-1').name === 'Produit de l\'admin', 'un vendeur ne peut JAMAIS écraser un produit existant en reprenant son identifiant');
+  reset(); tables = addTables(); r = res(); await R.posUploadRoute({ body: { dataUrl: 'data:application/pdf;base64,AAAA' } }, r, adder);
+  ok(r.code === 400 && r.body.code === 'bad_photo', 'photo : seulement une image');
+  reset(); tables = addTables(); r = res(); await R.posUploadRoute({ body: { dataUrl: 'data:image/png;base64,AAAA' } }, r, { ...adder, can_add_products: false });
+  ok(r.code === 403 && r.body.code === 'add_off', 'photo : refusée si l\'ajout n\'est pas autorisé');
+  reset(); tables = addTables(); r = res(); await R.posProductsRoute({}, r, adder);
+  ok(r.body.can_add === true, 'la liste dit au vendeur autorisé qu\'il peut ajouter');
+  reset(); tables = addTables(); r = res(); await R.posProductsRoute({}, r, { ...adder, can_add_products: undefined });
+  ok(r.body.can_add === false, 'sans autorisation : pas de bouton d\'ajout');
+  ok(/const wantAdd = admin \? \(rec as any\)\.can_add_products === true : \(existing as any\)\?\.can_add_products === true;/.test(src), 'synchro : seul le responsable change « peut ajouter des produits »');
   // demande de changement
   reset(); tables = spaceTables(); r = res(); await R.posSpaceRequestRoute({ body: { to: 'main' } }, r, sp2);
   ok(r.code === 200 && r.body.request.to === 'main' && upserts.length === 1 && upserts[0].value.data.space_request.to === 'main' && upserts[0].value.data.sell_space === 's2', 'demande : enregistrée sur la fiche, le stockage actuel ne change PAS');

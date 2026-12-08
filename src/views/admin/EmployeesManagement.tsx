@@ -130,6 +130,7 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
   const [newShift, setNewShift] = useState<ShiftType>('day');
   const [newTeam, setNewTeam] = useState('');
   const [editTeam, setEditTeam] = useState('');
+  const [editCanAdd, setEditCanAdd] = useState(false); // « Peut ajouter des produits » depuis la Caisse (le responsable autorise, vendeur par vendeur)
   const [editSellSpace, setEditSellSpace] = useState(''); // stockage qui vend (vide = pas de limite) : seul le responsable le choisit
   const [editCanSell, setEditCanSell] = useState(false); // Caisse (C8) : « Peut vendre » (opérateur ou chef d'équipe avec compte)
   const [editPayMode, setEditPayMode] = useState(''); // M26.6 : '' = comme l'entreprise
@@ -203,6 +204,7 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
     setEditTeam(user.team || '');
     setEditCanSell(user.can_sell === true);
     setEditSellSpace(user.sell_space || '');
+    setEditCanAdd(user.can_add_products === true);
     setEditPayMode(user.pay_mode || '');
     setEditPayRate(user.pay_rate_ar ? String(user.pay_rate_ar) : '');
     setEditBadge(user.performance_badge);
@@ -237,7 +239,7 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
       shift: editShift,
       team: cleanTeam(editTeam),
       ...((editingUser.role === 'employee' || editingUser.role === 'team_lead') && !(editingUser as any).entry_only ? { can_sell: editCanSell } : {}),
-      ...((editingUser.role === 'seller' || ((editingUser.role === 'employee' || editingUser.role === 'team_lead') && !(editingUser as any).entry_only)) ? { sell_space: editSellSpace || undefined } : {}),
+      ...((editingUser.role === 'seller' || ((editingUser.role === 'employee' || editingUser.role === 'team_lead') && !(editingUser as any).entry_only)) ? { sell_space: editSellSpace || undefined, can_add_products: editCanAdd || undefined } : {}),
       performance_badge: editBadge,
       ...(WORK_SETTINGS_LIVE && editingUser.role === 'employee' ? { pay_mode: isPayMode(editPayMode) ? editPayMode : undefined, pay_rate_ar: payRateOk(editPayRate) ? Math.round(Number(editPayRate.replace(/[\s\u00a0]/g, '').replace(',', '.'))) : undefined } : {}),
     });
@@ -685,6 +687,16 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
                 </select>
                 <p className="text-[11px] text-slate-400 mt-1">Avec un stockage choisi, la personne ne vend que les produits de ce stockage et ne peut pas en changer seule : elle envoie une demande, que vous acceptez ou refusez.</p>
               </div>
+              )}
+
+              {editingUser && (editingUser.role === 'seller' || ((editingUser.role === 'employee' || editingUser.role === 'team_lead') && !(editingUser as any).entry_only)) && (
+              <label data-employee-can-add className="flex items-start gap-2 rounded-lg border border-slate-700 bg-[#141e2a] p-2 cursor-pointer">
+                <input type="checkbox" checked={editCanAdd} onChange={e => setEditCanAdd(e.target.checked)} className="mt-0.5 w-5 h-5 shrink-0" />
+                <span>
+                  <span className="block text-slate-200 font-semibold">Peut ajouter des produits (Caisse)</span>
+                  <span className="block text-[11px] text-slate-400">Un bouton « Nouveau produit » apparaît dans sa Caisse : photo, nom, quantité, prix de vente, rien d'autre. Le produit va dans son stockage. Il ne peut ni modifier ni supprimer un produit existant. Chaque ajout est noté dans le journal.</span>
+                </span>
+              </label>
               )}
 
               {WORK_SETTINGS_LIVE && editingUser && editingUser.role === 'employee' && (

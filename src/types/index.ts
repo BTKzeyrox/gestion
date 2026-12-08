@@ -152,6 +152,7 @@ export interface User {
   role: UserRole;
   status: UserStatus;
   shift: ShiftType; // 'day' (08:00 - 18:00) or 'night' (20:00 - 06:00)
+  can_add_products?: boolean; // le responsable autorise ce vendeur à AJOUTER des produits depuis la Caisse (nom, prix, quantité, photo)
   sell_space?: string; // stockage qui vend (choisi par le responsable seulement) : vide = pas de limite
   space_request?: { to: string; at: string }; // demande du vendeur à changer de stockage, en attente de la décision du responsable (écrite par le serveur seulement)
   can_sell?: boolean; // Caisse (C8) : le responsable autorise cet opérateur / chef d'équipe à vendre depuis la Caisse (le serveur ne le garde que pour ces deux rôles, avec compte)

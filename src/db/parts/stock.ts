@@ -292,10 +292,20 @@ export const stockMethods = defineMethods({
 
   // ---------- Caisse du vendeur (C8, côté site) : produits, vente et ventes du jour passent par le SERVEUR (routes pos-*), jamais par la copie locale ----------
   /** Produits vendables avec leur stock, sans prix d'achat (le vendeur ne reçoit jamais la collection « products »). */
-  async posSellerProducts(): Promise<{ ok: boolean; status: number; products: SellerProduct[]; discount?: { on: boolean; max_pct: number }; spaces?: Record<string, string>; mySpace?: string | null; spaceRequest?: { to: string; at: string } | null; returns?: ReturnRule; error?: string }> {
+  async posSellerProducts(): Promise<{ ok: boolean; status: number; products: SellerProduct[]; discount?: { on: boolean; max_pct: number }; spaces?: Record<string, string>; mySpace?: string | null; spaceRequest?: { to: string; at: string } | null; canAdd?: boolean; returns?: ReturnRule; error?: string }> {
     const r = await this.api('pos-products');
     const dc = r.data?.discount;
-    return r.ok ? { ok: true, status: r.status, products: cleanSellerProducts(r.data?.products), spaces: cleanSpaceNames(r.data?.spaces), mySpace: typeof r.data?.my_space === 'string' && r.data.my_space ? r.data.my_space : null, spaceRequest: r.data?.space_request && typeof r.data.space_request.to === 'string' ? { to: r.data.space_request.to, at: String(r.data.space_request.at || '') } : null, returns: cleanReturnRule(r.data?.returns), discount: { on: dc?.on === true, max_pct: typeof dc?.max_pct === 'number' && dc.max_pct >= 1 && dc.max_pct <= 100 ? dc.max_pct : 20 } } : { ok: false, status: r.status, products: [], error: typeof r.data?.error === 'string' ? r.data.error : 'Erreur.' };
+    return r.ok ? { ok: true, status: r.status, products: cleanSellerProducts(r.data?.products), spaces: cleanSpaceNames(r.data?.spaces), mySpace: typeof r.data?.my_space === 'string' && r.data.my_space ? r.data.my_space : null, canAdd: r.data?.can_add === true, spaceRequest: r.data?.space_request && typeof r.data.space_request.to === 'string' ? { to: r.data.space_request.to, at: String(r.data.space_request.at || '') } : null, returns: cleanReturnRule(r.data?.returns), discount: { on: dc?.on === true, max_pct: typeof dc?.max_pct === 'number' && dc.max_pct >= 1 && dc.max_pct <= 100 ? dc.max_pct : 20 } } : { ok: false, status: r.status, products: [], error: typeof r.data?.error === 'string' ? r.data.error : 'Erreur.' };
+  },
+  /** Le vendeur autorisé ajoute un produit (nom, prix de vente, quantité de départ, photo) ; le serveur le met dans SON stockage. */
+  async posProductAdd(b: { product_id: string; name: string; sell_price_ar: number; qty: number; photo_url: string }): Promise<{ ok: boolean; status: number; error?: string; duplicate?: boolean }> {
+    const r = await this.api('pos-product-add', { method: 'POST', body: JSON.stringify(b) });
+    return r.ok ? { ok: true, status: r.status, duplicate: r.data?.duplicate === true } : { ok: false, status: r.status, error: typeof r.data?.error === 'string' ? r.data.error : undefined };
+  },
+  /** Photo d'un produit ajouté par le vendeur (image seulement). */
+  async posUpload(dataUrl: string): Promise<{ ok: boolean; url?: string; error?: string }> {
+    const r = await this.api('pos-upload', { method: 'POST', body: JSON.stringify({ dataUrl }) });
+    return r.ok && typeof r.data?.url === 'string' ? { ok: true, url: r.data.url } : { ok: false, error: r.status === 0 ? 'Pas de réseau.' : (typeof r.data?.error === 'string' ? r.data.error : undefined) };
   },
   /** Le vendeur DEMANDE un autre stockage : rien ne change tant que le responsable n'a pas accepté. */
   async posSpaceRequest(to: string): Promise<{ ok: boolean; status: number; error?: string; request?: { to: string; at: string } }> {

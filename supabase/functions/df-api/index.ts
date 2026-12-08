@@ -46,7 +46,7 @@ const canReadCol = (role: unknown, col: string): boolean => role === "admin" || 
 const canWriteMoneyCol = (role: unknown, col: string): boolean => !MONEY_COLS.includes(col) || isMoneyRole(role);
 const seesClientPrice = (role: unknown): boolean => isMoneyRole(role);
 const MONEY_ROUTES = ["invoice-issue", "invoice-cancel", "invoice-pay", "invoice-void-payment", "accounting-sync", "accounting-post"];
-const SELLER_ROUTES = ["state", "pos-products", "pos-sales", "pos-sale", "pos-plan", "pos-plan-save", "pos-return", "pos-exchange", "pos-space-request", "logout"];
+const SELLER_ROUTES = ["state", "pos-products", "pos-sales", "pos-sale", "pos-plan", "pos-plan-save", "pos-return", "pos-exchange", "pos-space-request", "pos-product-add", "pos-upload", "logout"];
 const canRoute = (role: unknown, action: string): boolean => (role === "seller" ? SELLER_ROUTES.includes(action) : !MONEY_ROUTES.includes(action) || isMoneyRole(role));
 const cleanTeam = (v: unknown): string => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
 const sameTeam = (a: any, b: any): boolean => { const x = cleanTeam(a && a.team).toLowerCase(), y = cleanTeam(b && b.team).toLowerCase(); return !!x && x === y; };
@@ -701,7 +701,7 @@ const POS_ERRORS: Record<string, [number, string]> = {
   total: [422, "Le total de la vente doit être supérieur à 0."], short: [409, "Le montant reçu est plus petit que le total."],
   sale_missing: [404, "Vente introuvable."], sale: [422, "Une ligne du retour n'est pas dans cette vente."],
   qty: [422, "On ne peut pas rendre plus que le reste retournable."], already: [409, "Il n'y a plus rien à rendre sur cette vente."],
-  space: [403, "Ce produit n'est pas dans votre stockage. Demandez au responsable de le changer."], bad_space: [400, "Stockage inconnu."], same_space: [409, "Vous vendez déjà sur ce stockage."], no_request: [404, "Cette demande n'existe plus."], not_yours: [403, "Cette vente a été faite par quelqu'un d'autre."], reason: [400, "Dis pourquoi (au moins 3 lettres)."], too_old: [422, "Trop tard pour cette vente : demande au responsable."],
+  add_off: [403, "Le responsable ne vous a pas autorisé à ajouter des produits."], bad_name: [400, "Écrivez le nom du produit."], bad_price: [400, "Le prix de vente doit être un nombre entier d'Ar, plus grand que 0."], bad_photo: [400, "Photo refusée (image JPG, PNG ou WebP, pas trop lourde)."], name_taken: [409, "Un produit porte déjà ce nom dans votre stockage."], id_taken: [409, "Demande invalide."], space: [403, "Ce produit n'est pas dans votre stockage. Demandez au responsable de le changer."], bad_space: [400, "Stockage inconnu."], same_space: [409, "Vous vendez déjà sur ce stockage."], no_request: [404, "Cette demande n'existe plus."], not_yours: [403, "Cette vente a été faite par quelqu'un d'autre."], reason: [400, "Dis pourquoi (au moins 3 lettres)."], too_old: [422, "Trop tard pour cette vente : demande au responsable."],
   over_limit: [422, "Montant trop grand : demande au responsable."], seller_off: [403, "Les retours et échanges par le vendeur ne sont pas permis."],
 };
 /** Traduit le texte d'une erreur de la base (« stock:<id>:<reste> », « short:<total> », « empty »…) en réponse claire. Une erreur inconnue ne montre jamais le texte technique. */
@@ -2757,7 +2757,7 @@ const cleanSettingsRecord = (rec, existing, me, now) => {
 // ===== END COMPANY =====
 
 // ===== BEGIN AUDIT (journal d'audit : qui a fait quoi et quand ; lecture réservée à l'administrateur ; ce bloc est contrôlé par scripts/check-audit.ts) =====
-const AUDIT_ACTIONS = ["invoice_issue", "invoice_cancel", "invoice_pay", "delete", "tariff_change", "settings_change", "company_change", "cash_change", "invoice_void_payment", "user_create", "user_password", "signup_decision", "profile_decision", "reset_decision", "payroll_close", "payroll_reopen", "payroll_pay", "backup_now", "backup_restore", "mission_decision", "login_locked", "totp_on", "totp_off", "totp_reset", "backup_import", "pos_return", "pos_exchange", "accounting_sync", "accounting_post", "accounting_reverse", "accounting_close", "accounting_reopen", "access_request", "access_approved", "access_refused", "access_changed", "force_logout", "chat_mark", "chat_ephemeral"];
+const AUDIT_ACTIONS = ["invoice_issue", "invoice_cancel", "invoice_pay", "delete", "tariff_change", "settings_change", "company_change", "cash_change", "invoice_void_payment", "user_create", "user_password", "signup_decision", "profile_decision", "reset_decision", "payroll_close", "payroll_reopen", "payroll_pay", "backup_now", "backup_restore", "mission_decision", "login_locked", "totp_on", "totp_off", "totp_reset", "backup_import", "pos_return", "pos_exchange", "pos_product_add", "accounting_sync", "accounting_post", "accounting_reverse", "accounting_close", "accounting_reopen", "access_request", "access_approved", "access_refused", "access_changed", "force_logout", "chat_mark", "chat_ephemeral"];
 const AUDIT_KEEP_DAYS = 365;
 const AUDIT_TARIFF_KEYS = ["price_per_million", "client_price_default_ar", "client_prices_by_type"];
 const AUDIT_SETTINGS_SKIP = ["company", "company_log", "budgets", "mission_templates", "health_acks", "stock_categories", "stock_spaces"];
@@ -4097,6 +4097,8 @@ async function sync(req: any, res: any, me: any) {
         const wantSpace = admin ? (rec as any).sell_space : (existing as any)?.sell_space;
         const spaceRole = (toSave as any).role === 'seller' || sellRole;
         if (spaceRole && typeof wantSpace === 'string' && /^[a-z0-9_-]{1,32}$/.test(wantSpace)) (toSave as any).sell_space = wantSpace; else delete (toSave as any).sell_space;
+        const wantAdd = admin ? (rec as any).can_add_products === true : (existing as any)?.can_add_products === true; // « peut ajouter des produits » : le responsable seulement
+        if (spaceRole && wantAdd) (toSave as any).can_add_products = true; else delete (toSave as any).can_add_products;
         if ((existing as any)?.space_request) (toSave as any).space_request = (existing as any).space_request; else delete (toSave as any).space_request;
       }
       if (col === 'users') { if (isEntryOnly(existing)) (toSave as any).entry_only = true; else delete (toSave as any).entry_only; } // M26.7 : le drapeau « suivi par saisie » ne se change que par la création
@@ -4468,6 +4470,48 @@ async function posSpaceOk(me: any, ids: string[]): Promise<boolean> {
   const byId = new Map((await posAllRows(T.products)).map((p: any) => [String(p && p.id), p]));
   return ids.every((id) => { const p = byId.get(String(id)); return !p || posStorageOf(p) === mine; });
 }
+/** Ajouter des produits : le responsable l'autorise PAR VENDEUR (`can_add_products` sur la fiche). Le responsable le peut toujours. */
+const posCanAdd = (me: any): boolean => posCanSell(me) && (me.role === "admin" || me.can_add_products === true);
+/** Le vendeur autorisé crée un produit : nom, prix de vente, quantité de départ, photo, RIEN d'autre (prix d'achat 0, pas de catégorie). Il va dans SON stockage. Jamais d'écrasement d'un produit existant. */
+async function posProductAddRoute(req: any, res: any, me: any) {
+  if (!posCanSell(me)) return posForbidden(res);
+  if (!posCanAdd(me)) return posFail(res, "add_off");
+  const b = req.body;
+  if (!b || typeof b !== "object" || !posIdOk(b.product_id)) return posFail(res, "bad_id");
+  const name = String(b.name || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (!name) return posFail(res, "bad_name");
+  const price = Number(b.sell_price_ar);
+  if (!Number.isInteger(price) || price < 1 || price > 1_000_000_000) return posFail(res, "bad_price");
+  const qty = b.qty === undefined || b.qty === null || b.qty === "" ? 0 : Number(b.qty);
+  if (!Number.isInteger(qty) || qty < 0 || qty > 1_000_000) return posFail(res, "bad_qty");
+  const rows = await posAllRows(T.products);
+  const same = rows.find((p: any) => p && p.id === b.product_id);
+  if (same) return same.created_by === me.id ? res.json({ ok: true, duplicate: true, id: same.id }) : posFail(res, "id_taken"); // même demande renvoyée après une coupure : rien de plus n'est écrit
+  const sid = (await posMySpace(me)) || "main";
+  const key = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+  if (rows.some((p: any) => p && key(String(p.name || "")) === key(name) && posStorageOf(p) === sid)) return posFail(res, "name_taken");
+  const now = new Date().toISOString();
+  const c = cleanProduct({ id: b.product_id, name, sell_price_ar: price, buy_price_ar: 0, photo_url: typeof b.photo_url === "string" ? b.photo_url : "", storage_id: sid }, null, me.id, now);
+  if (!c.ok) return posFail(res, c.reason === "photo" ? "bad_photo" : "bad_name");
+  const up: any = await sb.from(T.products).upsert({ id: b.product_id, data: c.save, updated_at: now });
+  if (up && up.error) return posFail(res, "internal");
+  if (qty > 0) { // quantité de départ = une entrée de stock (même id si renvoyée : jamais comptée deux fois)
+    const mid = `${b.product_id}-start`;
+    const mv = { id: mid, product_id: b.product_id, type: "in", qty, date: invTodayMada(), note: "Stock de départ (ajouté depuis la Caisse)", created_by: me.id, created_at: now, updated_at: now };
+    const um: any = await sb.from(T.stock).upsert({ id: mid, data: mv, updated_at: now });
+    if (um && um.error) return posFail(res, "internal");
+  }
+  await auditLog(me, "pos_product_add", { type: "products", id: b.product_id, label: name }, `Produit ajouté depuis la Caisse : ${name}, ${price} Ar, quantité ${qty}`);
+  return res.json({ ok: true, duplicate: false, id: b.product_id });
+}
+/** Photo d'un produit ajouté par le vendeur : image seulement, taille limitée ; même envoi que le reste du site. */
+async function posUploadRoute(req: any, res: any, me: any) {
+  if (!posCanSell(me)) return posForbidden(res);
+  if (!posCanAdd(me)) return posFail(res, "add_off");
+  const d = req.body && req.body.dataUrl;
+  if (typeof d !== "string" || d.length > 4_000_000 || !/^data:image\/(jpeg|png|webp);base64,/i.test(d)) return posFail(res, "bad_photo");
+  return await upload(req, res, me);
+}
 /** Le vendeur DEMANDE un autre stockage ; seul le responsable accepte (posSpaceDecisionRoute). Une seule demande à la fois par vendeur. */
 async function posSpaceRequestRoute(req: any, res: any, me: any) {
   if (!posCanSell(me) || me.role === "admin") return posForbidden(res);
@@ -4581,7 +4625,7 @@ async function posProductsRoute(_req: any, res: any, me: any) {
   const rr = await posReturnRule(); // idem pour les retours et échanges : permis ou non, plafond en Ar, durée en heures
   const mine = await posMySpace(me); // stockage du vendeur (choisi par le responsable, sinon le principal) : il ne reçoit que ses produits
   const rq = me.space_request && typeof me.space_request.to === "string" ? { to: me.space_request.to, at: String(me.space_request.at || "") } : null;
-  return res.json({ my_space: mine, space_request: rq, products: products.filter((p: any) => p && p.id && Number(p.sell_price_ar) > 0 && (!mine || posStorageOf(p) === mine)).map((p: any) => posSellerProduct(p, q.get(String(p.id)) || 0)), discount: { on: rule.on, max_pct: rule.max_pct }, spaces, returns: { on: rr.on, max_ar: rr.max_ar, hours: rr.hours } });
+  return res.json({ my_space: mine, space_request: rq, can_add: posCanAdd(me), products: products.filter((p: any) => p && p.id && Number(p.sell_price_ar) > 0 && (!mine || posStorageOf(p) === mine)).map((p: any) => posSellerProduct(p, q.get(String(p.id)) || 0)), discount: { on: rule.on, max_pct: rule.max_pct }, spaces, returns: { on: rr.on, max_ar: rr.max_ar, hours: rr.hours } });
 }
 /** Ventes d'un jour : le vendeur voit les siennes, aujourd'hui seulement ; le responsable voit tout, le jour de son choix. */
 async function posSalesRoute(req: any, res: any, me: any) {
@@ -7266,6 +7310,8 @@ Deno.serve(async (request: Request) => {
     if (action === "pos-plan-save" && req.method === "POST") return await posPlanSaveRoute(req, res, me);
     if (action === "pos-sale" && req.method === "POST") return await posSaleRoute(req, res, me);
     if (action === "pos-space-request" && req.method === "POST") return await posSpaceRequestRoute(req, res, me);
+    if (action === "pos-product-add" && req.method === "POST") return await posProductAddRoute(req, res, me);
+    if (action === "pos-upload" && req.method === "POST") return await posUploadRoute(req, res, me);
     if (action === "pos-space-decision" && req.method === "POST") return await posSpaceDecisionRoute(req, res, me);
     if (action === "pos-return" && req.method === "POST") return await posReturnRoute(req, res, me);
     if (action === "pos-exchange" && req.method === "POST") return await posExchangeRoute(req, res, me);
