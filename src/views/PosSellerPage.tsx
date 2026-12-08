@@ -47,7 +47,7 @@ const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.'
 /** Écran large (tablette en paysage, ordinateur) : la colonne de droite existe. */
 const useWide = (): boolean => useSyncExternalStore(cb => { try { const m = window.matchMedia('(min-width: 1024px)'); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); } catch { return () => {}; } }, () => { try { return window.matchMedia('(min-width: 1024px)').matches; } catch { return false; } }, () => false);
 const finePointer = (): boolean => { try { return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(pointer: fine)').matches; } catch { return false; } };
-interface Done { no: string; total: number; change: number; count: number; lines: SellerSale['lines']; pending?: boolean }
+interface Done { no: string; total: number; change: number; count: number; lines: { product_id: string; name: string; qty: number; price: number }[]; pending?: boolean }
 
 /** `fullscreen` : page du rôle Vendeur (views/SellerApp.tsx) : le nom de la personne et un bouton « Déconnexion » sont dans la page elle-même (il n'y a ni en-tête ni menu). */
 export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; onLogout?: () => void }> = ({ fullscreen = false, userName = '', onLogout }) => {
@@ -240,7 +240,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
     });
   };
   /** Reçu en texte : feuille de partage du téléphone si elle existe, sinon copie dans le presse-papiers. Rien n'est écrit ailleurs. */
-  const shareReceipt = async (sale: { no: string; total: number; change: number; lines: SellerSale['lines'] }) => {
+  const shareReceipt = async (sale: { no: string; total: number; change: number; lines: { product_id: string; name: string; qty: number; price: number }[] }) => {
     const text = sellerReceiptText(sale, userName, t, formatCurrencyAr);
     try {
       const nav = navigator as Navigator & { share?: (d: { text: string }) => Promise<void> };

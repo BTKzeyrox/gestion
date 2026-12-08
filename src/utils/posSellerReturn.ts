@@ -36,6 +36,7 @@ export const returnableLines = (sale: SellerSale): SellerSale['lines'] => sale.l
 /** Pourquoi le vendeur ne peut PAS rendre cette vente : 'off' (réglage éteint), 'done' (tout est déjà rendu ou annulé), 'old' (plus dans la durée). `null` = il peut essayer. */
 export function returnBlock(sale: SellerSale, rule: ReturnRule, nowMs: number): 'off' | 'done' | 'old' | null {
   if (!rule.on) return 'off';
+  if (sale.state === 'pending') return 'done'; // vente gardée sur l'appareil, pas encore envoyée au serveur : rien à rendre pour l'instant
   if (sale.state === 'cancelled' || sale.state === 'returned' || returnableLines(sale).length === 0) return 'done';
   const at = Date.parse(sale.at);
   if (Number.isFinite(at) && nowMs - at > rule.hours * 3_600_000) return 'old';
