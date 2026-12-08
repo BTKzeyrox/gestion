@@ -1,7 +1,7 @@
 // Barre fixe du haut de la Caisse (solution B de BTK) : rangée 1 = recherche + calculatrice ; rangée 2 (défile à l'horizontale) = stockage, Favoris, Trier, onglets.
 // Utilisé par : views/admin/PosPage.tsx et views/PosSellerPage.tsx. Les boutons rares (Actualiser, Déconnexion) restent dans le bandeau de la page, qui défile.
 // Pour modifier : le tri garde la règle de utils/posSort.ts ; la feuille « Trier » affiche PosSortBar en liste et le choix des colonnes.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowUpDown, Calculator, Moon, Settings, Star, Sun, X } from 'lucide-react';
 import { PosSortBar } from './PosSortBar';
@@ -26,13 +26,16 @@ const off = 'bg-[#0f1722] border-slate-700 text-slate-200';
 
 export const PosSettingsButton: React.FC<{ t: (fr: string, en: string) => string; theme: 'dark' | 'light'; onToggleTheme: () => void; extra?: React.ReactNode }> = ({ t, theme, onToggleTheme, extra }) => {
   const [settings, setSettings] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!settings) return;
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setSettings(false); };
+    const away = (e: Event) => { const n = e.target as Node | null; if (box.current && n && !box.current.contains(n)) setSettings(false); }; // toucher en dehors du panneau le ferme
     window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
+    document.addEventListener('pointerdown', away, true);
+    return () => { window.removeEventListener('keydown', k); document.removeEventListener('pointerdown', away, true); };
   }, [settings]);
-  return <div className="relative shrink-0">
+  return <div ref={box} className="relative shrink-0">
     <button type="button" aria-expanded={settings} aria-haspopup="dialog" aria-label={t('Réglages de la Caisse', 'Cash register settings')} title={t('Réglages', 'Settings')} onClick={() => setSettings(v => !v)} data-pos-settings-toggle className="shrink-0 min-h-[44px] min-w-[44px] rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 flex items-center justify-center cursor-pointer"><Settings className="w-4 h-4" aria-hidden="true" /></button>
     {settings && <div role="dialog" aria-label={t('Réglages de la Caisse', 'Cash register settings')} data-pos-settings-menu className="absolute right-0 top-full mt-1 z-30 w-64 rounded-2xl border border-slate-700 bg-[#0b1220] p-3 shadow-2xl text-slate-100">
       <p className="text-sm font-bold mb-2">{t('Réglages rapides', 'Quick settings')}</p>

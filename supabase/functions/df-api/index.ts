@@ -4451,11 +4451,19 @@ async function posAllRows(table: string): Promise<any[]> {
 }
 /** Remise vendeur : le réglage « Remises » (Caisse) et le plafond en %, lus à chaque fois (pas de copie gardée : éteindre le réglage coupe la remise tout de suite). */
 /** Stockage du vendeur : fixé par le responsable (`sell_space` sur sa fiche). Vide = pas de limite (comme avant). Le responsable n'est jamais limité. */
-const posMySpace = (me: any): string | null => (me && me.role !== "admin" && typeof me.sell_space === "string" && /^[a-z0-9_-]{1,32}$/.test(me.sell_space) ? me.sell_space : null);
+/** Quand il y a PLUSIEURS stockages, un vendeur est toujours limité à UN stockage : celui choisi par le responsable, sinon le principal (« main ») tant que le responsable n'a rien choisi. Un seul stockage = pas de limite. */
+async function posMySpace(me: any): Promise<string | null> {
+  if (!me || me.role === "admin") return null;
+  const names = await posSpaceNames();
+  if (names.length < 2) return null;
+  const ok = (id: any) => typeof id === "string" && names.some((s) => s.id === id);
+  if (ok(me.sell_space)) return me.sell_space;
+  return ok("main") ? "main" : names[0].id;
+}
 const posStorageOf = (p: any): string => (p && typeof p.storage_id === "string" && p.storage_id ? p.storage_id : "main");
 /** Vrai si tous les produits sont dans le stockage du vendeur (un produit inconnu est laissé à la base : « produit introuvable »). */
 async function posSpaceOk(me: any, ids: string[]): Promise<boolean> {
-  const mine = posMySpace(me);
+  const mine = await posMySpace(me);
   if (!mine) return true;
   const byId = new Map((await posAllRows(T.products)).map((p: any) => [String(p && p.id), p]));
   return ids.every((id) => { const p = byId.get(String(id)); return !p || posStorageOf(p) === mine; });
@@ -4466,7 +4474,7 @@ async function posSpaceRequestRoute(req: any, res: any, me: any) {
   const to = req.body && req.body.to;
   if (typeof to !== "string" || !/^[a-z0-9_-]{1,32}$/.test(to)) return posFail(res, "bad_space");
   if (!(await posSpaceNames()).some((s) => s.id === to)) return posFail(res, "bad_space");
-  if (posMySpace(me) === to) return posFail(res, "same_space");
+  if ((await posMySpace(me)) === to) return posFail(res, "same_space");
   const row = await getUserRow(me.id);
   if (!row) return posForbidden(res);
   const at = new Date().toISOString();
@@ -4571,7 +4579,7 @@ async function posProductsRoute(_req: any, res: any, me: any) {
   const rule = await posDiscountRule(); // le vendeur apprend seulement : remise permise ou non, et le plafond en % (rien d'autre des réglages)
   const spaces = await posSpaceNames();
   const rr = await posReturnRule(); // idem pour les retours et échanges : permis ou non, plafond en Ar, durée en heures
-  const mine = posMySpace(me); // stockage fixé par le responsable : le vendeur ne reçoit que ses produits
+  const mine = await posMySpace(me); // stockage du vendeur (choisi par le responsable, sinon le principal) : il ne reçoit que ses produits
   const rq = me.space_request && typeof me.space_request.to === "string" ? { to: me.space_request.to, at: String(me.space_request.at || "") } : null;
   return res.json({ my_space: mine, space_request: rq, products: products.filter((p: any) => p && p.id && Number(p.sell_price_ar) > 0 && (!mine || posStorageOf(p) === mine)).map((p: any) => posSellerProduct(p, q.get(String(p.id)) || 0)), discount: { on: rule.on, max_pct: rule.max_pct }, spaces, returns: { on: rr.on, max_ar: rr.max_ar, hours: rr.hours } });
 }

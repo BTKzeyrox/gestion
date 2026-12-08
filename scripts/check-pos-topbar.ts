@@ -18,5 +18,6 @@ for (const [name, src] of [['responsable', admin], ['vendeur', seller]] as const
 ok(/chips=\{spaces\.length > 1/.test(admin) && /Stockage qui vend/.test(admin), 'Caisse responsable : le choix du stockage est dans la barre quand il y a plusieurs stockages');
 ok(/data-pos-refresh/.test(seller) && /data-pos-seller-logout/.test(seller) && !/<PosTopBar[\s\S]{0,1500}data-pos-seller-logout/.test(seller), 'Caisse vendeur : Actualiser et Déconnexion restent dans le bandeau qui défile, hors de la barre');
 ok(/useSyncExternalStore\(onUpdateAvailable, hasUpdatePending/.test(seller) && /data-pos-seller-update/.test(seller) && /fullscreen && updateReady/.test(seller) && /cart\.length\) \{ applyUpdate\(\)/.test(seller), 'Caisse vendeur : bouton « Mettre à jour » dans la page (pas d\'en-tête), avertit si un ticket est en cours');
+ok(/document\.addEventListener\('pointerdown', away, true\)/.test(bar) && /box\.current\.contains\(n\)\) setSettings\(false\)/.test(bar), 'réglages : toucher en dehors du panneau le ferme tout seul');
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 if (fails) process.exit(1);
