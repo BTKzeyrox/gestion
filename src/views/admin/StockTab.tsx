@@ -2,7 +2,7 @@
 // Utilisé par : StockDashboard.tsx et StoragePage.tsx. Contrôlé par : npm run check:import-page et npm run check:stock.
 // Pour modifier : la quantité n'est JAMAIS saisie : on ajoute une entrée, une sortie ou un ajustement et le total se recalcule (src/utils/stock.ts). Un seul stockage à la fois (prop spaceId). Responsable seulement ; textes FR/EN avec t(fr, en).
 import { FilterBar } from '../../components/FilterBar';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, FileSpreadsheet, History, Pencil, Plus, Search, Tag, Trash2, X } from 'lucide-react';
 import { ImportDialog } from '../../components/ImportDialog';
@@ -21,7 +21,7 @@ import { fb } from '../../utils/actionFeedback';
 // Onglet « Stock » (responsable seulement) : produits, quantités calculées avec les mouvements, voyant rouge sous le seuil.
 // La quantité n'est JAMAIS saisie : on ajoute une entrée, une sortie ou un ajustement, et le total se recalcule.
 interface Props { lang: 'fr' | 'en'; initialFilter?: StockFilter; spaceId?: string }
-interface ProductEditor { id?: string; name: string; category: string; unit: string; buy: string; sell: string; threshold: string; qty: string; photo: string; code: string; favorite: boolean }
+interface ProductEditor { id?: string; name: string; category: string; unit: string; buy: string; sell: string; threshold: string; qty: string; photo: string; code: string; favorite: boolean; space: string }
 export type StockFilter = 'all' | 'low' | 'empty';
 const NEW_CAT = '__new__';
 const NONE_CAT = '__none__';
@@ -36,6 +36,8 @@ const num = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
 export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAULT_STORAGE_ID }) => {
   const t = (fr: string, en: string) => (lang === 'en' ? en : fr);
   const [pEdit, setPEdit] = useState<ProductEditor | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const goNext = (sel: string) => (e: React.KeyboardEvent) => { if (e.key !== 'Enter') return; e.preventDefault(); (document.querySelector(sel) as HTMLElement | null)?.focus(); };
   const [importing, setImporting] = useState(false);
   const [mEdit, setMEdit] = useState<MoveEditor | null>(null);
   const [error, setError] = useState('');
@@ -63,6 +65,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
   const red = rows.filter(r => r.low).length;
   const emptyCount = rows.filter(r => r.empty).length;
   const lowCount = rows.filter(r => r.low && !r.empty).length;
+  const spacesList = db.getStockSpaces();
   const catOptions = categoryOptions(db.getStockCategories(), products); // la liste de l'admin + les catégories déjà utilisées
   const catValue = pEdit ? (catOptions.find(c => categoryKey(c) === categoryKey(pEdit.category)) ?? '') : '';
   const shown = useMemo(() => {
@@ -84,12 +87,12 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
   };
   const say = (code?: string) => { const m = errors[code || ''] || ['Impossible d\'enregistrer.', 'Could not save.']; return t(m[0], m[1]); };
 
-  const newProduct = () => { setError(''); setAdded(''); setCatMode('list'); setPEdit({ name: '', category: '', unit: '', buy: '', sell: '', threshold: '', qty: '', photo: '', code: '', favorite: false }); };
-  const editProduct = (p: Product) => { setError(''); setCatMode('list'); setConfirmId(null); setPEdit({ id: p.id, name: p.name, category: p.category, unit: p.unit, buy: p.buy_price_ar ? String(p.buy_price_ar) : '', sell: p.sell_price_ar ? String(p.sell_price_ar) : '', threshold: p.alert_threshold ? String(p.alert_threshold) : '', qty: '', photo: p.photo_url || '', code: p.code || '', favorite: p.favorite === true }); };
+  const newProduct = () => { setError(''); setAdded(''); setCatMode('list'); setPEdit({ name: '', category: '', unit: '', buy: '', sell: '', threshold: '', qty: '', photo: '', code: '', favorite: false, space: all ? DEFAULT_STORAGE_ID : spaceId }); };
+  const editProduct = (p: Product) => { setError(''); setCatMode('list'); setConfirmId(null); setPEdit({ id: p.id, name: p.name, category: p.category, unit: p.unit, buy: p.buy_price_ar ? String(p.buy_price_ar) : '', sell: p.sell_price_ar ? String(p.sell_price_ar) : '', threshold: p.alert_threshold ? String(p.alert_threshold) : '', qty: '', photo: p.photo_url || '', code: p.code || '', favorite: p.favorite === true, space: productStorage(p) }); };
   const rememberCategory = (raw: string) => { const name = cleanCategoryName(raw); const list = db.getStockCategories(); if (name && list.length < 30 && !list.some(c => categoryKey(c) === categoryKey(name))) db.setStockCategories([...list, name]); };
   const saveProduct = (another = false) => {
     if (!pEdit) return;
-    const draft = { name: pEdit.name, category: pEdit.category, unit: pEdit.unit, buy_price: pEdit.buy, sell_price: pEdit.sell, alert_threshold: pEdit.threshold, photo_url: pEdit.photo, code: pEdit.code, favorite: pEdit.favorite, storage_id: all ? productStorage(products.find(x => x.id === pEdit.id) ?? {}) : spaceId };
+    const draft = { name: pEdit.name, category: pEdit.category, unit: pEdit.unit, buy_price: pEdit.buy, sell_price: pEdit.sell, alert_threshold: pEdit.threshold, photo_url: pEdit.photo, code: pEdit.code, favorite: pEdit.favorite, storage_id: pEdit.id ? (all ? productStorage(products.find(x => x.id === pEdit.id) ?? {}) : spaceId) : pEdit.space };
     if (pEdit.id) {
       const r = db.updateProduct(pEdit.id, draft);
       if (!r.success) { setError(say(r.error)); return; }
@@ -111,7 +114,13 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
       const m = db.addStockMove({ product_id: r.id, type: 'in', qty: startQty, date: today, note: t('Stock de départ', 'Starting stock') });
       if (!m.success) { setPEdit(null); setError(t('Produit créé, mais la quantité n\'a pas été ajoutée : utilise « Entrée ».', 'Product created, but the quantity was not added: use “Entry”.')); return; }
     }
-    if (another) { setAdded(pEdit.name.trim()); setError(''); setPEdit({ name: '', category: pEdit.category, unit: pEdit.unit, buy: '', sell: '', threshold: '', qty: '', photo: '', code: '', favorite: false }); return; }
+    if (another) {
+      const sp = db.getStockSpaces().find(x => x.id === pEdit.space);
+      setAdded(pEdit.name.trim() + (pEdit.space !== spaceId && sp ? ` (${t('dans', 'in')} ${sp.name})` : '')); setError('');
+      setPEdit({ name: '', category: pEdit.category, unit: pEdit.unit, buy: '', sell: '', threshold: '', qty: '', photo: '', code: '', favorite: false, space: pEdit.space }); // le stockage et la catégorie restent : on enchaîne
+      setTimeout(() => nameRef.current?.focus(), 0);
+      return;
+    }
     setPEdit(null);
   };
   const pickPhoto = async (file: File | undefined) => {
@@ -285,8 +294,32 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
             </div>
             {added && !pEdit.id && <div role="status" className="text-sm text-emerald-300">{t(`✓ « ${added} » ajouté. Suivant :`, `✓ “${added}” added. Next:`)}</div>}
             <label className="block text-xs text-slate-400">{t('Nom', 'Name')}
-              <input autoFocus value={pEdit.name} maxLength={80} onChange={e => setPEdit({ ...pEdit, name: e.target.value })} className={`${field} mt-1`} />
+              <input ref={nameRef} autoFocus enterKeyHint="next" value={pEdit.name} maxLength={80} onChange={e => setPEdit({ ...pEdit, name: e.target.value })} onKeyDown={goNext('[data-pf-sell]')} className={`${field} mt-1`} data-pf-name />
             </label>
+            <div className={`grid gap-2 ${pEdit.id ? 'grid-cols-1' : 'grid-cols-2'}`}>
+              <label className="block text-xs text-slate-400">{t('Prix de vente (Ar)', 'Selling price (Ar)')}
+                <input inputMode="numeric" enterKeyHint={pEdit.id ? 'done' : 'next'} value={pEdit.sell} onChange={e => setPEdit({ ...pEdit, sell: e.target.value })} onKeyDown={pEdit.id ? undefined : goNext('[data-pf-qty]')} className={`${field} mt-1 text-lg font-bold`} data-pf-sell />
+              </label>
+              {!pEdit.id && (
+                <label className="block text-xs text-slate-400">{t('Quantité en stock', 'Quantity in stock')}
+                  <input inputMode="decimal" enterKeyHint="done" value={pEdit.qty} onChange={e => setPEdit({ ...pEdit, qty: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); saveProduct(true); } }} className={`${field} mt-1 text-lg font-bold`} placeholder="0" data-pf-qty />
+                </label>
+              )}
+            </div>
+            {!pEdit.id && spacesList.length > 1 && (
+              <div data-pf-space>
+                <div className="text-xs text-slate-400 mb-1">{t('Stockage', 'Storage')}</div>
+                {spacesList.length <= 4 ? (
+                  <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('Stockage du produit', 'Product storage')}>
+                    {spacesList.map(sp => <button key={sp.id} type="button" role="radio" aria-checked={pEdit.space === sp.id} onClick={() => setPEdit({ ...pEdit, space: sp.id })} data-pf-space-opt={sp.id} className={`min-h-[44px] px-4 rounded-lg border text-sm font-semibold ${pEdit.space === sp.id ? 'bg-emerald-700 border-emerald-400 text-white' : 'border-slate-600 text-slate-200'}`}>{sp.name}</button>)}
+                  </div>
+                ) : (
+                  <select value={pEdit.space} onChange={e => setPEdit({ ...pEdit, space: e.target.value })} aria-label={t('Stockage du produit', 'Product storage')} className={field} data-pf-space-select>
+                    {spacesList.map(sp => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
+                  </select>
+                )}
+              </div>
+            )}
             <div className="flex items-center gap-3">
               {pEdit.photo ? <SafeImage src={pEdit.photo} alt="" className="w-16 h-16 rounded-lg object-cover border border-slate-700" /> : <div aria-hidden="true" className="w-16 h-16 rounded-lg border border-dashed border-slate-700" />}
               <div className="flex-1 flex flex-wrap gap-2">
@@ -297,14 +330,10 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
                 {pEdit.photo && <button type="button" onClick={() => setPEdit({ ...pEdit, photo: '' })} className="min-h-[44px] px-3 rounded-lg border border-slate-700 text-slate-300 text-sm">{t('Retirer', 'Remove')}</button>}
               </div>
             </div>
-            {!pEdit.id && (
-              <label className="block text-xs text-slate-400">{t('Quantité en stock maintenant (facultatif)', 'Quantity in stock now (optional)')}
-                <input inputMode="decimal" value={pEdit.qty} onChange={e => setPEdit({ ...pEdit, qty: e.target.value })} className={`${field} mt-1`} placeholder="0" />
-              </label>
-            )}
             <details open={!!pEdit.id} className="rounded-lg border border-slate-800 p-2">
-              <summary className="min-h-[44px] flex items-center text-sm text-slate-300 cursor-pointer">{t('Plus de détails (catégorie, unité, prix, alerte)', 'More details (category, unit, prices, alert)')}</summary>
+              <summary className="min-h-[44px] flex flex-wrap items-center gap-x-2 text-sm text-slate-300 cursor-pointer">{t('Plus de détails (catégorie, unité, prix d\'achat, alerte)', 'More details (category, unit, purchase price, alert)')}<span className="text-xs text-slate-500" data-pf-summary>{pEdit.category ? `${pEdit.category} · ` : ''}{pEdit.unit || t('unité', 'unit')} · {t('alerte', 'alert')} {pEdit.threshold || 0}</span></summary>
               <div className="space-y-3 pt-2">
+                {catOptions.length > 0 && <div className="flex flex-wrap gap-1.5" data-pf-cats>{catOptions.slice(0, 5).map(c => <button key={c} type="button" onClick={() => { setCatMode('list'); setPEdit({ ...pEdit, category: c }); }} aria-pressed={categoryKey(pEdit.category) === categoryKey(c)} className={`min-h-[40px] px-3 rounded-full border text-xs font-semibold ${categoryKey(pEdit.category) === categoryKey(c) ? 'bg-sky-700 border-sky-400 text-white' : 'border-slate-600 text-slate-300'}`}>{c}</button>)}</div>}
                 <div className="grid grid-cols-2 gap-2">
                   <div className="block text-xs text-slate-400">
                     <label>{t('Catégorie (facultatif)', 'Category (optional)')}
@@ -331,14 +360,9 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
                 <label className="block text-xs text-slate-400">{t('Code produit (facultatif : code-barres ou référence)', 'Product code (optional: barcode or reference)')}
                   <input value={pEdit.code} maxLength={32} autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder={t('Un scanner peut l\'écrire ici', 'A scanner can type it here')} onChange={e => setPEdit({ ...pEdit, code: e.target.value })} className={`${field} mt-1`} />
                 </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="block text-xs text-slate-400">{t('Prix d\'achat (Ar)', 'Purchase price (Ar)')}
-                    <input inputMode="numeric" value={pEdit.buy} onChange={e => setPEdit({ ...pEdit, buy: e.target.value })} className={`${field} mt-1`} />
-                  </label>
-                  <label className="block text-xs text-slate-400">{t('Prix de vente (Ar)', 'Selling price (Ar)')}
-                    <input inputMode="numeric" value={pEdit.sell} onChange={e => setPEdit({ ...pEdit, sell: e.target.value })} className={`${field} mt-1`} />
-                  </label>
-                </div>
+                <label className="block text-xs text-slate-400">{t('Prix d\'achat (Ar)', 'Purchase price (Ar)')}
+                  <input inputMode="numeric" value={pEdit.buy} onChange={e => setPEdit({ ...pEdit, buy: e.target.value })} className={`${field} mt-1`} />
+                </label>
                 <label className="block text-xs text-slate-400">{t('Seuil d\'alerte (voyant rouge à cette quantité ou moins)', 'Alert threshold (red light at this quantity or less)')}
                   <input inputMode="decimal" value={pEdit.threshold} onChange={e => setPEdit({ ...pEdit, threshold: e.target.value })} className={`${field} mt-1`} placeholder="0" />
                 </label>
