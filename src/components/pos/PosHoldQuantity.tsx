@@ -64,7 +64,7 @@ export const PosHoldQuantity: React.FC<Props> = ({ product, stock, inCart, onAdd
       {big && product.photo_url && (
         <div className="fixed inset-0 z-[130] bg-black/90 flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-label={product.name} data-pos-hold-fullscreen onClick={e => { e.stopPropagation(); setBig(false); }}>
           <SafeImage src={product.photo_url} alt={product.name} className="max-w-full max-h-full object-contain" />
-          <button type="button" onClick={e => { e.stopPropagation(); setBig(false); }} aria-label={t('Fermer la photo', 'Close the photo')} className="absolute top-3 right-3 min-h-[44px] min-w-[44px] rounded-full bg-black/60 text-white flex items-center justify-center"><X className="w-6 h-6" /></button>
+          <button type="button" onClick={e => { e.stopPropagation(); setBig(false); }} aria-label={t('Fermer la photo', 'Close the photo')} className="absolute top-3 right-3 min-h-[44px] min-w-[44px] rounded-xl bg-black/60 text-white flex items-center justify-center"><X className="w-6 h-6" /></button>
         </div>
       )}
     </div>
