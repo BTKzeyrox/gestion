@@ -8,6 +8,7 @@ import { db } from '../../db/store';
 import { SafeImage } from '../SafeImage';
 import { compressImageToDataUrl } from '../../utils/imageUtils';
 import { checkAddDraft, newProductId } from '../../utils/posSellerAdd';
+import { finePointer } from '../../utils/finePointer';
 
 type T = (fr: string, en: string) => string;
 
@@ -52,7 +53,7 @@ export const PosSellerAddProduct: React.FC<{ spaceName?: string; onAdded: () => 
       idRef.current = newProductId();
       setName(''); setPrice(''); setQty(''); setPhoto('');
       setDone(`✓ ${v.clean.name} ${t('ajouté', 'added')}`);
-      setTimeout(() => nameRef.current?.focus(), 0);
+      if (finePointer()) setTimeout(() => nameRef.current?.focus(), 0); // tablette : le clavier ne remonte pas tout seul, on touche « Nom » quand on veut
     } else onClose();
   };
 
@@ -74,7 +75,7 @@ export const PosSellerAddProduct: React.FC<{ spaceName?: string; onAdded: () => 
           </label>
           <div className="min-w-0 flex-1">
             <label className="block text-xs text-slate-300 mb-1" htmlFor="pos-add-name">{t('Nom', 'Name')}</label>
-            <input id="pos-add-name" ref={nameRef} autoFocus value={name} onChange={e => setName(e.target.value)} onKeyDown={next(priceRef)} enterKeyHint="next" maxLength={80} className={field} data-pos-add-name />
+            <input id="pos-add-name" ref={nameRef} autoFocus={finePointer()} value={name} onChange={e => setName(e.target.value)} onKeyDown={next(priceRef)} enterKeyHint="next" maxLength={80} className={field} data-pos-add-name />
           </div>
         </div>
         <p className="text-[11px] text-slate-400 -mt-1">{photoBusy ? t('Envoi de la photo…', 'Sending the photo…') : t('Photo : touchez le carré (facultatif).', 'Photo: tap the square (optional).')}</p>

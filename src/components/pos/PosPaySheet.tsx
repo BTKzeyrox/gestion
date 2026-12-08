@@ -9,6 +9,7 @@ import { parseAmount } from '../../utils/finance';
 import { cleanRef, PAY_LABEL, PAY_REF_MAX, splitPay, type PayMethod, type SalePay } from '../../utils/posPay';
 import { computeDiscount, manualCap, type DiscountInput, type DiscountKind } from '../../utils/posDiscount';
 import { PosCalculator } from './PosCalculator';
+import { finePointer } from '../../utils/finePointer';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { useLockBodyScroll } from '../../utils/useLockBodyScroll';
 
@@ -19,7 +20,7 @@ export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc,
   const [showCalc, setShowCalc] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
   useLockBodyScroll(true);
-  useEffect(() => { ref.current?.focus(); }, []);
+  useEffect(() => { if (finePointer()) ref.current?.focus(); }, []); // tablette : pas de clavier tout seul (les montants ronds suffisent) ; ordinateur : le curseur se place seul
   // C9 : moyens de paiement (réglage « Moyens de paiement », éteint au départ : seule la case Espèces existe alors, comme avant)
   const [method, setMethod] = useState<PayMethod | 'credit'>('cash'); // « credit » = vente à crédit (réglage « Vente à crédit (client lié) », C9-crédit) : rien n'est encaissé maintenant
   const [creditClient, setCreditClient] = useState('');

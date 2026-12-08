@@ -720,6 +720,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `finance.ts` | Finances : règles pures (sans écran, sans serveur). Utilisées par l'onglet « Finances » et par le contrôle `npm run check:finance`. |
 | `financeNav.ts` | Adresses (data-nav) des cartes de la page Finances et de la page Graphiques : les liens des chiffres de l'assistant et des alertes |
 | `financeStats.ts` | Finances : chiffres « vraie entreprise » (sans écran, sans serveur). Utilisés par l'onglet Finances et par `npm run check:finance-stats`. |
+| `finePointer.ts` | Vrai sur un ordinateur avec souris (curseur précis), faux sur tablette et téléphone (doigt). |
 | `fixedSalary.ts` | Salaire fixe dans la fiche de paie (module 26, point faible T1, 2026-11-09). Règle pure, sans écran ni serveur. |
 | `fontSize.ts` | Taille du texte, réglée sur cet appareil (garde dans le navigateur) |
 | `formatUtils.ts` | Petits formats d'affichage : points et scores abrégés (1M), montants en Ar, libellés de badge et de vacation, pluriels. |
