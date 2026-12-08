@@ -292,10 +292,21 @@ export const stockMethods = defineMethods({
 
   // ---------- Caisse du vendeur (C8, côté site) : produits, vente et ventes du jour passent par le SERVEUR (routes pos-*), jamais par la copie locale ----------
   /** Produits vendables avec leur stock, sans prix d'achat (le vendeur ne reçoit jamais la collection « products »). */
-  async posSellerProducts(): Promise<{ ok: boolean; status: number; products: SellerProduct[]; discount?: { on: boolean; max_pct: number }; spaces?: Record<string, string>; returns?: ReturnRule; error?: string }> {
+  async posSellerProducts(): Promise<{ ok: boolean; status: number; products: SellerProduct[]; discount?: { on: boolean; max_pct: number }; spaces?: Record<string, string>; mySpace?: string | null; spaceRequest?: { to: string; at: string } | null; returns?: ReturnRule; error?: string }> {
     const r = await this.api('pos-products');
     const dc = r.data?.discount;
-    return r.ok ? { ok: true, status: r.status, products: cleanSellerProducts(r.data?.products), spaces: cleanSpaceNames(r.data?.spaces), returns: cleanReturnRule(r.data?.returns), discount: { on: dc?.on === true, max_pct: typeof dc?.max_pct === 'number' && dc.max_pct >= 1 && dc.max_pct <= 100 ? dc.max_pct : 20 } } : { ok: false, status: r.status, products: [], error: typeof r.data?.error === 'string' ? r.data.error : 'Erreur.' };
+    return r.ok ? { ok: true, status: r.status, products: cleanSellerProducts(r.data?.products), spaces: cleanSpaceNames(r.data?.spaces), mySpace: typeof r.data?.my_space === 'string' && r.data.my_space ? r.data.my_space : null, spaceRequest: r.data?.space_request && typeof r.data.space_request.to === 'string' ? { to: r.data.space_request.to, at: String(r.data.space_request.at || '') } : null, returns: cleanReturnRule(r.data?.returns), discount: { on: dc?.on === true, max_pct: typeof dc?.max_pct === 'number' && dc.max_pct >= 1 && dc.max_pct <= 100 ? dc.max_pct : 20 } } : { ok: false, status: r.status, products: [], error: typeof r.data?.error === 'string' ? r.data.error : 'Erreur.' };
+  },
+  /** Le vendeur DEMANDE un autre stockage : rien ne change tant que le responsable n'a pas accepté. */
+  async posSpaceRequest(to: string): Promise<{ ok: boolean; status: number; error?: string; request?: { to: string; at: string } }> {
+    const r = await this.api('pos-space-request', { method: 'POST', body: JSON.stringify({ to }) });
+    return r.ok ? { ok: true, status: r.status, request: { to: String(r.data?.request?.to || to), at: String(r.data?.request?.at || '') } } : { ok: false, status: r.status, error: typeof r.data?.error === 'string' ? r.data.error : 'Demande impossible.' };
+  },
+  /** Le responsable accepte ou refuse la demande de stockage d'un vendeur ; la fiche locale est rechargée ensuite. */
+  async posSpaceDecision(userId: string, accept: boolean): Promise<{ success: boolean; error?: string }> {
+    const r = await this.api('pos-space-decision', { method: 'POST', body: JSON.stringify({ user_id: userId, accept }) });
+    if (r.ok) await this.pull(true);
+    return r.ok ? { success: true } : { success: false, error: typeof r.data?.error === 'string' ? r.data.error : 'Action impossible.' };
   },
   /** Vend le ticket par le serveur. `saleId` identifie la vente : renvoyée après une coupure, elle ne s'écrit qu'une fois. Rien n'est écrit sur l'appareil ICI : une vente que le réseau n'a pas laissé passer est gardée par la page (utils/useSellerOffline.ts, C14), pas par cette méthode. */
   async posSellerSale(saleId: string, cart: Cart, products: Product[], received: string | number, discount = 0): Promise<{ ok: boolean; status: number; code?: string; ids?: string[]; error?: string; duplicate?: boolean; sale?: SellerSale; change?: number }> {

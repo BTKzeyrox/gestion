@@ -46,7 +46,7 @@ const canReadCol = (role: unknown, col: string): boolean => role === "admin" || 
 const canWriteMoneyCol = (role: unknown, col: string): boolean => !MONEY_COLS.includes(col) || isMoneyRole(role);
 const seesClientPrice = (role: unknown): boolean => isMoneyRole(role);
 const MONEY_ROUTES = ["invoice-issue", "invoice-cancel", "invoice-pay", "invoice-void-payment", "accounting-sync", "accounting-post"];
-const SELLER_ROUTES = ["state", "pos-products", "pos-sales", "pos-sale", "pos-plan", "pos-plan-save", "pos-return", "pos-exchange", "logout"];
+const SELLER_ROUTES = ["state", "pos-products", "pos-sales", "pos-sale", "pos-plan", "pos-plan-save", "pos-return", "pos-exchange", "pos-space-request", "logout"];
 const canRoute = (role: unknown, action: string): boolean => (role === "seller" ? SELLER_ROUTES.includes(action) : !MONEY_ROUTES.includes(action) || isMoneyRole(role));
 const cleanTeam = (v: unknown): string => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
 const sameTeam = (a: any, b: any): boolean => { const x = cleanTeam(a && a.team).toLowerCase(), y = cleanTeam(b && b.team).toLowerCase(); return !!x && x === y; };
@@ -701,7 +701,7 @@ const POS_ERRORS: Record<string, [number, string]> = {
   total: [422, "Le total de la vente doit être supérieur à 0."], short: [409, "Le montant reçu est plus petit que le total."],
   sale_missing: [404, "Vente introuvable."], sale: [422, "Une ligne du retour n'est pas dans cette vente."],
   qty: [422, "On ne peut pas rendre plus que le reste retournable."], already: [409, "Il n'y a plus rien à rendre sur cette vente."],
-  not_yours: [403, "Cette vente a été faite par quelqu'un d'autre."], reason: [400, "Dis pourquoi (au moins 3 lettres)."], too_old: [422, "Trop tard pour cette vente : demande au responsable."],
+  space: [403, "Ce produit n'est pas dans votre stockage. Demandez au responsable de le changer."], bad_space: [400, "Stockage inconnu."], same_space: [409, "Vous vendez déjà sur ce stockage."], no_request: [404, "Cette demande n'existe plus."], not_yours: [403, "Cette vente a été faite par quelqu'un d'autre."], reason: [400, "Dis pourquoi (au moins 3 lettres)."], too_old: [422, "Trop tard pour cette vente : demande au responsable."],
   over_limit: [422, "Montant trop grand : demande au responsable."], seller_off: [403, "Les retours et échanges par le vendeur ne sont pas permis."],
 };
 /** Traduit le texte d'une erreur de la base (« stock:<id>:<reste> », « short:<total> », « empty »…) en réponse claire. Une erreur inconnue ne montre jamais le texte technique. */
@@ -4093,6 +4093,11 @@ async function sync(req: any, res: any, me: any) {
         const wantSell = admin ? (rec as any).can_sell === true : (existing as any)?.can_sell === true;
         const sellRole = (toSave as any).role === 'employee' || (toSave as any).role === 'team_lead';
         if (wantSell && sellRole && !isEntryOnly(existing)) (toSave as any).can_sell = true; else delete (toSave as any).can_sell;
+        // Stockage qui vend (`sell_space`) : choisi par le responsable seulement ; la demande du vendeur (`space_request`) n'est écrite que par la route pos-space-request, jamais par la synchro
+        const wantSpace = admin ? (rec as any).sell_space : (existing as any)?.sell_space;
+        const spaceRole = (toSave as any).role === 'seller' || sellRole;
+        if (spaceRole && typeof wantSpace === 'string' && /^[a-z0-9_-]{1,32}$/.test(wantSpace)) (toSave as any).sell_space = wantSpace; else delete (toSave as any).sell_space;
+        if ((existing as any)?.space_request) (toSave as any).space_request = (existing as any).space_request; else delete (toSave as any).space_request;
       }
       if (col === 'users') { if (isEntryOnly(existing)) (toSave as any).entry_only = true; else delete (toSave as any).entry_only; } // M26.7 : le drapeau « suivi par saisie » ne se change que par la création
       if (admin && col === 'users') {
@@ -4445,6 +4450,48 @@ async function posAllRows(table: string): Promise<any[]> {
   return out;
 }
 /** Remise vendeur : le réglage « Remises » (Caisse) et le plafond en %, lus à chaque fois (pas de copie gardée : éteindre le réglage coupe la remise tout de suite). */
+/** Stockage du vendeur : fixé par le responsable (`sell_space` sur sa fiche). Vide = pas de limite (comme avant). Le responsable n'est jamais limité. */
+const posMySpace = (me: any): string | null => (me && me.role !== "admin" && typeof me.sell_space === "string" && /^[a-z0-9_-]{1,32}$/.test(me.sell_space) ? me.sell_space : null);
+const posStorageOf = (p: any): string => (p && typeof p.storage_id === "string" && p.storage_id ? p.storage_id : "main");
+/** Vrai si tous les produits sont dans le stockage du vendeur (un produit inconnu est laissé à la base : « produit introuvable »). */
+async function posSpaceOk(me: any, ids: string[]): Promise<boolean> {
+  const mine = posMySpace(me);
+  if (!mine) return true;
+  const byId = new Map((await posAllRows(T.products)).map((p: any) => [String(p && p.id), p]));
+  return ids.every((id) => { const p = byId.get(String(id)); return !p || posStorageOf(p) === mine; });
+}
+/** Le vendeur DEMANDE un autre stockage ; seul le responsable accepte (posSpaceDecisionRoute). Une seule demande à la fois par vendeur. */
+async function posSpaceRequestRoute(req: any, res: any, me: any) {
+  if (!posCanSell(me) || me.role === "admin") return posForbidden(res);
+  const to = req.body && req.body.to;
+  if (typeof to !== "string" || !/^[a-z0-9_-]{1,32}$/.test(to)) return posFail(res, "bad_space");
+  if (!(await posSpaceNames()).some((s) => s.id === to)) return posFail(res, "bad_space");
+  if (posMySpace(me) === to) return posFail(res, "same_space");
+  const row = await getUserRow(me.id);
+  if (!row) return posForbidden(res);
+  const at = new Date().toISOString();
+  const up: any = await sb.from(T.users).upsert({ id: row.id, data: { ...row, space_request: { to, at } }, updated_at: at });
+  if (up && up.error) return posFail(res, "internal");
+  return res.json({ ok: true, request: { to, at } });
+}
+async function posSpaceDecisionRoute(req: any, res: any, me: any) {
+  if (!me || me.role !== "admin") return posForbidden(res);
+  const b = req.body;
+  if (!b || typeof b.user_id !== "string" || typeof b.accept !== "boolean") return posFail(res, "bad_id");
+  const row = await getUserRow(b.user_id);
+  if (!row || !row.space_request || typeof row.space_request.to !== "string") return posFail(res, "no_request");
+  const next: any = { ...row };
+  const to = row.space_request.to;
+  delete next.space_request;
+  if (b.accept) {
+    if (!(await posSpaceNames()).some((s) => s.id === to)) return posFail(res, "bad_space");
+    next.sell_space = to;
+  }
+  const at = new Date().toISOString();
+  const up: any = await sb.from(T.users).upsert({ id: row.id, data: next, updated_at: at });
+  if (up && up.error) return posFail(res, "internal");
+  return res.json({ ok: true, user_id: row.id, sell_space: next.sell_space || null });
+}
 /** Les noms des stockages (id → nom) : le vendeur sait ainsi sur quel stockage il vend. Seulement id et nom, rien d'autre des réglages. */
 async function posSpaceNames(): Promise<{ id: string; name: string }[]> {
   try {
@@ -4464,6 +4511,7 @@ async function posSaleRoute(req: any, res: any, me: any) {
   if (!posCanSell(me)) return posForbidden(res);
   const v = posCleanSale(req.body);
   if (!v.ok) return posFail(res, v.code);
+  if (!(await posSpaceOk(me, v.lines.map((l: any) => l.product_id)))) return posFail(res, "space"); // le vendeur ne vend que dans son stockage (même si le site est contourné)
   const at = posSoldAt(req.body && req.body.sold_at, Date.now()); // vente faite sans réseau (C14) : le jour et l'heure de l'appareil, SEULEMENT s'ils sont plausibles ; sinon l'heure du serveur
   const rule = await posDiscountRule();
   const { data, error } = await sb.rpc("df_make_sale", { p_sale_id: v.sale_id, p_date: at ? at.date : invTodayMada(), p_lines: v.lines, p_received: v.received, p_by: me.id, p_allow_below_zero: false, p_discount: v.discount, p_max_pct: rule.on ? rule.max_pct : null });
@@ -4507,6 +4555,7 @@ async function posExchangeRoute(req: any, res: any, me: any) {
   if (rule && !rule.on) return posFail(res, "seller_off");
   const v = posCleanExchange(req.body);
   if (!v.ok) return posFail(res, v.code);
+  if (!(await posSpaceOk(me, v.lines.map((l: any) => l.product_id)))) return posFail(res, "space");
   const { data, error } = await sb.rpc("df_exchange_sale", { p_exchange_id: v.exchange_id, p_sale_id: v.sale_id, p_picks: v.picks, p_new_sale_id: v.new_sale_id, p_new_lines: v.lines, p_paid: v.paid, p_date: invTodayMada(), p_by: me.id, p_reason: v.reason, p_restock: v.restock, p_only_by: rule ? me.id : null, p_max_amount: rule ? rule.max_ar : null, p_max_hours: rule ? rule.hours : null, p_allow_below_zero: false });
   if (error) return posFail(res, error.message);
   if (data && !data.duplicate) await auditLog(me, "pos_exchange", { type: "sales", id: v.sale_id, label: auditLabelOf({ id: data.return_sale && data.return_sale.no }) }, `Échange : rendu ${data.refund} Ar, nouvelle vente ${data.sale && data.sale.total} Ar${v.reason ? ` : ${v.reason}` : ""}${v.restock ? "" : " (produit abîmé)"}`);
@@ -4522,7 +4571,9 @@ async function posProductsRoute(_req: any, res: any, me: any) {
   const rule = await posDiscountRule(); // le vendeur apprend seulement : remise permise ou non, et le plafond en % (rien d'autre des réglages)
   const spaces = await posSpaceNames();
   const rr = await posReturnRule(); // idem pour les retours et échanges : permis ou non, plafond en Ar, durée en heures
-  return res.json({ products: products.filter((p: any) => p && p.id && Number(p.sell_price_ar) > 0).map((p: any) => posSellerProduct(p, q.get(String(p.id)) || 0)), discount: { on: rule.on, max_pct: rule.max_pct }, spaces, returns: { on: rr.on, max_ar: rr.max_ar, hours: rr.hours } });
+  const mine = posMySpace(me); // stockage fixé par le responsable : le vendeur ne reçoit que ses produits
+  const rq = me.space_request && typeof me.space_request.to === "string" ? { to: me.space_request.to, at: String(me.space_request.at || "") } : null;
+  return res.json({ my_space: mine, space_request: rq, products: products.filter((p: any) => p && p.id && Number(p.sell_price_ar) > 0 && (!mine || posStorageOf(p) === mine)).map((p: any) => posSellerProduct(p, q.get(String(p.id)) || 0)), discount: { on: rule.on, max_pct: rule.max_pct }, spaces, returns: { on: rr.on, max_ar: rr.max_ar, hours: rr.hours } });
 }
 /** Ventes d'un jour : le vendeur voit les siennes, aujourd'hui seulement ; le responsable voit tout, le jour de son choix. */
 async function posSalesRoute(req: any, res: any, me: any) {
@@ -7206,6 +7257,8 @@ Deno.serve(async (request: Request) => {
     if (action === "pos-plan" && req.method === "GET") return await posPlanRoute(req, res, me);
     if (action === "pos-plan-save" && req.method === "POST") return await posPlanSaveRoute(req, res, me);
     if (action === "pos-sale" && req.method === "POST") return await posSaleRoute(req, res, me);
+    if (action === "pos-space-request" && req.method === "POST") return await posSpaceRequestRoute(req, res, me);
+    if (action === "pos-space-decision" && req.method === "POST") return await posSpaceDecisionRoute(req, res, me);
     if (action === "pos-return" && req.method === "POST") return await posReturnRoute(req, res, me);
     if (action === "pos-exchange" && req.method === "POST") return await posExchangeRoute(req, res, me);
     if (action === "accounting-sync" && req.method === "POST") return await accountingSync(req, res, me);

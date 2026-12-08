@@ -109,6 +109,7 @@ export function sellerErrorText(code: unknown, status: number, names: string[], 
     case 'forbidden': return t('Vous n\'avez plus le droit de vendre. Prévenez le responsable.', 'You are no longer allowed to sell. Tell the manager.');
     case 'bad_received': case 'received': return t('Montant reçu illisible.', 'Amount received is not readable.');
     case 'empty': return t('Le ticket est vide.', 'The ticket is empty.');
+    case 'space': return t('Ce produit n\'est pas dans votre stockage. Demandez au responsable de le changer.', 'This product is not in your storage. Ask the manager to change it.');
     case 'discount_off': return t('Les remises ne sont plus permises. Enlevez la remise.', 'Discounts are no longer allowed. Remove the discount.');
     case 'discount_cap': case 'bad_discount': case 'discount': return t('Remise refusée (trop grande). Baissez-la.', 'Discount refused (too large). Lower it.');
     case 'bad_answer': return t('Réponse du serveur illisible : la vente est peut-être enregistrée. Regardez « Mes ventes », ou touchez « Valider la vente » à nouveau (elle ne sera écrite qu\'une fois).', 'Unreadable server answer: the sale may be saved. Check “My sales”, or tap “Confirm sale” again (it will be saved only once).');

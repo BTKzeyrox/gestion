@@ -63,7 +63,7 @@ export function useSellerOffline(ownerId: string, send: (s: PendingSale) => Prom
     return 'ok';
   }, [ownerId, commit, flushNow]);
 
-  const cacheProducts = useCallback((list: SellerProduct[], discount?: DiscountCfg, spaces?: Record<string, string>) => { if (ownerId) commit(withProducts(boxRef.current, list, new Date().toISOString(), discount, spaces), false); }, [ownerId, commit]);
+  const cacheProducts = useCallback((list: SellerProduct[], discount?: DiscountCfg, spaces?: Record<string, string>, mySpace?: string | null) => { if (ownerId) commit(withProducts(boxRef.current, list, new Date().toISOString(), discount, spaces, mySpace), false); }, [ownerId, commit]);
   /** Dernière liste de produits lue au serveur (fonction stable : lire la liste ne redessine ni ne relance rien). */
   const cachedProducts = useCallback(() => boxRef.current.products, []);
   const retryReviewSale = useCallback((id: string) => { commit(retryReview(boxRef.current, id), false); void flushNow(); }, [commit, flushNow]);

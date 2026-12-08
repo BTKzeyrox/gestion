@@ -13,7 +13,7 @@ export interface PendingSale { sale_id: string; at: string; no: string; lines: P
 /** Une vente que le serveur a refusée pour de bon (ou trop vieille) : gardée, lisible, à renvoyer ou à supprimer par la personne. */
 export interface ReviewSale extends PendingSale { code: string; status: number }
 export interface DiscountCfg { on: boolean; max_pct: number }
-export interface OfflineBox { v: 1; owner: string; products: { at: string; list: SellerProduct[]; discount?: DiscountCfg; spaces?: Record<string, string> } | null; pending: PendingSale[]; review: ReviewSale[] }
+export interface OfflineBox { v: 1; owner: string; products: { at: string; list: SellerProduct[]; discount?: DiscountCfg; spaces?: Record<string, string>; my_space?: string } | null; pending: PendingSale[]; review: ReviewSale[] }
 
 export const OFFLINE_LIMITS = { maxPending: 300, maxReview: 100, maxDays: 7, maxBytes: 1_500_000 } as const;
 const DAY_MS = 86_400_000;
@@ -43,7 +43,7 @@ export function cleanBox(raw: unknown, owner: string): OfflineBox {
   const p = r.products as Record<string, unknown> | null | undefined;
   if (p && typeof p === 'object' && iso(p.at)) {
     const d = p.discount as Record<string, unknown> | undefined;
-    box.products = { at: iso(p.at), list: cleanSellerProducts(p.list), spaces: cleanSpaceNames(Object.entries((p.spaces && typeof p.spaces === 'object' ? p.spaces : {}) as Record<string, unknown>).map(([id, name]) => ({ id, name }))), ...(d && typeof d === 'object' ? { discount: { on: d.on === true, max_pct: typeof d.max_pct === 'number' && d.max_pct >= 1 && d.max_pct <= 100 ? d.max_pct : 20 } } : {}) };
+    box.products = { at: iso(p.at), list: cleanSellerProducts(p.list), spaces: cleanSpaceNames(Object.entries((p.spaces && typeof p.spaces === 'object' ? p.spaces : {}) as Record<string, unknown>).map(([id, name]) => ({ id, name }))), ...(typeof p.my_space === 'string' && /^[a-z0-9_-]{1,32}$/.test(p.my_space) ? { my_space: p.my_space } : {}), ...(d && typeof d === 'object' ? { discount: { on: d.on === true, max_pct: typeof d.max_pct === 'number' && d.max_pct >= 1 && d.max_pct <= 100 ? d.max_pct : 20 } } : {}) };
   }
   const seen = new Set<string>();
   for (const x of Array.isArray(r.pending) ? r.pending : []) { const c = cleanPending(x); if (c && !seen.has(c.sale_id)) { seen.add(c.sale_id); box.pending.push(c); } }
@@ -78,8 +78,8 @@ export function enqueue(box: OfflineBox, sale: PendingSale): EnqueueResult {
 }
 
 /** Garde la liste des produits du vendeur (la dernière lue au serveur). Les images en données (data:) sont retirées : elles rempliraient la mémoire de l'appareil. */
-export function withProducts(box: OfflineBox, list: SellerProduct[], at: string, discount?: DiscountCfg, spaces?: Record<string, string>): OfflineBox {
-  return { ...box, products: { at, list: list.map(p => (p.photo_url.startsWith('data:') ? { ...p, photo_url: '' } : p)), ...(discount ? { discount } : {}), ...(spaces ? { spaces } : {}) } };
+export function withProducts(box: OfflineBox, list: SellerProduct[], at: string, discount?: DiscountCfg, spaces?: Record<string, string>, mySpace?: string | null): OfflineBox {
+  return { ...box, products: { at, list: list.map(p => (p.photo_url.startsWith('data:') ? { ...p, photo_url: '' } : p)), ...(discount ? { discount } : {}), ...(spaces ? { spaces } : {}), ...(mySpace ? { my_space: mySpace } : {}) } };
 }
 
 /** Les ventes en attente trop vieilles (plus de 7 jours) passent dans « À revoir » : le serveur les refuserait comme datées d'aujourd'hui, et un stock vieux de 7 jours n'a plus de sens. */

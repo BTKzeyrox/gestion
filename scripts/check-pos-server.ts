@@ -13,7 +13,7 @@ const sql = fs.readFileSync('supabase/migrations/20261129_create_df_sales.sql', 
 const grab = (a: string, b: string): string => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error(`bloc introuvable : ${a}`); return src.slice(i, j); };
 const block = grab('// ===== BEGIN POS', '// ===== END POS =====');
 const routes = grab('// ---------- Caisse (C8) : vendre, rendre, lister ----------', "// ---------- Journal d'audit : écriture");
-const js = transformSync(`${block}\n${routes}\nreturn { posCleanSale, posCleanReturn, posCleanExchange, posExchangeRoute, posErrorOf, posSellerProduct, posCanSell, posCanReturn, posSalesScope, posDelta, POS_ERRORS, posSaleRoute, posReturnRoute, posProductsRoute, posSalesRoute, posSoldAt };`.replace(/^return /m, 'export const __r = '), { loader: 'ts' }).code.replace('export const __r = ', 'return ');
+const js = transformSync(`${block}\n${routes}\nreturn { posCleanSale, posCleanReturn, posCleanExchange, posExchangeRoute, posErrorOf, posSellerProduct, posCanSell, posCanReturn, posSalesScope, posDelta, POS_ERRORS, posSaleRoute, posReturnRoute, posProductsRoute, posSalesRoute, posSoldAt, posSpaceRequestRoute, posSpaceDecisionRoute };`.replace(/^return /m, 'export const __r = '), { loader: 'ts' }).code.replace('export const __r = ', 'return ');
 
 // ---- fausse base ----
 interface Call { fn: string; args: any }
@@ -23,6 +23,8 @@ let tables: Record<string, any[]> = {};
 let salesEq: [string, string][] = [];
 let salesUpdates: { table: string; value: any; id?: string }[] = [];
 const audit: any[] = [];
+let upserts: { table: string; value: any }[] = [];
+const getUserRow = async (id: string) => (tables.df_users || []).find((u: any) => u.id === id) ?? null; // copie simple de celle du serveur
 const sb = {
   rpc: async (fn: string, args: any) => { calls.push({ fn, args }); return rpcResult; },
   from: (table: string) => {
@@ -30,6 +32,7 @@ const sb = {
     const chain: any = {
       select: () => chain, eq: (k: string, v: string) => { if (table === 'df_sales') salesEq.push([k, v]); if (salesUpdates.length && salesUpdates[salesUpdates.length - 1].id === undefined) salesUpdates[salesUpdates.length - 1].id = v; return chain; }, order: () => chain,
       update: (value: any) => { salesUpdates.push({ table, value }); return chain; },
+      upsert: async (v: any) => { upserts.push({ table, value: v }); const arr = (tables[table] = tables[table] || []); const i = arr.findIndex((x: any) => x.id === v.id); if (i >= 0) arr[i] = v.data; else arr.push(v.data); return { error: null }; },
       range: async (a: number, b: number) => ({ data: rows.slice(a, b + 1).map((d: any) => ({ id: d.id, data: d })), error: null }),
       limit: async () => ({ data: rows.map((d: any) => ({ data: d })), error: null }),
       maybeSingle: async () => ({ data: table === 'df_settings' && rows[0] ? { data: rows[0] } : null, error: null }),
@@ -39,8 +42,8 @@ const sb = {
 };
 const cleanPosSettings = (v: any) => ({ ...(v && v.discounts === true ? { discounts: true } : {}), ...(v && Number.isInteger(v.discount_max_pct) ? { discount_max_pct: v.discount_max_pct } : {}), ...(v && v.seller_returns === true ? { seller_returns: true } : {}), ...(v && Number.isInteger(v.seller_return_max_ar) ? { seller_return_max_ar: v.seller_return_max_ar } : {}), ...(v && Number.isInteger(v.seller_return_hours) ? { seller_return_hours: v.seller_return_hours } : {}) });
 const cleanStockSpaces = (raw: any) => (Array.isArray(raw) ? raw.filter((x: any) => x && typeof x.id === 'string' && typeof x.name === 'string' && /^[a-z0-9_-]{1,32}$/.test(x.id)).map((x: any) => ({ id: x.id, name: x.name.replace(/\s+/g, ' ').trim().slice(0, 40) })) : null); // copie simple de celle du serveur
-const mk = new Function('sb', 'invTodayMada', 'auditLog', 'auditLabelOf', 'T', 'cleanPosSettings', 'cleanStockSpaces', js);
-const R = mk(sb, () => '2026-11-29', async (_me: any, action: string, target: any, detail: any) => { audit.push({ action, target, detail }); }, (d: any) => String(d?.id || ''), { products: 'df_products', stock: 'df_stock_moves', settings: 'df_settings' }, cleanPosSettings, cleanStockSpaces);
+const mk = new Function('sb', 'invTodayMada', 'auditLog', 'auditLabelOf', 'T', 'cleanPosSettings', 'cleanStockSpaces', 'getUserRow', js);
+const R = mk(sb, () => '2026-11-29', async (_me: any, action: string, target: any, detail: any) => { audit.push({ action, target, detail }); }, (d: any) => String(d?.id || ''), { products: 'df_products', stock: 'df_stock_moves', settings: 'df_settings', users: 'df_users' }, cleanPosSettings, cleanStockSpaces, getUserRow);
 const res = () => { const r: any = { code: 200, body: null }; r.status = (c: number) => { r.code = c; return r; }; r.json = (b: any) => { r.body = b; return r; }; return r; };
 const admin = { id: 'a1', role: 'admin' }, seller = { id: 's1', role: 'employee', can_sell: true }, plain = { id: 'e1', role: 'employee' };
 
@@ -109,7 +112,7 @@ ok(delta, 'calcul du stock du serveur = celui du site (entrée +, sortie −, aj
 
 // ---------- 6) Les routes, avec une fausse base ----------
 const saleRow = { id: 'sale-1', no: 'V-20261129-001', by: 's1', date: '2026-11-29', total: 7000, lines: [] };
-const reset = () => { calls = []; audit.length = 0; salesEq = []; salesUpdates = []; tables = {}; rpcResult = { data: { sale: saleRow, moves: [{ id: 'm' }], cash: { id: 'c' }, duplicate: false }, error: null }; };
+const reset = () => { upserts = []; calls = []; audit.length = 0; salesEq = []; salesUpdates = []; tables = {}; rpcResult = { data: { sale: saleRow, moves: [{ id: 'm' }], cash: { id: 'c' }, duplicate: false }, error: null }; };
 const body = { sale_id: 'sale-1', lines: [{ product_id: 'p1', qty: 2 }], received: 8000, date: '2001-01-01', total: 1, price: 1 };
 reset(); let r = res(); await R.posSaleRoute({ body }, r, plain);
 ok(r.code === 403 && r.body.code === 'forbidden' && calls.length === 0, 'vente par un employé non autorisé : 403, la base n\'est même pas appelée');
@@ -219,7 +222,7 @@ ok(r.code === 403, 'liste des ventes : refusée à un employé non autorisé');
   ok(r.code === 200 && r.body.duplicate === true && audit.length === 0, 'même échange renvoyé : rien de plus dans le journal');
   // ce que le vendeur apprend du réglage
   reset(); on({ seller_return_max_ar: 12000, seller_return_hours: 6 }); tables.df_products = []; tables.df_stock_moves = []; r = res(); await R.posProductsRoute({}, r, seller);
-  ok(r.code === 200 && JSON.stringify(r.body.returns) === JSON.stringify({ on: true, max_ar: 12000, hours: 6 }) && Object.keys(r.body).sort().join() === 'discount,products,returns,spaces', 'produits : le vendeur apprend seulement permis ou non, plafond et durée (rien d\'autre des réglages)');
+  ok(r.code === 200 && JSON.stringify(r.body.returns) === JSON.stringify({ on: true, max_ar: 12000, hours: 6 }) && Object.keys(r.body).sort().join() === 'discount,my_space,products,returns,space_request,spaces', 'produits : le vendeur apprend seulement permis ou non, plafond et durée (rien d\'autre des réglages)');
   reset(); tables.df_products = []; tables.df_stock_moves = []; r = res(); await R.posProductsRoute({}, r, seller);
   ok(JSON.stringify(r.body.returns) === JSON.stringify({ on: false, max_ar: 20000, hours: 24 }), 'sans réglage : retours du vendeur éteints, 20 000 Ar et 24 h');
 }
@@ -262,6 +265,41 @@ ok(parseSaleNote('Vente V-20261129-001 · prix 3500')?.price === 3500, 'les note
   ok(JSON.stringify(r.body.spaces) === JSON.stringify([{ id: 'main', name: 'Stockage 1' }]), 'stockages : sans réglage, un seul « Stockage 1 »');
   reset(); tables = { df_settings: [{ stock_spaces: [{ id: 'main', name: 'Boutique' }, { id: 's2', name: '  Réserve   du fond ', secret: 'x' }] }], df_products: [{ id: 'p1', name: 'A', sell_price_ar: 1000, unit: 'unité' }] }; r = res(); await R.posProductsRoute({}, r, seller);
   ok(JSON.stringify(r.body.spaces) === JSON.stringify([{ id: 'main', name: 'Boutique' }, { id: 's2', name: 'Réserve du fond' }]), 'stockages : les vrais noms (propres), rien d\'autre');
+  // stockage fixé par le responsable : le vendeur ne vend et ne voit que ce stockage ; il peut seulement DEMANDER, le responsable décide
+  const sp2 = { id: 's1', role: 'employee', can_sell: true, sell_space: 's2' };
+  const spaceTables = () => ({ df_settings: [{ stock_spaces: [{ id: 'main', name: 'Boutique' }, { id: 's2', name: 'Réserve' }] }], df_products: [{ id: 'p1', name: 'A', sell_price_ar: 1000, unit: 'unité', storage_id: 's2' }, { id: 'p3', name: 'C', sell_price_ar: 500, unit: 'unité' }], df_stock_moves: [], df_users: [{ ...sp2 }, { id: 'a1', role: 'admin' }] });
+  reset(); tables = spaceTables(); r = res(); await R.posProductsRoute({}, r, sp2);
+  ok(r.body.products.length === 1 && r.body.products[0].id === 'p1' && r.body.my_space === 's2' && r.body.space_request === null, 'stockage fixé : le vendeur ne reçoit que les produits de son stockage');
+  reset(); tables = spaceTables(); r = res(); await R.posProductsRoute({}, r, { ...sp2, sell_space: undefined });
+  ok(r.body.products.length === 2 && r.body.my_space === null, 'sans stockage fixé : comme avant (tous les produits)');
+  reset(); tables = spaceTables(); r = res(); await R.posProductsRoute({}, r, { id: 'a1', role: 'admin', sell_space: 's2' });
+  ok(r.body.products.length === 2 && r.body.my_space === null, 'le responsable n\'est jamais limité');
+  reset(); tables = spaceTables(); rpcResult = { data: { sale: { id: 'sale-x', no: 'V-1', by: 's1' }, duplicate: false }, error: null }; r = res(); await R.posSaleRoute({ body: { sale_id: 'sale-x', lines: [{ product_id: 'p3', qty: 1 }], received: 5000 } }, r, sp2);
+  ok(r.code === 403 && r.body.code === 'space' && !calls.some(c => c.fn === 'df_make_sale'), 'vente d\'un produit d\'un AUTRE stockage : refusée par le serveur, la base n\'est pas appelée');
+  reset(); tables = spaceTables(); rpcResult = { data: { sale: { id: 'sale-y', no: 'V-2', by: 's1' }, duplicate: false }, error: null }; r = res(); await R.posSaleRoute({ body: { sale_id: 'sale-y', lines: [{ product_id: 'p1', qty: 1 }], received: 5000 } }, r, sp2);
+  ok(r.code === 200 && calls.some(c => c.fn === 'df_make_sale'), 'vente d\'un produit de SON stockage : acceptée');
+  reset(); tables = spaceTables(); r = res(); await R.posExchangeRoute({ body: { exchange_id: 'ex1', sale_id: 'sale-1', picks: [{ product_id: 'p1', qty: 1 }], new_sale_id: 'sale-n', lines: [{ product_id: 'p3', qty: 1 }], paid: 0 } }, r, { ...sp2, role: 'admin' });
+  ok(!calls.some(c => c.fn === 'df_exchange_sale' && false) && r.code !== 403, 'échange par le responsable : pas limité par un stockage');
+  ok(/const wantSpace = admin \? \(rec as any\)\.sell_space : \(existing as any\)\?\.sell_space;/.test(src) && /if \(\(existing as any\)\?\.space_request\) \(toSave as any\)\.space_request = \(existing as any\)\.space_request; else delete \(toSave as any\)\.space_request;/.test(src), 'synchro : seul le responsable change « sell_space » ; la demande (space_request) n\'est jamais écrite par le navigateur');
+  ok(src.includes('if (action === "pos-space-request" && req.method === "POST")') && src.includes('if (action === "pos-space-decision" && req.method === "POST")'), 'routes de demande et de décision branchées dans df-api');
+  // demande de changement
+  reset(); tables = spaceTables(); r = res(); await R.posSpaceRequestRoute({ body: { to: 'main' } }, r, sp2);
+  ok(r.code === 200 && r.body.request.to === 'main' && upserts.length === 1 && upserts[0].value.data.space_request.to === 'main' && upserts[0].value.data.sell_space === 's2', 'demande : enregistrée sur la fiche, le stockage actuel ne change PAS');
+  for (const [label, body, who, code] of [['stockage inconnu', { to: 'zzz' }, sp2, 400], ['nom invalide', { to: 'A B' }, sp2, 400], ['même stockage', { to: 's2' }, sp2, 409], ['le responsable ne demande pas', { to: 'main' }, { id: 'a1', role: 'admin' }, 403], ['employé sans droit', { to: 'main' }, plain, 403]] as const) {
+    reset(); tables = spaceTables(); r = res(); await R.posSpaceRequestRoute({ body }, r, who as any); ok(r.code === code && upserts.length === 0, `demande refusée : ${label}`);
+  }
+  // décision du responsable
+  const withReq = () => { const t2: any = spaceTables(); t2.df_users[0].space_request = { to: 'main', at: '2026-12-08T10:00:00Z' }; return t2; };
+  reset(); tables = withReq(); r = res(); await R.posSpaceDecisionRoute({ body: { user_id: 's1', accept: true } }, r, { id: 'a1', role: 'admin' });
+  ok(r.code === 200 && r.body.sell_space === 'main' && tables.df_users[0].sell_space === 'main' && !('space_request' in tables.df_users[0]), 'accepter : le stockage change et la demande disparaît');
+  reset(); tables = withReq(); r = res(); await R.posSpaceDecisionRoute({ body: { user_id: 's1', accept: false } }, r, { id: 'a1', role: 'admin' });
+  ok(r.code === 200 && tables.df_users[0].sell_space === 's2' && !('space_request' in tables.df_users[0]), 'refuser : le stockage reste, la demande disparaît');
+  reset(); tables = withReq(); r = res(); await R.posSpaceDecisionRoute({ body: { user_id: 's1', accept: true } }, r, sp2);
+  ok(r.code === 403 && tables.df_users[0].sell_space === 's2' && tables.df_users[0].space_request, 'un vendeur ne peut pas accepter sa propre demande');
+  reset(); tables = spaceTables(); r = res(); await R.posSpaceDecisionRoute({ body: { user_id: 's1', accept: true } }, r, { id: 'a1', role: 'admin' });
+  ok(r.code === 404 && r.body.code === 'no_request', 'décision sans demande : 404');
+  reset(); tables = withReq(); r = res(); await R.posProductsRoute({}, r, tables.df_users[0]);
+  ok(r.body.space_request && r.body.space_request.to === 'main', 'le vendeur voit sa demande en attente');
   ok(/p_discount numeric default 0, p_max_pct numeric default null/.test(mig) && /drop function if exists public\.df_make_sale\(text, text, jsonb, numeric, text, boolean\)/.test(mig), 'base : nouveaux paramètres avec valeurs par défaut, ancienne signature retirée (pas de doublon)');
   ok(/raise exception 'discount_off'/.test(mig) && /raise exception 'discount_cap'/.test(mig) && /raise exception 'bad_discount'/.test(mig) && /disc >= gross/.test(mig), 'base : refuse remise coupée, trop grande, illisible ou égale à toute la vente');
   ok(/'amount_ar', total/.test(mig) && /total := gross - disc/.test(mig), 'base : l\'argent entré est ce que le client paie (net)');

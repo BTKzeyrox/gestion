@@ -98,8 +98,13 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   // Un seul stockage vend à la fois (comme la Caisse du responsable) : liste, recherche, stock et ticket ne montrent que ce stockage.
   const [spaceId, setSpaceId] = useState<string>(() => loadPosSpace());
   const [spaceNames, setSpaceNames] = useState<Record<string, string>>({}); // vrais noms des stockages, donnés par le serveur avec la liste des produits
+  const [mySpace, setMySpace] = useState<string | null>(null); // stockage fixé par le responsable : le vendeur ne le change pas seul, il peut le DEMANDER
+  const [spaceReq, setSpaceReq] = useState<{ to: string; at: string } | null>(null);
+  const [askOpen, setAskOpen] = useState(false);
+  const [askMsg, setAskMsg] = useState('');
+  const [askBusy, setAskBusy] = useState(false);
   const spaces = useMemo(() => sellerSpaces(list, spaceNames), [list, spaceNames]);
-  const current = spaces.find(s => s.id === spaceId) ?? spaces[0]; // inconnu ou disparu = le premier
+  const current = spaces.find(s => s.id === (mySpace ?? spaceId)) ?? spaces[0]; // inconnu ou disparu = le premier
   const shown = useMemo(() => (current ? sellerInSpace(list, current.id) : list), [list, current]);
   const pickSpace = (id: string) => { if (cart.length > 0 || !current || id === current.id) return; setSpaceId(id); savePosSpace(id); setQuery(''); };
   const products = useMemo(() => sellerAsProducts(shown), [shown]);
@@ -116,8 +121,8 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const loadProducts = useCallback(async () => {
     setLoading(true);
     const r = await db.posSellerProducts();
-    if (r.ok) { setList(r.products); setLoadError(''); setNetDown(false); setCachedAt(''); if (r.discount) setDiscountCfg(r.discount); if (r.returns) setReturnRule(r.returns); if (r.spaces) setSpaceNames(r.spaces); off.cacheProducts(r.products, r.discount, r.spaces); }
-    else if ((r.status === 0 || r.status >= 500) && off.cachedProducts()?.list.length) { const c = off.cachedProducts()!; setNetDown(true); setList(c.list); if (c.discount) setDiscountCfg(c.discount); if (c.spaces) setSpaceNames(c.spaces); setCachedAt(c.at); setLoadError(''); } // sans réseau : la dernière liste connue, avec le réglage des remises connu (C14)
+    if (r.ok) { setList(r.products); setLoadError(''); setNetDown(false); setCachedAt(''); if (r.discount) setDiscountCfg(r.discount); if (r.returns) setReturnRule(r.returns); if (r.spaces) setSpaceNames(r.spaces); setMySpace(r.mySpace ?? null); setSpaceReq(r.spaceRequest ?? null); off.cacheProducts(r.products, r.discount, r.spaces, r.mySpace); }
+    else if ((r.status === 0 || r.status >= 500) && off.cachedProducts()?.list.length) { const c = off.cachedProducts()!; setNetDown(true); setList(c.list); if (c.discount) setDiscountCfg(c.discount); if (c.spaces) setSpaceNames(c.spaces); setMySpace(c.my_space ?? null); setCachedAt(c.at); setLoadError(''); } // sans réseau : la dernière liste connue, avec le réglage des remises connu (C14)
     else setLoadError(r.status === 0 ? t('Pas de réseau : la liste des produits n\'a pas pu être chargée. Connectez-vous une fois pour la garder sur cet appareil.', 'No network: the product list could not be loaded. Connect once to keep it on this device.') : r.status === 403 ? t('Vous n\'avez pas (ou plus) le droit de vendre. Prévenez le responsable.', 'You are not (or no longer) allowed to sell. Tell the manager.') : t('La liste des produits n\'a pas pu être chargée.', 'The product list could not be loaded.'));
     setLoading(false);
   }, [l, off.cacheProducts, off.cachedProducts]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -274,13 +279,27 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
           <div className="min-w-0 flex-1">
             <h1 className="text-base sm:text-lg font-bold text-white flex items-center gap-2"><ShoppingCart className="w-5 h-5 text-emerald-300" aria-hidden="true" />{t('Caisse', 'Cash register')}{fullscreen && userName ? <span className="text-xs font-normal text-slate-400 truncate"> · {userName}</span> : null}</h1>
             <p className="text-[11px] text-slate-400">{t('Tapez le nom du produit, touchez-le, encaissez en espèces. Sans réseau, vous pouvez continuer : les ventes partent toutes seules au retour de la connexion.', 'Type the product name, tap it, take cash. Without a network you can keep going: sales are sent automatically when the connection is back.')}</p>
-            {spaces.length > 1 && <div className="mt-1.5 flex flex-wrap items-center gap-1.5" role="group" aria-label={t('Stockage qui vend', 'Selling storage')} data-pos-space-chips>
+            {mySpace && Object.keys(spaceNames).length > 1 && <div className="mt-1.5 space-y-1.5" data-pos-space-fixed>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] text-slate-400">{t('Vend sur :', 'Selling from:')}</span>
+                <span className="px-3 min-h-[36px] inline-flex items-center rounded-full text-sm font-semibold border bg-sky-700 border-sky-500 text-white max-w-[12rem] truncate" data-pos-space-name>{spaceNames[mySpace] || current?.name || ''}</span>
+                {spaceReq ? <span className="text-[11px] text-amber-300" data-pos-space-pending>{t(`Demande envoyée : ${spaceNames[spaceReq.to] || ''} (en attente du responsable)`, `Request sent: ${spaceNames[spaceReq.to] || ''} (waiting for the manager)`)}</span>
+                  : <button type="button" onClick={() => { setAskMsg(''); setAskOpen(v => !v); }} aria-expanded={askOpen} className="min-h-[36px] px-3 rounded-full text-xs font-semibold border border-slate-600 text-slate-200" data-pos-space-ask>{t('Demander à changer', 'Ask to change')}</button>}
+              </div>
+              {askOpen && !spaceReq && <div className="rounded-lg border border-slate-700 bg-slate-900/60 p-2 space-y-1.5" data-pos-space-ask-box>
+                <p className="text-[11px] text-slate-300">{t('Choisissez le stockage voulu. Le responsable doit accepter avant que vous puissiez y vendre.', 'Choose the storage you want. The manager must accept before you can sell from it.')}</p>
+                {cart.length > 0 && <p className="text-[11px] text-amber-300">{t('Videz le ticket avant de demander.', 'Empty the ticket before asking.')}</p>}
+                <div className="flex flex-wrap gap-1.5">{Object.entries(spaceNames).filter(([id]) => id !== mySpace).map(([id, name]) => <button key={id} type="button" disabled={cart.length > 0 || askBusy} onClick={async () => { setAskBusy(true); setAskMsg(''); const r = await db.posSpaceRequest(id); setAskBusy(false); if (r.ok && r.request) { setSpaceReq(r.request); setAskOpen(false); } else setAskMsg(r.status === 0 ? t('Pas de réseau : la demande n\'est pas partie.', 'No network: the request was not sent.') : (r.error || t('Demande impossible.', 'Request failed.'))); }} className="min-h-[40px] px-3 rounded-lg border border-sky-500 text-sky-100 text-sm font-semibold disabled:opacity-40" data-pos-space-ask-opt>{name}</button>)}</div>
+                {askMsg && <p className="text-[11px] text-red-300" role="alert">{askMsg}</p>}
+              </div>}
+            </div>}
+            {!mySpace && spaces.length > 1 && <div className="mt-1.5 flex flex-wrap items-center gap-1.5" role="group" aria-label={t('Stockage qui vend', 'Selling storage')} data-pos-space-chips>
               <span className="text-[11px] text-slate-400">{t('Vend sur :', 'Selling from:')}</span>
               {spaces.map(s => <button key={s.id} type="button" aria-pressed={current?.id === s.id} disabled={cart.length > 0 && current?.id !== s.id} onClick={() => pickSpace(s.id)} title={cart.length > 0 && current?.id !== s.id ? t('Videz le ticket pour changer de stockage.', 'Empty the ticket to change storage.') : undefined} className={`min-h-[36px] max-w-[11rem] px-3 rounded-full text-sm font-semibold border truncate disabled:opacity-40 ${current?.id === s.id ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-300'}`} data-pos-space-chip>{s.name}</button>)}
             </div>}
             <PosDayChipSeller t={t} onOpen={() => setTab('sales')} refreshKey={`${done?.no ?? ''}|${off.box.pending.length}`} />
           </div>
-          <PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} extra={spaces.length > 1 ? <div className="mt-3 pt-3 border-t border-slate-700" role="group" aria-label={t('Stockage qui vend', 'Selling storage')} data-pos-seller-spaces>
+          <PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} extra={!mySpace && spaces.length > 1 ? <div className="mt-3 pt-3 border-t border-slate-700" role="group" aria-label={t('Stockage qui vend', 'Selling storage')} data-pos-seller-spaces>
             <p className="text-xs text-slate-300 mb-1.5">{t('Stockage qui vend', 'Selling storage')}</p>
             <div className="flex flex-col gap-1.5">{spaces.map(s => <button key={s.id} type="button" aria-pressed={current?.id === s.id} disabled={cart.length > 0 && current?.id !== s.id} onClick={() => pickSpace(s.id)} className={`min-h-[44px] px-3 rounded-xl text-sm font-semibold border text-left disabled:opacity-40 ${current?.id === s.id ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-300'}`}>{s.name}</button>)}</div>
             {cart.length > 0 && <p className="text-[11px] text-amber-300 mt-1.5">{t('Videz le ticket pour changer de stockage.', 'Empty the ticket to change storage.')}</p>}

@@ -129,6 +129,8 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
   const [newShift, setNewShift] = useState<ShiftType>('day');
   const [newTeam, setNewTeam] = useState('');
   const [editTeam, setEditTeam] = useState('');
+  const [editSellSpace, setEditSellSpace] = useState(''); // stockage qui vend (vide = pas de limite) : seul le responsable le choisit
+  const [spaceMsg, setSpaceMsg] = useState('');
   const [editCanSell, setEditCanSell] = useState(false); // Caisse (C8) : « Peut vendre » (opérateur ou chef d'équipe avec compte)
   const [editPayMode, setEditPayMode] = useState(''); // M26.6 : '' = comme l'entreprise
   const [editPayRate, setEditPayRate] = useState('');
@@ -200,6 +202,7 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
     setEditShift(user.shift);
     setEditTeam(user.team || '');
     setEditCanSell(user.can_sell === true);
+    setEditSellSpace(user.sell_space || '');
     setEditPayMode(user.pay_mode || '');
     setEditPayRate(user.pay_rate_ar ? String(user.pay_rate_ar) : '');
     setEditBadge(user.performance_badge);
@@ -234,6 +237,7 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
       shift: editShift,
       team: cleanTeam(editTeam),
       ...((editingUser.role === 'employee' || editingUser.role === 'team_lead') && !(editingUser as any).entry_only ? { can_sell: editCanSell } : {}),
+      ...((editingUser.role === 'seller' || ((editingUser.role === 'employee' || editingUser.role === 'team_lead') && !(editingUser as any).entry_only)) ? { sell_space: editSellSpace || undefined } : {}),
       performance_badge: editBadge,
       ...(WORK_SETTINGS_LIVE && editingUser.role === 'employee' ? { pay_mode: isPayMode(editPayMode) ? editPayMode : undefined, pay_rate_ar: payRateOk(editPayRate) ? Math.round(Number(editPayRate.replace(/[\s\u00a0]/g, '').replace(',', '.'))) : undefined } : {}),
     });
@@ -337,6 +341,25 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
       
       {section === 'employees' && (
         <div className={formOpen ? 'lg:hidden' : ''}>
+      {users.some(u => u.space_request) && (
+        <div data-space-requests className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2">
+          <p className="text-sm font-semibold text-amber-200">Demandes de changement de stockage</p>
+          {users.filter(u => u.space_request).map(u => {
+            const spaces = db.getStockSpaces();
+            const nameOf = (id?: string) => spaces.find(s => s.id === id)?.name || (id ? id : 'aucun (pas de limite)');
+            const decide = async (accept: boolean) => { setSpaceMsg(''); const r = await db.posSpaceDecision(u.id, accept); setSpaceMsg(r.success ? (accept ? `${u.name} vend maintenant sur « ${nameOf(u.space_request?.to)} ».` : `Demande de ${u.name} refusée.`) : (r.error || 'Action impossible.')); };
+            return (
+              <div key={u.id} className="flex flex-wrap items-center gap-2" data-space-request>
+                <span className="text-sm text-slate-100 flex-1 min-w-[12rem]"><strong>{u.name}</strong> veut vendre sur « {nameOf(u.space_request?.to)} » (aujourd'hui : {nameOf(u.sell_space || 'main')}).</span>
+                <button type="button" onClick={fb('save', () => decide(true))} className="min-h-[44px] px-4 rounded-lg bg-emerald-700 text-white text-sm font-semibold">Accepter</button>
+                <button type="button" onClick={fb('refuse', () => decide(false))} className="min-h-[44px] px-4 rounded-lg border border-slate-600 text-slate-200 text-sm font-semibold">Refuser</button>
+              </div>
+            );
+          })}
+          {spaceMsg && <p className="text-xs text-amber-100" role="status">{spaceMsg}</p>}
+        </div>
+      )}
+      {spaceMsg && !users.some(u => u.space_request) && <p className="text-xs text-emerald-300" role="status" data-space-msg>{spaceMsg}</p>}
       {/* Top Header & Actions */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-[#0f1722] p-4 sm:p-6 rounded-xl border border-slate-800 shadow-xl">
         <div className="flex items-center gap-3">
@@ -669,6 +692,17 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
                   <span className="block text-[11px] text-slate-400">Cette personne voit une page « Caisse » : elle vend en espèces et voit ses ventes d'aujourd'hui. Elle ne voit ni le prix d'achat, ni l'argent, ni le reste du stock. Elle ne peut pas rendre ni annuler une vente.</span>
                 </span>
               </label>
+              )}
+
+              {editingUser && (editingUser.role === 'seller' || ((editingUser.role === 'employee' || editingUser.role === 'team_lead') && !(editingUser as any).entry_only)) && db.getStockSpaces().length > 1 && (
+              <div data-employee-sell-space>
+                <label className="block text-slate-300 uppercase mb-1">Stockage qui vend</label>
+                <select value={editSellSpace} onChange={e => setEditSellSpace(e.target.value)} className="w-full bg-[#141e2a] border border-slate-700 rounded-lg p-2 text-white">
+                  <option value="">Pas de limite (il choisit lui-même)</option>
+                  {db.getStockSpaces().map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+                <p className="text-[11px] text-slate-400 mt-1">Avec un stockage choisi, la personne ne vend que les produits de ce stockage et ne peut pas en changer seule : elle envoie une demande, que vous acceptez ou refusez.</p>
+              </div>
               )}
 
               {WORK_SETTINGS_LIVE && editingUser && editingUser.role === 'employee' && (
