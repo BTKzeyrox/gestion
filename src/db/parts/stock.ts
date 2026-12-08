@@ -8,7 +8,7 @@ import { isMoneyRole } from '../../utils/roles';
 import { workStockMove, findWorkTypeById } from '../../utils/workStock';
 import { allowsDecimal, buildReturn, buildSale, cartTotal, listSales, nextSaleNumber, type Cart, type CartLine } from '../../utils/pos';
 import { computeDiscount, DEFAULT_MAX_PCT, totalCap, type DiscountInput } from '../../utils/posDiscount';
-import { cleanSellerProducts, cleanSellerSales, sellerSaleBody, type SellerProduct, type SellerSale } from '../../utils/posSeller';
+import { cleanSellerProducts, cleanSpaceNames, cleanSellerSales, sellerSaleBody, type SellerProduct, type SellerSale } from '../../utils/posSeller';
 import { cleanReturnRule, exchangeBody, returnBody, type ReturnRule } from '../../utils/posSellerReturn';
 import { refundMethodFor } from '../../utils/posClosing';
 import { cleanPlan, emptyPlan, type Plan } from '../../utils/stockPlan';
@@ -292,10 +292,10 @@ export const stockMethods = defineMethods({
 
   // ---------- Caisse du vendeur (C8, côté site) : produits, vente et ventes du jour passent par le SERVEUR (routes pos-*), jamais par la copie locale ----------
   /** Produits vendables avec leur stock, sans prix d'achat (le vendeur ne reçoit jamais la collection « products »). */
-  async posSellerProducts(): Promise<{ ok: boolean; status: number; products: SellerProduct[]; discount?: { on: boolean; max_pct: number }; returns?: ReturnRule; error?: string }> {
+  async posSellerProducts(): Promise<{ ok: boolean; status: number; products: SellerProduct[]; discount?: { on: boolean; max_pct: number }; spaces?: Record<string, string>; returns?: ReturnRule; error?: string }> {
     const r = await this.api('pos-products');
     const dc = r.data?.discount;
-    return r.ok ? { ok: true, status: r.status, products: cleanSellerProducts(r.data?.products), returns: cleanReturnRule(r.data?.returns), discount: { on: dc?.on === true, max_pct: typeof dc?.max_pct === 'number' && dc.max_pct >= 1 && dc.max_pct <= 100 ? dc.max_pct : 20 } } : { ok: false, status: r.status, products: [], error: typeof r.data?.error === 'string' ? r.data.error : 'Erreur.' };
+    return r.ok ? { ok: true, status: r.status, products: cleanSellerProducts(r.data?.products), spaces: cleanSpaceNames(r.data?.spaces), returns: cleanReturnRule(r.data?.returns), discount: { on: dc?.on === true, max_pct: typeof dc?.max_pct === 'number' && dc.max_pct >= 1 && dc.max_pct <= 100 ? dc.max_pct : 20 } } : { ok: false, status: r.status, products: [], error: typeof r.data?.error === 'string' ? r.data.error : 'Erreur.' };
   },
   /** Vend le ticket par le serveur. `saleId` identifie la vente : renvoyée après une coupure, elle ne s'écrit qu'une fois. Rien n'est écrit sur l'appareil ICI : une vente que le réseau n'a pas laissé passer est gardée par la page (utils/useSellerOffline.ts, C14), pas par cette méthode. */
   async posSellerSale(saleId: string, cart: Cart, products: Product[], received: string | number, discount = 0): Promise<{ ok: boolean; status: number; code?: string; ids?: string[]; error?: string; duplicate?: boolean; sale?: SellerSale; change?: number }> {

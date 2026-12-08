@@ -38,8 +38,9 @@ const sb = {
   },
 };
 const cleanPosSettings = (v: any) => ({ ...(v && v.discounts === true ? { discounts: true } : {}), ...(v && Number.isInteger(v.discount_max_pct) ? { discount_max_pct: v.discount_max_pct } : {}), ...(v && v.seller_returns === true ? { seller_returns: true } : {}), ...(v && Number.isInteger(v.seller_return_max_ar) ? { seller_return_max_ar: v.seller_return_max_ar } : {}), ...(v && Number.isInteger(v.seller_return_hours) ? { seller_return_hours: v.seller_return_hours } : {}) });
-const mk = new Function('sb', 'invTodayMada', 'auditLog', 'auditLabelOf', 'T', 'cleanPosSettings', js);
-const R = mk(sb, () => '2026-11-29', async (_me: any, action: string, target: any, detail: any) => { audit.push({ action, target, detail }); }, (d: any) => String(d?.id || ''), { products: 'df_products', stock: 'df_stock_moves', settings: 'df_settings' }, cleanPosSettings);
+const cleanStockSpaces = (raw: any) => (Array.isArray(raw) ? raw.filter((x: any) => x && typeof x.id === 'string' && typeof x.name === 'string' && /^[a-z0-9_-]{1,32}$/.test(x.id)).map((x: any) => ({ id: x.id, name: x.name.replace(/\s+/g, ' ').trim().slice(0, 40) })) : null); // copie simple de celle du serveur
+const mk = new Function('sb', 'invTodayMada', 'auditLog', 'auditLabelOf', 'T', 'cleanPosSettings', 'cleanStockSpaces', js);
+const R = mk(sb, () => '2026-11-29', async (_me: any, action: string, target: any, detail: any) => { audit.push({ action, target, detail }); }, (d: any) => String(d?.id || ''), { products: 'df_products', stock: 'df_stock_moves', settings: 'df_settings' }, cleanPosSettings, cleanStockSpaces);
 const res = () => { const r: any = { code: 200, body: null }; r.status = (c: number) => { r.code = c; return r; }; r.json = (b: any) => { r.body = b; return r; }; return r; };
 const admin = { id: 'a1', role: 'admin' }, seller = { id: 's1', role: 'employee', can_sell: true }, plain = { id: 'e1', role: 'employee' };
 
@@ -218,7 +219,7 @@ ok(r.code === 403, 'liste des ventes : refusée à un employé non autorisé');
   ok(r.code === 200 && r.body.duplicate === true && audit.length === 0, 'même échange renvoyé : rien de plus dans le journal');
   // ce que le vendeur apprend du réglage
   reset(); on({ seller_return_max_ar: 12000, seller_return_hours: 6 }); tables.df_products = []; tables.df_stock_moves = []; r = res(); await R.posProductsRoute({}, r, seller);
-  ok(r.code === 200 && JSON.stringify(r.body.returns) === JSON.stringify({ on: true, max_ar: 12000, hours: 6 }) && Object.keys(r.body).sort().join() === 'discount,products,returns', 'produits : le vendeur apprend seulement permis ou non, plafond et durée (rien d\'autre des réglages)');
+  ok(r.code === 200 && JSON.stringify(r.body.returns) === JSON.stringify({ on: true, max_ar: 12000, hours: 6 }) && Object.keys(r.body).sort().join() === 'discount,products,returns,spaces', 'produits : le vendeur apprend seulement permis ou non, plafond et durée (rien d\'autre des réglages)');
   reset(); tables.df_products = []; tables.df_stock_moves = []; r = res(); await R.posProductsRoute({}, r, seller);
   ok(JSON.stringify(r.body.returns) === JSON.stringify({ on: false, max_ar: 20000, hours: 24 }), 'sans réglage : retours du vendeur éteints, 20 000 Ar et 24 h');
 }
@@ -257,6 +258,10 @@ ok(parseSaleNote('Vente V-20261129-001 · prix 3500')?.price === 3500, 'les note
   ok(r.code === 403 && r.body.code === 'discount_off', 'remise non permise : 403');
   reset(); tables = { df_settings: [{ pos: { discounts: true, discount_max_pct: 15 } }], df_products: [{ id: 'p1', name: 'A', sell_price_ar: 1000, unit: 'unité' }] }; r = res(); await R.posProductsRoute({}, r, seller);
   ok(r.body.discount && r.body.discount.on === true && r.body.discount.max_pct === 15 && Object.keys(r.body.discount).length === 2, 'liste des produits : le vendeur apprend seulement « remise permise » et le plafond');
+  // noms des stockages : le vendeur sait sur quel stockage il vend (id et nom seulement)
+  ok(JSON.stringify(r.body.spaces) === JSON.stringify([{ id: 'main', name: 'Stockage 1' }]), 'stockages : sans réglage, un seul « Stockage 1 »');
+  reset(); tables = { df_settings: [{ stock_spaces: [{ id: 'main', name: 'Boutique' }, { id: 's2', name: '  Réserve   du fond ', secret: 'x' }] }], df_products: [{ id: 'p1', name: 'A', sell_price_ar: 1000, unit: 'unité' }] }; r = res(); await R.posProductsRoute({}, r, seller);
+  ok(JSON.stringify(r.body.spaces) === JSON.stringify([{ id: 'main', name: 'Boutique' }, { id: 's2', name: 'Réserve du fond' }]), 'stockages : les vrais noms (propres), rien d\'autre');
   ok(/p_discount numeric default 0, p_max_pct numeric default null/.test(mig) && /drop function if exists public\.df_make_sale\(text, text, jsonb, numeric, text, boolean\)/.test(mig), 'base : nouveaux paramètres avec valeurs par défaut, ancienne signature retirée (pas de doublon)');
   ok(/raise exception 'discount_off'/.test(mig) && /raise exception 'discount_cap'/.test(mig) && /raise exception 'bad_discount'/.test(mig) && /disc >= gross/.test(mig), 'base : refuse remise coupée, trop grande, illisible ou égale à toute la vente');
   ok(/'amount_ar', total/.test(mig) && /total := gross - disc/.test(mig), 'base : l\'argent entré est ce que le client paie (net)');

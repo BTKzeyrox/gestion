@@ -4445,6 +4445,13 @@ async function posAllRows(table: string): Promise<any[]> {
   return out;
 }
 /** Remise vendeur : le réglage « Remises » (Caisse) et le plafond en %, lus à chaque fois (pas de copie gardée : éteindre le réglage coupe la remise tout de suite). */
+/** Les noms des stockages (id → nom) : le vendeur sait ainsi sur quel stockage il vend. Seulement id et nom, rien d'autre des réglages. */
+async function posSpaceNames(): Promise<{ id: string; name: string }[]> {
+  try {
+    const { data } = await sb.from(T.settings).select("data").eq("id", "general").maybeSingle();
+    return cleanStockSpaces(data && data.data && data.data.stock_spaces) || [{ id: "main", name: "Stockage 1" }];
+  } catch { return [{ id: "main", name: "Stockage 1" }]; }
+}
 async function posDiscountRule(): Promise<{ on: boolean; max_pct: number }> {
   try {
     const { data } = await sb.from(T.settings).select("data").eq("id", "general").maybeSingle();
@@ -4513,8 +4520,9 @@ async function posProductsRoute(_req: any, res: any, me: any) {
   const q = new Map<string, number>();
   for (const m of moves) if (m && typeof m.product_id === "string") q.set(m.product_id, posRound2((q.get(m.product_id) || 0) + posDelta(m)));
   const rule = await posDiscountRule(); // le vendeur apprend seulement : remise permise ou non, et le plafond en % (rien d'autre des réglages)
+  const spaces = await posSpaceNames();
   const rr = await posReturnRule(); // idem pour les retours et échanges : permis ou non, plafond en Ar, durée en heures
-  return res.json({ products: products.filter((p: any) => p && p.id && Number(p.sell_price_ar) > 0).map((p: any) => posSellerProduct(p, q.get(String(p.id)) || 0)), discount: { on: rule.on, max_pct: rule.max_pct }, returns: { on: rr.on, max_ar: rr.max_ar, hours: rr.hours } });
+  return res.json({ products: products.filter((p: any) => p && p.id && Number(p.sell_price_ar) > 0).map((p: any) => posSellerProduct(p, q.get(String(p.id)) || 0)), discount: { on: rule.on, max_pct: rule.max_pct }, spaces, returns: { on: rr.on, max_ar: rr.max_ar, hours: rr.hours } });
 }
 /** Ventes d'un jour : le vendeur voit les siennes, aujourd'hui seulement ; le responsable voit tout, le jour de son choix. */
 async function posSalesRoute(req: any, res: any, me: any) {

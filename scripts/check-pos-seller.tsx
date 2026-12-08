@@ -279,6 +279,9 @@ ok(JSON.stringify(menuFor('employee', '', S.sellerViews(asView({ id: 'a', role: 
   const L = [mk('a', '', 5), mk('b', 'depot', 3), mk('c', 'main', 2), mk('d', 'depot', 0)];
   const sp = S.sellerSpaces(L);
   ok(sp.length === 2 && sp[0].id === 'main' && sp[0].name === 'Stockage 1' && sp[1].id === 'depot' && sp[1].name === 'Stockage 2', 'vendeur : deux stockages, « main » en premier, nommés Stockage 1 et 2');
+  const named = S.sellerSpaces(L, { main: 'Boutique', depot: 'Réserve' });
+  ok(named[0].name === 'Boutique' && named[1].name === 'Réserve' && S.sellerSpaces(L, { depot: 'Réserve' })[0].name === 'Stockage 1', 'vendeur : les vrais noms des stockages ; « Stockage N » seulement s\'ils manquent');
+  ok(JSON.stringify(S.cleanSpaceNames([{ id: 'main', name: '  Ma   boutique ' }, { id: 'BAD id', name: 'x' }, { id: 'a', name: '' }, { id: 'b', name: 5 }, null, 'z'])) === JSON.stringify({ main: 'Ma boutique' }) && JSON.stringify(S.cleanSpaceNames('nope')) === '{}', 'noms reçus : on ne garde que id valide + nom texte court');
   ok(S.sellerInSpace(L, 'main').map(p => p.id).join() === 'a,c' && S.sellerInSpace(L, 'depot').map(p => p.id).join() === 'b,d', 'vendeur : chaque stockage ne montre que ses produits');
   ok(S.sellerSpaces([mk('x', '', 1), mk('y', 'main', 1)]).length === 1 && S.sellerSpaces([]).length === 0, 'vendeur : un seul stockage ou aucun produit = pas de choix');
   const page = read('src/views/PosSellerPage.tsx');
