@@ -53,6 +53,7 @@ import { proofsOf } from '../../utils/proofs';
 import { askConfirm } from '../../components/ConfirmModal';
 import { askReason } from '../../components/ReasonModal';
 import { AccessRequestsCard } from '../../components/AccessRequestsCard';
+import { SpaceRequestsCard } from '../../components/SpaceRequestsCard';
 import { countPending } from '../../utils/pendingCount';
 import { getQueue } from '../../utils/presence';
 import { liveStatus, liveText, LIVE_META } from '../../utils/presenceStatus';
@@ -123,7 +124,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [profileReqs, setProfileReqs] = useState<ProfileChangeRequest[]>(db.getProfileRequests().filter(x => x.status === 'pending'));
   const [profileErr, setProfileErr] = useState<string | null>(null);
   const [advances, setAdvances] = useState(db.getAdvanceRequests());
-  const [valFilter, setValFilter] = useState<'all' | 'starts' | 'ends' | 'advances' | 'signups' | 'resets' | 'access' | 'profiles'>('all');
+  const [valFilter, setValFilter] = useState<'all' | 'starts' | 'ends' | 'advances' | 'signups' | 'resets' | 'access' | 'profiles' | 'spaces'>('all');
   const [summaryPeriod, setSummaryPeriod] = useState<'today' | '7d' | '30d' | 'all'>('today');
   // Statut de l'équipe en direct : rechargement rapide (8 s) tant que cet écran est ouvert, et tout de suite à l'ouverture (première connexion vue sans attendre)
   useEffect(() => { db.setFastPoll(true); return () => db.setFastPoll(false); }, []);
@@ -1190,6 +1191,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             { id: 'resets', label: 'Mots de passe', count: pend.resets },
             { id: 'access', label: 'Hors horaires', count: pend.access },
             { id: 'profiles', label: 'Profils', count: pend.profiles },
+            { id: 'spaces', label: 'Stockage vendeur', count: pend.spaces },
           ]} />
           {pend.total === 0 && <div className="text-sm text-slate-400 font-mono">Rien à valider.</div>}
         </div>
@@ -1245,6 +1247,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
+      {(valFilter === 'all' || valFilter === 'spaces') && <SpaceRequestsCard />}
       {(valFilter === 'all' || valFilter === 'access') && <AccessRequestsCard requests={accessReqs} cfg={db.getSettings()} />}
 
       {/* URGENT : demandes de nouveau mot de passe */}

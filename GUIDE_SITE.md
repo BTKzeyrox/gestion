@@ -783,7 +783,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `pasteImages.ts` | Coller une image (capture d'écran, image copiée) avec Ctrl+V / Cmd+V / « Coller » : règles pures, sans écran. |
 | `payrollClosed.ts` | Un jour est-il dans une période de paie déjà clôturée (ou payée) ? Règle pure, sans écran ni serveur. |
 | `payslip.ts` | Met en page le bulletin de paie imprimable (A4, FR ou EN) et le CSV ; le serveur calcule les montants, ici on les affiche et on les vérifie. |
-| `pendingCount.ts` | Compte ce que l'admin doit valider (débuts, fins, avances, inscriptions, mots de passe, accès, profils) ; lit le store. |
+| `pendingCount.ts` | Compte ce que l'admin doit valider (débuts, fins, avances, inscriptions, mots de passe, accès, profils, stockage des vendeurs) ; lit le store. |
 | `performance.ts` | Statistiques de performance par opérateur (missions validées, refusées, taux, délai moyen) avec export Excel et CSV ; lit le store. |
 | `performanceExport.ts` | Export des scores et des badges (module 3, M3.8) : tableau Excel/CSV de la page Performance et section du rapport mensuel. |
 | `performanceScore.ts` | Performance des salariés (module 3, partie A) : score 0-100, badges à niveaux, tendance, points d'attention, employé du mois. |
@@ -1129,6 +1129,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `Sidebar.tsx` | Menu de gauche : profil, entrées de navigation selon le rôle, pastilles de comptage et boutons de thème, déconnexion et signalement. |
 | `SignupSettings.tsx` | Réglages, section Inscriptions : le responsable ouvre ou ferme la création de compte. |
 | `SmartField.tsx` | Champ de saisie intelligent d'une colonne de tableau : dates, nombres, montants, téléphone, heure et suggestions de texte. |
+| `SpaceRequestsCard.tsx` | Demandes de changement de stockage des vendeurs, à accepter ou refuser par le responsable. Ne s'affiche pas s'il n'y en a aucune. |
 | `StartAssistant.tsx` | Assistant de départ (E6, TODO_SUIVI_PAIE.md) : une carte en haut du tableau de bord de l'admin, tant qu'aucun métier n'est choisi. 4 questions, une par écran, |
 | `StatCard.tsx` | Carte de chiffre clé : libellé, valeur, unité, variation en pourcentage et mini-courbe. |
 | `StorageTotalsTable.tsx` | Tableau « Par stockage » : nombre de produits, valeur au prix d'achat, valeur au prix de vente et bénéfice possible de chaque stockage, avec le total général. |

@@ -1,4 +1,4 @@
-// Compte ce que l'admin doit valider (débuts, fins, avances, inscriptions, mots de passe, accès, profils) ; lit le store.
+// Compte ce que l'admin doit valider (débuts, fins, avances, inscriptions, mots de passe, accès, profils, stockage des vendeurs) ; lit le store.
 // Utilisé par : Sidebar.tsx et AdminDashboard.tsx.
 // Pour modifier : c'est la source unique du compteur (cloche, menu, accueil) ; un nouveau type de demande s'ajoute ici et dans le total.
 import { db } from '../db/store';
@@ -13,5 +13,6 @@ export const countPending = () => {
   const resets = db.getPasswordResets().length;
   const access = db.getAccessRequests().filter(a => a.status === 'pending').length;
   const profiles = db.getProfileRequests().filter(x => x.status === 'pending').length;
-  return { starts, ends, advances, signups, resets, access, profiles, total: starts + ends + advances + signups + resets + access + profiles };
+  const spaces = db.getUsers().filter(u => u.space_request).length; // vendeurs qui demandent un autre stockage
+  return { starts, ends, advances, signups, resets, access, profiles, spaces, total: starts + ends + advances + signups + resets + access + profiles + spaces };
 };

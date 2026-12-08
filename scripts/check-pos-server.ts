@@ -288,6 +288,9 @@ ok(parseSaleNote('Vente V-20261129-001 · prix 3500')?.price === 3500, 'les note
   ok(!calls.some(c => c.fn === 'df_exchange_sale' && false) && r.code !== 403, 'échange par le responsable : pas limité par un stockage');
   ok(/const wantSpace = admin \? \(rec as any\)\.sell_space : \(existing as any\)\?\.sell_space;/.test(src) && /if \(\(existing as any\)\?\.space_request\) \(toSave as any\)\.space_request = \(existing as any\)\.space_request; else delete \(toSave as any\)\.space_request;/.test(src), 'synchro : seul le responsable change « sell_space » ; la demande (space_request) n\'est jamais écrite par le navigateur');
   ok(src.includes('if (action === "pos-space-request" && req.method === "POST")') && src.includes('if (action === "pos-space-decision" && req.method === "POST")'), 'routes de demande et de décision branchées dans df-api');
+  const rd = (f: string) => fs.readFileSync(f, 'utf8');
+  ok(/spaces = db\.getUsers\(\)\.filter\(u => u\.space_request\)/.test(rd('src/utils/pendingCount.ts')) && /\+ spaces \}/.test(rd('src/utils/pendingCount.ts')), 'la demande de stockage est comptée dans les validations (cloche, menu, accueil)');
+  ok(rd('src/views/admin/AdminDashboard.tsx').includes("<SpaceRequestsCard />") && rd('src/views/admin/EmployeesManagement.tsx').includes('<SpaceRequestsCard />') && rd('src/components/SpaceRequestsCard.tsx').includes('db.posSpaceDecision'), 'le responsable voit la demande dans Validations et dans Équipe, avec Accepter / Refuser');
   // demande de changement
   reset(); tables = spaceTables(); r = res(); await R.posSpaceRequestRoute({ body: { to: 'main' } }, r, sp2);
   ok(r.code === 200 && r.body.request.to === 'main' && upserts.length === 1 && upserts[0].value.data.space_request.to === 'main' && upserts[0].value.data.sell_space === 's2', 'demande : enregistrée sur la fiche, le stockage actuel ne change PAS');
