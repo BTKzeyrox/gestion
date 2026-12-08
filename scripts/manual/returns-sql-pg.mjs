@@ -1,0 +1,86 @@
+// ESSAI MANUEL de la migration « retours avec raison, produit abîmé, limites du vendeur, échange » dans un VRAI Postgres (PGlite : Postgres en WebAssembly).
+// Pas dans `check:all` : il faut PGlite. Lancer : npm run test:sql:returns   (installe PGlite sans l'ajouter au projet). Le contrôle toujours actif est `npm run check:returns-sql` (lecture du fichier).
+// Joue les migrations dans l'ordre (ventes, remise, retours/échange), puis : retour du vendeur (ok, pas sa vente, sans raison, au-dessus du plafond, trop tard, doublon),
+// produit abîmé (stock qui ne remonte pas + « Perte retour »), échange (ok, montant trop petit = RIEN d'écrit, doublon, rendu plus grand que le nouveau prix).
+import { PGlite } from '@electric-sql/pglite';
+import fs from 'node:fs';
+
+let fails = 0, n = 0;
+const ok = (c, m) => { n++; if (!c) { fails++; console.log('ECHEC', m); } else console.log('OK   ', m); };
+const db = new PGlite();
+await db.exec(`create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+  grant usage on schema public to anon, authenticated, service_role;
+  create table public.df_products (id text primary key, data jsonb not null default '{}'::jsonb, updated_at timestamptz not null default now());
+  create table public.df_stock_moves (id text primary key, data jsonb not null default '{}'::jsonb, updated_at timestamptz not null default now());
+  create table public.df_cash (id text primary key, data jsonb not null default '{}'::jsonb, updated_at timestamptz not null default now());
+  create table public.df_counters (k text primary key, v bigint not null default 0);
+  create function public.df_next_counter(p_key text) returns bigint language plpgsql as $$ declare x bigint; begin insert into public.df_counters values (p_key, 1) on conflict (k) do update set v = df_counters.v + 1 returning v into x; return x; end $$;
+  insert into public.df_products values ('p1', '{"id":"p1","name":"Riz","unit":"kg","sell_price_ar":1000,"buy_price_ar":600}'::jsonb, now()), ('p2', '{"id":"p2","name":"Huile","unit":"litre","sell_price_ar":3000,"buy_price_ar":2000}'::jsonb, now());
+  insert into public.df_stock_moves values ('i1', '{"id":"i1","product_id":"p1","type":"in","qty":50,"date":"2026-12-08","note":"Stock de départ"}'::jsonb, now()), ('i2', '{"id":"i2","product_id":"p2","type":"in","qty":50,"date":"2026-12-08","note":"Stock de départ"}'::jsonb, now());`);
+for (const f of ['20261129_create_df_sales.sql', '20261207_sale_discount.sql', '20261208_returns_reason_exchange.sql']) {
+  let e = null; try { await db.exec(fs.readFileSync('supabase/migrations/' + f, 'utf8')); } catch (x) { e = x; }
+  ok(e === null, 'migration ' + f + ' s\'exécute' + (e ? ' : ' + e.message : ''));
+}
+let e2 = null; try { await db.exec(fs.readFileSync('supabase/migrations/20261208_returns_reason_exchange.sql', 'utf8')); } catch (x) { e2 = x; }
+ok(e2 === null, 'la migration peut être lancée une 2e fois' + (e2 ? ' : ' + e2.message : ''));
+
+const q = async (sql, args = []) => (await db.query(sql, args)).rows;
+const call = async (sql, args) => { try { return { ok: true, r: (await db.query(sql, args)).rows[0].r }; } catch (e) { return { ok: false, err: String(e.message).trim() }; } };
+const counts = async () => JSON.stringify([(await q('select count(*)::int c from public.df_stock_moves'))[0].c, (await q('select count(*)::int c from public.df_cash'))[0].c, (await q('select count(*)::int c from public.df_sales'))[0].c]);
+const stock = async (p) => Number((await q(`select coalesce(sum(case when data->>'type'='in' then (data->>'qty')::numeric else -(data->>'qty')::numeric end),0) s from public.df_stock_moves where data->>'product_id'=$1`, [p]))[0].s);
+const D = '2026-12-08';
+const sale = (id, by, lines, received) => call(`select public.df_make_sale($1, $2, $3::jsonb, $4, $5, false, 0, null) as r`, [id, D, JSON.stringify(lines), received, by]);
+const ret = (rid, sid, picks, by, extra = {}) => call(`select public.df_return_sale($1, $2, 'return', $3::jsonb, $4, $5, $6, $7, $8, $9, $10) as r`, [rid, sid, JSON.stringify(picks), D, by, extra.reason ?? '', extra.restock ?? true, extra.onlyBy ?? null, extra.max ?? null, extra.hours ?? null]);
+const exch = (eid, sid, picks, nid, lines, paid, by, extra = {}) => call(`select public.df_exchange_sale($1, $2, $3::jsonb, $4, $5::jsonb, $6, $7, $8, $9, $10, $11, $12, $13, false) as r`, [eid, sid, JSON.stringify(picks), nid, JSON.stringify(lines), paid, D, by, extra.reason ?? '', extra.restock ?? true, extra.onlyBy ?? null, extra.max ?? null, extra.hours ?? null]);
+
+const s1 = await sale('S1', 'seller1', [{ product_id: 'p1', qty: 3 }], 3000);
+ok(s1.ok && s1.r.sale.total === 3000, 'vente de départ S1 : 3 × 1000 = 3000');
+// ---- retour du vendeur ----
+const SELLER = { onlyBy: 'seller1', max: 20000, hours: 24 };
+let b = await counts();
+let r = await ret('R-other', 'S1', [{ product_id: 'p1', qty: 1 }], 'seller2', { ...SELLER, onlyBy: 'seller2', reason: 'Client change' });
+ok(!r.ok && /not_yours/.test(r.err) && await counts() === b, 'un autre vendeur ne peut pas rendre cette vente (not_yours), rien n\'est écrit');
+r = await ret('R-noreason', 'S1', [{ product_id: 'p1', qty: 1 }], 'seller1', { ...SELLER, reason: ' ' });
+ok(!r.ok && /reason/.test(r.err) && await counts() === b, 'sans raison, le vendeur est refusé (reason)');
+r = await ret('R-limit', 'S1', [{ product_id: 'p1', qty: 2 }], 'seller1', { ...SELLER, max: 1500, reason: 'Défaut' });
+ok(!r.ok && /over_limit/.test(r.err) && await counts() === b, 'au-dessus du plafond : refusé (over_limit), RIEN n\'est écrit (ni stock ni argent)');
+await db.query(`update public.df_sales set data = jsonb_set(data, '{created_at}', '"2020-01-01T00:00:00Z"') where id = 'S1'`);
+r = await ret('R-old', 'S1', [{ product_id: 'p1', qty: 1 }], 'seller1', { ...SELLER, reason: 'Défaut' });
+ok(!r.ok && /too_old/.test(r.err) && await counts() === b, 'trop tard après la vente : refusé (too_old)');
+r = await ret('R-adm-old', 'S1', [{ product_id: 'p1', qty: 1 }], 'boss', { reason: '' }); // le responsable : aucune limite
+ok(r.ok && r.r.cash.amount_ar === 1000, 'le responsable n\'a ni plafond, ni durée, ni raison obligatoire');
+await db.query(`update public.df_sales set data = jsonb_set(data, '{created_at}', to_jsonb(to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))) where id = 'S1'`);
+r = await ret('R-ok', 'S1', [{ product_id: 'p1', qty: 1 }], 'seller1', { ...SELLER, reason: 'Le client change de produit' });
+ok(r.ok && r.r.cash.amount_ar === 1000 && r.r.sale.returns.at(-1).reason === 'Le client change de produit' && r.r.sale.returns.at(-1).restock === true, 'retour du vendeur accepté : 1000 Ar rendus, raison gardée');
+const st0 = await stock('p1');
+ok(st0 === 50 - 3 + 1 + 1, 'le stock remonte quand le produit est remis en stock (47 + 2 retours = 49)');
+r = await ret('R-ok', 'S1', [{ product_id: 'p1', qty: 1 }], 'seller1', { ...SELLER, reason: 'Le client change de produit' });
+ok(r.ok && r.r.duplicate === true && await stock('p1') === st0, 'même retour renvoyé après une coupure : une seule fois (duplicate)');
+// ---- produit abîmé ----
+const s2 = await sale('S2', 'seller1', [{ product_id: 'p2', qty: 2 }], 6000);
+const stP2 = await stock('p2');
+r = await ret('R-bad', 'S2', [{ product_id: 'p2', qty: 1 }], 'seller1', { ...SELLER, reason: 'Défaut', restock: false });
+const lossMove = (await q(`select data from public.df_stock_moves where id = 'R-bad-l1'`))[0]?.data;
+ok(r.ok && await stock('p2') === stP2 && lossMove && lossMove.type === 'out' && /^Perte retour V-\d{8}-\d{3} · Défaut$/.test(lossMove.note), 'produit abîmé : le stock ne remonte pas ; une sortie « Perte retour V-… · Défaut » est écrite (elle compte comme perte)');
+ok(r.ok && r.r.cash.amount_ar === 3000, 'produit abîmé : le client est quand même remboursé (3000 Ar)');
+// ---- échange ----
+const s3 = await sale('S3', 'seller1', [{ product_id: 'p1', qty: 2 }], 2000);
+let sp1 = await stock('p1'), sp2 = await stock('p2'); b = await counts();
+let x = await exch('E-short', 'S3', [{ product_id: 'p1', qty: 1 }], 'N-short', [{ product_id: 'p2', qty: 1 }], 1500, 'seller1', { ...SELLER, reason: 'Change' });
+ok(!x.ok && /short/.test(x.err) && await counts() === b && await stock('p1') === sp1 && await stock('p2') === sp2, 'échange avec un montant payé trop petit : refusé (short) et RIEN n\'est écrit (le retour est annulé aussi)');
+x = await exch('E-1', 'S3', [{ product_id: 'p1', qty: 1 }], 'N-1', [{ product_id: 'p2', qty: 1 }], 2000, 'seller1', { ...SELLER, reason: 'Change' });
+ok(x.ok && x.r.refund === 1000 && x.r.sale.total === 3000 && x.r.sale.received === 3000 && x.r.sale.change === 0, 'échange : rendu 1000, nouveau produit 3000, le client paie 2000');
+ok(await stock('p1') === sp1 + 1 && await stock('p2') === sp2 - 1, 'échange : l\'ancien produit remonte, le nouveau sort');
+ok(x.ok && x.r.cash.length === 2 && x.r.cash[0].kind === 'out' && x.r.cash[1].kind === 'in' && x.r.cash[0].amount_ar - x.r.cash[1].amount_ar === -2000, 'échange : l\'argent est écrit en deux lignes (rendu 1000, encaissé 3000) : net +2000 dans la caisse');
+b = await counts();
+x = await exch('E-1', 'S3', [{ product_id: 'p1', qty: 1 }], 'N-1', [{ product_id: 'p2', qty: 1 }], 2000, 'seller1', { ...SELLER, reason: 'Change' });
+ok(x.ok && x.r.duplicate === true && x.r.sale && x.r.sale.id === 'N-1' && await counts() === b, 'même échange renvoyé après une coupure : une seule fois, la nouvelle vente est retrouvée');
+x = await exch('E-2', 'S2', [{ product_id: 'p2', qty: 1 }], 'N-2', [{ product_id: 'p1', qty: 1 }], 0, 'seller1', { ...SELLER, reason: 'Change' });
+ok(x.ok && x.r.refund === 3000 && x.r.sale.total === 1000 && x.r.sale.change === 2000, 'échange vers un produit moins cher : rien à payer, le client reprend 2000 de monnaie');
+x = await exch('E-3', 'S3', [{ product_id: 'p1', qty: 1 }], 'N-3', [{ product_id: 'p2', qty: 1 }], 2000, 'seller2', { ...SELLER, onlyBy: 'seller2', reason: 'Change' });
+ok(!x.ok && /not_yours/.test(x.err), 'échange : un autre vendeur ne peut pas rendre cette vente');
+// ---- droits ----
+const g = (await q(`select has_function_privilege('anon', 'public.df_exchange_sale(text,text,jsonb,text,jsonb,numeric,text,text,text,boolean,text,numeric,numeric,boolean)', 'execute') a, has_function_privilege('authenticated', 'public.df_return_sale(text,text,text,jsonb,text,text,text,boolean,text,numeric,numeric)', 'execute') b`))[0];
+ok(g.a === false && g.b === false, 'le navigateur (anon, authenticated) ne peut appeler ni le retour ni l\'échange');
+console.log(fails ? `\n${fails} échec(s) sur ${n}` : `\nTout est bon (${n}/${n}).`);
+process.exit(fails ? 1 : 0);

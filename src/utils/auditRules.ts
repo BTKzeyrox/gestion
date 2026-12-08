@@ -2,7 +2,7 @@
 export const AUDIT_ACTIONS = [
   'invoice_issue', 'invoice_cancel', 'invoice_pay', 'delete', 'tariff_change', 'settings_change', 'company_change', 'cash_change', 'invoice_void_payment',
   'user_create', 'user_password', 'signup_decision', 'profile_decision', 'reset_decision',
-  'payroll_close', 'payroll_reopen', 'payroll_pay', 'backup_now', 'backup_restore', 'mission_decision', 'login_locked', 'totp_on', 'totp_off', 'totp_reset', 'backup_import', 'pos_return',
+  'payroll_close', 'payroll_reopen', 'payroll_pay', 'backup_now', 'backup_restore', 'mission_decision', 'login_locked', 'totp_on', 'totp_off', 'totp_reset', 'backup_import', 'pos_return', 'pos_exchange',
   'accounting_sync', 'accounting_post', 'accounting_reverse', 'accounting_close', 'accounting_reopen',
   'access_request', 'access_approved', 'access_refused', 'access_changed', 'force_logout', 'chat_mark', 'chat_ephemeral',
 ] as const;
@@ -63,6 +63,7 @@ const LABELS: Record<AuditAction, [string, string]> = {
   user_create: ['Compte créé', 'Account created'], user_password: ['Mot de passe changé', 'Password changed'], signup_decision: ['Inscription traitée', 'Sign-up handled'], profile_decision: ['Modification de profil traitée', 'Profile change handled'], reset_decision: ['Mot de passe oublié traité', 'Password reset handled'],
   accounting_sync: ['Écritures générées', 'Entries generated'], accounting_post: ['Écriture saisie', 'Entry posted'], accounting_reverse: ['Écriture annulée (contre-passation)', 'Entry reversed'], accounting_close: ['Comptabilité clôturée', 'Accounting closed'], accounting_reopen: ['Comptabilité rouverte', 'Accounting reopened'],
   pos_return: ['Caisse : retour ou annulation de vente', 'Register: sale return or cancellation'],
+  pos_exchange: ['Caisse : échange de produit', 'Register: product exchange'],
   chat_mark: ['Chat : message important ou épinglé pour tous', 'Chat: message marked important or pinned for all'], chat_ephemeral: ['Chat : messages éphémères réglés', 'Chat: disappearing messages set'],
   access_request: ['Demande de connexion hors horaires', 'Out-of-hours login request'], access_approved: ['Connexion hors horaires autorisée', 'Out-of-hours login approved'], access_refused: ['Connexion hors horaires refusée', 'Out-of-hours login refused'], access_changed: ['Fin d\'autorisation modifiée', 'Authorization end changed'], force_logout: ['Déconnexion forcée', 'Forced disconnect'],
   payroll_close: ['Paie clôturée', 'Payroll closed'], payroll_reopen: ['Paie rouverte', 'Payroll reopened'], payroll_pay: ['Paie versée', 'Payroll paid'], backup_now: ['Sauvegarde manuelle', 'Manual backup'], backup_restore: ['Restauration d\'une sauvegarde', 'Backup restored'], backup_import: ['Fichier de sauvegarde importé', 'Backup file imported'], totp_on: ['Double étape activée', 'Two-step sign-in turned on'], totp_off: ['Double étape désactivée', 'Two-step sign-in turned off'], totp_reset: ['Double étape remise à zéro', 'Two-step sign-in reset'], login_locked: ['Délai de connexion après essais ratés', 'Sign-in delay after failed attempts'], mission_decision: ['Mission validée ou refusée', 'Mission approved or refused'],

@@ -2,9 +2,9 @@
 // Règle PURE : aucun réseau, aucune donnée. Le serveur garde une COPIE EXACTE de `cleanPosSettings` (bloc POSSETTINGS de supabase/functions/df-api/index.ts), contrôlée par `npm run check:pos-settings`.
 // Le serveur reconnaît déjà toutes les clés (y compris celles des étapes C7 et C9) : ajouter un réglage plus tard ne demande pas de redéploiement. L'écran n'affiche que ceux qui sont réellement disponibles (POS_FLAGS_SHOWN).
 // Utilisé par : db/parts/settings.ts, components/PosSettingsSection.tsx, views/admin/PosPage.tsx.
-export const POS_KEYS = ["below_zero", "sound", "server_sales", "scanner", "payments", "discounts", "receipt", "client_link", "round_50"] as const;
+export const POS_KEYS = ["below_zero", "sound", "server_sales", "scanner", "payments", "discounts", "receipt", "client_link", "round_50", "seller_returns"] as const;
 export type PosFlag = (typeof POS_KEYS)[number];
-export type PosSettings = Partial<Record<PosFlag, boolean>> & { discount_max_pct?: number };
+export type PosSettings = Partial<Record<PosFlag, boolean>> & { discount_max_pct?: number; seller_return_max_ar?: number; seller_return_hours?: number };
 
 /** Seules les clés connues, seulement des vrais/faux. Jamais d'erreur : ce qui est faux est ignoré ; vrai est gardé, le reste = éteint. */
 export function cleanPosSettings(v: unknown): PosSettings {
@@ -13,6 +13,10 @@ export function cleanPosSettings(v: unknown): PosSettings {
   for (const k of POS_KEYS) if (Object.prototype.hasOwnProperty.call(v, k) && (v as Record<string, unknown>)[k] === true) out[k] = true;
   const pct = Object.prototype.hasOwnProperty.call(v, "discount_max_pct") ? (v as Record<string, unknown>).discount_max_pct : undefined;
   if (typeof pct === "number" && Number.isInteger(pct) && pct >= 1 && pct <= 100) out.discount_max_pct = pct; // plafond des remises, en % de la vente
+  const maxAr = Object.prototype.hasOwnProperty.call(v, "seller_return_max_ar") ? (v as Record<string, unknown>).seller_return_max_ar : undefined;
+  if (typeof maxAr === "number" && Number.isInteger(maxAr) && maxAr >= 1 && maxAr <= 10000000) out.seller_return_max_ar = maxAr; // plafond d'un retour ou échange fait par un vendeur, en Ar
+  const hrs = Object.prototype.hasOwnProperty.call(v, "seller_return_hours") ? (v as Record<string, unknown>).seller_return_hours : undefined;
+  if (typeof hrs === "number" && Number.isInteger(hrs) && hrs >= 1 && hrs <= 720) out.seller_return_hours = hrs; // durée maximale après la vente, en heures
   return out;
 }
 
@@ -27,6 +31,7 @@ export const POS_FLAGS_SHOWN: PosFlagDef[] = [
   { id: 'client_link', fr: 'Vente à crédit (client lié)', en: 'Credit sale (linked client)', hintFr: 'Au paiement : « À crédit » pour un client de la liste ; rien n\'est encaissé tout de suite, la dette est suivie dans l\'onglet « Crédits », et le client paie (en partie ou en entier) plus tard. Marche HORS LIGNE (aucune facture émise). Ne marche pas avec « Ventes par le serveur ».', hintEn: 'At payment: "On credit" for a client from the list; nothing is collected now, the debt is tracked in the "Credits" tab, and the client pays (partly or fully) later. Works OFFLINE (no invoice issued). Does not work with "Sales through the server".' },
   { id: 'receipt', fr: 'Ticket imprimable', en: 'Printable receipt', hintFr: 'Après une vente, et dans « Ventes du jour », un bouton « Ticket » : aperçu, impression 58 mm ou A6, partage ou copie du texte.', hintEn: 'After a sale, and in "Sales of the day", a "Receipt" button: preview, 58 mm or A6 printing, sharing or copying the text.' },
   { id: 'server_sales', fr: 'Ventes par le serveur', en: 'Sales through the server', hintFr: 'La vente est calculée et écrite d\'un seul coup par le serveur (prix relus, stock recontrôlé, tout ou rien). À allumer seulement après la mise à jour du serveur.', hintEn: 'The sale is computed and written in one go by the server (prices re-read, stock re-checked, all or nothing). Turn on only after the server has been updated.' },
+  { id: 'seller_returns', fr: 'Retours et échanges par le vendeur', en: 'Returns and exchanges by the seller', hintFr: 'Le vendeur peut rendre ou échanger SES ventes (raison obligatoire), sous le plafond et dans la durée réglés ci-dessous. Chaque opération garde le nom du vendeur. Éteint : seul le responsable rend.', hintEn: 'The seller can return or exchange HIS OWN sales (reason required), within the cap and time set below. Each operation keeps the seller\'s name. Off: only the manager returns.' },
 ];
 
 export const posOn = (s: unknown, k: PosFlag): boolean => cleanPosSettings(s)[k] === true;

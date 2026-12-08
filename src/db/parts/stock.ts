@@ -9,6 +9,7 @@ import { workStockMove, findWorkTypeById } from '../../utils/workStock';
 import { allowsDecimal, buildReturn, buildSale, cartTotal, listSales, nextSaleNumber, type Cart, type CartLine } from '../../utils/pos';
 import { computeDiscount, DEFAULT_MAX_PCT, totalCap, type DiscountInput } from '../../utils/posDiscount';
 import { cleanSellerProducts, cleanSellerSales, sellerSaleBody, type SellerProduct, type SellerSale } from '../../utils/posSeller';
+import { cleanReturnRule, exchangeBody, returnBody, type ReturnRule } from '../../utils/posSellerReturn';
 import { refundMethodFor } from '../../utils/posClosing';
 import { cleanPlan, emptyPlan, type Plan } from '../../utils/stockPlan';
 import { cleanVersion } from '../../utils/stockPlanSync';
@@ -201,7 +202,7 @@ export const stockMethods = defineMethods({
    * Règles dans utils/pos.ts (`buildReturn`) : jamais plus que le « reste retournable » d'une ligne, jamais deux fois. Écritures : un mouvement « entrée » par ligne (le stock remonte) + UNE sortie d'argent « Retour client » du montant rendu ; rien n'est supprimé.
    * Tout est écrit dans la même synchronisation, ou RIEN (retour en arrière si une écriture est refusée). Refus : 'admin' | 'sale' (vente inconnue) | 'empty' | 'qty' | 'date' | 'already' | 'error'.
    */
-  returnSale(no: string, picks: CartLine[], kind: 'return' | 'cancel'): { success: boolean; error?: string; amount?: number; value?: number; no?: string } {
+  returnSale(no: string, picks: CartLine[], kind: 'return' | 'cancel', opts: { reason?: string; restock?: boolean } = {}): { success: boolean; error?: string; amount?: number; value?: number; no?: string } {
     if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
     const sale = listSales(this.stockMoves).find(x => x.no === no);
     if (!sale) return { success: false, error: 'sale' };
@@ -211,7 +212,7 @@ export const stockMethods = defineMethods({
     }
     const refundMethod = this.getPosSettings().payments === true ? refundMethodFor(no, this.cash) : undefined; // C9 : un retour d'une vente payée par mobile money ou carte est rendu de la même façon (ne sort pas du tiroir)
     const credit = sale.credit ? { paid: paymentsOf(no, this.cash), refunded: refundsOf(no, this.cash) } : undefined; // C9-crédit : vente à crédit : la dette baisse d'abord, on ne rend de l'argent que s'il a déjà été payé en trop
-    const built = buildReturn({ sale, picks, date: todayMada(), kind, ...(refundMethod ? { method: refundMethod } : {}), ...(credit ? { credit } : {}) });
+    const built = buildReturn({ sale, picks, date: todayMada(), kind, ...(refundMethod ? { method: refundMethod } : {}), ...(credit ? { credit } : {}), ...(opts.reason ? { reason: opts.reason } : {}), ...(opts.restock === false ? { restock: false } : {}) });
     if (!built.ok) return { success: false, error: built.error };
     const savedMoves = this.stockMoves, savedCash = this.cash;
     const undo = (error: string) => { this.stockMoves = savedMoves; this.cash = savedCash; this.notify(); return { success: false, error }; };
@@ -224,6 +225,31 @@ export const stockMethods = defineMethods({
       if (!c.success) return undo(c.error || 'error');
     }
     return { success: true, amount: built.amount, value: built.value, no: built.no };
+  },
+
+  /**
+   * Échange (responsable) : le retour de lignes choisies PUIS la nouvelle vente, tout ou rien. La valeur rendue est déduite du nouveau prix : `paid` = ce que le client ajoute.
+   * La nouvelle vente est essayée à blanc d'abord (stock APRÈS le retour, montant reçu = payé + rendu) : rien n'est écrit si elle serait refusée. Vente à crédit : pas d'échange (retour d'abord). Refus : 'admin' | 'sale' | 'credit' | 'received' | + ceux de returnSale et sellCart.
+   */
+  exchangeSale(no: string, picks: CartLine[], cart: Cart, paid: string | number, opts: { reason?: string; restock?: boolean } = {}): { success: boolean; error?: string; ids?: string[]; refund?: number; sale?: { no: string; total: number } } {
+    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    const sale = listSales(this.stockMoves).find(x => x.no === no);
+    if (!sale) return { success: false, error: 'sale' };
+    if (sale.credit) return { success: false, error: 'credit' };
+    const date = todayMada();
+    const built = buildReturn({ sale, picks, date, kind: 'return', ...(opts.reason ? { reason: opts.reason } : {}), ...(opts.restock === false ? { restock: false } : {}) });
+    if (!built.ok) return { success: false, error: built.error };
+    const paidN = Math.round(Number(String(paid).trim().replace(/\s/g, '').replace(',', '.')));
+    if (!Number.isFinite(paidN) || paidN < 0) return { success: false, error: 'received' };
+    const after = quantities(this.products, [...this.stockMoves, ...built.moves] as any);
+    const dry = buildSale({ cart, products: this.products, qty: after, date, no: nextSaleNumber(date, this.stockMoves, this.cash), received: paidN + built.amount, allowBelowZero: this.getPosSettings().below_zero === true });
+    if (!dry.ok) return { success: false, error: dry.error, ...(dry.ids ? { ids: dry.ids } : {}) };
+    const savedMoves = this.stockMoves, savedCash = this.cash;
+    const r = this.returnSale(no, picks, 'return', opts);
+    if (!r.success) return { success: false, error: r.error };
+    const s = this.sellCart(cart, paidN + (r.amount ?? 0));
+    if (!s.success) { this.stockMoves = savedMoves; this.cash = savedCash; this.notify(); return { success: false, error: s.error, ...(s.ids ? { ids: s.ids } : {}) }; }
+    return { success: true, refund: r.amount, ...(s.sale ? { sale: { no: s.sale.no, total: s.sale.total } } : {}) };
   },
 
   // ---------- Caisse C9-crédit : ventes à crédit (hors ligne : tout est lu et écrit dans les mouvements de stock et l'argent déjà synchronisés) ----------
@@ -266,10 +292,10 @@ export const stockMethods = defineMethods({
 
   // ---------- Caisse du vendeur (C8, côté site) : produits, vente et ventes du jour passent par le SERVEUR (routes pos-*), jamais par la copie locale ----------
   /** Produits vendables avec leur stock, sans prix d'achat (le vendeur ne reçoit jamais la collection « products »). */
-  async posSellerProducts(): Promise<{ ok: boolean; status: number; products: SellerProduct[]; discount?: { on: boolean; max_pct: number }; error?: string }> {
+  async posSellerProducts(): Promise<{ ok: boolean; status: number; products: SellerProduct[]; discount?: { on: boolean; max_pct: number }; returns?: ReturnRule; error?: string }> {
     const r = await this.api('pos-products');
     const dc = r.data?.discount;
-    return r.ok ? { ok: true, status: r.status, products: cleanSellerProducts(r.data?.products), discount: { on: dc?.on === true, max_pct: typeof dc?.max_pct === 'number' && dc.max_pct >= 1 && dc.max_pct <= 100 ? dc.max_pct : 20 } } : { ok: false, status: r.status, products: [], error: typeof r.data?.error === 'string' ? r.data.error : 'Erreur.' };
+    return r.ok ? { ok: true, status: r.status, products: cleanSellerProducts(r.data?.products), returns: cleanReturnRule(r.data?.returns), discount: { on: dc?.on === true, max_pct: typeof dc?.max_pct === 'number' && dc.max_pct >= 1 && dc.max_pct <= 100 ? dc.max_pct : 20 } } : { ok: false, status: r.status, products: [], error: typeof r.data?.error === 'string' ? r.data.error : 'Erreur.' };
   },
   /** Vend le ticket par le serveur. `saleId` identifie la vente : renvoyée après une coupure, elle ne s'écrit qu'une fois. Rien n'est écrit sur l'appareil ICI : une vente que le réseau n'a pas laissé passer est gardée par la page (utils/useSellerOffline.ts, C14), pas par cette méthode. */
   async posSellerSale(saleId: string, cart: Cart, products: Product[], received: string | number, discount = 0): Promise<{ ok: boolean; status: number; code?: string; ids?: string[]; error?: string; duplicate?: boolean; sale?: SellerSale; change?: number }> {
@@ -298,6 +324,18 @@ export const stockMethods = defineMethods({
     if (!r.ok) return { ok: false, status: r.status, conflict: false, plan, version: baseVersion, code: typeof r.data?.code === 'string' ? r.data.code : undefined };
     if (!r.data || !r.data.plan || !Array.isArray(r.data.plan.floors)) return { ok: false, status: 502, conflict: false, plan, version: baseVersion, code: 'bad_answer' };
     return { ok: true, status: r.status, conflict: r.data.conflict === true, plan: cleanPlan(r.data.plan), version: cleanVersion(r.data.version) };
+  },
+  /** Retour de lignes choisies d'UNE vente du vendeur (route `pos-return`). `returnId` identifie le retour : renvoyé après une coupure, il ne s'écrit qu'une fois. Le serveur refuse hors limites (réglage, sa vente, raison, plafond, durée). */
+  async posSellerReturn(returnId: string, saleId: string, picks: { product_id: string; qty: number }[], reason: string, restock: boolean): Promise<{ ok: boolean; status: number; code?: string; error?: string; duplicate?: boolean; amount?: number }> {
+    const r = await this.api('pos-return', { method: 'POST', body: JSON.stringify(returnBody(returnId, saleId, picks, reason, restock)) });
+    if (!r.ok) return { ok: false, status: r.status, code: typeof r.data?.code === 'string' ? r.data.code : undefined, error: typeof r.data?.error === 'string' ? r.data.error : undefined };
+    return { ok: true, status: r.status, duplicate: r.data?.duplicate === true, amount: typeof r.data?.amount === 'number' ? r.data.amount : undefined };
+  },
+  /** Échange (route `pos-exchange`) : le retour de lignes choisies ET la nouvelle vente en UNE opération (tout ou rien). `paid` = ce que le client ajoute (la valeur rendue est ajoutée par la base). */
+  async posSellerExchange(exchangeId: string, saleId: string, picks: { product_id: string; qty: number }[], newSaleId: string, lines: { product_id: string; qty: number }[], paid: number, reason: string, restock: boolean): Promise<{ ok: boolean; status: number; code?: string; error?: string; ids?: string[]; duplicate?: boolean; refund?: number; sale?: SellerSale }> {
+    const r = await this.api('pos-exchange', { method: 'POST', body: JSON.stringify(exchangeBody(exchangeId, saleId, picks, newSaleId, lines, paid, reason, restock)) });
+    if (!r.ok) return { ok: false, status: r.status, code: typeof r.data?.code === 'string' ? r.data.code : undefined, error: typeof r.data?.error === 'string' ? r.data.error : undefined, ids: typeof r.data?.id === 'string' ? [r.data.id] : undefined };
+    return { ok: true, status: r.status, duplicate: r.data?.duplicate === true, refund: typeof r.data?.refund === 'number' ? r.data.refund : undefined, sale: cleanSellerSales([r.data?.sale])[0] };
   },
   /** Ventes d'aujourd'hui du vendeur (le serveur ne donne que les siennes et que ce jour-là). */
   async posSellerSales(): Promise<{ ok: boolean; status: number; sales: SellerSale[]; date?: string }> {

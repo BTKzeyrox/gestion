@@ -4,12 +4,13 @@ import React from 'react';
 import { RefreshCw } from 'lucide-react';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { sellerDayTotal, type SellerSale } from '../../utils/posSeller';
+import { returnBlock, type ReturnRule } from '../../utils/posSellerReturn';
 
 type T = (fr: string, en: string) => string;
 const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
 const STATE_LABEL: Record<string, [string, string]> = { ok: ['', ''], pending: ['En attente d\'envoi', 'Waiting to be sent'], partial: ['Retour partiel', 'Partly returned'], returned: ['Rendue', 'Returned'], cancelled: ['Annulée', 'Cancelled'] };
 
-export const PosSellerSales: React.FC<{ topBar: React.ReactNode; sales: SellerSale[]; state: 'idle' | 'loading' | 'error'; onReload: () => void; onRepeat: (sale: SellerSale) => void; onShare: (sale: SellerSale) => void; t: T }> = ({ topBar, sales, state, onReload, onRepeat, onShare, t }) => {
+export const PosSellerSales: React.FC<{ topBar: React.ReactNode; sales: SellerSale[]; state: 'idle' | 'loading' | 'error'; onReload: () => void; onRepeat: (sale: SellerSale) => void; onShare: (sale: SellerSale) => void; rule: ReturnRule; onReturn: (sale: SellerSale, mode: 'return' | 'exchange') => void; t: T }> = ({ topBar, sales, state, onReload, onRepeat, onShare, rule, onReturn, t }) => {
   const day = sellerDayTotal(sales);
   return (
     <section className="space-y-2" data-pos-seller-sales>
@@ -35,9 +36,13 @@ export const PosSellerSales: React.FC<{ topBar: React.ReactNode; sales: SellerSa
             </div>
             <div className="text-[11px] text-slate-400 mt-1">{s.lines.map(x => `${num(x.qty)} × ${x.name}`).join(' · ')}</div>
             {s.lines.length > 0 && (
-              <div className="mt-2 flex gap-2">
+              <div className="mt-2 flex flex-wrap gap-2">
                 <button type="button" onClick={() => onRepeat(s)} data-pos-repeat className="flex-1 min-h-[44px] rounded-lg border border-sky-500/70 text-sky-100 text-sm font-bold">{t('Refaire la même vente', 'Repeat this sale')}</button>
                 <button type="button" onClick={() => onShare(s)} data-pos-receipt className="min-h-[44px] px-3 rounded-lg border border-slate-600 text-slate-200 text-sm font-bold">{t('Reçu', 'Receipt')}</button>
+                {returnBlock(s, rule, Date.now()) === null && <>
+                  <button type="button" onClick={() => onReturn(s, 'return')} data-pos-return className="min-h-[44px] px-3 rounded-lg border border-amber-500/70 text-amber-100 text-sm font-bold">{t('Retour', 'Return')}</button>
+                  <button type="button" onClick={() => onReturn(s, 'exchange')} data-pos-exchange className="min-h-[44px] px-3 rounded-lg border border-emerald-500/70 text-emerald-100 text-sm font-bold">{t('Échanger', 'Exchange')}</button>
+                </>}
               </div>
             )}
           </li>

@@ -160,8 +160,8 @@ export async function flushPending(getBox: () => OfflineBox, apply: (f: (b: Offl
 /** Les ventes en attente dans la forme de « Mes ventes » (état « pending »), seulement celles d'AUJOURD'HUI (jour de Madagascar). */
 export function pendingAsSales(pending: PendingSale[], todayDate: string): SellerSale[] {
   return pending.filter(p => madaDate(p.at) === todayDate).map(p => ({
-    id: p.sale_id, no: p.no, date: madaDate(p.at), time: madaTime(p.at), total: p.total, received: p.received, change: p.change, count: p.count, by: '', state: 'pending', returned: 0,
-    lines: p.lines.map(l => ({ product_id: l.product_id, name: l.name, qty: l.qty, price: l.price })),
+    id: p.sale_id, no: p.no, date: madaDate(p.at), time: madaTime(p.at), total: p.total, received: p.received, change: p.change, count: p.count, by: '', state: 'pending', returned: 0, discount: 0, at: '',
+    lines: p.lines.map(l => ({ product_id: l.product_id, name: l.name, qty: l.qty, price: l.price, returned: 0 })),
   })).sort((a, b) => b.time.localeCompare(a.time) || b.no.localeCompare(a.no));
 }
 

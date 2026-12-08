@@ -8,6 +8,10 @@ import { db } from '../../db/store';
 import { askConfirm } from '../ConfirmModal';
 import { showToast } from '../ToastHost';
 import { allowsDecimal, buildReturn, createSaleLock, dayClosing, listSales, type CartLine, type SaleView } from '../../utils/pos';
+import { quantities } from '../../utils/stock';
+import { PosSellerReturnSheet } from './PosSellerReturnSheet';
+import { RETURN_REASONS, reasonText, type ReturnReasonId } from '../../utils/posSellerReturn';
+import type { SellerProduct, SellerSale } from '../../utils/posSeller';
 import { creditSoldOn } from '../../utils/posCredit';
 import { PosReceiptSheet } from './PosReceiptSheet';
 import { closingByMethod, payOfSale } from '../../utils/posClosing';
@@ -28,6 +32,10 @@ export const PosSales: React.FC<Props> = ({ t, lang, onRepeat }) => {
   const today = todayMada();
   const [date, setDate] = useState(today);
   const [openNo, setOpenNo] = useState('');
+  const [reasonId, setReasonId] = useState<ReturnReasonId | ''>(''); // raison du retour (facultative pour le responsable) et « remettre en stock ? » (produit abîmé = non)
+  const [otherReason, setOtherReason] = useState('');
+  const [restock, setRestock] = useState(true);
+  const [exchangeNo, setExchangeNo] = useState('');
   const [picks, setPicks] = useState<Record<string, number>>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,7 +87,7 @@ export const PosSales: React.FC<Props> = ({ t, lang, onRepeat }) => {
     }
   };
 
-  const open = (no: string) => { setMsg(null); setPicks({}); setOpenNo(openNo === no ? '' : no); };
+  const open = (no: string) => { setMsg(null); setPicks({}); setReasonId(''); setOtherReason(''); setRestock(true); setOpenNo(openNo === no ? '' : no); };
   const bump = (s: SaleView, id: string, dir: 1 | -1) => {
     const l = s.lines.find(x => x.product_id === id); if (!l) return;
     const step = allowsDecimal(unitOf(id)) ? 0.5 : 1;
@@ -90,7 +98,7 @@ export const PosSales: React.FC<Props> = ({ t, lang, onRepeat }) => {
     if (!lock.take()) return; // double toucher : un seul retour
     setBusy(true);
     try {
-      const r = db.returnSale(no, kind === 'cancel' ? [] : picksToLines(picks), kind);
+      const r = db.returnSale(no, kind === 'cancel' ? [] : picksToLines(picks), kind, { reason: reasonText(reasonId, otherReason), restock });
       if (r.success) {
         tap('success');
         const isCredit = !!all.find(x => x.no === no)?.credit;
@@ -216,10 +224,19 @@ export const PosSales: React.FC<Props> = ({ t, lang, onRepeat }) => {
                     </ul>
                     {db.getPosSettings().receipt && <button type="button" onClick={() => setReceiptNo(s.no)} data-pos-receipt-open className="w-full min-h-[48px] rounded-xl border border-slate-600 text-slate-100 text-sm font-bold cursor-pointer">{t('Ticket de cette vente', 'Receipt for this sale')}</button>}
                     {onRepeat && <button type="button" onClick={() => onRepeat(s)} data-pos-repeat className="w-full min-h-[48px] rounded-xl border border-sky-500/70 text-sky-100 text-sm font-bold flex items-center justify-center gap-2"><RotateCcw className="w-4 h-4" aria-hidden="true" />{t('Refaire la même vente', 'Repeat this sale')}</button>}
+                    {canReturn && (
+                      <div className="rounded-lg border border-slate-700 p-2 space-y-2" data-pos-return-reason>
+                        <div className="text-[11px] text-slate-400">{t('Pourquoi ? (facultatif, gardé avec le retour)', 'Why? (optional, kept with the return)')}</div>
+                        <div className="flex flex-wrap gap-2">{RETURN_REASONS.map(r => <button key={r.id} type="button" aria-pressed={reasonId === r.id} onClick={() => { if (reasonId === r.id) { setReasonId(''); return; } setReasonId(r.id); setRestock(r.restock); }} className={`min-h-[44px] px-3 rounded-lg border text-sm font-semibold ${reasonId === r.id ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-300'}`}>{t(r.fr, r.en)}</button>)}</div>
+                        {reasonId === 'other' && <input value={otherReason} onChange={e => setOtherReason(e.target.value)} maxLength={120} placeholder={t('Écrivez la raison', 'Write the reason')} aria-label={t('Raison', 'Reason')} className="w-full min-h-[44px] rounded-lg border border-slate-600 bg-slate-900 px-3 text-sm text-white" />}
+                        <label className="flex items-center gap-3 min-h-[44px] text-sm"><input type="checkbox" checked={restock} onChange={e => setRestock(e.target.checked)} className="w-5 h-5" data-pos-return-restock /><span className="flex-1">{t('Remettre en stock', 'Put back in stock')}<span className="block text-[11px] text-slate-400">{restock ? t('Le produit est bon : le stock remonte.', 'The product is fine: stock goes up.') : t('Produit abîmé : le stock ne remonte pas, il compte comme perte.', 'Damaged: stock does not go up, it counts as a loss.')}</span></span></label>
+                      </div>
+                    )}
                     {canReturn ? (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                         <button type="button" disabled={busy || amount < 1} onClick={() => confirmReturn(s)} className="min-h-[52px] rounded-xl bg-emerald-600 text-white font-bold flex items-center justify-center gap-2 disabled:opacity-40" data-pos-return><Undo2 className="w-5 h-5" aria-hidden="true" />{amount >= 1 ? `${t('Rendre', 'Return')} ${formatCurrencyAr(amount)}` : t('Retour d\'articles', 'Return items')}</button>
                         <button type="button" disabled={busy} onClick={() => confirmCancel(s)} className="min-h-[52px] rounded-xl bg-red-700 text-white font-bold disabled:opacity-40" data-pos-cancel>{t('Annuler toute la vente', 'Cancel the whole sale')}</button>
+                        {!s.credit && <button type="button" disabled={busy} onClick={() => setExchangeNo(s.no)} data-pos-exchange className="sm:col-span-2 min-h-[52px] rounded-xl border border-emerald-500/70 text-emerald-100 font-bold disabled:opacity-40">{t('Échanger un produit…', 'Exchange a product…')}</button>}
                       </div>
                     ) : <p className="text-sm text-slate-400">{t('Tout a été rendu : rien d\'autre à faire.', 'Everything was returned: nothing else to do.')}</p>}
                   </div>
@@ -229,6 +246,17 @@ export const PosSales: React.FC<Props> = ({ t, lang, onRepeat }) => {
           })}
         </ul>
       )}
+      {exchangeNo && (() => {
+        const sale = all.find(x => x.no === exchangeNo);
+        if (!sale) return null;
+        const stock = quantities(db.getProducts(), db.getStockMoves());
+        const asSale: SellerSale = { id: sale.no, no: sale.no, date: sale.date, time: times.get(sale.no) || '', total: sale.total, received: sale.total, change: 0, count: sale.lines.length, by: '', state: sale.state, returned: sale.returnedAmount, discount: sale.discount, at: '', lines: sale.lines.map(l => ({ product_id: l.product_id, name: nameOf(l.product_id), qty: l.qty, price: l.price, returned: l.returned })) };
+        const list: SellerProduct[] = db.getProducts().filter(p => p.sell_price_ar > 0).map(p => ({ id: p.id, name: p.name, category: p.category || '', unit: p.unit || 'unité', sell_price_ar: p.sell_price_ar, photo_url: p.photo_url || '', storage_id: p.storage_id || '', alert_threshold: p.alert_threshold || 0, qty: stock.get(p.id) ?? 0, favorite: p.favorite === true }));
+        const done = (r: { success: boolean; error?: string }) => ({ ok: r.success, status: r.success ? 200 : 422, code: r.error });
+        return <PosSellerReturnSheet sale={asSale} mode="exchange" products={list} rule={{ on: true, max_ar: 1_000_000_000_000, hours: 720 }} local t={t}
+          exec={{ ret: async () => ({ ok: false, status: 400, code: 'admin' }), exch: async (picks, lines, paid, reason, rs) => done(db.exchangeSale(sale.no, picksToLines(Object.fromEntries(picks.map(p => [p.product_id, p.qty]))), lines.map(l => ({ product_id: l.product_id, qty: l.qty })), paid, { reason, restock: rs })) }}
+          onClose={() => setExchangeNo('')} onDone={text => { setExchangeNo(''); setPicks({}); setMsg({ ok: true, text }); showToast(text, 'success'); }} />;
+      })()}
       {receiptNo && (() => {
         const sale = all.find(x => x.no === receiptNo);
         if (!sale) return null;

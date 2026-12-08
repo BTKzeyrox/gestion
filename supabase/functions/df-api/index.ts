@@ -46,7 +46,7 @@ const canReadCol = (role: unknown, col: string): boolean => role === "admin" || 
 const canWriteMoneyCol = (role: unknown, col: string): boolean => !MONEY_COLS.includes(col) || isMoneyRole(role);
 const seesClientPrice = (role: unknown): boolean => isMoneyRole(role);
 const MONEY_ROUTES = ["invoice-issue", "invoice-cancel", "invoice-pay", "invoice-void-payment", "accounting-sync", "accounting-post"];
-const SELLER_ROUTES = ["state", "pos-products", "pos-sales", "pos-sale", "pos-plan", "pos-plan-save", "logout"];
+const SELLER_ROUTES = ["state", "pos-products", "pos-sales", "pos-sale", "pos-plan", "pos-plan-save", "pos-return", "pos-exchange", "logout"];
 const canRoute = (role: unknown, action: string): boolean => (role === "seller" ? SELLER_ROUTES.includes(action) : !MONEY_ROUTES.includes(action) || isMoneyRole(role));
 const cleanTeam = (v: unknown): string => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
 const sameTeam = (a: any, b: any): boolean => { const x = cleanTeam(a && a.team).toLowerCase(), y = cleanTeam(b && b.team).toLowerCase(); return !!x && x === y; };
@@ -666,14 +666,30 @@ function posCleanSale(body: any): { ok: true; sale_id: string; lines: PosLine[];
   return { ok: true, sale_id: body.sale_id, lines: l.lines, received: Math.round(r), discount: d };
 }
 /** Retour (lignes choisies) ou annulation (tout ce qui reste). */
-function posCleanReturn(body: any): { ok: true; return_id: string; sale_id: string; kind: "return" | "cancel"; picks: PosLine[] } | { ok: false; code: string } {
+const POS_REASON_MAX = 120;
+/** Raison d'un retour : un texte court, espaces nettoyés (la base exige 3 lettres pour un vendeur). */
+const posCleanReason = (v: unknown): string => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, POS_REASON_MAX) : "");
+function posCleanReturn(body: any): { ok: true; return_id: string; sale_id: string; kind: "return" | "cancel"; picks: PosLine[]; reason: string; restock: boolean } | { ok: false; code: string } {
   if (!body || typeof body !== "object") return { ok: false, code: "bad_line" };
   if (!posIdOk(body.return_id) || !posIdOk(body.sale_id)) return { ok: false, code: "bad_id" };
   if (body.kind !== "return" && body.kind !== "cancel") return { ok: false, code: "bad_kind" };
-  if (body.kind === "cancel") return { ok: true, return_id: body.return_id, sale_id: body.sale_id, kind: "cancel", picks: [] };
+  const reason = posCleanReason(body.reason), restock = body.restock !== false; // « remettre en stock ? » : seul un vrai « false » dit non (produit abîmé)
+  if (body.kind === "cancel") return { ok: true, return_id: body.return_id, sale_id: body.sale_id, kind: "cancel", picks: [], reason, restock };
   const l = posCleanLines(body.picks);
   if (!l.ok) return l.code === "empty" ? l : { ok: false, code: l.code === "bad_qty" ? "qty" : l.code };
-  return { ok: true, return_id: body.return_id, sale_id: body.sale_id, kind: "return", picks: l.lines };
+  return { ok: true, return_id: body.return_id, sale_id: body.sale_id, kind: "return", picks: l.lines, reason, restock };
+}
+/** Échange : le retour de lignes choisies ET la nouvelle vente, ensemble. `paid` = ce que le client donne en plus (Ar entiers) ; la base ajoute la valeur rendue. */
+function posCleanExchange(body: any): { ok: true; exchange_id: string; sale_id: string; picks: PosLine[]; new_sale_id: string; lines: PosLine[]; paid: number; reason: string; restock: boolean } | { ok: false; code: string } {
+  if (!body || typeof body !== "object") return { ok: false, code: "bad_line" };
+  if (!posIdOk(body.exchange_id) || !posIdOk(body.sale_id) || !posIdOk(body.new_sale_id)) return { ok: false, code: "bad_id" };
+  const p = posCleanLines(body.picks);
+  if (!p.ok) return p.code === "empty" ? p : { ok: false, code: p.code === "bad_qty" ? "qty" : p.code };
+  const l = posCleanLines(body.lines);
+  if (!l.ok) return l;
+  const paid = body.paid;
+  if (typeof paid !== "number" || !Number.isFinite(paid) || paid < 0 || paid > POS_MAX_AMOUNT) return { ok: false, code: "bad_received" };
+  return { ok: true, exchange_id: body.exchange_id, sale_id: body.sale_id, picks: p.lines, new_sale_id: body.new_sale_id, lines: l.lines, paid: Math.round(paid), reason: posCleanReason(body.reason), restock: body.restock !== false };
 }
 const POS_ERRORS: Record<string, [number, string]> = {
   bad_id: [400, "Demande invalide."], bad_kind: [400, "Demande invalide."], bad_date: [400, "Demande invalide."],
@@ -685,6 +701,8 @@ const POS_ERRORS: Record<string, [number, string]> = {
   total: [422, "Le total de la vente doit être supérieur à 0."], short: [409, "Le montant reçu est plus petit que le total."],
   sale_missing: [404, "Vente introuvable."], sale: [422, "Une ligne du retour n'est pas dans cette vente."],
   qty: [422, "On ne peut pas rendre plus que le reste retournable."], already: [409, "Il n'y a plus rien à rendre sur cette vente."],
+  not_yours: [403, "Cette vente a été faite par quelqu'un d'autre."], reason: [400, "Dis pourquoi (au moins 3 lettres)."], too_old: [422, "Trop tard pour cette vente : demande au responsable."],
+  over_limit: [422, "Montant trop grand : demande au responsable."], seller_off: [403, "Les retours et échanges par le vendeur ne sont pas permis."],
 };
 /** Traduit le texte d'une erreur de la base (« stock:<id>:<reste> », « short:<total> », « empty »…) en réponse claire. Une erreur inconnue ne montre jamais le texte technique. */
 function posErrorOf(message: string): { status: number; error: string; code: string; id?: string; have?: number; total?: number } {
@@ -2582,9 +2600,9 @@ const withoutClientPrice = (rec: any, me: any) => {
 // ===== END PRIVACY =====
 
 // ===== BEGIN POSSETTINGS (réglages de la Caisse, C6 : copie exacte de src/utils/posSettings.ts ; contrôlée par scripts/check-pos-settings.ts) =====
-const POS_KEYS = ["below_zero", "sound", "server_sales", "scanner", "payments", "discounts", "receipt", "client_link", "round_50"] as const;
+const POS_KEYS = ["below_zero", "sound", "server_sales", "scanner", "payments", "discounts", "receipt", "client_link", "round_50", "seller_returns"] as const;
 type PosFlag = (typeof POS_KEYS)[number];
-type PosSettings = Partial<Record<PosFlag, boolean>> & { discount_max_pct?: number };
+type PosSettings = Partial<Record<PosFlag, boolean>> & { discount_max_pct?: number; seller_return_max_ar?: number; seller_return_hours?: number };
 /** Seules les clés connues, seulement des vrais/faux. Jamais d'erreur : ce qui est faux est ignoré ; vrai est gardé, le reste = éteint. */
 function cleanPosSettings(v: unknown): PosSettings {
   const out: PosSettings = {};
@@ -2592,6 +2610,10 @@ function cleanPosSettings(v: unknown): PosSettings {
   for (const k of POS_KEYS) if (Object.prototype.hasOwnProperty.call(v, k) && (v as Record<string, unknown>)[k] === true) out[k] = true;
   const pct = Object.prototype.hasOwnProperty.call(v, "discount_max_pct") ? (v as Record<string, unknown>).discount_max_pct : undefined;
   if (typeof pct === "number" && Number.isInteger(pct) && pct >= 1 && pct <= 100) out.discount_max_pct = pct; // plafond des remises, en % de la vente
+  const maxAr = Object.prototype.hasOwnProperty.call(v, "seller_return_max_ar") ? (v as Record<string, unknown>).seller_return_max_ar : undefined;
+  if (typeof maxAr === "number" && Number.isInteger(maxAr) && maxAr >= 1 && maxAr <= 10000000) out.seller_return_max_ar = maxAr; // plafond d'un retour ou échange fait par un vendeur, en Ar
+  const hrs = Object.prototype.hasOwnProperty.call(v, "seller_return_hours") ? (v as Record<string, unknown>).seller_return_hours : undefined;
+  if (typeof hrs === "number" && Number.isInteger(hrs) && hrs >= 1 && hrs <= 720) out.seller_return_hours = hrs; // durée maximale après la vente, en heures
   return out;
 }
 // ===== END POSSETTINGS =====
@@ -2735,7 +2757,7 @@ const cleanSettingsRecord = (rec, existing, me, now) => {
 // ===== END COMPANY =====
 
 // ===== BEGIN AUDIT (journal d'audit : qui a fait quoi et quand ; lecture réservée à l'administrateur ; ce bloc est contrôlé par scripts/check-audit.ts) =====
-const AUDIT_ACTIONS = ["invoice_issue", "invoice_cancel", "invoice_pay", "delete", "tariff_change", "settings_change", "company_change", "cash_change", "invoice_void_payment", "user_create", "user_password", "signup_decision", "profile_decision", "reset_decision", "payroll_close", "payroll_reopen", "payroll_pay", "backup_now", "backup_restore", "mission_decision", "login_locked", "totp_on", "totp_off", "totp_reset", "backup_import", "pos_return", "accounting_sync", "accounting_post", "accounting_reverse", "accounting_close", "accounting_reopen", "access_request", "access_approved", "access_refused", "access_changed", "force_logout", "chat_mark", "chat_ephemeral"];
+const AUDIT_ACTIONS = ["invoice_issue", "invoice_cancel", "invoice_pay", "delete", "tariff_change", "settings_change", "company_change", "cash_change", "invoice_void_payment", "user_create", "user_password", "signup_decision", "profile_decision", "reset_decision", "payroll_close", "payroll_reopen", "payroll_pay", "backup_now", "backup_restore", "mission_decision", "login_locked", "totp_on", "totp_off", "totp_reset", "backup_import", "pos_return", "pos_exchange", "accounting_sync", "accounting_post", "accounting_reverse", "accounting_close", "accounting_reopen", "access_request", "access_approved", "access_refused", "access_changed", "force_logout", "chat_mark", "chat_ephemeral"];
 const AUDIT_KEEP_DAYS = 365;
 const AUDIT_TARIFF_KEYS = ["price_per_million", "client_price_default_ar", "client_prices_by_type"];
 const AUDIT_SETTINGS_SKIP = ["company", "company_log", "budgets", "mission_templates", "health_acks", "stock_categories", "stock_spaces"];
@@ -4449,15 +4471,40 @@ async function posSaleRoute(req: any, res: any, me: any) {
   const full = me.role === "admin" && !(data && data.duplicate);
   return res.json({ ok: true, duplicate: !!(data && data.duplicate), sale: data.sale, ...(full ? { moves: data.moves, cash: data.cash } : {}) });
 }
-/** Retour ou annulation : le responsable seulement ; une ligne de plus dans le stock et dans l'argent, jamais de suppression. */
+/** Règle des retours et échanges du vendeur : le réglage « Retours par le vendeur », le plafond (Ar) et la durée (heures), lus à chaque fois (éteindre le réglage coupe tout de suite). */
+async function posReturnRule(): Promise<{ on: boolean; max_ar: number; hours: number }> {
+  try {
+    const { data } = await sb.from(T.settings).select("data").eq("id", "general").maybeSingle();
+    const pos = cleanPosSettings(data && data.data && data.data.pos);
+    return { on: pos.seller_returns === true, max_ar: pos.seller_return_max_ar || 20000, hours: pos.seller_return_hours || 24 };
+  } catch { return { on: false, max_ar: 20000, hours: 24 }; }
+}
+/** Retour ou annulation : le responsable sans limite ; un vendeur seulement si le réglage est allumé, sur SES ventes, avec une raison, sous le plafond et dans la durée (la base revérifie tout). Une ligne de plus dans le stock et dans l'argent, jamais de suppression. */
 async function posReturnRoute(req: any, res: any, me: any) {
-  if (!posCanReturn(me)) return res.status(403).json({ error: "Réservé au responsable.", code: "forbidden" });
+  const admin = posCanReturn(me);
+  if (!admin && !posCanSell(me)) return res.status(403).json({ error: "Réservé au responsable.", code: "forbidden" });
+  const rule = admin ? null : await posReturnRule();
+  if (rule && !rule.on) return posFail(res, "seller_off");
   const v = posCleanReturn(req.body);
   if (!v.ok) return posFail(res, v.code);
-  const { data, error } = await sb.rpc("df_return_sale", { p_return_id: v.return_id, p_sale_id: v.sale_id, p_kind: v.kind, p_picks: v.picks, p_date: invTodayMada(), p_by: me.id });
+  const { data, error } = await sb.rpc("df_return_sale", { p_return_id: v.return_id, p_sale_id: v.sale_id, p_kind: v.kind, p_picks: v.picks, p_date: invTodayMada(), p_by: me.id, p_reason: v.reason, p_restock: v.restock, p_only_by: rule ? me.id : null, p_max_amount: rule ? rule.max_ar : null, p_max_hours: rule ? rule.hours : null });
   if (error) return posFail(res, error.message);
-  if (data && !data.duplicate) await auditLog(me, "pos_return", { type: "sales", id: v.sale_id, label: auditLabelOf({ id: data.sale && data.sale.no }) }, `${v.kind === "cancel" ? "Annulation" : "Retour"} de ${data.cash && data.cash.amount_ar} Ar`);
-  return res.json({ ok: true, duplicate: !!(data && data.duplicate), sale: data.sale, moves: data.moves, cash: data.cash });
+  if (data && !data.duplicate) await auditLog(me, "pos_return", { type: "sales", id: v.sale_id, label: auditLabelOf({ id: data.sale && data.sale.no }) }, `${v.kind === "cancel" ? "Annulation" : "Retour"} de ${data.cash && data.cash.amount_ar} Ar${v.reason ? ` : ${v.reason}` : ""}${v.restock ? "" : " (produit abîmé)"}`);
+  return res.json({ ok: true, duplicate: !!(data && data.duplicate), sale: data.sale, ...(admin ? { moves: data.moves, cash: data.cash } : { amount: data.cash && data.cash.amount_ar }) });
+}
+/** Échange : le retour de lignes choisies PUIS la nouvelle vente, dans la même transaction de la base (tout ou rien). Mêmes limites que le retour pour un vendeur. */
+async function posExchangeRoute(req: any, res: any, me: any) {
+  if (!posCanSell(me)) return posForbidden(res);
+  const admin = me.role === "admin";
+  const rule = admin ? null : await posReturnRule();
+  if (rule && !rule.on) return posFail(res, "seller_off");
+  const v = posCleanExchange(req.body);
+  if (!v.ok) return posFail(res, v.code);
+  const { data, error } = await sb.rpc("df_exchange_sale", { p_exchange_id: v.exchange_id, p_sale_id: v.sale_id, p_picks: v.picks, p_new_sale_id: v.new_sale_id, p_new_lines: v.lines, p_paid: v.paid, p_date: invTodayMada(), p_by: me.id, p_reason: v.reason, p_restock: v.restock, p_only_by: rule ? me.id : null, p_max_amount: rule ? rule.max_ar : null, p_max_hours: rule ? rule.hours : null, p_allow_below_zero: false });
+  if (error) return posFail(res, error.message);
+  if (data && !data.duplicate) await auditLog(me, "pos_exchange", { type: "sales", id: v.sale_id, label: auditLabelOf({ id: data.return_sale && data.return_sale.no }) }, `Échange : rendu ${data.refund} Ar, nouvelle vente ${data.sale && data.sale.total} Ar${v.reason ? ` : ${v.reason}` : ""}${v.restock ? "" : " (produit abîmé)"}`);
+  const full = admin && !(data && data.duplicate);
+  return res.json({ ok: true, duplicate: !!(data && data.duplicate), sale: data.sale, return_sale: data.return_sale, refund: data.refund, ...(full ? { moves: data.moves, cash: data.cash } : {}) });
 }
 /** Produits vendables avec leur stock, sans prix d'achat ni fournisseur : ce que la Caisse montre au vendeur (le vendeur ne reçoit JAMAIS la collection « products » de la synchro). */
 async function posProductsRoute(_req: any, res: any, me: any) {
@@ -4466,7 +4513,8 @@ async function posProductsRoute(_req: any, res: any, me: any) {
   const q = new Map<string, number>();
   for (const m of moves) if (m && typeof m.product_id === "string") q.set(m.product_id, posRound2((q.get(m.product_id) || 0) + posDelta(m)));
   const rule = await posDiscountRule(); // le vendeur apprend seulement : remise permise ou non, et le plafond en % (rien d'autre des réglages)
-  return res.json({ products: products.filter((p: any) => p && p.id && Number(p.sell_price_ar) > 0).map((p: any) => posSellerProduct(p, q.get(String(p.id)) || 0)), discount: { on: rule.on, max_pct: rule.max_pct } });
+  const rr = await posReturnRule(); // idem pour les retours et échanges : permis ou non, plafond en Ar, durée en heures
+  return res.json({ products: products.filter((p: any) => p && p.id && Number(p.sell_price_ar) > 0).map((p: any) => posSellerProduct(p, q.get(String(p.id)) || 0)), discount: { on: rule.on, max_pct: rule.max_pct }, returns: { on: rr.on, max_ar: rr.max_ar, hours: rr.hours } });
 }
 /** Ventes d'un jour : le vendeur voit les siennes, aujourd'hui seulement ; le responsable voit tout, le jour de son choix. */
 async function posSalesRoute(req: any, res: any, me: any) {
@@ -7151,6 +7199,7 @@ Deno.serve(async (request: Request) => {
     if (action === "pos-plan-save" && req.method === "POST") return await posPlanSaveRoute(req, res, me);
     if (action === "pos-sale" && req.method === "POST") return await posSaleRoute(req, res, me);
     if (action === "pos-return" && req.method === "POST") return await posReturnRoute(req, res, me);
+    if (action === "pos-exchange" && req.method === "POST") return await posExchangeRoute(req, res, me);
     if (action === "accounting-sync" && req.method === "POST") return await accountingSync(req, res, me);
     if (action === "accounting-post" && req.method === "POST") return await accountingPost(req, res, me);
     if (action === "accounting-reverse" && req.method === "POST") return await accountingReverse(req, res, me);

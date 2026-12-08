@@ -25,6 +25,8 @@ import { PosCalculator } from '../components/pos/PosCalculator';
 import { calcSession } from '../utils/posCalcSession';
 import { PosDayChipSeller } from '../components/pos/PosDayChip';
 import { PosSellerSales } from '../components/pos/PosSellerSales';
+import { PosSellerReturnSheet } from '../components/pos/PosSellerReturnSheet';
+import { DEFAULT_RETURN_RULE, type ReturnRule } from '../utils/posSellerReturn';
 import { PosSellerDone } from '../components/pos/PosSellerDone';
 import { PosFloatingPanel } from '../components/pos/PosFloatingPanel';
 import { PosCalcHistory } from '../components/pos/PosCalcHistory';
@@ -79,6 +81,8 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const [holdId, setHoldId] = useState<string | null>(null);
   const wide = useWide();
   const [chipsHost, setChipsHost] = useState<HTMLElement | null>(null); // colonne de droite : quand le plan est ouvert, les produits à ranger y remplacent le ticket
+  const [returnRule, setReturnRule] = useState<ReturnRule>(DEFAULT_RETURN_RULE); // donné par le serveur avec la liste des produits : retours et échanges permis ou non, plafond en Ar, durée en heures
+  const [retSheet, setRetSheet] = useState<{ sale: SellerSale; mode: 'return' | 'exchange' } | null>(null);
   const [planOpen, setPlanOpen] = useState(false); // plan du stock (étages, cubes) ouvert au-dessus des produits
   const updateReady = useSyncExternalStore(onUpdateAvailable, hasUpdatePending, () => false); // le vendeur n'a pas d'en-tête : le bouton « Mettre à jour » est dans la page
   useEffect(() => () => calcSession.reset(), []); // quitter la Caisse remet la calculatrice à 0 ; son état vit hors de la page (utils/posCalcSession.ts) : appuyer sur une touche ne redessine plus la page
@@ -111,7 +115,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const loadProducts = useCallback(async () => {
     setLoading(true);
     const r = await db.posSellerProducts();
-    if (r.ok) { setList(r.products); setLoadError(''); setNetDown(false); setCachedAt(''); if (r.discount) setDiscountCfg(r.discount); off.cacheProducts(r.products, r.discount); }
+    if (r.ok) { setList(r.products); setLoadError(''); setNetDown(false); setCachedAt(''); if (r.discount) setDiscountCfg(r.discount); if (r.returns) setReturnRule(r.returns); off.cacheProducts(r.products, r.discount); }
     else if ((r.status === 0 || r.status >= 500) && off.cachedProducts()?.list.length) { const c = off.cachedProducts()!; setNetDown(true); setList(c.list); if (c.discount) setDiscountCfg(c.discount); setCachedAt(c.at); setLoadError(''); } // sans réseau : la dernière liste connue, avec le réglage des remises connu (C14)
     else setLoadError(r.status === 0 ? t('Pas de réseau : la liste des produits n\'a pas pu être chargée. Connectez-vous une fois pour la garder sur cet appareil.', 'No network: the product list could not be loaded. Connect once to keep it on this device.') : r.status === 403 ? t('Vous n\'avez pas (ou plus) le droit de vendre. Prévenez le responsable.', 'You are not (or no longer) allowed to sell. Tell the manager.') : t('La liste des produits n\'a pas pu être chargée.', 'The product list could not be loaded.'));
     setLoading(false);
@@ -290,7 +294,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
       {done && tab === 'sell' && <PosSellerDone done={done} onRepeat={() => repeatSale(done)} onShare={() => void shareReceipt(done)} onClose={() => setDone(null)} t={t} />}
 
       {tab === 'sales' ? (
-        <PosSellerSales topBar={topBar(false)} sales={allSales} state={salesState} onReload={() => void loadSales()} onRepeat={repeatSale} onShare={s => void shareReceipt(s)} t={t} />
+        <PosSellerSales topBar={topBar(false)} sales={allSales} state={salesState} onReload={() => void loadSales()} onRepeat={repeatSale} onShare={s => void shareReceipt(s)} rule={returnRule} onReturn={(sale, mode) => setRetSheet({ sale, mode })} t={t} />
       ) : (
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(340px,26vw,420px)] lg:gap-5 items-start" data-pos-seller-split>
           <section className="space-y-3 min-w-0">
@@ -350,6 +354,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
       )}
       {holdId && products.find(p => p.id === holdId) && <PosHoldQuantity product={products.find(p => p.id === holdId)!} stock={qty.get(holdId) ?? 0} inCart={inCart(holdId)} onAdd={value => addHeldQuantity(holdId, value)} onClose={() => setHoldId(null)} t={t} />}
       {paying && <PosPaySheet total={total} busy={busy} error={payError} onClose={() => setPaying(false)} discountOn={discountCfg.on} maxPct={discountCfg.max_pct} onConfirm={(r, _pay, d) => { void confirmSale(r, d); }} t={t} />}
+      {retSheet && <PosSellerReturnSheet sale={retSheet.sale} mode={retSheet.mode} products={list} rule={returnRule} onClose={() => setRetSheet(null)} onDone={msg => { setRetSheet(null); showToast(msg, 'success'); void loadSales(); void loadProducts(); }} t={t} />}
     </div>
   );
 };

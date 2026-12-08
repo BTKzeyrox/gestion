@@ -66,6 +66,15 @@ export const settingsMethods = defineMethods({
     return { success: true };
   },
 
+  /** Limites des retours et échanges du vendeur : plafond par opération en Ar (1 à 10 000 000) et durée maximale après la vente en heures (1 à 720). Admin seulement. */
+  setSellerReturnLimits(maxAr: number, hours: number): { success: boolean; error?: string } {
+    if (this.currentUser?.role !== 'admin') return { success: false, error: 'Réservé au responsable.' };
+    if (!Number.isInteger(maxAr) || maxAr < 1 || maxAr > 10_000_000) return { success: false, error: 'Plafond : un nombre entier d\'Ar, de 1 à 10 000 000.' };
+    if (!Number.isInteger(hours) || hours < 1 || hours > 720) return { success: false, error: 'Durée : un nombre entier d\'heures, de 1 à 720.' };
+    this.updateSettings({ pos: { ...this.getPosSettings(), seller_return_max_ar: maxAr, seller_return_hours: hours } } as any);
+    return { success: true };
+  },
+
   /** Allume ou éteint un réglage de la Caisse. Admin seulement. */
   setPosFlag(flag: PosFlag, on: boolean): { success: boolean; error?: string } {
     if (this.currentUser?.role !== 'admin') return { success: false, error: 'Réservé au responsable.' };

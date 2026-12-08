@@ -170,6 +170,17 @@ const l1 = list[0].lines.find(l => l.product_id === 'p1')!, l3 = list[0].lines.f
 ok(list[0].state === 'partial' && l1.remaining === 1 && l3.remaining === 1 && list[0].returnedAmount === 4900 && QTY.get('p1') === 19, 'après le retour : état « partiel », reste 1 boîte et 1 kg, stock remonté à 19');
 ok(P.buildReturn({ sale: list[0], picks: [{ product_id: 'p1', qty: 2 }], date: NOW, kind: 'return' }).ok === false, 'retourner plus que le reste retournable : refusé');
 ok((P.buildReturn({ sale: list[0], picks: [{ product_id: 'p1', qty: 1 }, { product_id: 'p1', qty: 1 }], date: NOW, kind: 'return' }) as any).error === 'sale', 'la même ligne deux fois dans un retour : refusé');
+{ // raison du retour et produit abîmé (le stock ne remonte pas ; une sortie « Perte retour » compte comme perte)
+  const dm = P.buildReturn({ sale: list[0], picks: [{ product_id: 'p1', qty: 1 }], date: NOW, kind: 'return', reason: '  Produit   abîmé ', restock: false });
+  ok(dm.ok === true && dm.moves.length === 2 && dm.moves[0].type === 'in' && dm.moves[1].type === 'out' && dm.moves[1].qty === 1 && dm.moves[1].product_id === 'p1', 'produit abîmé : une entrée (le retour) ET une sortie de même quantité (le stock net ne bouge pas)');
+  ok(dm.ok === true && dm.moves[1].note === 'Perte retour V-20261129-001 · Produit abîmé' && P.parseSaleNote(dm.moves[1].note) === null, 'produit abîmé : la note « Perte retour… » n\'est pas une note de vente (elle compte comme perte, jamais comme vente ou retour)');
+  ok(dm.ok === true && dm.amount === 3500 && dm.cash.note === 'Retour V-20261129-001 · 1 ligne · Produit abîmé' && P.parseSaleNote(dm.cash.note)?.kind === 'return', 'produit abîmé : le client est quand même remboursé ; la raison est gardée dans la note de l\'argent, qui reste lisible comme un retour');
+  ok(dm.ok === true && dm.moves.every(m => checkMoveDraft(m).ok), 'produit abîmé : les écritures passent les règles du site');
+  const dn = P.buildReturn({ sale: list[0], picks: [{ product_id: 'p1', qty: 1 }], date: NOW, kind: 'return' });
+  ok(dn.ok === true && dn.moves.length === 1 && dn.cash.note === 'Retour V-20261129-001 · 1 ligne', 'sans raison ni « produit abîmé » : comme avant (une entrée, même note)');
+  const dl = P.buildReturn({ sale: list[0], picks: [{ product_id: 'p1', qty: 1 }, { product_id: 'p3', qty: 0.5 }], date: NOW, kind: 'return', restock: false });
+  ok(dl.ok === true && dl.moves.length === 4 && dl.cash.note === 'Retour V-20261129-001 · 2 lignes', 'plusieurs lignes abîmées : « 2 lignes » (on compte les lignes rendues, pas les mouvements)');
+}
 ok((P.buildReturn({ sale: list[0], picks: [{ product_id: 'p2', qty: 1 }], date: NOW, kind: 'return' }) as any).error === 'sale', 'retourner un produit qui n\'est pas dans la vente : refusé');
 ok((P.buildReturn({ sale: list[0], picks: [], date: NOW, kind: 'return' }) as any).error === 'empty' && (P.buildReturn({ sale: list[0], picks: [{ product_id: 'p1', qty: 0 }], date: NOW, kind: 'return' }) as any).error === 'empty', 'retour sans ligne ou à 0 : refusé');
 ok((P.buildReturn({ sale: list[0], picks: [{ product_id: 'p1', qty: 1 }], date: 'x', kind: 'return' }) as any).error === 'date', 'retour avec une date fausse : refusé');

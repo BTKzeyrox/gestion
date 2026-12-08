@@ -7,6 +7,7 @@ import { useApp } from '../context/AppContext';
 import { db } from '../db/store';
 import { POS_FLAGS_SHOWN, type PosFlag } from '../utils/posSettings';
 import { DEFAULT_MAX_PCT } from '../utils/posDiscount';
+import { DEFAULT_RETURN_RULE } from '../utils/posSellerReturn';
 
 export const PosSettingsSection: React.FC = () => {
   const { lang } = useApp();
@@ -15,6 +16,9 @@ export const PosSettingsSection: React.FC = () => {
   const [err, setErr] = useState('');
   const [cap, setCap] = useState('');
   const [capSaved, setCapSaved] = useState(false);
+  const [retMax, setRetMax] = useState('');
+  const [retHours, setRetHours] = useState('');
+  const [retSaved, setRetSaved] = useState(false);
   const on = db.getPosSettings();
   const flip = (id: PosFlag) => {
     const r = db.setPosFlag(id, !on[id]);
@@ -39,6 +43,17 @@ export const PosSettingsSection: React.FC = () => {
           </li>
         ))}
       </ul>
+      {on.seller_returns && (
+        <div className="rounded-lg border border-slate-700 p-3 space-y-2" data-pos-return-limits>
+          <div className="text-sm font-bold text-white">{t('Limites des retours du vendeur', 'Seller return limits')}</div>
+          <span className="block text-[11px] text-slate-300">{t(`Au-dessus du plafond ou après la durée, le vendeur doit demander au responsable. ${DEFAULT_RETURN_RULE.max_ar} Ar et ${DEFAULT_RETURN_RULE.hours} h tant que rien n'est réglé.`, `Above the cap or after the time, the seller must ask the manager. ${DEFAULT_RETURN_RULE.max_ar} Ar and ${DEFAULT_RETURN_RULE.hours} h until set.`)}</span>
+          <label className="block"><span className="text-xs text-slate-300">{t('Plafond par retour ou échange (Ar)', 'Cap per return or exchange (Ar)')}</span>
+            <input value={retMax} onChange={e => { setRetMax(e.target.value); setRetSaved(false); }} inputMode="numeric" placeholder={String(on.seller_return_max_ar ?? DEFAULT_RETURN_RULE.max_ar)} aria-label={t('Plafond en Ar', 'Cap in Ar')} data-pos-return-max className="mt-1 w-full min-h-[44px] rounded-lg border border-slate-600 bg-slate-900 px-3 text-white" /></label>
+          <label className="block"><span className="text-xs text-slate-300">{t('Durée maximale après la vente (heures)', 'Maximum time after the sale (hours)')}</span>
+            <input value={retHours} onChange={e => { setRetHours(e.target.value); setRetSaved(false); }} inputMode="numeric" placeholder={String(on.seller_return_hours ?? DEFAULT_RETURN_RULE.hours)} aria-label={t('Durée en heures', 'Time in hours')} data-pos-return-hours className="mt-1 w-full min-h-[44px] rounded-lg border border-slate-600 bg-slate-900 px-3 text-white" /></label>
+          <button type="button" data-pos-return-save onClick={() => { const m = retMax.trim() === '' ? (on.seller_return_max_ar ?? DEFAULT_RETURN_RULE.max_ar) : Number(retMax.replace(/\s/g, '')); const h = retHours.trim() === '' ? (on.seller_return_hours ?? DEFAULT_RETURN_RULE.hours) : Number(retHours.replace(/\s/g, '')); const r = db.setSellerReturnLimits(m, h); if (!r.success) { setErr(r.error || t('Refusé.', 'Refused.')); return; } setErr(''); setRetSaved(true); setRetMax(''); setRetHours(''); force(x => x + 1); }} className="min-h-[44px] px-4 rounded-lg border border-emerald-500 text-emerald-100 text-sm font-bold">{retSaved ? t('Enregistré', 'Saved') : t('Enregistrer', 'Save')}</button>
+        </div>
+      )}
       {on.discounts && (
         <div className="rounded-lg border border-slate-700 p-3 space-y-2" data-pos-cap>
           <label className="block"><span className="text-sm font-bold text-white">{t('Remise maximale (% de la vente)', 'Maximum discount (% of the sale)')}</span>

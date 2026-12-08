@@ -102,12 +102,22 @@ export function sellerErrorText(code: unknown, status: number, names: string[], 
     case 'discount_cap': case 'bad_discount': case 'discount': return t('Remise refusée (trop grande). Baissez-la.', 'Discount refused (too large). Lower it.');
     case 'bad_answer': return t('Réponse du serveur illisible : la vente est peut-être enregistrée. Regardez « Mes ventes », ou touchez « Valider la vente » à nouveau (elle ne sera écrite qu\'une fois).', 'Unreadable server answer: the sale may be saved. Check “My sales”, or tap “Confirm sale” again (it will be saved only once).');
     case 'too_many': return t('Trop de lignes dans le ticket.', 'Too many lines on the ticket.');
+    case 'credit': return t('Vente à crédit : faites d\'abord un retour, puis une nouvelle vente.', 'Credit sale: make a return first, then a new sale.');
+    case 'admin': return t('Seul le responsable peut faire cela.', 'Only the manager can do this.');
+    case 'seller_off': return t('Les retours et échanges par le vendeur ne sont pas permis. Demandez au responsable.', 'Returns and exchanges by the seller are not allowed. Ask the manager.');
+    case 'not_yours': return t('Cette vente a été faite par quelqu\'un d\'autre. Demandez au responsable.', 'This sale was made by someone else. Ask the manager.');
+    case 'reason': return t('Dites pourquoi (au moins 3 lettres).', 'Say why (at least 3 letters).');
+    case 'too_old': return t('Trop tard pour cette vente : demandez au responsable.', 'Too late for this sale: ask the manager.');
+    case 'over_limit': return t('Montant trop grand pour vous : demandez au responsable.', 'Amount too large for you: ask the manager.');
+    case 'already': return t('Il n\'y a plus rien à rendre sur cette vente.', 'Nothing left to return on this sale.');
+    case 'qty': case 'bad_qty': return t('Quantité refusée : on ne peut pas rendre plus que ce qui reste.', 'Quantity refused: you cannot return more than what is left.');
+    case 'sale': case 'sale_missing': return t('Vente introuvable. Actualisez la liste.', 'Sale not found. Refresh the list.');
     default: return status >= 500 ? t('Le serveur ne répond pas bien. La vente n\'est PAS enregistrée : réessayez dans un instant.', 'The server is not answering well. The sale is NOT saved: try again in a moment.') : t('La vente n\'a pas pu être enregistrée. Rien n\'a été écrit.', 'The sale could not be saved. Nothing was written.');
   }
 }
 
 /** Une vente telle que `pos-sales` la renvoie (lecture prudente). */
-export interface SellerSale { id: string; no: string; date: string; time: string; total: number; received: number; change: number; count: number; by: string; state: string; returned: number; lines: { product_id: string; name: string; qty: number; price: number }[] }
+export interface SellerSale { id: string; no: string; date: string; time: string; total: number; received: number; change: number; count: number; by: string; state: string; returned: number; discount: number; at: string; lines: { product_id: string; name: string; qty: number; price: number; returned: number }[] }
 export function cleanSellerSales(raw: unknown): SellerSale[] {
   if (!Array.isArray(raw)) return [];
   const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -118,8 +128,8 @@ export function cleanSellerSales(raw: unknown): SellerSale[] {
     const rets = Array.isArray((s as any).returns) ? (s as any).returns : [];
     out.push({
       id: (s as any).id, no: (s as any).no, date: str((s as any).date), time: str((s as any).time), total: num((s as any).total), received: num((s as any).received), change: num((s as any).change), count: num((s as any).count),
-      by: str((s as any).by), state: str((s as any).state) || 'ok', returned: rets.reduce((t: number, r: any) => t + num(r && r.amount), 0),
-      lines: (Array.isArray((s as any).lines) ? (s as any).lines : []).filter((l: any) => l && typeof l === 'object').map((l: any) => ({ product_id: str(l.product_id), name: str(l.name), qty: num(l.qty), price: num(l.price) })),
+      by: str((s as any).by), state: str((s as any).state) || 'ok', returned: rets.reduce((t: number, r: any) => t + num(r && r.amount), 0), discount: num((s as any).discount), at: str((s as any).created_at),
+      lines: (Array.isArray((s as any).lines) ? (s as any).lines : []).filter((l: any) => l && typeof l === 'object').map((l: any) => ({ product_id: str(l.product_id), name: str(l.name), qty: num(l.qty), price: num(l.price), returned: Math.round(rets.reduce((t: number, r: any) => t + (Array.isArray(r && r.lines) ? r.lines.filter((x: any) => x && x.product_id === l.product_id).reduce((u: number, x: any) => u + num(x.qty), 0) : 0), 0) * 100) / 100 })),
     });
   }
   return out.sort((a, b) => (b.time || '').localeCompare(a.time || '') || b.no.localeCompare(a.no));

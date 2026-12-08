@@ -185,6 +185,37 @@ ok(!sr.ok && sr.code === 'bad_answer', 'réponse du serveur illisible : échec, 
   ok(/min-width: 640px\) and \(orientation: landscape\) and \(min-height: 541px\)[\s\S]*?max-width: 980px[\s\S]*?flex-basis: 55%/.test(css), 'appui long : tablette couchée et grand écran : fenêtre de 980 px, photo 55 %');
   ok(/orientation: landscape\) and \(max-height: 540px\)[\s\S]*?height: 100dvh[\s\S]*?repeat\(4/.test(css) && /\.hq-key \{ min-height: 44px; \}/.test(css), 'appui long : téléphone couché : tout l\'écran, photo 50 %, clavier sur 4 colonnes, touches d\'au moins 44 px');
 }
+{
+  const R = await import('../src/utils/posSellerReturn');
+  const S = await import('../src/utils/posSeller');
+  const mkSale = (over: any = {}) => ({ id: 's1', no: 'V-20261208-001', date: '2026-12-08', time: '10:00', total: 5000, received: 5000, change: 0, count: 2, by: 'u1', state: 'ok', returned: 0, discount: 0, at: new Date().toISOString(), lines: [{ product_id: 'a', name: 'Riz', qty: 2, price: 1000, returned: 0 }, { product_id: 'b', name: 'Huile', qty: 1, price: 3000, returned: 0 }], ...over });
+  const rule = { on: true, max_ar: 20000, hours: 24 };
+  ok(R.refundValue(mkSale(), [{ product_id: 'a', qty: 1 }]) === 1000 && R.refundValue(mkSale(), [{ product_id: 'a', qty: 2 }, { product_id: 'b', qty: 1 }]) === 5000, 'retour : montant rendu = quantité × prix payé');
+  ok(R.refundValue(mkSale({ total: 4500, discount: 500 }), [{ product_id: 'b', qty: 1 }]) === 2700, 'retour d\'une vente avec remise : rendu au prorata de ce qui a été payé (3000 × 4500 / 5000 = 2700, comme la base)');
+  ok(R.refundValue(mkSale({ lines: [{ product_id: 'a', name: 'Riz', qty: 2, price: 1000, returned: 1 }] }), [{ product_id: 'a', qty: 5 }]) === 1000, 'retour : jamais plus que le reste retournable (déjà rendu 1 sur 2)');
+  ok(R.exchangeBalance(1000, 3000).pay === 2000 && R.exchangeBalance(1000, 3000).back === 0 && R.exchangeBalance(3000, 1000).back === 2000 && R.exchangeBalance(3000, 1000).pay === 0 && R.exchangeBalance(2000, 2000).pay === 0, 'échange : « le client paie » ou « à rendre au client » (la valeur rendue est déduite du nouveau prix)');
+  ok(R.returnBlock(mkSale(), rule, Date.now()) === null && R.returnBlock(mkSale(), { ...rule, on: false }, Date.now()) === 'off', 'boutons Retour/Échanger : cachés si le réglage est éteint');
+  ok(R.returnBlock(mkSale({ state: 'cancelled' }), rule, Date.now()) === 'done' && R.returnBlock(mkSale({ lines: [{ product_id: 'a', name: 'Riz', qty: 1, price: 1000, returned: 1 }] }), rule, Date.now()) === 'done', 'boutons cachés si tout est déjà rendu ou annulé');
+  ok(R.returnBlock(mkSale({ at: new Date(Date.now() - 25 * 3600_000).toISOString() }), rule, Date.now()) === 'old' && R.returnBlock(mkSale({ at: new Date(Date.now() - 23 * 3600_000).toISOString() }), rule, Date.now()) === null, 'boutons cachés après la durée maximale (24 h)');
+  ok(R.cleanReturnRule({ on: true, max_ar: 5000, hours: 6 }).max_ar === 5000 && R.cleanReturnRule({ on: 'true', max_ar: -1, hours: 0 }).on === false && R.cleanReturnRule(undefined).max_ar === 20000 && R.cleanReturnRule(null).hours === 24, 'réglage lu du serveur : mauvais texte = éteint, 20 000 Ar et 24 h par défaut');
+  ok(R.reasonText('', '') === '' && R.reasonText('defect', '') === 'Produit abîmé ou défaut' && R.reasonText('other', '  mon   texte ') === 'mon texte' && R.RETURN_REASONS.find(x => x.id === 'defect')!.restock === false && R.RETURN_REASONS.find(x => x.id === 'change')!.restock === true, 'raisons : le texte français est envoyé ; « produit abîmé » ne remet pas en stock au départ');
+  let k = 0; const keeper = R.createOpIdKeeper(() => 'id' + (++k));
+  ok(keeper.idFor('x') === 'id1' && keeper.idFor('x') === 'id1' && keeper.idFor('y') === 'id2', 'identifiant d\'opération : le même tant que la demande ne change pas (renvoi après coupure = une seule écriture)');
+  const rb = R.returnBody('r1', 's1', [{ product_id: 'a', qty: 1 }, { product_id: 'b', qty: 0 }], 'Défaut', false);
+  ok(JSON.stringify(Object.keys(rb).sort()) === JSON.stringify(['kind', 'picks', 'reason', 'restock', 'return_id', 'sale_id']) && rb.picks.length === 1 && rb.restock === false, 'corps du retour : seulement produit + quantité, raison, remise en stock (jamais de prix ni de montant)');
+  const eb = R.exchangeBody('e1', 's1', [{ product_id: 'a', qty: 1 }], 'n1', [{ product_id: 'b', qty: 1 }], 2000.4, 'Change', true);
+  ok(JSON.stringify(Object.keys(eb).sort()) === JSON.stringify(['exchange_id', 'lines', 'new_sale_id', 'paid', 'picks', 'reason', 'restock', 'sale_id']) && eb.paid === 2000, 'corps de l\'échange : seulement produits + quantités, payé entier, raison (jamais de prix)');
+  const cs = S.cleanSellerSales([{ id: 's1', no: 'V-1', total: 5000, discount: 500, created_at: '2026-12-08T10:00:00Z', lines: [{ product_id: 'a', name: 'Riz', qty: 3, price: 1000 }], returns: [{ amount: 1000, lines: [{ product_id: 'a', qty: 1 }] }, { amount: 1000, lines: [{ product_id: 'a', qty: 1 }] }] }])[0];
+  ok(cs.lines[0].returned === 2 && cs.discount === 500 && cs.at === '2026-12-08T10:00:00Z' && cs.returned === 2000, 'ventes du vendeur : quantité déjà rendue par ligne, remise et heure lues');
+  for (const code of ['seller_off', 'not_yours', 'reason', 'too_old', 'over_limit', 'already', 'qty']) ok(!/La vente n'a pas pu|The sale could not/.test(S.sellerErrorText(code, 422, [], (fr: string) => fr)) && S.sellerErrorText(code, 422, [], (fr: string) => fr).length > 10, `erreur « ${code} » : message clair pour le vendeur`);
+  const sh = fs.readFileSync('src/components/pos/PosSellerReturnSheet.tsx', 'utf8'), ss = fs.readFileSync('src/components/pos/PosSellerSales.tsx', 'utf8'), pg2 = fs.readFileSync('src/views/PosSellerPage.tsx', 'utf8');
+  ok(/data-pos-return-confirm/.test(sh) && /db\.posSellerReturn\(/.test(sh) && /db\.posSellerExchange\(/.test(sh) && /createOpIdKeeper/.test(sh), 'fenêtre Retour/Échange : appelle le serveur (jamais la copie locale) avec un identifiant gardé');
+  ok(/reason\.length >= 3/.test(sh) && /refund > rule\.max_ar/.test(sh) && /navigator\.onLine/.test(sh) && /!busy/.test(sh), 'fenêtre : raison obligatoire, plafond, réseau et double clic vérifiés avant d\'envoyer');
+  ok(/returnBlock\(s, rule, Date\.now\(\)\) === null/.test(ss) && /data-pos-exchange/.test(ss) && /data-pos-return\b/.test(ss), '« Mes ventes » : Retour et Échanger seulement si permis');
+  ok(/<PosSellerReturnSheet/.test(pg2) && /setReturnRule\(r\.returns\)/.test(pg2), 'page vendeur : la fenêtre s\'ouvre, le réglage vient du serveur avec la liste des produits');
+  const st = fs.readFileSync('src/db/parts/stock.ts', 'utf8');
+  ok(/this\.api\('pos-return'/.test(st) && /this\.api\('pos-exchange'/.test(st) && !/addStockMove\([^)]*posSeller/.test(st), 'site : retour et échange du vendeur passent par le serveur, rien n\'est écrit sur l\'appareil');
+}
 calls.length = 0;
 const bad1 = await db.posSellerSale('s', [], pr, 100), bad2 = await db.posSellerSale('s', cart2, pr, 5);
 ok(!bad1.ok && !bad2.ok && bad2.code === 'short' && calls.length === 0, 'ticket vide ou reçu trop petit : refusé SANS appeler le serveur');

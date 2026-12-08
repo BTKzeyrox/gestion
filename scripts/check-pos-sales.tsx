@@ -99,8 +99,42 @@ const failed = db.returnSale(no2, [{ product_id: a.id, qty: 1 }], 'return');
 ok(!failed.success && qtyOf(a.id) === qaBefore && db.getStockMoves().length === movesBefore && db.getCash().length === cashBefore, 'si l\'argent est refusé : le stock revient en arrière, RIEN n\'est écrit');
 ok(db.returnSale(no2, [{ product_id: a.id, qty: 1 }], 'return').success, 'après la panne : le retour marche normalement');
 
+// ---------- 3b) Raison du retour, produit abîmé, échange ----------
+let exNo = '';
+{
+  const ST = await import('../src/utils/posStats');
+  const sB = db.sellCart([{ product_id: a.id, qty: 2 }], a.sell_price_ar * 2);
+  const noB = sB.sale!.no; exNo = noB;
+  const qa1 = qtyOf(a.id), mvN = db.getStockMoves().length, cashN = db.getCash().length;
+  const dmg = db.returnSale(noB, [{ product_id: a.id, qty: 1 }], 'return', { reason: 'Défaut', restock: false });
+  ok(dmg.success && dmg.amount === a.sell_price_ar && qtyOf(a.id) === qa1 && db.getStockMoves().length === mvN + 2 && db.getCash().length === cashN + 1, 'produit abîmé : le client est remboursé, le stock ne remonte pas (une entrée + une sortie), une ligne d\'argent');
+  const lossMove = db.getStockMoves().find(m => m.type === 'out' && (m.note || '').startsWith('Perte retour '));
+  ok(!!lossMove && lossMove!.note === `Perte retour ${noB} · Défaut` && P.parseSaleNote(lossMove!.note) === null, 'produit abîmé : la sortie « Perte retour V-… · Défaut » est écrite et n\'est pas une vente');
+  ok(db.getCash()[0].note.includes('Défaut') && P.parseSaleNote(db.getCash()[0].note)?.kind === 'return', 'la raison est gardée dans l\'argent, qui reste lu comme un retour');
+  const ls = ST.lossSummary(db.getStockMoves(), db.getProducts(), '2000-01-01', '2100-01-01');
+  ok(ls.rows.some(r => r.product.id === a.id && r.qty >= 1), '« Bénéfice et pertes » compte ce produit abîmé comme perte');
+  ok(P.listSales(db.getStockMoves()).find(x => x.no === noB)?.state === 'partial', 'la vente reste « retour partiel » (la sortie de perte n\'est pas lue comme un retour)');
+  // échange du reste (1 × a) contre 1 × b
+  const need = Math.max(0, b.sell_price_ar - a.sell_price_ar);
+  const qa2 = qtyOf(a.id), qb2 = qtyOf(b.id), mv2 = db.getStockMoves().length, cash2 = db.getCash().length;
+  if (need > 0) {
+    const short = db.exchangeSale(noB, [{ product_id: a.id, qty: 1 }], [{ product_id: b.id, qty: 1 }], need - 1);
+    ok(!short.success && short.error === 'short' && db.getStockMoves().length === mv2 && db.getCash().length === cash2 && qtyOf(a.id) === qa2, 'échange avec un montant trop petit : refusé, RIEN n\'est écrit (le retour n\'est pas fait non plus)');
+  }
+  const bigQty = db.exchangeSale(noB, [{ product_id: a.id, qty: 1 }], [{ product_id: b.id, qty: 9999 }], 0);
+  ok(!bigQty.success && db.getStockMoves().length === mv2 && db.getCash().length === cash2, 'échange vers un produit sans assez de stock : refusé, rien n\'est écrit');
+  const ex = db.exchangeSale(noB, [{ product_id: a.id, qty: 1 }], [{ product_id: b.id, qty: 1 }], need, { reason: 'Le client change de produit' });
+  ok(ex.success && ex.refund === a.sell_price_ar && ex.sale?.total === b.sell_price_ar, 'échange : rendu = prix de l\'ancien produit, nouvelle vente = prix du nouveau');
+  ok(qtyOf(a.id) === qa2 + 1 && qtyOf(b.id) === qb2 - 1, 'échange : l\'ancien produit remonte, le nouveau sort');
+  ok(db.getCash().length === cash2 + 2 && db.getStockMoves().length === mv2 + 2, 'échange : deux lignes d\'argent (rendu, encaissé) et deux mouvements');
+  ok(P.listSales(db.getStockMoves()).find(x => x.no === noB)?.state === 'returned', 'après l\'échange : la vente d\'origine est « retournée »');
+  ok(db.exchangeSale(noB, [{ product_id: a.id, qty: 1 }], [{ product_id: b.id, qty: 1 }], 99999).error === 'already', 'échanger deux fois la même ligne : refusé (déjà rendu)');
+  ok(db.exchangeSale('V-20260101-999', [{ product_id: a.id, qty: 1 }], [{ product_id: b.id, qty: 1 }], 0).error === 'sale', 'échange d\'une vente inconnue : refusé');
+}
+
 // ---------- 4) Rôles ----------
 db.enterDemo('employee');
+ok(db.exchangeSale(exNo, [{ product_id: a.id, qty: 1 }], [{ product_id: b.id, qty: 1 }], 0).error === 'admin', 'un employé ne peut pas échanger (réservé au responsable)');
 ok(db.returnSale(no2, [], 'cancel').error === 'admin' && db.returnSale(no2, [{ product_id: a.id, qty: 1 }], 'return').error === 'admin', 'un employé ne peut ni rendre ni annuler (réservé au responsable)');
 
 // ---------- 5) Écran ----------

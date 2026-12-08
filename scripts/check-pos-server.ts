@@ -13,7 +13,7 @@ const sql = fs.readFileSync('supabase/migrations/20261129_create_df_sales.sql', 
 const grab = (a: string, b: string): string => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error(`bloc introuvable : ${a}`); return src.slice(i, j); };
 const block = grab('// ===== BEGIN POS', '// ===== END POS =====');
 const routes = grab('// ---------- Caisse (C8) : vendre, rendre, lister ----------', "// ---------- Journal d'audit : écriture");
-const js = transformSync(`${block}\n${routes}\nreturn { posCleanSale, posCleanReturn, posErrorOf, posSellerProduct, posCanSell, posCanReturn, posSalesScope, posDelta, POS_ERRORS, posSaleRoute, posReturnRoute, posProductsRoute, posSalesRoute, posSoldAt };`.replace(/^return /m, 'export const __r = '), { loader: 'ts' }).code.replace('export const __r = ', 'return ');
+const js = transformSync(`${block}\n${routes}\nreturn { posCleanSale, posCleanReturn, posCleanExchange, posExchangeRoute, posErrorOf, posSellerProduct, posCanSell, posCanReturn, posSalesScope, posDelta, POS_ERRORS, posSaleRoute, posReturnRoute, posProductsRoute, posSalesRoute, posSoldAt };`.replace(/^return /m, 'export const __r = '), { loader: 'ts' }).code.replace('export const __r = ', 'return ');
 
 // ---- fausse base ----
 interface Call { fn: string; args: any }
@@ -37,7 +37,7 @@ const sb = {
     return chain;
   },
 };
-const cleanPosSettings = (v: any) => ({ ...(v && v.discounts === true ? { discounts: true } : {}), ...(v && Number.isInteger(v.discount_max_pct) ? { discount_max_pct: v.discount_max_pct } : {}) });
+const cleanPosSettings = (v: any) => ({ ...(v && v.discounts === true ? { discounts: true } : {}), ...(v && Number.isInteger(v.discount_max_pct) ? { discount_max_pct: v.discount_max_pct } : {}), ...(v && v.seller_returns === true ? { seller_returns: true } : {}), ...(v && Number.isInteger(v.seller_return_max_ar) ? { seller_return_max_ar: v.seller_return_max_ar } : {}), ...(v && Number.isInteger(v.seller_return_hours) ? { seller_return_hours: v.seller_return_hours } : {}) });
 const mk = new Function('sb', 'invTodayMada', 'auditLog', 'auditLabelOf', 'T', 'cleanPosSettings', js);
 const R = mk(sb, () => '2026-11-29', async (_me: any, action: string, target: any, detail: any) => { audit.push({ action, target, detail }); }, (d: any) => String(d?.id || ''), { products: 'df_products', stock: 'df_stock_moves', settings: 'df_settings' }, cleanPosSettings);
 const res = () => { const r: any = { code: 200, body: null }; r.status = (c: number) => { r.code = c; return r; }; r.json = (b: any) => { r.body = b; return r; }; return r; };
@@ -150,7 +150,9 @@ reset(); r = res(); await R.posSaleRoute({ body: { ...body, lines: [] } }, r, se
 ok(r.code === 422 && r.body.code === 'empty' && calls.length === 0, 'ticket vide : refusé avant la base');
 
 reset(); r = res(); await R.posReturnRoute({ body: { return_id: 'r1', sale_id: 'sale-1', kind: 'return', picks: [{ product_id: 'p1', qty: 1 }] } }, r, seller);
-ok(r.code === 403 && calls.length === 0, 'retour par un vendeur : 403, la base n\'est pas appelée');
+ok(r.code === 403 && r.body.code === 'seller_off' && calls.length === 0, 'retour par un vendeur, réglage éteint (au départ) : 403, la base n\'est pas appelée');
+reset(); r = res(); await R.posReturnRoute({ body: { return_id: 'r1', sale_id: 'sale-1', kind: 'return', picks: [{ product_id: 'p1', qty: 1 }] } }, r, plain);
+ok(r.code === 403 && r.body.code === 'forbidden' && calls.length === 0, 'retour par un employé qui ne vend pas : refusé, la base n\'est pas appelée');
 reset(); rpcResult = { data: { sale: { ...saleRow, state: 'partial' }, moves: [{}], cash: { amount_ar: 3500 }, duplicate: false }, error: null }; r = res();
 await R.posReturnRoute({ body: { return_id: 'r1', sale_id: 'sale-1', kind: 'return', picks: [{ product_id: 'p1', qty: 1 }] } }, r, admin);
 ok(r.code === 200 && calls[0].fn === 'df_return_sale' && calls[0].args.p_kind === 'return' && calls[0].args.p_date === '2026-11-29' && calls[0].args.p_by === 'a1' && r.body.cash.amount_ar === 3500, 'retour du responsable : fonction SQL appelée avec la date du serveur');
@@ -178,14 +180,57 @@ ok(r.body.date === '2026-11-20' && salesEq.length === 1 && salesEq[0][0] === 'da
 r = res(); await R.posSalesRoute({ query: {} }, r, plain);
 ok(r.code === 403, 'liste des ventes : refusée à un employé non autorisé');
 
+// ---------- 6b) Retours et échanges par le vendeur : réglage, limites, raison ----------
+{
+  const on = (extra: any = {}) => { tables.df_settings = [{ pos: { seller_returns: true, ...extra } }]; };
+  const body = { return_id: 'r9', sale_id: 'sale-1', kind: 'return', picks: [{ product_id: 'p1', qty: 1 }], reason: '  Le client   change  ', restock: false };
+  reset(); on({ seller_return_max_ar: 5000, seller_return_hours: 2 }); rpcResult = { data: { sale: saleRow, moves: [{ id: 'm' }], cash: { amount_ar: 3000 }, duplicate: false }, error: null }; r = res();
+  await R.posReturnRoute({ body }, r, seller);
+  ok(r.code === 200 && calls.length === 1 && calls[0].fn === 'df_return_sale' && calls[0].args.p_only_by === 's1' && calls[0].args.p_max_amount === 5000 && calls[0].args.p_max_hours === 2, 'retour du vendeur (réglage allumé) : la base reçoit SON identifiant, le plafond et la durée du réglage');
+  ok(calls[0].args.p_reason === 'Le client change' && calls[0].args.p_restock === false, 'raison nettoyée (espaces) et « produit abîmé » transmis à la base');
+  ok(r.body.amount === 3000 && !('moves' in r.body) && !('cash' in r.body), 'le vendeur apprend le montant rendu, jamais les écritures de stock ou d\'argent');
+  ok(audit.length === 1 && audit[0].action === 'pos_return' && /produit abîmé/.test(audit[0].detail) && /Le client change/.test(audit[0].detail), 'le journal garde la raison et « produit abîmé »');
+  reset(); on(); r = res(); await R.posReturnRoute({ body: { ...body, restock: undefined } }, r, seller);
+  ok(calls[0].args.p_max_amount === 20000 && calls[0].args.p_max_hours === 24 && calls[0].args.p_restock === true, 'sans réglage de plafond : 20 000 Ar et 24 h ; remis en stock par défaut');
+  reset(); on(); r = res(); await R.posReturnRoute({ body }, r, admin);
+  ok(calls[0].args.p_only_by === null && calls[0].args.p_max_amount === null && calls[0].args.p_max_hours === null, 'le responsable : aucune limite envoyée à la base');
+  for (const [msg, code, status] of [['not_yours', 'not_yours', 403], ['reason', 'reason', 400], ['too_old', 'too_old', 422], ['over_limit', 'over_limit', 422]] as const) {
+    reset(); on(); rpcResult = { data: null, error: { message: msg } }; r = res(); await R.posReturnRoute({ body }, r, seller);
+    ok(r.code === status && r.body.code === code && !/Perte|df_/.test(JSON.stringify(r.body)), `refus de la base « ${msg} » : ${status}, message clair`);
+  }
+  // échange
+  const ex = { exchange_id: 'e1', sale_id: 'sale-1', picks: [{ product_id: 'p1', qty: 1 }], new_sale_id: 'n1', lines: [{ product_id: 'p2', qty: 1 }], paid: 2000.4, reason: 'Change', restock: true };
+  const cx = R.posCleanExchange(ex);
+  ok(cx.ok && cx.paid === 2000 && cx.picks.length === 1 && cx.lines.length === 1, 'échange valide accepté (payé arrondi à l\'Ar entier)');
+  for (const [label, b2, code] of [['sans ligne rendue', { ...ex, picks: [] }, 'empty'], ['sans nouveau produit', { ...ex, lines: [] }, 'empty'], ['identifiant d\'échange invalide', { ...ex, exchange_id: 'a b' }, 'bad_id'], ['nouvelle vente sans identifiant', { ...ex, new_sale_id: '' }, 'bad_id'], ['payé négatif', { ...ex, paid: -1 }, 'bad_received'], ['payé en texte', { ...ex, paid: '5' }, 'bad_received'], ['quantité rendue 0', { ...ex, picks: [{ product_id: 'p1', qty: 0 }] }, 'qty']] as const) { const z = R.posCleanExchange(b2); ok(!z.ok && z.code === code, `échange refusé : ${label} (${code})`); }
+  reset(); on({ seller_return_max_ar: 8000 }); rpcResult = { data: { sale: { ...saleRow, total: 3000 }, return_sale: saleRow, refund: 1000, moves: [{}], cash: [{}, {}], duplicate: false }, error: null }; r = res(); await R.posExchangeRoute({ body: ex }, r, seller);
+  ok(r.code === 200 && calls[0].fn === 'df_exchange_sale' && calls[0].args.p_paid === 2000 && calls[0].args.p_only_by === 's1' && calls[0].args.p_max_amount === 8000 && calls[0].args.p_allow_below_zero === false && r.body.refund === 1000 && !('moves' in r.body), 'échange du vendeur : une seule fonction SQL (tout ou rien), limites du réglage, pas d\'écritures renvoyées');
+  ok(audit.length === 1 && audit[0].action === 'pos_exchange' && /1000/.test(audit[0].detail), 'l\'échange est écrit dans le journal d\'audit');
+  reset(); r = res(); await R.posExchangeRoute({ body: ex }, r, seller);
+  ok(r.code === 403 && r.body.code === 'seller_off' && calls.length === 0, 'échange par un vendeur, réglage éteint : refusé, la base n\'est pas appelée');
+  reset(); on(); r = res(); await R.posExchangeRoute({ body: ex }, r, plain);
+  ok(r.code === 403 && r.body.code === 'forbidden' && calls.length === 0, 'échange par quelqu\'un qui ne vend pas : refusé');
+  reset(); rpcResult = { data: { sale: saleRow, return_sale: saleRow, refund: 1000, moves: [{}], cash: [{}, {}], duplicate: false }, error: null }; r = res(); await R.posExchangeRoute({ body: ex }, r, admin);
+  ok(r.code === 200 && calls[0].args.p_only_by === null && calls[0].args.p_max_amount === null && Array.isArray(r.body.cash) && r.body.moves.length === 1, 'échange du responsable : sans limite, et il reçoit les écritures pour sa copie');
+  reset(); on(); rpcResult = { data: null, error: { message: 'short:3000' } }; r = res(); await R.posExchangeRoute({ body: ex }, r, seller);
+  ok(r.code === 409 && r.body.code === 'short' && r.body.total === 3000, 'échange avec un montant payé trop petit : 409 avec le total à payer');
+  reset(); on(); rpcResult = { data: { sale: saleRow, return_sale: saleRow, duplicate: true }, error: null }; r = res(); await R.posExchangeRoute({ body: ex }, r, seller);
+  ok(r.code === 200 && r.body.duplicate === true && audit.length === 0, 'même échange renvoyé : rien de plus dans le journal');
+  // ce que le vendeur apprend du réglage
+  reset(); on({ seller_return_max_ar: 12000, seller_return_hours: 6 }); tables.df_products = []; tables.df_stock_moves = []; r = res(); await R.posProductsRoute({}, r, seller);
+  ok(r.code === 200 && JSON.stringify(r.body.returns) === JSON.stringify({ on: true, max_ar: 12000, hours: 6 }) && Object.keys(r.body).sort().join() === 'discount,products,returns', 'produits : le vendeur apprend seulement permis ou non, plafond et durée (rien d\'autre des réglages)');
+  reset(); tables.df_products = []; tables.df_stock_moves = []; r = res(); await R.posProductsRoute({}, r, seller);
+  ok(JSON.stringify(r.body.returns) === JSON.stringify({ on: false, max_ar: 20000, hours: 24 }), 'sans réglage : retours du vendeur éteints, 20 000 Ar et 24 h');
+}
+
 // ---------- 7) Branchement dans le serveur ----------
 const t = /const T = \{[\s\S]*?\n\} as const;/.exec(src)![0];
 ok(!t.includes('df_sales') && !/ADMIN_ONLY_(READ|WRITE)[^\n]*df_sales/.test(src), 'df_sales n\'est PAS dans la synchro (T) : ni lue ni écrite par sync et state');
-for (const [action, fn, method] of [['pos-sale', 'posSaleRoute', 'POST'], ['pos-return', 'posReturnRoute', 'POST'], ['pos-products', 'posProductsRoute', 'GET'], ['pos-sales', 'posSalesRoute', 'GET']]) ok(new RegExp(`action === "${action}" && req\\.method === "${method}"\\) return await ${fn}\\(req, res, me\\)`).test(src), `route ${action} branchée (après la connexion, ${method})`);
+for (const [action, fn, method] of [['pos-sale', 'posSaleRoute', 'POST'], ['pos-return', 'posReturnRoute', 'POST'], ['pos-exchange', 'posExchangeRoute', 'POST'], ['pos-products', 'posProductsRoute', 'GET'], ['pos-sales', 'posSalesRoute', 'GET']]) ok(new RegExp(`action === "${action}" && req\\.method === "${method}"\\) return await ${fn}\\(req, res, me\\)`).test(src), `route ${action} branchée (après la connexion, ${method})`);
 const authAt = src.indexOf('const me = await authenticate(req);'), routeAt = src.indexOf('action === "pos-sale"');
 ok(authAt > 0 && routeAt > authAt, 'les routes de la Caisse viennent après l\'identification de l\'utilisateur');
 const handler = (name: string): string => { const m = new RegExp(`async function ${name}\\([\\s\\S]*?\\n}\\n`).exec(src); if (!m) throw new Error(name); return m[0]; };
-ok(/^[^\n]*\n\s*if \(!posCanSell\(me\)\) return posForbidden\(res\);/.test(handler('posSaleRoute')) && /^[^\n]*\n\s*if \(!posCanReturn\(me\)\)/.test(handler('posReturnRoute')) && /^[^\n]*\n\s*if \(!posCanSell\(me\)\) return posForbidden/.test(handler('posProductsRoute')), 'chaque route vérifie le droit en PREMIER');
+ok(/^[^\n]*\n\s*if \(!posCanSell\(me\)\) return posForbidden\(res\);/.test(handler('posSaleRoute')) && /^[^\n]*\n\s*const admin = posCanReturn\(me\);\n\s*if \(!admin && !posCanSell\(me\)\) return res\.status\(403\)/.test(handler('posReturnRoute')) && /^[^\n]*\n\s*if \(!posCanSell\(me\)\) return posForbidden\(res\);\n\s*const admin = me\.role === "admin";/.test(handler('posExchangeRoute')) && /^[^\n]*\n\s*if \(!posCanSell\(me\)\) return posForbidden/.test(handler('posProductsRoute')), 'chaque route vérifie le droit en PREMIER');
 const allH = ['posSaleRoute', 'posReturnRoute'].map(handler).join('\n');
 ok(/p_date: (at \? at\.date : )?invTodayMada\(\)/.test(allH) && !/req\.body\??\.(date|total|price|by|amount)/.test(allH) && !/sell_price|buy_price/.test(handler('posSaleRoute')), 'la date vient du serveur ; total, prix et auteur ne viennent jamais du navigateur');
 ok(/can_sell/.test(src) && /const wantSell = admin \? \(rec as any\)\.can_sell === true : \(existing as any\)\?\.can_sell === true;/.test(src), 'can_sell : seul le responsable le change ; un employé ne se l\'accorde pas (sa valeur existante est gardée)');

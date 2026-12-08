@@ -18,7 +18,7 @@ eq(cleanPosSettings({ hack: true, __proto__: { sound: true }, constructor: true 
 eq(Object.keys(cleanPosSettings(Object.fromEntries(POS_KEYS.map(k => [k, true])))), [...POS_KEYS], 'toutes les clés connues peuvent être allumées, dans l\'ordre');
 ok(posOn({ sound: true }, 'sound') && !posOn({ sound: true }, 'below_zero') && !posOn(undefined, 'sound'), 'posOn : allumé seulement si la clé est vraie');
 ok(POS_FLAGS_SHOWN.every(f => (POS_KEYS as readonly string[]).includes(f.id) && f.fr && f.en && f.hintFr && f.hintEn), 'chaque réglage affiché est connu et a ses textes FR et EN');
-eq(POS_FLAGS_SHOWN.map(f => f.id), ['below_zero', 'sound', 'payments', 'discounts', 'round_50', 'client_link', 'receipt', 'server_sales'], 'l\'écran n\'affiche que les réglages qui existent déjà (paiements, remises, client lié, arrondi arrivent avec leur étape)');
+eq(POS_FLAGS_SHOWN.map(f => f.id), ['below_zero', 'sound', 'payments', 'discounts', 'round_50', 'client_link', 'receipt', 'server_sales', 'seller_returns'], 'l\'écran n\'affiche que les réglages qui existent déjà (paiements, remises, client lié, arrondi arrivent avec leur étape)');
 eq(cleanPosSettings(cleanPosSettings({ below_zero: true, sound: true })), { below_zero: true, sound: true }, 'nettoyer deux fois ne change rien');
 eq(cleanPosSettings({ discount_max_pct: 15 }), { discount_max_pct: 15 }, 'plafond des remises : un entier de 1 à 100 est gardé');
 for (const bad of [0, 101, 15.5, '15', NaN, Infinity, -3, null, true, [15]]) eq(cleanPosSettings({ discount_max_pct: bad }), {}, `plafond des remises ${JSON.stringify(bad)} : ignoré`);
@@ -33,7 +33,7 @@ if (m) {
   new Function(transformSync(m[1] + '\n;globalThis.__p = { cleanPosSettings, POS_KEYS };', { loader: 'ts' }).code)();
   const S = (globalThis as any).__p;
   eq(S.POS_KEYS, [...POS_KEYS], 'serveur : mêmes clés, même ordre');
-  const cases: unknown[] = [undefined, null, 'x', [], [true], {}, { below_zero: true }, { below_zero: 'true' }, { sound: 1, server_sales: true }, { hack: true, sound: true }, Object.fromEntries(POS_KEYS.map(k => [k, true])), { below_zero: false }, { discount_max_pct: 15 }, { discount_max_pct: 0 }, { discount_max_pct: 101 }, { discount_max_pct: 15.5 }, { discount_max_pct: '15' }, { sound: true, discount_max_pct: 30 }];
+  const cases: unknown[] = [undefined, null, 'x', [], [true], {}, { below_zero: true }, { below_zero: 'true' }, { sound: 1, server_sales: true }, { hack: true, sound: true }, Object.fromEntries(POS_KEYS.map(k => [k, true])), { below_zero: false }, { discount_max_pct: 15 }, { seller_returns: true, seller_return_max_ar: 5000, seller_return_hours: 12 }, { seller_return_max_ar: 0 }, { seller_return_max_ar: 10000001 }, { seller_return_max_ar: 2.5 }, { seller_return_max_ar: '5000' }, { seller_return_hours: 721 }, { seller_return_hours: 0 }, { seller_returns: 'true' }, { discount_max_pct: 0 }, { discount_max_pct: 101 }, { discount_max_pct: 15.5 }, { discount_max_pct: '15' }, { sound: true, discount_max_pct: 30 }];
   ok(cases.every(c => JSON.stringify(S.cleanPosSettings(c)) === JSON.stringify(cleanPosSettings(c))), 'serveur et site : même résultat sur ' + cases.length + ' cas');
   const norm = (t: string) => t.replace(/export /g, '').replace(/\s+/g, ' ').trim();
   const site = readFileSync('src/utils/posSettings.ts', 'utf8');
@@ -57,4 +57,6 @@ const pg = readFileSync('src/views/admin/PosPage.tsx', 'utf8');
 ok(/stockProblems\(r\.cart, qty, belowZero\)/.test(pg) && /hits\.find\(h => !h\.empty \|\| belowZero\)/.test(pg) && /belowZero=\{belowZero\}/.test(pg), 'Caisse : ajout au ticket, touche Entrée et carte produit suivent « Vendre sous zéro »');
 ok(/posSet\.sound\) playBeep\(\)/.test(pg), 'Caisse : le bip suit « Son de validation »');
 ok(/server_sales/.test(readFileSync('src/utils/posSettings.ts', 'utf8')) && !/server_sales/.test(pg), 'Caisse : « Ventes par le serveur » n\'est pas encore utilisé par l\'écran (réservé à l\'étape du vendeur C8, faite par une autre session)');
+eq(cleanPosSettings({ seller_returns: true, seller_return_max_ar: 5000, seller_return_hours: 12 }), { seller_returns: true, seller_return_max_ar: 5000, seller_return_hours: 12 }, 'retours du vendeur : interrupteur, plafond (Ar) et durée (heures) gardés');
+eq(cleanPosSettings({ seller_returns: 'true', seller_return_max_ar: 0, seller_return_hours: 721 }), {}, 'retours du vendeur : « true » en texte, plafond 0 ou durée au-delà de 720 h = ignorés (éteint)');
 console.log(fails ? `\n${fails} échec(s)` : '\nTout est bon.'); process.exit(fails ? 1 : 0);

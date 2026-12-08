@@ -276,7 +276,7 @@ export function listSales(moves: StockMove[]): SaleView[] {
 }
 
 export type ReturnError = 'empty' | 'sale' | 'qty' | 'date' | 'already';
-export interface ReturnInput { sale: SaleView; picks: CartLine[]; date: string; kind: 'return' | 'cancel'; method?: string; credit?: { paid: number; refunded: number } }
+export interface ReturnInput { sale: SaleView; picks: CartLine[]; date: string; kind: 'return' | 'cancel'; method?: string; credit?: { paid: number; refunded: number }; reason?: string; restock?: boolean }
 export type ReturnResult =
   | { ok: true; no: string; amount: number; value: number; moves: MoveDraft[]; cash: CashDraft }
   | { ok: false; error: ReturnError };
@@ -286,6 +286,10 @@ export type ReturnResult =
  * Un retour ne dépasse jamais le « reste retournable » de la ligne : une ligne déjà retournée ne l'est pas deux fois.
  * Écritures : un mouvement `in` par ligne + une sortie d'argent « Retour client » du montant rendu (prix du jour de la vente).
  */
+/** Raison d'un retour : texte court, espaces nettoyés, 120 caractères au plus (même règle que le serveur). */
+export const cleanReason = (v: unknown): string => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 120) : '');
+/** Note d'une sortie « produit abîmé » : n'est PAS une note de vente (parseSaleNote la ignore), donc elle compte comme perte dans « Bénéfice et pertes ». Même texte que la base (`df_return_sale`). */
+const lossNote = (no: string, reason: string): string => `Perte retour ${no}${reason ? ` · ${reason}` : ''}`;
 export function buildReturn(i: ReturnInput): ReturnResult {
   if (!isRealDate(i.date)) return { ok: false, error: 'date' };
   const lines = i.sale.lines;
@@ -293,6 +297,8 @@ export function buildReturn(i: ReturnInput): ReturnResult {
   if (i.kind === 'cancel' && !picks.length) return { ok: false, error: 'already' };
   if (!picks.length) return { ok: false, error: 'empty' };
   const seen = new Set<string>();
+  const reason = cleanReason(i.reason);
+  let lineCount = 0;
   let amount = 0, grossAfter = 0; // grossAfter = ce qui sera rendu en tout (prix du catalogue) après ce retour
   const moves: MoveDraft[] = [];
   for (const p of picks) {
@@ -306,6 +312,8 @@ export function buildReturn(i: ReturnInput): ReturnResult {
     amount += lineTotal(q, l.price);
     grossAfter += lineTotal(round2(l.returned + q), l.price);
     moves.push({ product_id: p.product_id, type: 'in', qty: q, date: i.date, note: lineNote(i.kind, i.sale.no, l.price) });
+    if (i.restock === false) moves.push({ product_id: p.product_id, type: 'out', qty: q, date: i.date, note: lossNote(i.sale.no, reason) }); // produit abîmé : le stock ne remonte pas ; la sortie « Perte retour » le dit (elle compte comme perte)
+    lineCount++;
   }
   const pickedIds = new Set(picks.map(p => p.product_id));
   const grossBefore = lines.reduce((t, l) => t + lineTotal(l.returned, l.price), 0);
@@ -320,7 +328,7 @@ export function buildReturn(i: ReturnInput): ReturnResult {
     const paid = i.credit?.paid ?? 0, back = i.credit?.refunded ?? 0;
     refund = Math.max(0, Math.max(0, paid - (i.sale.total - returnedAfter)) - back);
   }
-  const cash: CashDraft = { kind: 'out', category: RETURN_CATEGORY, amount: refund, date: i.date, note: headNote(i.kind, i.sale.no, `${moves.length} ligne${moves.length > 1 ? 's' : ''}`), ...(i.method ? { payment_method: i.method } : {}) };
+  const cash: CashDraft = { kind: 'out', category: RETURN_CATEGORY, amount: refund, date: i.date, note: headNote(i.kind, i.sale.no, `${lineCount} ligne${lineCount > 1 ? 's' : ''}${reason ? ` · ${reason}` : ''}`), ...(i.method ? { payment_method: i.method } : {}) };
   return { ok: true, no: i.sale.no, amount: refund, value: amount, moves, cash }; // pour une vente à crédit `amount` peut être 0 : alors aucune ligne d'argent n'est écrite
 }
 
