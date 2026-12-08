@@ -39,9 +39,12 @@ const cubeOf = (cid: string) => latest.floors[0].cubes.find(c => c.id === cid)!;
 const ptr = (type: string, o: any = {}) => new g.window.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: 0, ...o });
 const fire = async (target: Element, ev: Event) => { await act(async () => { target.dispatchEvent(ev); }); };
 const click = async (target: Element) => fire(target, new g.window.MouseEvent('click', { bubbles: true, cancelable: true }));
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const drag = async (cid: string, dx: number, dy: number, o: any = {}) => {
   const t = cubeEl(cid);
+  const { hold, ...po } = o; o = po; // `hold` : appui long en ms avant de bouger (doigt : 450 ms au moins avant de pouvoir déplacer)
   await fire(t, ptr('pointerdown', { clientX: 100, clientY: 100, ...o }));
+  if (hold) await act(async () => { await sleep(hold); });
   await fire(t, ptr('pointermove', { clientX: 100 + dx, clientY: 100 + dy, ...o }));
   await fire(t, ptr('pointerup', { clientX: 100 + dx, clientY: 100 + dy, ...o }));
 };
@@ -85,8 +88,13 @@ ok(cubeOf(a.cubeId).x === 0 && cubeOf(a.cubeId).y === 0, 'tiré très loin en ha
 }
 
 // --- au doigt ---
-await drag(a.cubeId, 100, 0, { pointerType: 'touch', pointerId: 7 });
-ok(cubeOf(a.cubeId).x === 1, 'au doigt (pointeur tactile) : même déplacement');
+{
+  const before = changes;
+  await drag(a.cubeId, 100, 0, { pointerType: 'touch', pointerId: 6 });
+  ok(changes === before && cubeOf(a.cubeId).x === 0, 'au doigt SANS appui long : le cube ne bouge pas (le doigt fait défiler la page)');
+}
+await drag(a.cubeId, 100, 0, { pointerType: 'touch', pointerId: 7, hold: 520 });
+ok(cubeOf(a.cubeId).x === 1, 'au doigt APRÈS un appui long (0,5 s) : même déplacement');
 
 // --- autre pointeur pendant un glissement : ignoré ---
 {
