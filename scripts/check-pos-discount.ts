@@ -17,6 +17,14 @@ eq(computeDiscount(10000, { kind: 'pct', value: '10' }, on), { ok: true, manual:
 eq(computeDiscount(10200, { kind: 'pct', value: '7,5' }, on), { ok: true, manual: 765, rounding: 0, discount: 765, total: 9435 }, 'pourcentage avec virgule, arrondi à l\'Ar');
 eq(computeDiscount(10000, { kind: 'ar', value: '1 500' }, on), { ok: true, manual: 1500, rounding: 0, discount: 1500, total: 8500 }, 'remise en Ar avec espace');
 eq(computeDiscount(10000, { kind: 'ar', value: 2000 }, on), { ok: true, manual: 2000, rounding: 0, discount: 2000, total: 8000 }, 'remise à exactement le plafond (20 %) : acceptée');
+eq(computeDiscount(6000, { kind: 'final', value: '5000' }, on), { ok: true, manual: 1000, rounding: 0, discount: 1000, total: 5000 }, 'prix final 5 000 sur 6 000 : remise 1 000 (16,7 %)');
+eq(computeDiscount(40000, { kind: 'final', value: '35 000' }, on), { ok: true, manual: 5000, rounding: 0, discount: 5000, total: 35000 }, 'prix final 35 000 sur 40 000 : remise 5 000 (12,5 %)');
+eq(computeDiscount(10000, { kind: 'final', value: 10000 }, on), { ok: true, manual: 0, rounding: 0, discount: 0, total: 10000 }, 'prix final = prix : pas de remise');
+eq(computeDiscount(10000, { kind: 'final', value: 10001 }, on), { ok: false, error: 'value' }, 'prix final plus haut que le prix : refusé');
+eq(computeDiscount(10000, { kind: 'final', value: 0 }, on), { ok: false, error: 'value' }, 'prix final 0 : refusé');
+eq(computeDiscount(10000, { kind: 'final', value: 7999 }, on), { ok: false, error: 'cap' }, 'prix final sous le plafond (20 %) : refusé');
+eq(computeDiscount(10000, { kind: 'final', value: 8000 }, on), { ok: true, manual: 2000, rounding: 0, discount: 2000, total: 8000 }, 'prix final au plafond : accepté');
+eq(computeDiscount(10000, { kind: 'final', value: 'abc' }, on), { ok: false, error: 'value' }, 'prix final illisible : refusé');
 eq(computeDiscount(10000, { kind: 'ar', value: 2001 }, on), { ok: false, error: 'cap' }, 'un Ar au-dessus du plafond : refusée');
 eq(computeDiscount(10000, { kind: 'pct', value: '25' }, on), { ok: false, error: 'cap' }, '25 % avec un plafond de 20 % : refusée');
 eq(computeDiscount(10000, { kind: 'pct', value: '25' }, { ...on, maxPct: 100 }), { ok: true, manual: 2500, rounding: 0, discount: 2500, total: 7500 }, 'plafond relevé à 100 % : acceptée');

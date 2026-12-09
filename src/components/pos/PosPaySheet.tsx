@@ -27,7 +27,7 @@ export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc,
   const [mobile, setMobile] = useState(''); const [card, setCard] = useState(''); const [payRef, setPayRef] = useState('');
   const pay: SalePay | undefined = method === 'cash' || method === 'credit' ? undefined : { method, mobile: parseAmount(mobile.trim() === '' ? '0' : mobile), card: parseAmount(card.trim() === '' ? '0' : card), ref: payRef };
   // C9 : remise sur toute la vente (réglage « Remises ») et arrondi à 50 Ar (réglage « Arrondi à 50 Ar ») : `total` reçu = prix du catalogue ; `net` = ce que le client paie
-  const [dKind, setDKind] = useState<DiscountKind>('pct'); const [dVal, setDVal] = useState('');
+  const [dKind, setDKind] = useState<DiscountKind>('final'); const [dVal, setDVal] = useState('');
   const dInput: DiscountInput | undefined = discountOn && dVal.trim() !== '' ? { kind: dKind, value: dVal } : undefined;
   const dr = computeDiscount(total, dInput, { enabled: discountOn, maxPct, round50 });
   const net = dr.ok ? dr.total : total;
@@ -52,16 +52,16 @@ export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc,
         {discountOn && (
           <div className="space-y-1" data-pos-discount>
             <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-300 shrink-0">{t('Remise', 'Discount')}</span>
-              <div role="group" aria-label={t('Unité de la remise', 'Discount unit')} className="grid grid-cols-2 gap-1 shrink-0">
-                {(['pct', 'ar'] as DiscountKind[]).map(k => (
+              <span className="text-xs text-slate-300 shrink-0">{dKind === 'final' ? t('Prix final', 'Final price') : t('Remise', 'Discount')}</span>
+              <div role="group" aria-label={t('Unité de la remise', 'Discount unit')} className="grid grid-cols-3 gap-1 shrink-0">
+                {(['final', 'pct', 'ar'] as DiscountKind[]).map(k => (
                   <button key={k} type="button" aria-pressed={dKind === k} onClick={() => setDKind(k)} data-pos-discount-kind={k}
-                    className={`min-h-[44px] min-w-[44px] px-2 rounded-lg border text-xs font-bold cursor-pointer ${dKind === k ? 'bg-emerald-600 border-emerald-500 text-white' : 'border-slate-600 text-slate-200'}`}>{k === 'pct' ? '%' : 'Ar'}</button>
+                    className={`min-h-[44px] min-w-[44px] px-2 rounded-lg border text-xs font-bold cursor-pointer ${dKind === k ? 'bg-emerald-600 border-emerald-500 text-white' : 'border-slate-600 text-slate-200'}`}>{k === 'pct' ? '%' : k === 'ar' ? t('− Ar', '− Ar') : t('Final', 'Final')}</button>
                 ))}
               </div>
-              <input value={dVal} onChange={e => setDVal(e.target.value)} inputMode="decimal" placeholder="0" aria-label={t('Montant de la remise', 'Discount amount')} data-pos-discount-input className="w-full min-h-[44px] rounded-xl bg-white/5 border border-slate-600 px-3 text-lg font-bold text-white" />
+              <input value={dVal} onChange={e => setDVal(e.target.value)} inputMode="decimal" placeholder={dKind === 'final' ? String(total) : '0'} aria-label={t('Montant de la remise', 'Discount amount')} data-pos-discount-input className="w-full min-h-[44px] rounded-xl bg-white/5 border border-slate-600 px-3 text-lg font-bold text-white" />
             </div>
-            {!dr.ok && <p role="alert" className="text-xs text-red-300" data-pos-discount-error>{dr.error === 'cap' ? t(`Remise trop grande : au plus ${maxPct} % (${formatCurrencyAr(manualCap(total, maxPct))}).`, `Discount too large: at most ${maxPct} % (${formatCurrencyAr(manualCap(total, maxPct))}).`) : dr.error === 'total' ? t('Il doit rester quelque chose à payer.', 'Something must be left to pay.') : t('Montant illisible.', 'Unreadable amount.')}</p>}
+            {!dr.ok && <p role="alert" className="text-xs text-red-300" data-pos-discount-error>{dKind === 'final' && dr.error === 'cap' ? t(`Prix trop bas : au moins ${formatCurrencyAr(total - manualCap(total, maxPct))} (remise max ${maxPct} %).`, `Price too low: at least ${formatCurrencyAr(total - manualCap(total, maxPct))} (max discount ${maxPct} %).`) : dKind === 'final' && dr.error === 'value' ? t(`Entre un prix final au plus égal à ${formatCurrencyAr(total)}.`, `Enter a final price of at most ${formatCurrencyAr(total)}.`) : dr.error === 'cap' ? t(`Remise trop grande : au plus ${maxPct} % (${formatCurrencyAr(manualCap(total, maxPct))}).`, `Discount too large: at most ${maxPct} % (${formatCurrencyAr(manualCap(total, maxPct))}).`) : dr.error === 'total' ? t('Il doit rester quelque chose à payer.', 'Something must be left to pay.') : t('Montant illisible.', 'Unreadable amount.')}</p>}
           </div>
         )}
         {(methods || creditOn) && (
