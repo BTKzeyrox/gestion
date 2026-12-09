@@ -294,7 +294,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
         <div className="fixed inset-0 z-[100] bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" onClick={() => setPEdit(null)} {...(lang === 'en' ? { 'data-notranslate': '' } : {})}>
           <div className="w-full sm:max-w-md max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-[#0f1722] border border-slate-700 p-4 space-y-3" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-white">{pEdit.id ? t('Modifier le produit', 'Edit product') : t('Nouveau produit', 'New product')}</h2>
+              <h2 className="text-base font-bold text-white">{pEdit.id ? t('Modifier le produit', 'Edit product') : t('Nouveau produit', 'New product')}{!pEdit.id && spacesList.length > 1 && <span className="text-xs font-normal text-slate-400" data-pf-space-name> · {spacesList.find(sp => sp.id === pEdit.space)?.name || ''}</span>}</h2>
               <button type="button" aria-label={t('Fermer', 'Close')} onClick={() => setPEdit(null)} className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>
             </div>
             {added && !pEdit.id && <div role="status" className="text-sm text-emerald-300">{t(`✓ « ${added} » ajouté. Suivant :`, `✓ “${added}” added. Next:`)}</div>}
@@ -311,20 +311,6 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
                 </label>
               )}
             </div>
-            {!pEdit.id && spacesList.length > 1 && (
-              <div data-pf-space>
-                <div className="text-xs text-slate-400 mb-1">{t('Stockage', 'Storage')}</div>
-                {spacesList.length <= 4 ? (
-                  <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('Stockage du produit', 'Product storage')}>
-                    {spacesList.map(sp => <button key={sp.id} type="button" role="radio" aria-checked={pEdit.space === sp.id} onClick={() => setPEdit({ ...pEdit, space: sp.id })} data-pf-space-opt={sp.id} className={`min-h-[44px] px-4 rounded-lg border text-sm font-semibold ${pEdit.space === sp.id ? 'bg-emerald-700 border-emerald-400 text-white' : 'border-slate-600 text-slate-200'}`}>{sp.name}</button>)}
-                  </div>
-                ) : (
-                  <select value={pEdit.space} onChange={e => setPEdit({ ...pEdit, space: e.target.value })} aria-label={t('Stockage du produit', 'Product storage')} className={field} data-pf-space-select>
-                    {spacesList.map(sp => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
-                  </select>
-                )}
-              </div>
-            )}
             <div className="flex items-center gap-3">
               {pEdit.photo ? <SafeImage src={pEdit.photo} alt="" className="w-16 h-16 rounded-lg object-cover border border-slate-700" /> : <div aria-hidden="true" className="w-16 h-16 rounded-lg border border-dashed border-slate-700" />}
               <div className="flex-1 flex flex-wrap gap-2">
