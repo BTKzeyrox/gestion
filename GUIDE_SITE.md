@@ -1134,7 +1134,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `Sidebar.tsx` | Menu de gauche : profil, entrées de navigation selon le rôle, pastilles de comptage et boutons de thème, déconnexion et signalement. |
 | `SignupSettings.tsx` | Réglages, section Inscriptions : le responsable ouvre ou ferme la création de compte. |
 | `SmartField.tsx` | Champ de saisie intelligent d'une colonne de tableau : dates, nombres, montants, téléphone, heure et suggestions de texte. |
-| `SpaceRequestsCard.tsx` | Demandes de changement de stockage des vendeurs, à accepter ou refuser par le responsable. Ne s'affiche pas s'il n'y en a aucune. |
+| `SpaceRequestsCard.tsx` | Demandes de changement de stockage des vendeurs, à accepter ou refuser par le responsable : un bouton fermé (avec le nombre), qui s'ouvre sur une liste avec recherche et filtre par stockage. |
 | `StartAssistant.tsx` | Assistant de départ (E6, TODO_SUIVI_PAIE.md) : une carte en haut du tableau de bord de l'admin, tant qu'aucun métier n'est choisi. 4 questions, une par écran, |
 | `StatCard.tsx` | Carte de chiffre clé : libellé, valeur, unité, variation en pourcentage et mini-courbe. |
 | `StorageTotalsTable.tsx` | Tableau « Par stockage » : nombre de produits, valeur au prix d'achat, valeur au prix de vente et bénéfice possible de chaque stockage, avec le total général. |

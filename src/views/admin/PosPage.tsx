@@ -273,9 +273,9 @@ export const PosPage: React.FC = () => {
       )}
       {drawer && (
         <div className="lg:hidden fixed inset-0 z-[90] bg-black/70 flex items-end" role="dialog" aria-modal="true" aria-label={t('Ticket', 'Ticket')} onClick={() => setDrawer(false)}>
-          <div className="w-full max-h-[90vh] overflow-y-auto rounded-t-2xl bg-[#0b1220] p-2" onClick={e => e.stopPropagation()}>
-            <button type="button" onClick={() => setDrawer(false)} className="w-full min-h-[44px] text-sm text-slate-300">{t('Fermer le ticket', 'Close ticket')}</button>
-            {ticket}
+          <div className="w-full max-h-[92dvh] overflow-hidden flex flex-col rounded-t-2xl bg-[#0b1220] p-2" onClick={e => e.stopPropagation()}>
+            <button type="button" onClick={() => setDrawer(false)} className="w-full min-h-[44px] shrink-0 text-sm text-slate-300">{t('Fermer le ticket', 'Close ticket')}</button>
+            <div className="min-h-0 flex-1 flex flex-col">{ticket}</div>
           </div>
         </div>
       )}
