@@ -180,6 +180,14 @@ for (const x of db.getProducts().filter(p => p.id !== pid)) db.deleteProduct(x.i
 ok(db.addStockMove({ product_id: pid, type: 'out', qty: 1, date: today }).error === 'stock', 'sortie sur un stock vide refusée (code « stock »)');
 ok(db.addStockMove({ product_id: pid, type: 'in', qty: '10', date: today, unit_cost: 1000 }).success, 'entrée de 10');
 ok(db.addStockMove({ product_id: pid, type: 'out', qty: 4, date: today }).success && S.stockRows(db.getProducts(), db.getStockMoves())[0].qty === 6, 'sortie de 4 : il reste 6');
+{ // prix d'achat = moyenne pondérée à chaque entrée avec prix (avgPrice) ; sans avgPrice, le prix du produit ne bouge pas
+  const before = db.getProducts().find(x => x.id === pid)!.buy_price_ar;
+  ok(db.addStockMove({ product_id: pid, type: 'in', qty: 1, date: today, unit_cost: 9999 }).success && db.getProducts().find(x => x.id === pid)!.buy_price_ar === before, 'entrée sans avgPrice : le prix d\'achat ne change pas');
+  const have = S.stockRows(db.getProducts(), db.getStockMoves())[0].qty;
+  const r = db.addStockMove({ product_id: pid, type: 'in', qty: 6, date: today, unit_cost: 2000 }, { avgPrice: true });
+  ok(r.success && db.getProducts().find(x => x.id === pid)!.buy_price_ar === S.weightedBuyPrice(have, before, 6, 2000), 'entrée avec avgPrice : le prix d\'achat devient la moyenne pondérée');
+  db.addStockMove({ product_id: pid, type: 'out', qty: 7, date: today }); // retour à 6 en stock pour la suite
+}
 ok(db.addStockMove({ product_id: pid, type: 'out', qty: 7, date: today }).error === 'stock' && S.stockRows(db.getProducts(), db.getStockMoves())[0].qty === 6, 'sortie de 7 refusée, rien n\'est changé');
 ok(db.addStockMove({ product_id: pid, type: 'adjust', qty: -7, date: today }).error === 'stock', 'ajustement qui rendrait le stock négatif refusé');
 const adj = db.addStockMove({ product_id: pid, type: 'adjust', qty: -1, date: today, note: 'Comptage' });
