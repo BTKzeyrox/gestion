@@ -55,6 +55,9 @@ export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc,
   };
   const padOn = showCash || method === 'mixed' || discountOn;
   const ring = (f: typeof target) => (padOn && target === f ? 'ring-2 ring-emerald-500' : '');
+  // Couleurs en style direct (le thème de l'application remplace les couleurs Tailwind) : orange = prix du client, vert = reçu, vert plein = exact
+  const box = (c: string, bg: string, on: boolean): React.CSSProperties => ({ border: `3px solid ${c}`, background: bg, borderRadius: 16, padding: '8px 12px', boxShadow: on ? `0 0 0 4px ${c}80` : 'none' });
+  const bigInput = (h: number, fs: number, color: string): React.CSSProperties => ({ width: '100%', minHeight: h, background: 'transparent', border: 'none', outline: 'none', textAlign: 'right', fontWeight: 800, fontSize: fs, color });
   const pct = dr.ok && dr.manual > 0 && total > 0 ? Math.round((dr.manual / total) * 1000) / 10 : 0;
   const tabs: (PayMethod | 'credit')[] = [...(methods ? ['cash', 'mobile', 'card', 'mixed'] as PayMethod[] : ['cash' as PayMethod]), ...(creditOn ? ['credit' as const] : [])];
   return createPortal(
@@ -69,8 +72,8 @@ export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc,
         <div className="space-y-3 min-w-0">
         {discountOn && (
           <div className="space-y-1" data-pos-discount>
-            <label className="block"><span className="text-xs text-slate-300">{t('Prix payé par le client (si on discute le prix)', 'Price paid by the customer (if haggling)')}</span>
-              <input value={dVal} onChange={e => setDVal(e.target.value)} onFocus={() => setTarget('price')} inputMode="none" placeholder={String(total)} aria-label={t('Prix payé par le client', 'Price paid by the customer')} data-pos-discount-input className={`mt-1 w-full min-h-[48px] rounded-xl bg-white/5 border border-slate-600 px-3 text-xl font-bold text-white text-right ${ring('price')}`} />
+            <label className="block" style={box('#f59e0b', '#fff1cc', padOn && target === 'price')}><span style={{ color: '#9a5b00', fontWeight: 800, fontSize: 13 }}>{t('PRIX PAYÉ PAR LE CLIENT (si on discute)', 'PRICE PAID BY THE CUSTOMER (if haggling)')}</span>
+              <input value={dVal} onChange={e => setDVal(e.target.value)} onFocus={() => setTarget('price')} inputMode="none" placeholder={String(total)} aria-label={t('Prix payé par le client', 'Price paid by the customer')} data-pos-discount-input className="!border-0 !shadow-none !bg-transparent !ring-0 !p-0 !text-[36px] !leading-tight !font-extrabold" style={bigInput(64, 34, '#7a3e00')} />
             </label>
             {!dr.ok && <p role="alert" className="text-xs text-red-300" data-pos-discount-error>{dr.error === 'cap' ? t(`Prix trop bas : au moins ${formatCurrencyAr(total - manualCap(total, maxPct))} (remise max ${maxPct} %).`, `Price too low: at least ${formatCurrencyAr(total - manualCap(total, maxPct))} (max discount ${maxPct} %).`) : dr.error === 'total' ? t('Il doit rester quelque chose à payer.', 'Something must be left to pay.') : t(`Entre un prix au plus égal à ${formatCurrencyAr(total)}.`, `Enter a price of at most ${formatCurrencyAr(total)}.`)}</p>}
           </div>
@@ -109,17 +112,21 @@ export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc,
           </label>
         )}
         {showCash && (<>
-        <label className="block">
-          <span className="text-sm text-slate-300">{t('Reçu (espèces)', 'Received (cash)')}</span>
-          <input ref={ref} value={received} onChange={e => setReceived(e.target.value)} onFocus={() => setTarget('received')} inputMode="none" placeholder="0" aria-label={t('Montant reçu', 'Amount received')} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); confirm(); } }} className={`mt-1 w-full min-h-[56px] rounded-xl border border-slate-600 bg-slate-900/60 px-3 text-2xl font-bold text-white text-right ${ring('received')}`} />
+        <label className="block" style={box('#16a34a', '#d9f7e3', padOn && target === 'received')}>
+          <span style={{ color: '#0f6b35', fontWeight: 800, fontSize: 15 }}>{t('REÇU (ESPÈCES)', 'RECEIVED (CASH)')}</span>
+          <input ref={ref} value={received} onChange={e => setReceived(e.target.value)} onFocus={() => setTarget('received')} inputMode="none" placeholder="0" className="!border-0 !shadow-none !bg-transparent !ring-0 !p-0 !text-[48px] !leading-tight !font-extrabold" aria-label={t('Montant reçu', 'Amount received')} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); confirm(); } }} style={bigInput(76, 46, '#0b3d1e')} />
         </label>
         <div role="group" aria-label={t('Montants rapides reçus du client', 'Quick total amounts received from the customer')} data-pos-notes>
           <p className="text-xs text-slate-400 mb-1">{t('Touchez le montant total que le client donne, pas chaque billet.', 'Tap the total amount the customer gives, not each note.')}</p>
+          {quickAmounts.includes(cashDue) && (
+            <button type="button" onClick={() => setReceived(String(cashDue))} aria-label={`${t('Montant exact', 'Exact amount')} ${cashDue.toLocaleString('fr-FR')} Ar`} data-pos-exact
+              style={{ width: '100%', minHeight: 64, marginBottom: 8, borderRadius: 16, border: '3px solid #86efac', background: '#16a34a', color: '#fff', fontWeight: 800, fontSize: 22, letterSpacing: 0.5 }} className="active:scale-95">{t('EXACT', 'EXACT')} · {cashDue.toLocaleString('fr-FR')} Ar</button>
+          )}
           <div className="grid grid-cols-2 gap-2">
-            {quickAmounts.map(amount => (
-              <button key={amount} type="button" onClick={() => setReceived(String(amount))} aria-label={`${amount === cashDue ? t('Montant exact', 'Exact amount') : t('Montant reçu', 'Amount received')} ${amount.toLocaleString('fr-FR')} Ar`} {...(amount === cashDue ? { 'data-pos-exact': true } : { 'data-pos-quick-amount': amount })} className={`min-h-[48px] rounded-lg border text-sm font-bold active:scale-95 ${amount === cashDue ? 'border-emerald-500 text-emerald-200' : 'border-slate-600 text-white'}`}>{amount === cashDue ? t('Exact', 'Exact') : t('Recevoir', 'Receive')} ({amount.toLocaleString('fr-FR')} Ar)</button>
+            {quickAmounts.filter(a => a !== cashDue).map(amount => (
+              <button key={amount} type="button" onClick={() => setReceived(String(amount))} aria-label={`${t('Montant reçu', 'Amount received')} ${amount.toLocaleString('fr-FR')} Ar`} data-pos-quick-amount={amount} className="min-h-[44px] rounded-lg border border-slate-600 text-white text-sm font-semibold active:scale-95">{t('Recevoir', 'Receive')} ({amount.toLocaleString('fr-FR')} Ar)</button>
             ))}
-            <button type="button" onClick={() => setReceived('')} data-pos-clear className="min-h-[48px] rounded-lg border border-slate-600 text-slate-200 text-sm font-semibold active:scale-95">{t('Effacer', 'Clear')}</button>
+            <button type="button" onClick={() => setReceived('')} data-pos-clear className="min-h-[44px] rounded-lg border border-slate-600 text-slate-200 text-sm font-semibold active:scale-95">{t('Effacer', 'Clear')}</button>
           </div>
         </div>
         <button type="button" aria-pressed={showCalc} onClick={() => setShowCalc(v => !v)} className="w-full min-h-[44px] rounded-lg border border-slate-600 text-slate-200 text-sm flex items-center justify-center gap-2"><Calculator className="w-4 h-4" aria-hidden="true" />{showCalc ? t('Masquer la calculatrice', 'Hide calculator') : t('Calculatrice', 'Calculator')}</button>
