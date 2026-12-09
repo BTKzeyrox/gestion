@@ -39,6 +39,8 @@ import { sheetOutboxMethods, type SheetOutboxMethods } from './parts/sheetOutbox
 import { sheetsMethods, type SheetsMethods } from './parts/sheets';
 import { stockMethods, type StockMethods } from './parts/stock';
 import { clearSellerMe, loadSellerMe, pendingCount, saveSellerMe } from '../utils/posSellerDevice';
+import { clearReturn, loadReturn, saveReturn, type ReturnSlot } from '../utils/switchDevice';
+import { SWITCH_TTL_MS } from '../utils/switchAccount';
 
 export { DEFAULT_SETTINGS } from './storeShared';
 
@@ -277,8 +279,11 @@ export class AppStore {
     }
   }
 
+  /** Changer de compte (admin) : si on est sur un compte EMPRUNTÉ et que sa connexion se ferme (12 h passées, compte bloqué…), on revient au compte admin au lieu de tout fermer. */
   expireSession() {
+    { const slot = loadReturn(); if (slot && this.token !== slot.token) { void this.returnToAdmin(); return; } }
     void this.offline.onSessionExpired(); // fige les actions en attente AVANT de vider les données : elles sont gardées pour la prochaine connexion
+    clearReturn();
     this.token = null;
     try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
     clearSellerMe(); // la file des ventes en attente RESTE (une par personne) ; seule l'identité de réouverture sans réseau part
@@ -684,6 +689,7 @@ export class AppStore {
     this.stopPolling();
     void this.offline.onSessionExpired(); // une autre personne se connecte : les actions en attente de la précédente sont gardées
     this.resetLocal();
+    clearReturn(); // une vraie connexion : plus aucun retour d'un ancien changement de compte
     this.token = r.data.token;
     try { localStorage.setItem(TOKEN_KEY, r.data.token); } catch { /* ignore */ }
     await this.pull(true);
@@ -694,8 +700,55 @@ export class AppStore {
     return { success: true, user: this.currentUser as User };
   }
 
+  /** Le compte emprunté en ce moment (admin qui a changé de compte), ou null. */
+  getActing(): { adminName: string; asName: string; asRole: string; until: number } | null {
+    const slot = this.token ? loadReturn() : null;
+    return slot ? { adminName: slot.adminName, asName: slot.asName, asRole: slot.asRole, until: slot.until } : null;
+  }
+
+  /** Changer de compte (admin) : le serveur donne une connexion pour ce compte (12 h) ; celle de l'admin est gardée sur l'appareil pour y revenir d'un clic. Rien n'est changé si le serveur refuse ou si l'appareil ne peut pas garder le retour. */
+  async switchAccount(userId: string): Promise<{ ok: boolean; status: number; code?: string; error?: string }> {
+    const me = this.currentUser;
+    if (!me || me.role !== 'admin' || this.demo || !this.token || loadReturn()) return { ok: false, status: 403, code: 'forbidden' };
+    const r = await this.api('switch-account', { method: 'POST', body: JSON.stringify({ user_id: userId }) });
+    if (!r.ok || typeof r.data?.token !== 'string' || !r.data?.user) return { ok: false, status: r.status, code: typeof r.data?.code === 'string' ? r.data.code : undefined, error: typeof r.data?.error === 'string' ? r.data.error : undefined };
+    const slot: ReturnSlot = { token: this.token, adminId: me.id, adminName: me.name || me.username, adminUser: me, asName: r.data.user.name || r.data.user.username || '', asRole: String(r.data.user.role || ''), until: Date.now() + (Number(r.data.expires_ms) > 0 ? Number(r.data.expires_ms) : SWITCH_TTL_MS) };
+    if (!saveReturn(slot)) return { ok: false, status: 0, code: 'storage' }; // sans moyen de revenir, on ne passe pas
+    this.stopPolling();
+    void this.offline.onSessionExpired(); // comme une autre personne qui se connecte : les actions en attente de l'admin sont gardées pour lui
+    this.resetLocal();
+    this.token = r.data.token;
+    try { localStorage.setItem(TOKEN_KEY, r.data.token); } catch { /* ignore */ }
+    await this.pull(true);
+    if (this.token !== r.data.token) return { ok: false, status: 401, code: 'expired' }; // la connexion empruntée a été refusée : expireSession nous a déjà ramené à l'admin
+    this.currentUser = this.users.find(u => u.id === r.data.user.id) || r.data.user;
+    if (this.currentUser?.role === 'seller') saveSellerMe(this.currentUser);
+    this.startPolling();
+    this.emit();
+    return { ok: true, status: 200 };
+  }
+
+  /** Revenir à son compte admin (sans mot de passe) : la connexion gardée de côté reprend sa place. */
+  async returnToAdmin(): Promise<boolean> {
+    const slot = loadReturn();
+    if (!slot) return false;
+    this.stopPolling();
+    void this.offline.onSessionExpired();
+    clearReturn(); clearSellerMe();
+    this.resetLocal();
+    this.token = slot.token;
+    try { localStorage.setItem(TOKEN_KEY, slot.token); } catch { /* ignore */ }
+    if (slot.adminUser) this.currentUser = slot.adminUser as User; // pas d'écran de connexion entre-temps
+    this.emit();
+    await this.pull(true);
+    if (this.token) this.startPolling();
+    this.emit();
+    return true;
+  }
+
   logout(): void {
     this.demo = false;
+    { const slot = loadReturn(); if (slot) { this.token = slot.token; clearReturn(); } } // sur un compte emprunté : on quitte VRAIMENT le compte admin (la déconnexion du compte emprunté n'a aucun effet côté serveur)
     if (this.token) {
       fetch(`${API_BASE}/logout`, { method: 'POST', keepalive: true, headers: { Authorization: `Bearer ${this.token}`, 'Content-Type': 'application/json' } }).catch(() => {});
     }

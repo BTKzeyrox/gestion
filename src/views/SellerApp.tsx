@@ -9,6 +9,7 @@ import { ToastHost } from '../components/ToastHost';
 import { ConfirmHost } from '../components/ConfirmModal';
 import { hideSplash } from '../utils/splash';
 import { PosSellerPage } from './PosSellerPage';
+import { ActingBar } from '../components/ActingBar'; // un admin sur ce compte (changement de compte) : rappel + « Revenir à mon compte admin »
 
 export const SellerApp: React.FC = () => {
   const { theme } = useApp();
@@ -20,6 +21,7 @@ export const SellerApp: React.FC = () => {
   return (
     <div data-seller-app className={`df-bg-app min-h-screen font-sans transition-colors duration-200 ${isLight ? 'text-slate-900 selection:bg-emerald-500/20 selection:text-emerald-800' : 'text-slate-100 selection:bg-emerald-500/30 selection:text-emerald-300'}`}>
       <main className="w-full px-2 sm:px-4 lg:px-6 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-[calc(env(safe-area-inset-bottom)+0.5rem)]" data-seller-main>
+        <ActingBar />
         <PosSellerPage fullscreen userName={user?.name || ''} onLogout={() => db.logout()} />
       </main>
       <ConfirmHost />

@@ -2757,7 +2757,7 @@ const cleanSettingsRecord = (rec, existing, me, now) => {
 // ===== END COMPANY =====
 
 // ===== BEGIN AUDIT (journal d'audit : qui a fait quoi et quand ; lecture réservée à l'administrateur ; ce bloc est contrôlé par scripts/check-audit.ts) =====
-const AUDIT_ACTIONS = ["invoice_issue", "invoice_cancel", "invoice_pay", "delete", "tariff_change", "settings_change", "company_change", "cash_change", "invoice_void_payment", "user_create", "user_password", "signup_decision", "profile_decision", "reset_decision", "payroll_close", "payroll_reopen", "payroll_pay", "backup_now", "backup_restore", "mission_decision", "login_locked", "totp_on", "totp_off", "totp_reset", "backup_import", "pos_return", "pos_exchange", "pos_product_add", "accounting_sync", "accounting_post", "accounting_reverse", "accounting_close", "accounting_reopen", "access_request", "access_approved", "access_refused", "access_changed", "force_logout", "chat_mark", "chat_ephemeral"];
+const AUDIT_ACTIONS = ["invoice_issue", "invoice_cancel", "invoice_pay", "delete", "tariff_change", "settings_change", "company_change", "cash_change", "invoice_void_payment", "user_create", "user_password", "signup_decision", "profile_decision", "reset_decision", "payroll_close", "payroll_reopen", "payroll_pay", "backup_now", "backup_restore", "mission_decision", "login_locked", "totp_on", "totp_off", "totp_reset", "backup_import", "pos_return", "pos_exchange", "pos_product_add", "accounting_sync", "accounting_post", "accounting_reverse", "accounting_close", "accounting_reopen", "access_request", "access_approved", "access_refused", "access_changed", "force_logout", "account_switch", "chat_mark", "chat_ephemeral"];
 const AUDIT_KEEP_DAYS = 365;
 const AUDIT_TARIFF_KEYS = ["price_per_million", "client_price_default_ar", "client_prices_by_type"];
 const AUDIT_SETTINGS_SKIP = ["company", "company_log", "budgets", "mission_templates", "health_acks", "stock_categories", "stock_spaces"];
@@ -2843,7 +2843,7 @@ const sign = (payload: object) => {
   const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
   return `${body}.${createHmac('sha256', SECRET).update(body).digest('base64url')}`;
 };
-const verify = (tok: string): { uid: string; exp: number } | null => {
+const verify = (tok: string): { uid: string; exp: number; by?: string } | null => {
   const [body, sig] = (tok || '').split('.');
   if (!body || !sig || !SECRET) return null;
   const good = createHmac('sha256', SECRET).update(body).digest('base64url');
@@ -2865,12 +2865,20 @@ const getUserRow = async (id: string) => {
   const { data } = await sb.from(T.users).select('data').eq('id', id).maybeSingle();
   return data?.data as any | null;
 };
+// Changement de compte (admin) : un jeton « emprunté » porte `by` (l'admin qui l'a demandé). La marque est tenue À CÔTÉ de la fiche (jamais écrite dans la fiche, qui est réécrite ailleurs) : `impBy.get(me)`.
+const impBy = new WeakMap<object, string>();
 const authenticate = async (req: any) => {
   const h = String(req.headers.authorization || '');
   const p = verify(h.startsWith('Bearer ') ? h.slice(7) : '');
   if (!p) return null;
   const user = await getUserRow(p.uid);
   if (!user || user.status === 'blocked') return null;
+  if (typeof p.by === 'string' && p.by) {
+    // Un jeton emprunté ne vaut que si l'admin qui l'a demandé existe encore, est toujours admin et n'est pas bloqué (rôle retiré = emprunt fini)
+    const adm = await getUserRow(p.by);
+    if (!adm || adm.role !== 'admin' || adm.status === 'blocked') return null;
+    impBy.set(user, p.by);
+  }
   return user as any;
 };
 
@@ -2986,6 +2994,7 @@ const ALIVE_MS = 5 * 60 * 1000;
 // Rôles dont on suit l'arrivée, le départ et le « en ligne » : opérateur, chef d'équipe, comptable (pas l'administrateur). Seul l'opérateur compte pour la file d'attente et les vacations (voir `isOperator`).
 const isTrackedRole = (role: unknown): boolean => role === "employee" || role === "team_lead" || role === "accountant";
 async function touchPresence(me: any) {
+  if (impBy.has(me)) return; // compte emprunté par un admin : jamais d'arrivée, de départ ni de « en ligne » à la place de la personne
   const now = new Date();
   const day = dayOf(now);
   const { data: row } = await sb.from(PRESENCE).select('*').eq('user_id', me.id).maybeSingle();
@@ -4724,6 +4733,32 @@ async function posPlanSaveRoute(req: any, res: any, me: any) {
 }
 // ===== END STOCKPLAN =====
 
+// ===== BEGIN SWITCH (changement de compte par un admin : copie exacte de src/utils/switchAccount.ts ; contrôlée par scripts/check-switch-account.ts) =====
+const SWITCH_TTL_MS = 12 * 3600 * 1000; // un compte emprunté se ferme tout seul au bout de 12 h
+function switchRefusal(target: any, me: any): { status: number; code: string; error: string } | null {
+  if (!me || me.role !== "admin") return { status: 403, code: "forbidden", error: "Réservé à l'administrateur." };
+  if (!target || typeof target.id !== "string") return { status: 404, code: "not_found", error: "Compte introuvable." };
+  if (target.id === me.id) return { status: 400, code: "same", error: "C'est déjà ton compte." };
+  if (target.role === "admin") return { status: 403, code: "admin", error: "Pas de passage sur le compte d'un autre administrateur." };
+  if (target.status === "blocked") return { status: 403, code: "blocked", error: "Ce compte est bloqué." };
+  if (target.entry_only === true) return { status: 403, code: "entry_only", error: "Ce compte est suivi par saisie : il ne se connecte pas." };
+  return null;
+}
+// ===== END SWITCH =====
+
+// ---------- Changer de compte (admin) : un clic, sans se déconnecter ni taper de mot de passe ----------
+async function switchAccountRoute(req: any, res: any, me: any) {
+  if (impBy.has(me)) return res.status(403).json({ error: "Reviens d'abord à ton compte administrateur.", code: "nested" }); // jamais de passage de compte en compte
+  const id = typeof req.body?.user_id === "string" ? req.body.user_id.slice(0, 80) : "";
+  const target = id ? await getUserRow(id) : null;
+  const no = switchRefusal(target, me);
+  if (no) return res.status(no.status).json({ error: no.error, code: no.code });
+  if (!SECRET) return res.status(500).json({ error: "Serveur mal configuré (SESSION_SECRET manquant)." });
+  const token = sign({ uid: target.id, by: me.id, exp: Date.now() + SWITCH_TTL_MS });
+  await auditLog(me, "account_switch", { type: "user", id: target.id, label: target.name || target.username }, `Passage sur le compte (${target.role})`);
+  return res.json({ token, user: target, by: me.id, expires_ms: SWITCH_TTL_MS });
+}
+
 // ---------- Journal d'audit : écriture (jamais bloquante) et lecture (admin) ----------
 const AUDIT = "df_audit";
 async function auditLog(me: any, action: string, target: { type?: string; id?: string; label?: string } | undefined, detail?: unknown) {
@@ -4897,6 +4932,7 @@ async function setPassword(req: any, res: any, me: any) {
 }
 
 async function logout(_req: any, res: any, me: any) {
+  if (impBy.has(me)) return res.json({ ok: true }); // compte emprunté : la personne n'est pas déconnectée (ni son départ noté) parce qu'un admin le quitte
   me.is_online = false;
   await sb.from(T.users).upsert({ id: me.id, data: me, updated_at: new Date().toISOString() });
   await sb.from(PRESENCE).update({ last_seen: new Date(0).toISOString(), waiting_since: null }).eq('user_id', me.id);
@@ -7223,7 +7259,7 @@ Deno.serve(async (request: Request) => {
     const me = await authenticate(req);
     if (!me) return res.status(401).json({ error: "Session expirée. Reconnectez-vous." });
     if (me.role === "seller" && !canRoute(me.role, action)) return res.status(403).json({ error: "Ce compte ne peut faire que des ventes.", code: "forbidden" }); // Vendeur : seulement SELLER_ROUTES (state, pos-*, logout) ; tout le reste est refusé ici, avant toute route
-    if (action !== "logout") {
+    if (action !== "logout" && !impBy.has(me)) { // un compte emprunté par un admin n'est arrêté ni par la maintenance, ni par une déconnexion forcée, ni par les horaires : c'est l'admin qui agit
       const mm = await maintenanceMessage(me);
       if (mm) return res.status(503).json({ error: mm, code: 'maintenance' });
       if (forcePassed(me)) {
@@ -7244,6 +7280,7 @@ Deno.serve(async (request: Request) => {
     if (action === "backup-import" && req.method === "POST") return await backupImport(req, res, me);
     if (action === "backup-now" && req.method === "POST") return await backupNow(req, res, me);
     if (action === "audit-list" && req.method === "GET") return await auditList(req, res, me);
+    if (action === "switch-account" && req.method === "POST") return await switchAccountRoute(req, res, me);
     if (action === "report-list" && req.method === "POST") return await reportList(req, res, me);
     if (action === "report-open" && req.method === "POST") return await reportOpen(req, res, me);
     if (action === "report-freeze" && req.method === "POST") return await reportFreeze(req, res, me);

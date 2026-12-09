@@ -6,6 +6,7 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import App from './App.tsx';
 import { db } from './db/store';
 import { isSellerRole } from './utils/posSeller';
+import { ActingPill } from './components/ActingBar'; // changer de compte (admin) : pastille « Revenir à mon compte admin » (l'écran plein du Vendeur a sa barre dans la page)
 
 const SellerApp = lazy(() => import('./views/SellerApp').then(m => ({ default: m.SellerApp })));
 
@@ -19,6 +20,6 @@ export const Root: React.FC = () => {
     return () => { alive = false; off(); };
   }, []);
   if (mode === 'wait') return null;
-  if (mode === 'seller') return <Suspense fallback={null}><SellerApp /></Suspense>;
-  return <App />;
+  if (mode === 'seller') return <><Suspense fallback={null}><SellerApp /></Suspense><ActingPill /></>;
+  return <><App /><ActingPill /></>;
 };

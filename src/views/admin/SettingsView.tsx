@@ -25,6 +25,7 @@ import { MenuPagesCard } from '../../components/MenuPagesCard';
 import { OfflineCard } from '../../components/OfflineCard';
 import { TourReplayCard } from '../../components/TourGuide';
 import { TwoStepCard } from '../../components/TwoStepCard';
+import { SwitchAccountCard } from '../../components/SwitchAccountCard';
 import { NewsPublishSettings } from '../../components/NewsPublishSettings';
 import { SignupSettings } from '../../components/SignupSettings';
 import { AiSettingsSection } from '../../components/AiSettingsSection';
@@ -230,6 +231,7 @@ export const SettingsView: React.FC<{ personalOnly?: boolean }> = ({ personalOnl
       {tab === 'general' && <NotificationsCard />}
       {tab === 'general' && <OfflineCard />}
       {tab === 'general' && <TwoStepCard />}
+      {tab === 'general' && !personalOnly && <SwitchAccountCard />}
       {tab === 'general' && <TourReplayCard />}
       {tab === 'general' && <SignupSettings />}
       {tab === 'general' && <WatchSettingsSection />}
