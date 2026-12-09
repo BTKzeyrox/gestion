@@ -62,13 +62,13 @@ export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc,
   const tabs: (PayMethod | 'credit')[] = [...(methods ? ['cash', 'mobile', 'card', 'mixed'] as PayMethod[] : ['cash' as PayMethod]), ...(creditOn ? ['credit' as const] : [])];
   return createPortal(
     <div className="fixed inset-0 z-[100] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={t('Paiement en espèces', 'Cash payment')} onClick={() => { if (!busy) onClose(); }}>
-      <div className="w-full sm:max-w-2xl bg-[#0f1722] border border-slate-700 rounded-t-2xl sm:rounded-2xl p-4 space-y-3 max-h-[95vh] overflow-y-auto" onClick={e => e.stopPropagation()} data-pos-pay>
+      <div className="w-full sm:max-w-[min(96vw,66rem)] bg-[#0f1722] border border-slate-700 rounded-t-2xl sm:rounded-2xl p-3 space-y-2 max-h-[100dvh] overflow-y-auto" onClick={e => e.stopPropagation()} data-pos-pay>
         <div className="text-center">
           <div className="text-xs text-slate-400">{t('Total à payer', 'Total to pay')}</div>
-          <div className="text-4xl font-extrabold text-white" data-pos-pay-total>{formatCurrencyAr(net)}</div>
+          <div className="text-4xl font-extrabold text-white leading-tight" data-pos-pay-total>{formatCurrencyAr(net)}</div>
           {dr.ok && dr.discount > 0 && <div className="text-xs text-slate-400" data-pos-pay-discount>{t('Prix', 'Price')} {formatCurrencyAr(total)}{dr.manual > 0 ? ` · ${t('remise', 'discount')} −${formatCurrencyAr(dr.manual)} (${String(pct).replace('.', ',')} %)` : ''}{dr.rounding > 0 ? ` · ${t('arrondi', 'rounding')} −${formatCurrencyAr(dr.rounding)}` : ''}</div>}
         </div>
-        <div className="grid sm:grid-cols-[minmax(0,1fr)_15rem] gap-3 items-start">
+        <div className="grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_14rem] gap-3 items-start">
         <div className="space-y-3 min-w-0">
         {discountOn && (
           <div className="space-y-1" data-pos-discount>
@@ -116,12 +116,16 @@ export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc,
           <span style={{ color: '#0f6b35', fontWeight: 800, fontSize: 15 }}>{t('REÇU (ESPÈCES)', 'RECEIVED (CASH)')}</span>
           <input ref={ref} value={received} onChange={e => setReceived(e.target.value)} onFocus={() => setTarget('received')} inputMode="none" placeholder="0" className="!border-0 !shadow-none !bg-transparent !ring-0 !p-0 !text-[48px] !leading-tight !font-extrabold" aria-label={t('Montant reçu', 'Amount received')} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); confirm(); } }} style={bigInput(76, 46, '#0b3d1e')} />
         </label>
+        {quickAmounts.includes(cashDue) && (
+          <button type="button" onClick={() => setReceived(String(cashDue))} aria-label={`${t('Montant exact', 'Exact amount')} ${cashDue.toLocaleString('fr-FR')} Ar`} data-pos-exact
+            style={{ width: '100%', minHeight: 64, marginBottom: 8, borderRadius: 16, border: '3px solid #86efac', background: '#16a34a', color: '#fff', fontWeight: 800, fontSize: 22, letterSpacing: 0.5 }} className="active:scale-95">{t('EXACT', 'EXACT')} · {cashDue.toLocaleString('fr-FR')} Ar</button>
+        )}
+        </>)}
+        </div>
+        <div className="space-y-3 min-w-0 empty:hidden">
+        {showCash && (<>
         <div role="group" aria-label={t('Montants rapides reçus du client', 'Quick total amounts received from the customer')} data-pos-notes>
           <p className="text-xs text-slate-400 mb-1">{t('Touchez le montant total que le client donne, pas chaque billet.', 'Tap the total amount the customer gives, not each note.')}</p>
-          {quickAmounts.includes(cashDue) && (
-            <button type="button" onClick={() => setReceived(String(cashDue))} aria-label={`${t('Montant exact', 'Exact amount')} ${cashDue.toLocaleString('fr-FR')} Ar`} data-pos-exact
-              style={{ width: '100%', minHeight: 64, marginBottom: 8, borderRadius: 16, border: '3px solid #86efac', background: '#16a34a', color: '#fff', fontWeight: 800, fontSize: 22, letterSpacing: 0.5 }} className="active:scale-95">{t('EXACT', 'EXACT')} · {cashDue.toLocaleString('fr-FR')} Ar</button>
-          )}
           <div className="grid grid-cols-2 gap-2">
             {quickAmounts.filter(a => a !== cashDue).map(amount => (
               <button key={amount} type="button" onClick={() => setReceived(String(amount))} aria-label={`${t('Montant reçu', 'Amount received')} ${amount.toLocaleString('fr-FR')} Ar`} data-pos-quick-amount={amount} className="min-h-[44px] rounded-lg border border-slate-600 text-white text-sm font-semibold active:scale-95">{t('Recevoir', 'Receive')} ({amount.toLocaleString('fr-FR')} Ar)</button>
@@ -139,11 +143,13 @@ export const PosPaySheet: React.FC<Props> = ({ total, busy, error, calc, onCalc,
         </div>
         </>)}
         </div>
-        {padOn && <div className="sm:sticky sm:top-0"><PosNumPad onKey={padKey} t={t} /></div>}
+        {padOn && <div><PosNumPad onKey={padKey} t={t} /></div>}
         </div>
         {error && <p role="alert" className="text-sm text-red-300 text-center">{error}</p>}
-        <button type="button" disabled={!canValidate} onClick={confirm} className="w-full min-h-[60px] rounded-xl bg-emerald-600 disabled:bg-slate-700 disabled:text-slate-400 text-white text-lg font-bold active:scale-[0.99]">{busy ? t('Enregistrement…', 'Saving…') : t('Valider la vente', 'Confirm sale')}</button>
+        <div className="grid md:grid-cols-[2fr_1fr] gap-2">
+        <button type="button" disabled={!canValidate} onClick={confirm} className="w-full min-h-[60px] md:min-h-[64px] rounded-xl bg-emerald-600 disabled:bg-slate-700 disabled:text-slate-400 text-white text-lg font-bold active:scale-[0.99]">{busy ? t('Enregistrement…', 'Saving…') : t('Valider la vente', 'Confirm sale')}</button>
         <button type="button" disabled={busy} onClick={onClose} className="w-full min-h-[44px] rounded-xl border border-slate-600 text-slate-200 text-sm">{t('Retour au ticket', 'Back to ticket')}</button>
+        </div>
       </div>
     </div>,
     document.body,
