@@ -227,7 +227,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
     else if (e.key === 'Escape') setQuery('');
   };
 
-  const ticket = <PosTicket cart={cart} products={products} total={total} count={count} busy={busy} onStep={step} onSetQty={setQty} onRemove={remove} onPay={() => { setPayError(''); setPaying(true); }} onCancel={cancelSale} t={t} />;
+  const ticket = <PosTicket heightClass={fullscreen ? 'lg:h-[calc(100dvh-0.5rem)]' : 'lg:h-[calc(100dvh-var(--hdr,65px)-0.5rem)]'} cart={cart} products={products} total={total} count={count} busy={busy} onStep={step} onSetQty={setQty} onRemove={remove} onPay={() => { setPayError(''); setPaying(true); }} onCancel={cancelSale} t={t} />;
   const repeatSale = (sale: { lines: { product_id: string; qty: number }[] }) => {
     const applyRepeat = () => {
       const result = rebuildCart(sale, products, qty, false);
@@ -361,7 +361,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
       )}
       {drawer && tab === 'sell' && !planOpen && (
         <div className="lg:hidden fixed inset-0 z-[90] bg-black/70 flex items-end" role="dialog" aria-modal="true" aria-label={t('Ticket', 'Ticket')} onClick={() => setDrawer(false)}>
-          <div className="w-full max-h-[92dvh] overflow-hidden flex flex-col rounded-t-2xl bg-[#0b1220] p-2" onClick={e => e.stopPropagation()}>
+          <div className="w-full max-h-[92dvh] overflow-hidden flex flex-col rounded-t-2xl bg-[#0b1220] px-2 pt-2 pb-0" onClick={e => e.stopPropagation()}>
             <button type="button" onClick={() => setDrawer(false)} className="w-full min-h-[44px] shrink-0 text-sm text-slate-300">{t('Fermer le ticket', 'Close ticket')}</button>
             <div className="min-h-0 flex-1 flex flex-col">{ticket}</div>
           </div>
