@@ -1128,6 +1128,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `SafeImage.tsx` | Image qui ne montre JAMAIS l'icône « image cassée » du navigateur (hors ligne, lien mort) : à la place, un cadre neutre de la même taille, |
 | `ScoreInput.tsx` | Champ de saisie d'un score ou d'une quantité : espaces de milliers automatiques et abréviations comme 12k ou 20.467M. |
 | `ScrollButtons.tsx` | Boutons ronds « Haut » et « Bas » toujours disponibles quand la page est plus longue que l'écran, même si le défilement est bloqué. |
+| `SellerAddedProducts.tsx` | Page Stockage (admin) : produits ajoutés par un vendeur depuis la Caisse, pour les vérifier après coup. Bouton fermé avec recherche et filtre par vendeur. |
 | `SheetForm.tsx` | Vue Formulaire d'un tableau : une fiche par ligne avec champs étiquetés, recherche et navigation, lisible sur téléphone. |
 | `SheetOutboxBanner.tsx` | Feuilles du jour gardées sur le téléphone (M27.9) : « N feuille(s) en attente » + « Envoyer maintenant », et les feuilles refusées au renvoi avec la raison écrite. |
 | `ShortcutsHelp.tsx` | Liste des raccourcis clavier (touche « ? »). Utilisé par : App.tsx. Contenu : utils/shortcuts.ts (SHORTCUT_LIST). |

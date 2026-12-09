@@ -128,7 +128,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           ...(isAccountant || isAdmin ? [{ id: 'treasury', label: 'Trésorerie', icon: Landmark }] : []),
           { id: 'purchasing', label: 'Achats', icon: Truck },
           ...(isAdmin || isSeller(currentUser) ? [{ id: 'pos', label: lang === 'en' ? 'Cash register' : 'Caisse', icon: ShoppingCart }] : []),
-          ...(isAdmin ? [{ id: 'storage', label: 'Stockage', icon: Package }] : []),
+          ...(isAdmin ? [{ id: 'storage', label: 'Stockage', icon: Package, badge: db.getUsers().filter(u => u.space_request).length > 0 ? String(db.getUsers().filter(u => u.space_request).length) : undefined, tone: 'alert' as const }] : []),
           { id: 'performance', label: 'Performance', icon: BarChart3 },
           { id: 'stats', label: 'Statistiques', icon: TrendingUp, badge: alertCount > 0 ? String(alertCount) : undefined, tone: 'alert' as const },
           ...(isAdmin ? [{ id: 'charts', label: lang === 'en' ? 'Charts' : 'Graphiques', icon: LayoutGrid }] : []),

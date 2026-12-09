@@ -9,6 +9,8 @@ import { ALL_SPACES, inSpace } from '../../utils/stock';
 import { productNavId, STORAGE_INTENT_EVENT, takeStorageIntent } from '../../utils/storageNav';
 import { setNavTarget } from '../../utils/navTarget';
 import { StockTab, type StockFilter } from './StockTab';
+import { SpaceRequestsCard } from '../../components/SpaceRequestsCard';
+import { SellerAddedProducts } from '../../components/SellerAddedProducts';
 import { StockDashboard } from './StockDashboard';
 import { StockMovements } from './StockMovements';
 import { StockAnalytics } from './StockAnalytics';
@@ -72,6 +74,8 @@ export const StoragePage: React.FC = () => {
           <button type="button" onClick={() => setManage(true)} className="min-h-[44px] px-3 rounded-lg border border-slate-700 text-slate-200 text-sm flex items-center gap-1.5"><Settings2 className="w-4 h-4" />{t('Gérer', 'Manage')}</button>
         </div>
       </div>
+      <SpaceRequestsCard />
+      <SellerAddedProducts />
       <div className="flex gap-1.5" role="tablist">
         {tabBtn('dashboard', 'Tableau de bord', 'Dashboard')}
         {tabBtn('products', 'Produits', 'Products')}
