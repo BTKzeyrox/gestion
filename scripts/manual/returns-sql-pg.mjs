@@ -17,7 +17,7 @@ await db.exec(`create role anon nologin; create role authenticated nologin; crea
   create function public.df_next_counter(p_key text) returns bigint language plpgsql as $$ declare x bigint; begin insert into public.df_counters values (p_key, 1) on conflict (k) do update set v = df_counters.v + 1 returning v into x; return x; end $$;
   insert into public.df_products values ('p1', '{"id":"p1","name":"Riz","unit":"kg","sell_price_ar":1000,"buy_price_ar":600}'::jsonb, now()), ('p2', '{"id":"p2","name":"Huile","unit":"litre","sell_price_ar":3000,"buy_price_ar":2000}'::jsonb, now());
   insert into public.df_stock_moves values ('i1', '{"id":"i1","product_id":"p1","type":"in","qty":50,"date":"2026-12-08","note":"Stock de départ"}'::jsonb, now()), ('i2', '{"id":"i2","product_id":"p2","type":"in","qty":50,"date":"2026-12-08","note":"Stock de départ"}'::jsonb, now());`);
-for (const f of ['20261129_create_df_sales.sql', '20261207_sale_discount.sql', '20261208_returns_reason_exchange.sql']) {
+for (const f of ['20261129_create_df_sales.sql', '20261207_sale_discount.sql', '20261208_returns_reason_exchange.sql', '20261209_sale_cost.sql']) {
   let e = null; try { await db.exec(fs.readFileSync('supabase/migrations/' + f, 'utf8')); } catch (x) { e = x; }
   ok(e === null, 'migration ' + f + ' s\'exécute' + (e ? ' : ' + e.message : ''));
 }
@@ -35,6 +35,16 @@ const exch = (eid, sid, picks, nid, lines, paid, by, extra = {}) => call(`select
 
 const s1 = await sale('S1', 'seller1', [{ product_id: 'p1', qty: 3 }], 3000);
 ok(s1.ok && s1.r.sale.total === 3000, 'vente de départ S1 : 3 × 1000 = 3000');
+// ---- coût du jour (20261209) : sur la sortie de stock, JAMAIS dans la vente du vendeur ----
+ok(s1.r.moves[0].cost_ar === 600, 'la sortie de stock garde le coût du jour : 600');
+ok(s1.r.sale.lines.every(l => !('cost' in l)), 'la vente (vue du vendeur) ne montre aucun coût');
+ok((await q(`select data->'lines'->0 as l from public.df_sales where id='S1'`))[0].l.cost === undefined, 'la ligne enregistrée dans df_sales n\'a pas de coût');
+ok(Number((await q(`select data->>'cost_ar' c from public.df_stock_moves where id='S1-m1'`))[0].c) === 600, 'df_stock_moves : cost_ar = 600');
+await db.query(`update public.df_products set data = jsonb_set(data, '{buy_price_ar}', '0') where id = 'p1'`);
+const sNo = await sale('S-nocost', 'seller1', [{ product_id: 'p1', qty: 1 }], 1000);
+ok(sNo.ok && sNo.r.moves[0].cost_ar === undefined, 'sans prix d\'achat : pas de cost_ar');
+await db.query(`update public.df_products set data = jsonb_set(data, '{buy_price_ar}', '600') where id = 'p1'`);
+await db.exec(`delete from public.df_stock_moves where id = 'S-nocost-m1'; delete from public.df_cash where id = 'S-nocost-c'; delete from public.df_sales where id = 'S-nocost'; update public.df_counters set v = v - 1 where k like 'sale:%'`);
 // ---- retour du vendeur ----
 const SELLER = { onlyBy: 'seller1', max: 20000, hours: 24 };
 let b = await counts();

@@ -216,7 +216,7 @@ export function buildSale(i: SaleInput): SaleResult {
     change = c.change; received = Math.round(parseAmount(i.received));
   }
   const count = cartCount(i.cart);
-  const moves: MoveDraft[] = i.cart.map(l => ({ product_id: l.product_id, type: 'out', qty: l.qty, date: i.date, note: lineNote('sale', i.no, byId.get(l.product_id)!.sell_price_ar, discount, i.credit?.client_id) }));
+  const moves: MoveDraft[] = i.cart.map(l => ({ product_id: l.product_id, type: 'out', qty: l.qty, date: i.date, note: lineNote('sale', i.no, byId.get(l.product_id)!.sell_price_ar, discount, i.credit?.client_id), ...(byId.get(l.product_id)!.buy_price_ar > 0 ? { cost_ar: byId.get(l.product_id)!.buy_price_ar } : {}) }));
   const pn = payNote(i.pay, sp.parts);
   const method = storedMethod(i.pay, sp.parts);
   const cash: CashDraft = { kind: 'in', category: SALES_CATEGORY, amount: total, date: i.date, note: headNote('sale', i.no, `${count} article${count > 1 ? 's' : ''}${discount > 0 ? ` · remise ${discount}` : ''}${pn ? ` · ${pn}` : ''}`), ...(method !== 'espèces' ? { payment_method: method } : {}) };
@@ -225,7 +225,7 @@ export function buildSale(i: SaleInput): SaleResult {
 
 // ---------- 7) Ventes reconstruites, retours, annulations ----------
 
-export interface SaleLineView { product_id: string; qty: number; returned: number; remaining: number; price: number }
+export interface SaleLineView { product_id: string; qty: number; returned: number; remaining: number; price: number; cost?: number /* prix d'achat par pièce le jour de la vente ; absent = vente ancienne */ }
 export interface SaleView {
   no: string; date: string; lines: SaleLineView[];
   total: number; // ce que le client a payé : total des lignes − remise (sans remise : le total des lignes)
@@ -241,7 +241,7 @@ export interface SaleView {
 export const netShare = (gross: number, discount: number, part: number): number => gross > 0 ? Math.round((part * (gross - discount)) / gross) : 0;
 
 export function listSales(moves: StockMove[]): SaleView[] {
-  const sales = new Map<string, { date: string; lines: Map<string, { qty: number; returned: number; price: number }>; cancelled: boolean; discount: number; credit: string }>();
+  const sales = new Map<string, { date: string; lines: Map<string, { qty: number; returned: number; price: number; costQty: number; costSum: number }>; cancelled: boolean; discount: number; credit: string }>();
   const ordered = moves.filter(m => parseSaleNote(m.note)).slice().sort((a, b) => a.date.localeCompare(b.date) || String(a.created_at || '').localeCompare(String(b.created_at || '')));
   for (const m of ordered) { // d'abord les ventes, ensuite les retours (un retour sans vente connue est ignoré)
     const n = parseSaleNote(m.note)!;
@@ -249,8 +249,9 @@ export function listSales(moves: StockMove[]): SaleView[] {
     const s = sales.get(n.no) ?? { date: m.date, lines: new Map(), cancelled: false, discount: 0, credit: '' };
     if (n.discount && n.discount > s.discount) s.discount = n.discount;
     if (n.credit && !s.credit) s.credit = n.credit;
-    const l = s.lines.get(m.product_id) ?? { qty: 0, returned: 0, price: n.price ?? 0 };
+    const l = s.lines.get(m.product_id) ?? { qty: 0, returned: 0, price: n.price ?? 0, costQty: 0, costSum: 0 };
     l.qty = round2(l.qty + Math.abs(m.qty));
+    if (typeof m.cost_ar === 'number' && m.cost_ar > 0) { l.costQty = round2(l.costQty + Math.abs(m.qty)); l.costSum += Math.abs(m.qty) * m.cost_ar; }
     s.lines.set(m.product_id, l); sales.set(n.no, s);
   }
   for (const m of ordered) {
@@ -263,7 +264,7 @@ export function listSales(moves: StockMove[]): SaleView[] {
   }
   const out: SaleView[] = [];
   for (const [no, s] of sales) {
-    const lines: SaleLineView[] = [...s.lines].map(([product_id, l]) => ({ product_id, qty: l.qty, returned: Math.min(l.qty, l.returned), remaining: round2(Math.max(0, l.qty - l.returned)), price: l.price }));
+    const lines: SaleLineView[] = [...s.lines].map(([product_id, l]) => ({ product_id, qty: l.qty, returned: Math.min(l.qty, l.returned), remaining: round2(Math.max(0, l.qty - l.returned)), price: l.price, ...(l.costQty > 0 && l.costQty >= l.qty ? { cost: l.costSum / l.qty } : {}) }));
     const gross = lines.reduce((t, l) => t + lineTotal(l.qty, l.price), 0);
     const discount = s.discount > 0 && s.discount < gross ? s.discount : 0; // une remise illisible ou plus grande que la vente est ignorée (jamais de montant négatif)
     const grossReturned = lines.reduce((t, l) => t + lineTotal(l.returned, l.price), 0);

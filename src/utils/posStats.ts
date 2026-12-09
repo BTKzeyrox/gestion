@@ -24,12 +24,12 @@ export const sumDays = (d: DayClosing[]): SalesPeriodTotal => ({ sales: d.reduce
 export interface SoldProduct { product: Product; qty: number; amount: number; cost: number | null; margin: number | null }
 
 /**
- * Ce qui s'est vendu entre `start` et `end` (jour de la vente), retours déduits : quantité, argent, coût d'achat (prix d'achat actuel × quantité) et marge.
+ * Ce qui s'est vendu entre `start` et `end` (jour de la vente), retours déduits : quantité, argent, coût d'achat (celui du jour de la vente s'il est gardé, sinon le prix d'achat actuel) et marge.
  * Un produit sans prix d'achat n'a pas de coût ni de marge (null) : on ne devine pas. Un produit inconnu (supprimé) n'est pas dans la liste.
  */
 export function soldProducts(sales: SaleView[], products: Product[], start: string, end: string): SoldProduct[] {
   const byId = new Map(products.map(p => [p.id, p]));
-  const acc = new Map<string, { qty: number; amount: number }>();
+  const acc = new Map<string, { qty: number; amount: number; cost: number; unknown: boolean }>();
   for (const s of sales) {
     if (s.date < start || s.date > end) continue;
     const live = s.lines.filter(l => l.remaining > 0);
@@ -38,7 +38,10 @@ export function soldProducts(sales: SaleView[], products: Product[], start: stri
     const money = s.discount > 0 ? spread(s.total - s.returnedAmount, gross) : gross;
     live.forEach((l, i) => {
       if (!byId.has(l.product_id)) return;
-      const cur = acc.get(l.product_id) ?? { qty: 0, amount: 0 };
+      const cur = acc.get(l.product_id) ?? { qty: 0, amount: 0, cost: 0, unknown: false };
+      // Coût du jour de la vente s'il est gardé ; sinon (vente ancienne) le prix d'achat actuel ; sans aucun prix : inconnu
+      const unit = l.cost ?? (byId.get(l.product_id)!.buy_price_ar > 0 ? byId.get(l.product_id)!.buy_price_ar : null);
+      if (unit === null) cur.unknown = true; else cur.cost += l.remaining * unit;
       cur.qty = round2(cur.qty + l.remaining);
       cur.amount += money[i]; // même arrondi que l'argent écrit à la vente et au retour
       acc.set(l.product_id, cur);
@@ -46,7 +49,7 @@ export function soldProducts(sales: SaleView[], products: Product[], start: stri
   }
   return [...acc].map(([id, v]) => {
     const p = byId.get(id)!;
-    const cost = p.buy_price_ar > 0 ? Math.round(v.qty * p.buy_price_ar) : null;
+    const cost = v.unknown ? null : Math.round(v.cost);
     return { product: p, qty: v.qty, amount: v.amount, cost, margin: cost === null ? null : v.amount - cost };
   });
 }

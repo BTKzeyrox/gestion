@@ -523,6 +523,7 @@ export interface StockMove {
   date: string; // AAAA-MM-JJ
   note: string;
   unit_cost_ar?: number; // entrée seulement : prix payé par unité (facultatif)
+  cost_ar?: number; // sortie d'une VENTE seulement : prix d'achat par pièce le jour de la vente (fige le bénéfice ; admin seulement, jamais dans la vente du vendeur)
   cash_id?: string; // dépense « Achats » créée avec cette entrée (S3.3)
   supplier_id?: string; // fournisseur de cette entrée (module 4)
   po_id?: string; // bon de commande reçu (module 4)

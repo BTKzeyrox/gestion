@@ -485,6 +485,13 @@ function cleanStockMove(rec: any, existing: any, meId: string, now: string): { o
     if (!Number.isFinite(cost) || cost < 0 || cost > STOCK_MAX_MONEY) return { ok: false, reason: "cost" };
     cost = Math.round(cost);
   }
+  // Coût du jour d'une VENTE (sortie) : gardé tel quel pour figer le bénéfice
+  let saleCost: number | undefined;
+  if (type === "out" && rec.cost_ar !== undefined && rec.cost_ar !== null && rec.cost_ar !== "") {
+    saleCost = Number(rec.cost_ar);
+    if (!Number.isFinite(saleCost) || saleCost < 0 || saleCost > STOCK_MAX_MONEY) return { ok: false, reason: "cost" };
+    saleCost = Math.round(saleCost);
+  }
   // Inventaire (module 4) : un ajustement peut porter la quantité comptée et celle que le stock indiquait.
   let inv: { reason: "inventory"; counted_qty: number; expected_qty: number } | undefined;
   if (rec.reason !== undefined && rec.reason !== null && rec.reason !== "") {
@@ -499,6 +506,7 @@ function cleanStockMove(rec: any, existing: any, meId: string, now: string): { o
     save: {
       id: rec.id, product_id: productId, type, qty, date, note: String(rec.note || "").slice(0, 300),
       ...(cost !== undefined ? { unit_cost_ar: cost } : {}),
+      ...(saleCost !== undefined && saleCost > 0 ? { cost_ar: saleCost } : {}),
       ...(rec.cash_id ? { cash_id: String(rec.cash_id).slice(0, 80) } : {}),
       ...(typeof rec.supplier_id === "string" && rec.supplier_id ? { supplier_id: rec.supplier_id.slice(0, 80) } : {}), // module 4 : l'existence est contrôlée dans sync
       ...(typeof rec.po_id === "string" && rec.po_id ? { po_id: rec.po_id.slice(0, 80) } : {}),
