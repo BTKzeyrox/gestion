@@ -335,7 +335,18 @@ export default function App() {
     vv.addEventListener('scroll', sync);
     document.addEventListener('focusin', onFocus);
     document.addEventListener('focusout', onFocus);
+    // Le champ touché dans une fenêtre se place au milieu de la partie visible, jamais sous le clavier
+    let revealT: ReturnType<typeof setTimeout> | undefined;
+    const reveal = (e: FocusEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || !el.closest('[role="dialog"]')) return;
+      clearTimeout(revealT);
+      revealT = setTimeout(() => { if (document.activeElement === el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 350);
+    };
+    document.addEventListener('focusin', reveal);
     return () => {
+      clearTimeout(revealT);
+      document.removeEventListener('focusin', reveal);
       vv.removeEventListener('resize', sync);
       vv.removeEventListener('scroll', sync);
       document.removeEventListener('focusin', onFocus);

@@ -299,15 +299,15 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
             </div>
             {added && !pEdit.id && <div role="status" className="text-sm text-emerald-300">{t(`✓ « ${added} » ajouté. Suivant :`, `✓ “${added}” added. Next:`)}</div>}
             <label className="block text-xs text-slate-400">{t('Nom', 'Name')}
-              <input ref={nameRef} autoFocus enterKeyHint="next" value={pEdit.name} maxLength={80} onChange={e => setPEdit({ ...pEdit, name: e.target.value })} onKeyDown={goNext('[data-pf-sell]')} className={`${field} mt-1`} data-pf-name />
+              <input ref={nameRef} autoFocus autoComplete="off" autoCorrect="off" name="df-product-name" enterKeyHint="next" value={pEdit.name} maxLength={80} onChange={e => setPEdit({ ...pEdit, name: e.target.value })} onKeyDown={goNext('[data-pf-sell]')} className={`${field} mt-1`} data-pf-name />
             </label>
             <div className={`grid gap-2 ${pEdit.id ? 'grid-cols-1' : 'grid-cols-2'}`}>
               <label className="block text-xs text-slate-400">{t('Prix de vente (Ar)', 'Selling price (Ar)')}
-                <input inputMode="numeric" enterKeyHint={pEdit.id ? 'done' : 'next'} value={pEdit.sell} onChange={e => setPEdit({ ...pEdit, sell: e.target.value })} onKeyDown={pEdit.id ? undefined : goNext('[data-pf-qty]')} className={`${field} mt-1 text-lg font-bold`} data-pf-sell />
+                <input inputMode="numeric" autoComplete="off" name="df-product-price" enterKeyHint={pEdit.id ? 'done' : 'next'} value={pEdit.sell} onChange={e => setPEdit({ ...pEdit, sell: e.target.value })} onKeyDown={pEdit.id ? undefined : goNext('[data-pf-qty]')} className={`${field} mt-1 text-lg font-bold`} data-pf-sell />
               </label>
               {!pEdit.id && (
                 <label className="block text-xs text-slate-400">{t('Quantité en stock', 'Quantity in stock')}
-                  <input inputMode="decimal" enterKeyHint="done" value={pEdit.qty} onChange={e => setPEdit({ ...pEdit, qty: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); saveProduct(true); } }} className={`${field} mt-1 text-lg font-bold`} placeholder="0" data-pf-qty />
+                  <input inputMode="decimal" autoComplete="off" name="df-product-qty" enterKeyHint="done" value={pEdit.qty} onChange={e => setPEdit({ ...pEdit, qty: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); saveProduct(true); } }} className={`${field} mt-1 text-lg font-bold`} placeholder="0" data-pf-qty />
                 </label>
               )}
             </div>
@@ -374,7 +374,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
               </div>
             </details>
             {error && <div role="alert" className="text-sm text-rose-300">{error}</div>}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2" data-form-actions>
               <button type="button" onClick={() => setPEdit(null)} className="min-h-[44px] rounded-lg border border-slate-700 text-slate-200 text-sm font-semibold">{t('Annuler', 'Cancel')}</button>
               <button type="button" onClick={fb('save', () => saveProduct(false))} className="min-h-[44px] rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-semibold">{t('Enregistrer', 'Save')}</button>
             </div>

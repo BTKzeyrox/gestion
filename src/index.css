@@ -1250,6 +1250,15 @@ html.theme-light [class*="rounded-2xl"][class*="border"], html.theme-light [clas
 
 /* Clavier ouvert (téléphone) : la barre du bas ne compte plus dans la mise en page (voir App.tsx, data-kb) */
 html[data-kb="1"] { --bnh: 0px !important; }
+/* Clavier ouvert : la fenêtre ne dépasse jamais la partie visible (le clavier ne cache plus le bas du formulaire) ;
+   son contenu défile à l'intérieur, et on gagne un peu de place en haut. */
+body:has(header.df-topbar) .fixed.inset-0.flex:not([class*="z-[9999]"]) > * { max-height: 100% !important; }
+html[data-kb="1"] body:has(header.df-topbar) .fixed.inset-0.flex:not([class*="z-[9999]"]) {
+  padding-top: calc(var(--hdr, 65px) + 0.5rem);
+  padding-bottom: 0;
+}
+/* Boutons Annuler / Enregistrer toujours visibles en bas du formulaire, même quand il défile */
+[data-form-actions] { position: sticky; bottom: -1rem; margin-left: -1rem; margin-right: -1rem; padding: 0.5rem 1rem calc(0.75rem + env(safe-area-inset-bottom)); background: #0f1722; border-top: 1px solid rgba(51,65,85,.7); z-index: 2; }
 
 /* Chargement doux des images (voir utils/softImage.ts) : fond qui respire pendant le téléchargement, puis fondu à l'arrivée */
 @keyframes df-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
