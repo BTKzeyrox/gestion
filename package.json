@@ -150,6 +150,7 @@
     "check:health-notif": "npx --yes tsx scripts/check-health-notif.ts",
     "check:watch-shared": "npx --yes tsx scripts/check-watch-shared.ts",
     "check:health-acks-shared": "npx --yes tsx scripts/check-health-acks-shared.ts",
+    "check:lot": "npx --yes tsx scripts/check-lot.ts",
     "check:stock-categories": "npx --yes tsx scripts/check-stock-categories.ts",
     "check:stock-spaces": "npx --yes tsx scripts/check-stock-spaces.ts",
     "check:stock-links": "npx --yes tsx scripts/check-stock-links.ts",

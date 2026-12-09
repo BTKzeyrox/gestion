@@ -158,6 +158,42 @@ export function stockPeriod(products: Product[], moves: StockMove[], start: stri
   return r;
 }
 
+// ---------- Achat par lot (carton) : prix par pièce, moyenne pondérée, pertes avec raison ----------
+const numOf = (v: unknown): number => Number(String(v ?? '').replace(/[\s\u00a0]/g, '').replace(',', '.'));
+export interface LotDraft { cartons: string | number; perCarton: string | number; cartonPrice: string | number; transport?: string | number; broken?: string | number }
+export type LotResult =
+  | { ok: true; pieces: number; sellable: number; total: number; unit: number }
+  | { ok: false; error: 'cartons' | 'per' | 'price' | 'transport' | 'broken' };
+/**
+ * Prix d'un lot : total payé = prix du carton × cartons + transport ; pièces vendables = pièces − pièces cassées à l'arrivée ;
+ * prix par pièce = total ÷ pièces vendables (arrondi à l'Ar). La casse à l'arrivée est donc DÉJÀ dans le prix par pièce : on ne la compte pas une 2e fois en perte.
+ */
+export function lotCost(d: LotDraft): LotResult {
+  const cartons = numOf(d.cartons), per = numOf(d.perCarton), price = numOf(d.cartonPrice);
+  const transport = d.transport === undefined || String(d.transport).trim() === '' ? 0 : numOf(d.transport);
+  const broken = d.broken === undefined || String(d.broken).trim() === '' ? 0 : numOf(d.broken);
+  if (!Number.isInteger(cartons) || cartons < 1 || cartons > 100000) return { ok: false, error: 'cartons' };
+  if (!Number.isInteger(per) || per < 1 || per > 100000) return { ok: false, error: 'per' };
+  if (!Number.isFinite(price) || price <= 0 || price > 1e10) return { ok: false, error: 'price' };
+  if (!Number.isFinite(transport) || transport < 0 || transport > 1e10) return { ok: false, error: 'transport' };
+  const pieces = cartons * per;
+  if (!Number.isInteger(broken) || broken < 0 || broken >= pieces) return { ok: false, error: 'broken' };
+  const total = Math.round(price * cartons + transport), sellable = pieces - broken;
+  return { ok: true, pieces, sellable, total, unit: Math.max(1, Math.round(total / sellable)) };
+}
+/** Nouveau prix d'achat quand on remet du stock : moyenne pondérée (ce qui reste × ancien prix + ce qui arrive × nouveau prix). Sans stock ou sans ancien prix : le nouveau prix. */
+export function weightedBuyPrice(haveQty: number, oldPrice: number, inQty: number, inUnit: number): number {
+  if (!(inQty > 0) || !(inUnit > 0)) return oldPrice;
+  if (!(haveQty > 0) || !(oldPrice > 0)) return Math.round(inUnit);
+  return Math.round((haveQty * oldPrice + inQty * inUnit) / (haveQty + inQty));
+}
+export const LOSS_REASONS = ['Casse', 'Vol', 'Périmé', 'Autre'] as const;
+export type LossReason = typeof LOSS_REASONS[number];
+export const LOSS_REASONS_EN: Record<LossReason, string> = { Casse: 'Breakage', Vol: 'Theft', Périmé: 'Expired', Autre: 'Other' };
+/** Note d'une perte : « Perte : Casse — détail ». La raison se relit avec `lossReasonOf`. */
+export const lossNote = (reason: LossReason, note?: string): string => `Perte : ${reason}${note && note.trim() ? ` — ${note.trim()}` : ''}`.slice(0, 300);
+export const lossReasonOf = (note?: string): LossReason | null => { const m = /^Perte : (Casse|Vol|Périmé|Autre)/.exec(note || ''); return m ? (m[1] as LossReason) : null; };
+
 /** Montant d'un achat de stock (S3.3) : quantité × prix payé par unité, arrondi à l'Ar. 0 si le prix n'est pas connu. */
 export const purchaseAmount = (qty: number, unitCost?: number): number => Math.round(Math.abs(qty) * (unitCost || 0));
 

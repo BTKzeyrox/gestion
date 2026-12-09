@@ -144,7 +144,7 @@ export const stockMethods = defineMethods({
    * Entrée, sortie ou ajustement. Une sortie qui dépasse le stock est refusée ('stock') ; un ajustement ne peut pas rendre le stock négatif.
    * `withExpense` (entrée avec un prix payé) : crée aussi une dépense « Achats » du même montant, liée à l'entrée (S3.3).
    */
-  addStockMove(d: MoveDraft, opts: { withExpense?: boolean } = {}): { success: boolean; error?: string; id?: string; cashId?: string } {
+  addStockMove(d: MoveDraft, opts: { withExpense?: boolean; expenseAmount?: number; avgPrice?: boolean } = {}): { success: boolean; error?: string; id?: string; cashId?: string } {
     if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
     const v = checkMoveDraft(d);
     if (!v.ok) return { success: false, error: v.error };
@@ -157,13 +157,18 @@ export const stockMethods = defineMethods({
     const id = `mv-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
     let cashId: string | undefined;
     if (opts.withExpense && v.clean.type === 'in') {
-      const amount = purchaseAmount(v.clean.qty, v.clean.unit_cost_ar);
+      const amount = opts.expenseAmount && opts.expenseAmount >= 1 ? Math.round(opts.expenseAmount) : purchaseAmount(v.clean.qty, v.clean.unit_cost_ar);
       if (amount < 1) return { success: false, error: 'cost' }; // pas de prix : pas de dépense à créer
       const c = this.addCash({ kind: 'out', category: 'Achats', amount, date: v.clean.date, note: `Stock : ${p.name} (${v.clean.qty} ${p.unit})`, ...(v.clean.supplier_id ? { supplier_id: v.clean.supplier_id } : {}) });
       if (!c.success) return { success: false, error: c.error };
       cashId = c.id;
     }
     this.stockMoves = [{ id, ...v.clean, ...(cashId ? { cash_id: cashId } : {}), created_by: this.currentUser.id, created_at: now, updated_at: now }, ...this.stockMoves];
+    // Réapprovisionnement : le prix d'achat du produit devient la moyenne pondérée (ancien stock × ancien prix + arrivage × nouveau prix)
+    if (opts.avgPrice && v.clean.type === 'in' && (v.clean.unit_cost_ar || 0) > 0) {
+      const np = weightedBuyPrice(have, p.buy_price_ar, v.clean.qty, v.clean.unit_cost_ar as number);
+      if (np !== p.buy_price_ar) this.products = this.products.map(x => x.id === p.id ? { ...x, buy_price_ar: np, updated_at: now } : x);
+    }
     this.notify();
     return { success: true, id, cashId };
   },

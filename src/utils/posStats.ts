@@ -5,7 +5,7 @@
 import type { CashEntry, Product, StockMove } from '../types';
 import { dayClosing, lineTotal, parseSaleNote, type DayClosing, type SaleView } from './pos';
 import { shiftDate } from './posSales';
-import { productStorage, stockRows, type StockRow } from './stock';
+import { lossReasonOf, productStorage, stockRows, type StockRow } from './stock';
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
@@ -97,7 +97,7 @@ export const topMargin = (rows: SoldProduct[], n = 5): SoldProduct[] => rows.fil
 
 // ---------- Pertes, bénéfice net, résultat par produit, valeur par stockage ----------
 export interface LossRow { product: Product; qty: number; cost: number | null }
-export interface LossSummary { rows: LossRow[]; cost: number; withoutCost: number }
+export interface LossSummary { rows: LossRow[]; cost: number; withoutCost: number; byReason: { reason: string; qty: number; cost: number }[] }
 
 /**
  * Pertes entre `start` et `end` : les ajustements négatifs (après comptage) et les sorties qui ne sont ni des ventes (ni leurs retours) ni des lignes de travail,
@@ -106,14 +106,19 @@ export interface LossSummary { rows: LossRow[]; cost: number; withoutCost: numbe
 export function lossSummary(moves: StockMove[], products: Product[], start: string, end: string): LossSummary {
   const byId = new Map(products.map(p => [p.id, p]));
   const acc = new Map<string, number>();
+  const why = new Map<string, { qty: number; cost: number }>();
   for (const m of moves) {
     if (m.date < start || m.date > end || !byId.has(m.product_id) || m.work_post_id || parseSaleNote(m.note)) continue;
     const q = m.type === 'out' ? Math.abs(m.qty) : m.type === 'adjust' && m.qty < 0 ? Math.abs(m.qty) : 0;
-    if (q > 0) acc.set(m.product_id, round2((acc.get(m.product_id) ?? 0) + q));
+    if (q > 0) {
+      acc.set(m.product_id, round2((acc.get(m.product_id) ?? 0) + q));
+      const r = lossReasonOf(m.note) ?? 'Autre', w = why.get(r) ?? { qty: 0, cost: 0 };
+      why.set(r, { qty: round2(w.qty + q), cost: w.cost + Math.round(q * (byId.get(m.product_id)?.buy_price_ar || 0)) });
+    }
   }
   const rows: LossRow[] = [...acc].map(([id, qty]) => { const p = byId.get(id)!; return { product: p, qty, cost: p.buy_price_ar > 0 ? Math.round(qty * p.buy_price_ar) : null }; })
     .sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0) || a.product.name.localeCompare(b.product.name));
-  return { rows, cost: rows.reduce((t, r) => t + (r.cost ?? 0), 0), withoutCost: rows.filter(r => r.cost === null).length };
+  return { rows, cost: rows.reduce((t, r) => t + (r.cost ?? 0), 0), withoutCost: rows.filter(r => r.cost === null).length, byReason: [...why].map(([reason, v]) => ({ reason, ...v })).sort((x, y) => y.cost - x.cost) };
 }
 
 export interface ProfitSummary { sold: number; cost: number; margin: number; loss: number; net: number; withoutCost: number }

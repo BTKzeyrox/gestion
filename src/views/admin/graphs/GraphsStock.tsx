@@ -138,15 +138,16 @@ export const GraphsStock: React.FC<Props> = ({ range, today, lang, spaceId, show
       )}
       {show('profitloss') && (
         <GraphCard id="profitloss" title={t('Bénéfice et pertes', 'Profit and losses')}
-          note={`${t('Marge des ventes moins pertes (ajustements négatifs et sorties qui ne sont pas des ventes), au prix d\'achat actuel. Les sorties du travail ne sont pas des pertes.', 'Sales margin minus losses (negative adjustments and exits that are not sales), at current purchase price. Work exits are not losses.')} ${scope}`}>
+          note={`${t('Marge des ventes moins pertes (ajustements négatifs et sorties qui ne sont pas des ventes), au prix d\'achat actuel. Les sorties du travail ne sont pas des pertes. Les achats (argent dépensé) ne sont PAS soustraits ici : seul le coût des pièces vendues compte, donc rien n\'est compté deux fois. La casse à l\'arrivée est déjà dans le prix par pièce.', 'Sales margin minus losses (negative adjustments and exits that are not sales), at current purchase price. Work exits are not losses.')} ${scope}`}>
           {sold.length === 0 && loss.rows.length === 0 ? none('Aucune vente ni perte sur cette période.', 'No sales or losses in this period.') : (
             <>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
-                {([[t('Vendu', 'Sold'), ar(profit.sold), ''], [t('Achat', 'Purchase'), ar(profit.cost), ''], [t('Marge', 'Margin'), ar(profit.margin), ''], [t('Pertes', 'Losses'), ar(profit.loss), profit.loss > 0 ? 'text-rose-300' : ''], [t('Bénéfice net', 'Net profit'), ar(profit.net), profit.net < 0 ? 'text-rose-300' : 'text-emerald-300']] as [string, string, string][]).map(([k, v, tone]) => (
+                {([[t('Vendu', 'Sold'), ar(profit.sold), ''], [t('Coût des pièces vendues', 'Cost of pieces sold'), ar(profit.cost), ''], [t('Marge', 'Margin'), ar(profit.margin), ''], [t('Pertes', 'Losses'), ar(profit.loss), profit.loss > 0 ? 'text-rose-300' : ''], [t('Bénéfice net', 'Net profit'), ar(profit.net), profit.net < 0 ? 'text-rose-300' : 'text-emerald-300']] as [string, string, string][]).map(([k, v, tone]) => (
                   <div key={k} className="rounded-lg border border-slate-700 bg-slate-900/60 p-2 min-w-0"><div className="text-[11px] text-slate-400">{k}</div><div className={`text-xs sm:text-sm font-bold break-words ${tone || 'text-white'}`}>{v}</div></div>
                 ))}
               </div>
               {profit.withoutCost > 0 && <div className="text-[11px] text-amber-300">{t(`${profit.withoutCost} produit${profit.withoutCost > 1 ? 's' : ''} sans prix d'achat : pas compté${profit.withoutCost > 1 ? 's' : ''} dans le coût.`, `${profit.withoutCost} product${profit.withoutCost > 1 ? 's' : ''} without a purchase price: not counted in the cost.`)}</div>}
+              {loss.byReason.length > 0 && <div className="text-[12px] text-slate-300">{t('Pertes par raison', 'Losses by reason')} : {loss.byReason.map(x => `${x.reason} ${ar(x.cost)}`).join(' · ')}</div>}
               {loss.rows.some(r => r.cost !== null) ? (
                 <RankBars lang={lang} ariaLabel={t('Pertes par produit', 'Losses by product')} barClass="bg-rose-500" items={loss.rows.filter(r => r.cost !== null).slice(0, 5).map(x => ({ key: x.product.id, label: x.product.name, value: x.cost as number, valueText: `${compactNumber(x.cost as number)} Ar · ${num(x.qty)} ${x.product.unit}` }))} />
               ) : none('Aucune perte sur cette période.', 'No losses in this period.')}

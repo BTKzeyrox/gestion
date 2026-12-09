@@ -11,7 +11,7 @@ import { useLockBodyScroll } from '../../utils/useLockBodyScroll';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { todayMada } from '../../utils/stats';
 import { compressImageToDataUrl } from '../../utils/imageUtils';
-import { ALL_SPACES, sellValueOf, stockSellValue, withoutBuyPrice, categoryKey, categoryOptions, checkMoveDraft, cleanCategoryName, DEFAULT_STORAGE_ID, inSpace, productStorage, purchaseAmount, runOutSoon, stockRows, stockValue } from '../../utils/stock';
+import { ALL_SPACES, sellValueOf, stockSellValue, withoutBuyPrice, categoryKey, categoryOptions, checkMoveDraft, cleanCategoryName, DEFAULT_STORAGE_ID, inSpace, productStorage, purchaseAmount, lotCost, lossNote, LOSS_REASONS, LOSS_REASONS_EN, type LossReason, runOutSoon, stockRows, stockValue } from '../../utils/stock';
 import { StockCategoriesDialog } from './StockCategoriesDialog';
 import { productNavId, STORAGE_FLASH_MS } from '../../utils/storageNav';
 import type { Product, StockMoveType } from '../../types';
@@ -26,7 +26,7 @@ export type StockFilter = 'all' | 'low' | 'empty';
 const NEW_CAT = '__new__';
 const NONE_CAT = '__none__';
 const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-interface MoveEditor { product: Product; type: StockMoveType; qty: string; date: string; cost: string; note: string; expense: boolean; supplier: string }
+interface MoveEditor { product: Product; type: StockMoveType; qty: string; date: string; cost: string; note: string; expense: boolean; supplier: string; lot: boolean; cartons: string; per: string; cartonPrice: string; transport: string; broken: string; reason: LossReason }
 
 const field = 'w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-900/60 px-3 text-sm text-white';
 const card = 'bg-[#0f1722] border rounded-xl border-slate-700 p-3 sm:p-4 space-y-3';
@@ -136,13 +136,18 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
   const quickMove = (p: Product, type: 'in' | 'out') => { setError(''); const r = db.addStockMove({ product_id: p.id, type, qty: 1, date: today, note: '' }); if (!r.success) setError(say(r.error)); };
   const removeProduct = (id: string) => { const r = db.deleteProduct(id); setConfirmId(null); if (!r.success) setError(say(r.error)); };
 
-  const newMove = (p: Product, type: StockMoveType) => { setError(''); setMEdit({ product: p, type, qty: '', date: today, cost: type === 'in' && p.buy_price_ar ? String(p.buy_price_ar) : '', note: '', expense: false, supplier: '' }); };
+  const newMove = (p: Product, type: StockMoveType) => { setError(''); setMEdit({ product: p, type, qty: '', date: today, cost: type === 'in' && p.buy_price_ar ? String(p.buy_price_ar) : '', note: '', expense: false, supplier: '', lot: false, cartons: '', per: '', cartonPrice: '', transport: '', broken: '', reason: 'Casse' }); };
   const costNum = mEdit ? Number(String(mEdit.cost).replace(/[\s\u00a0]/g, '').replace(',', '.')) : 0;
   const qtyNum = mEdit ? Number(String(mEdit.qty).replace(/[\s\u00a0]/g, '').replace(',', '.')) : 0;
-  const expenseAmount = mEdit && mEdit.type === 'in' && Number.isFinite(costNum) && Number.isFinite(qtyNum) ? purchaseAmount(qtyNum, costNum) : 0;
+  const lotRes = mEdit && mEdit.type === 'in' && mEdit.lot ? lotCost({ cartons: mEdit.cartons, perCarton: mEdit.per, cartonPrice: mEdit.cartonPrice, transport: mEdit.transport, broken: mEdit.broken }) : null;
+  const lotOk = lotRes && lotRes.ok ? lotRes : null;
+  const expenseAmount = lotOk ? lotOk.total : mEdit && mEdit.type === 'in' && Number.isFinite(costNum) && Number.isFinite(qtyNum) ? purchaseAmount(qtyNum, costNum) : 0;
   const saveMove = () => {
     if (!mEdit) return;
-    const r = db.addStockMove({ product_id: mEdit.product.id, type: mEdit.type, qty: mEdit.qty, date: mEdit.date, note: mEdit.note, unit_cost: mEdit.type === 'in' ? mEdit.cost : undefined, supplier_id: mEdit.type === 'in' ? mEdit.supplier : undefined }, { withExpense: mEdit.type === 'in' && mEdit.expense });
+    if (mEdit.type === 'in' && mEdit.lot && !lotOk) { setError(t('Complète le lot : cartons, pièces par carton et prix du carton (casse inférieure au nombre de pièces).', 'Complete the lot: cartons, pieces per carton and carton price (breakage below the piece count).')); return; }
+    const lotNote = lotOk ? `Lot : ${mEdit.cartons} × ${mEdit.per} = ${lotOk.pieces} pièces${Number(mEdit.broken) > 0 ? `, ${mEdit.broken} cassées à l'arrivée` : ''}, total payé ${lotOk.total} Ar${mEdit.note ? ` — ${mEdit.note}` : ''}`.slice(0, 300) : mEdit.note;
+    const note = mEdit.type === 'out' ? lossNote(mEdit.reason, mEdit.note) : lotNote;
+    const r = db.addStockMove({ product_id: mEdit.product.id, type: mEdit.type, qty: lotOk ? lotOk.sellable : mEdit.qty, date: mEdit.date, note, unit_cost: mEdit.type === 'in' ? (lotOk ? lotOk.unit : mEdit.cost) : undefined, supplier_id: mEdit.type === 'in' ? mEdit.supplier : undefined }, { withExpense: mEdit.type === 'in' && mEdit.expense, avgPrice: mEdit.type === 'in', ...(lotOk ? { expenseAmount: lotOk.total } : {}) });
     if (!r.success) { setError(say(r.error)); return; }
     setMEdit(null);
   };
@@ -392,23 +397,51 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
                   className={`min-h-[44px] rounded-lg text-sm font-semibold border ${mEdit.type === x ? 'bg-emerald-700 border-emerald-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-300'}`}>{typeLabel(x)}</button>
               ))}
             </div>
-            <label className="block text-xs text-slate-400">{mEdit.type === 'adjust' ? t('Quantité à ajouter ou retirer (ex. −3 après un comptage)', 'Quantity to add or remove (e.g. −3 after a count)') : t(`Quantité (${mEdit.product.unit})`, `Quantity (${mEdit.product.unit})`)}
+            {!(mEdit.type === 'in' && mEdit.lot) && <label className="block text-xs text-slate-400">{mEdit.type === 'adjust' ? t('Quantité à ajouter ou retirer (ex. −3 après un comptage)', 'Quantity to add or remove (e.g. −3 after a count)') : t(`Quantité (${mEdit.product.unit})`, `Quantity (${mEdit.product.unit})`)}
               <input autoFocus inputMode="decimal" value={mEdit.qty} onChange={e => setMEdit({ ...mEdit, qty: e.target.value })} className={`${field} mt-1`} />
-            </label>
+            </label>}
+            {mEdit.type === 'out' && (
+              <div className="space-y-1" role="group" aria-label={t('Raison de la perte', 'Loss reason')}>
+                <div className="text-xs text-slate-400">{t('Pourquoi sort-il ? (compté comme perte, pas comme vente)', 'Why is it leaving? (counted as a loss, not a sale)')}</div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {LOSS_REASONS.map(x => (
+                    <button key={x} type="button" aria-pressed={mEdit.reason === x} onClick={() => setMEdit({ ...mEdit, reason: x })}
+                      className={`min-h-[44px] rounded-lg text-xs font-semibold border ${mEdit.reason === x ? 'bg-rose-700 border-rose-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-300'}`}>{lang === 'en' ? LOSS_REASONS_EN[x] : x}</button>
+                  ))}
+                </div>
+              </div>
+            )}
             <label className="block text-xs text-slate-400">{t('Date', 'Date')}
               <input type="date" value={mEdit.date} onChange={e => setMEdit({ ...mEdit, date: e.target.value })} className={`${field} mt-1`} />
             </label>
             {mEdit.type === 'in' && (
               <>
+                <label className="flex items-start gap-2 text-sm text-slate-200 min-h-[44px]">
+                  <input type="checkbox" checked={mEdit.lot} onChange={e => setMEdit({ ...mEdit, lot: e.target.checked })} className="mt-1 w-5 h-5" />
+                  <span>{t('J\'ai le prix du lot (carton) : calculer le prix par pièce', 'I have the lot (carton) price: compute the price per piece')}</span>
+                </label>
+                {mEdit.lot && (
+                  <div className="grid grid-cols-2 gap-2">
+                    {([['cartons', t('Nombre de cartons', 'Cartons')], ['per', t('Pièces par carton', 'Pieces per carton')], ['cartonPrice', t('Prix d\'un carton (Ar)', 'Carton price (Ar)')], ['transport', t('Transport (Ar, facultatif)', 'Transport (Ar, optional)')], ['broken', t('Cassées à l\'arrivée', 'Broken on arrival')]] as [keyof MoveEditor, string][]).map(([k, label]) => (
+                      <label key={k} className="block text-xs text-slate-400">{label}
+                        <input inputMode="numeric" value={String(mEdit[k])} onChange={e => setMEdit({ ...mEdit, [k]: e.target.value })} className={`${field} mt-1`} />
+                      </label>
+                    ))}
+                    <div className="col-span-2 text-[12px] text-slate-300">{lotOk
+                      ? <>{t('Total payé', 'Total paid')} <b>{ar(lotOk.total)}</b> · {lotOk.sellable} {t('pièces vendables', 'sellable pieces')} → <b className="text-emerald-300">{t('coût par pièce', 'cost per piece')} {ar(lotOk.unit)}</b></>
+                      : t('Remplis les champs pour voir le prix par pièce.', 'Fill in the fields to see the price per piece.')}</div>
+                  </div>
+                )}
                 <label className="block text-xs text-slate-400">{t('Fournisseur (facultatif)', 'Supplier (optional)')}
                   <select value={mEdit.supplier} onChange={e => setMEdit({ ...mEdit, supplier: e.target.value })} className={`${field} mt-1`}>
                     <option value="">{t('— Aucun —', '— None —')}</option>
                     {db.getSuppliers().filter(s => s.active !== false).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </select>
                 </label>
-                <label className="block text-xs text-slate-400">{t('Prix payé par unité (Ar, facultatif)', 'Price paid per unit (Ar, optional)')}
+                {!mEdit.lot && <label className="block text-xs text-slate-400">{t('Prix payé par unité (Ar, facultatif)', 'Price paid per unit (Ar, optional)')}
                   <input inputMode="numeric" value={mEdit.cost} onChange={e => setMEdit({ ...mEdit, cost: e.target.value })} className={`${field} mt-1`} />
-                </label>
+                </label>}
+                <div className="text-[11px] text-slate-400">{t('Le prix d\'achat du produit devient la moyenne entre l\'ancien stock et cet arrivage.', 'The product buy price becomes the average of the old stock and this delivery.')}</div>
                 <label className="flex items-start gap-2 text-sm text-slate-200 min-h-[44px]">
                   <input type="checkbox" checked={mEdit.expense} onChange={e => setMEdit({ ...mEdit, expense: e.target.checked })} className="mt-1 w-5 h-5" />
                   <span>{t('Créer aussi la dépense « Achats » dans les Finances', 'Also create the “Achats” expense in Finances')}{expenseAmount > 0 ? <b className="text-amber-300"> — {ar(expenseAmount)}</b> : null}</span>
