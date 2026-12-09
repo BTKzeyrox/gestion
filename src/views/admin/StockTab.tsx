@@ -328,10 +328,6 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
             <div className="flex items-center gap-3">
               {pEdit.photo ? <SafeImage src={pEdit.photo} alt="" className="w-16 h-16 rounded-lg object-cover border border-slate-700" /> : <div aria-hidden="true" className="w-16 h-16 rounded-lg border border-dashed border-slate-700" />}
               <div className="flex-1 flex flex-wrap gap-2">
-                <label className={`min-h-[44px] px-3 rounded-lg border border-slate-600 text-slate-200 text-sm font-semibold flex items-center cursor-pointer ${photoBusy ? 'opacity-50 pointer-events-none' : ''}`}>
-                  {photoBusy ? t('Envoi…', 'Sending…') : pEdit.photo ? t('Changer la photo', 'Change photo') : t('Ajouter une photo', 'Add a photo')}
-                  <input type="file" accept="image/*" className="sr-only" disabled={photoBusy} onChange={e => { void pickPhoto(e.target.files?.[0]); e.target.value = ''; }} />
-                </label>
                 {pEdit.photo && <button type="button" onClick={() => setPEdit({ ...pEdit, photo: '' })} className="min-h-[44px] px-3 rounded-lg border border-slate-700 text-slate-300 text-sm">{t('Retirer', 'Remove')}</button>}
               </div>
             </div>
@@ -374,11 +370,17 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
               </div>
             </details>
             {error && <div role="alert" className="text-sm text-rose-300">{error}</div>}
-            <div className="grid grid-cols-2 gap-2" data-form-actions>
-              <button type="button" onClick={() => setPEdit(null)} className="min-h-[44px] rounded-lg border border-slate-700 text-slate-200 text-sm font-semibold">{t('Annuler', 'Cancel')}</button>
-              <button type="button" onClick={fb('save', () => saveProduct(false))} className="min-h-[44px] rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-semibold">{t('Enregistrer', 'Save')}</button>
+            <div className="space-y-2" data-form-actions>
+              <div className="grid grid-cols-[auto_1fr_1fr] gap-2">
+                <label className={`min-h-[44px] px-3 rounded-lg border border-sky-500 text-sky-200 text-sm font-semibold flex items-center justify-center cursor-pointer whitespace-nowrap ${photoBusy ? 'opacity-50 pointer-events-none' : ''}`}>
+                  {photoBusy ? t('Envoi…', 'Sending…') : <>📷 {t('Photo', 'Photo')}</>}
+                  <input type="file" accept="image/*" className="sr-only" disabled={photoBusy} onChange={e => { void pickPhoto(e.target.files?.[0]); e.target.value = ''; }} />
+                </label>
+                <button type="button" onClick={() => setPEdit(null)} className="min-h-[44px] rounded-lg border border-slate-700 text-slate-200 text-sm font-semibold">{t('Annuler', 'Cancel')}</button>
+                <button type="button" onClick={fb('save', () => saveProduct(false))} className="min-h-[44px] rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-semibold">{t('Enregistrer', 'Save')}</button>
+              </div>
+              {!pEdit.id && <button type="button" onClick={fb('save', () => saveProduct(true))} className="w-full min-h-[44px] rounded-lg border border-emerald-600 text-emerald-300 text-sm font-semibold">{t('Enregistrer et ajouter un autre', 'Save and add another')}</button>}
             </div>
-            {!pEdit.id && <button type="button" onClick={fb('save', () => saveProduct(true))} className="w-full min-h-[44px] rounded-lg border border-emerald-600 text-emerald-300 text-sm font-semibold">{t('Enregistrer et ajouter un autre', 'Save and add another')}</button>}
           </div>
         </div>,
         document.body,
