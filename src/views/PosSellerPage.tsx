@@ -15,7 +15,8 @@ import { showToast } from '../components/ToastHost';
 import { PosProductCard } from '../components/pos/PosProductCard';
 import { PosHoldQuantity } from '../components/pos/PosHoldQuantity';
 import { PosSettingsButton, PosTopBar } from '../components/pos/PosTopBar';
-import { type PosSort } from '../utils/posSort';
+import { PosSettingsAction, PosSettingsSection } from '../components/pos/PosSettingsPage';
+import { type PosSort, type PosSortKey } from '../utils/posSort';
 import { densityOf, gridClass, type PosCols } from '../utils/posCols';
 import { loadPosCols, loadPosSort, loadPosSpace, savePosCols, savePosSort, savePosSpace } from '../utils/posDevice'; // réglages d'affichage seulement ; jamais de stockage local dans cette page
 import { PosTicket } from '../components/pos/PosTicket';
@@ -275,13 +276,11 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
       tabs={[{ id: 'sell', label: t('Vente', 'Sale') }, { id: 'sales', label: t('Mes ventes', 'My sales') }]} tab={tab} onTab={id => setTab(id as typeof tab)} />
   );
 
-  return (
-    <div className="space-y-3 max-w-3xl lg:max-w-none mx-auto pb-24 lg:pb-4" {...(l === 'en' ? { 'data-notranslate': '' } : {})} data-pos-seller-page {...(fullscreen ? { 'data-pos-fullscreen': '' } : {})}>
-      <div className="bg-[#0f1722] border rounded-xl border-slate-700 p-3 sm:p-4 space-y-2">
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <h1 className="text-base sm:text-lg font-bold text-white flex items-center gap-2"><ShoppingCart className="w-5 h-5 text-emerald-300" aria-hidden="true" />{t('Caisse', 'Cash register')}{fullscreen && userName ? <span className="text-xs font-normal text-slate-400 truncate"> · {userName}</span> : null}</h1>
-            <p className="text-[11px] text-slate-400">{t('Tapez le nom du produit, touchez-le, encaissez en espèces. Sans réseau, vous pouvez continuer : les ventes partent toutes seules au retour de la connexion.', 'Type the product name, tap it, take cash. Without a network you can keep going: sales are sent automatically when the connection is back.')}</p>
+  // Page « Réglages » (engrenage) : tout ce qui ne sert pas à chaque vente
+  const settingsView = shown.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols, hide: ['week', 'month'] as PosSortKey[] } : undefined;
+  const helpText = t('Tapez le nom du produit, touchez-le, encaissez en espèces. Sans réseau, vous pouvez continuer : les ventes partent toutes seules au retour de la connexion.', 'Type the product name, tap it, take cash. Without a network you can keep going: sales are sent automatically when the connection is back.');
+  const settingsExtra = (close: () => void) => (<>
+    {(Object.keys(spaceNames).length > 1 || spaces.length > 1) && <PosSettingsSection title={t('Stockage qui vend', 'Selling storage')} data="data-pos-settings-space"><div>
             {mySpace && Object.keys(spaceNames).length > 1 && <div className="mt-1.5 space-y-1.5" data-pos-space-fixed>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[11px] text-slate-400">{t('Vend sur :', 'Selling from:')}</span>
@@ -300,18 +299,25 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
               <span className="text-[11px] text-slate-400">{t('Vend sur :', 'Selling from:')}</span>
               {spaces.map(s => <button key={s.id} type="button" aria-pressed={current?.id === s.id} disabled={cart.length > 0 && current?.id !== s.id} onClick={() => pickSpace(s.id)} title={cart.length > 0 && current?.id !== s.id ? t('Videz le ticket pour changer de stockage.', 'Empty the ticket to change storage.') : undefined} className={`min-h-[36px] max-w-[11rem] px-3 rounded-full text-sm font-semibold border truncate disabled:opacity-40 ${current?.id === s.id ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-300'}`} data-pos-space-chip>{s.name}</button>)}
             </div>}
+    </div></PosSettingsSection>}
+    <PosSettingsSection title={t('Produits et stock', 'Products and stock')}>
+      {canAdd && <PosSettingsAction data="data-pos-add-open" onClick={() => { close(); setAddOpen(true); }}><Plus className="w-5 h-5" aria-hidden="true" />{t('Nouveau produit', 'New product')}</PosSettingsAction>}
+      <PosSettingsAction data="data-pos-plan-toggle" onClick={() => { close(); setTab('sell'); setPlanOpen(v => !v); }}><LayoutGrid className="w-5 h-5" aria-hidden="true" />{planOpen ? t('Fermer le plan du stock', 'Close the stock plan') : t('Plan du stock', 'Stock plan')}</PosSettingsAction>
+      <PosSettingsAction data="data-pos-refresh" disabled={loading || salesState === 'loading'} onClick={() => { void (tab === 'sales' ? loadSales() : loadProducts()); if (tab !== 'sales') sp.retry(); }}><RefreshCw className={`w-5 h-5 ${(loading || salesState === 'loading') ? 'animate-spin' : ''}`} aria-hidden="true" />{t('Actualiser les données', 'Refresh data')}</PosSettingsAction>
+    </PosSettingsSection>
+    {fullscreen && onLogout && <PosSettingsSection title={t('Compte', 'Account')}><PosSettingsAction data="data-pos-seller-logout" tone="danger" onClick={() => { close(); requestLogout(); }}><LogOut className="w-5 h-5" aria-hidden="true" />{t('Déconnexion', 'Log out')}</PosSettingsAction></PosSettingsSection>}
+  </>);
+
+  return (
+    <div className="space-y-3 max-w-3xl lg:max-w-none mx-auto pb-24 lg:pb-4" {...(l === 'en' ? { 'data-notranslate': '' } : {})} data-pos-seller-page {...(fullscreen ? { 'data-pos-fullscreen': '' } : {})}>
+      <div className="bg-[#0f1722] border rounded-xl border-slate-700 p-3 sm:p-4 space-y-2">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-base sm:text-lg font-bold text-white flex items-center gap-2"><ShoppingCart className="w-5 h-5 text-emerald-300" aria-hidden="true" />{t('Caisse', 'Cash register')}{fullscreen && userName ? <span className="text-xs font-normal text-slate-400 truncate"> · {userName}</span> : null}</h1>
             <PosDayChipSeller t={t} onOpen={() => setTab('sales')} refreshKey={`${done?.no ?? ''}|${off.box.pending.length}`} />
           </div>
-          <PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} extra={!mySpace && spaces.length > 1 ? <div className="mt-3 pt-3 border-t border-slate-700" role="group" aria-label={t('Stockage qui vend', 'Selling storage')} data-pos-seller-spaces>
-            <p className="text-xs text-slate-300 mb-1.5">{t('Stockage qui vend', 'Selling storage')}</p>
-            <div className="flex flex-col gap-1.5">{spaces.map(s => <button key={s.id} type="button" aria-pressed={current?.id === s.id} disabled={cart.length > 0 && current?.id !== s.id} onClick={() => pickSpace(s.id)} className={`min-h-[44px] px-3 rounded-xl text-sm font-semibold border text-left disabled:opacity-40 ${current?.id === s.id ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-300'}`}>{s.name}</button>)}</div>
-            {cart.length > 0 && <p className="text-[11px] text-amber-300 mt-1.5">{t('Videz le ticket pour changer de stockage.', 'Empty the ticket to change storage.')}</p>}
-          </div> : undefined} />
+          <PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} view={settingsView} help={helpText} extra={settingsExtra} />
           {fullscreen && updateReady && <button type="button" onClick={requestUpdate} data-pos-seller-update title={t('Une nouvelle version est prête', 'A new version is ready')} className="shrink-0 min-h-[44px] px-3 rounded-lg border border-blue-400 bg-blue-600 text-white text-sm font-semibold flex items-center gap-1.5"><RefreshCw className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Mettre à jour', 'Update')}</span><span className="sm:hidden">{t('Mise à jour', 'Update')}</span></button>}
-          {canAdd && <button type="button" onClick={() => setAddOpen(true)} aria-label={t('Nouveau produit', 'New product')} title={t('Nouveau produit', 'New product')} data-pos-add-open className="shrink-0 min-h-[44px] px-3 rounded-lg border border-emerald-500 bg-emerald-700 text-white text-sm font-semibold flex items-center gap-1.5"><Plus className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Produit', 'Product')}</span></button>}
-          <button type="button" onClick={() => { setTab('sell'); setPlanOpen(v => !v); }} aria-pressed={planOpen} aria-label={t('Plan du stock', 'Stock plan')} title={t('Plan du stock', 'Stock plan')} data-pos-plan-toggle className={`shrink-0 min-h-[44px] px-3 rounded-lg border text-sm font-semibold flex items-center gap-1.5 ${planOpen ? 'border-emerald-400 bg-emerald-700 text-white' : 'border-slate-700 bg-slate-900/60 text-slate-200'}`}><LayoutGrid className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Plan du stock', 'Stock plan')}</span></button>
-          <button type="button" onClick={() => { void (tab === 'sales' ? loadSales() : loadProducts()); if (tab !== 'sales') sp.retry(); }} disabled={loading || salesState === 'loading'} aria-label={t('Actualiser', 'Refresh')} data-pos-refresh className="shrink-0 min-h-[44px] min-w-[44px] rounded-lg border border-slate-700 bg-slate-900/60 text-slate-200 flex items-center justify-center disabled:opacity-50"><RefreshCw className={`w-5 h-5 ${(loading || salesState === 'loading') ? 'animate-spin' : ''}`} aria-hidden="true" /></button>
-          {fullscreen && onLogout && <button type="button" onClick={requestLogout} data-pos-seller-logout aria-label={t('Déconnexion', 'Log out')} className="shrink-0 min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-900/60 text-slate-200 text-sm font-semibold flex items-center gap-1.5"><LogOut className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Déconnexion', 'Log out')}</span></button>}
         </div>
       </div>
 

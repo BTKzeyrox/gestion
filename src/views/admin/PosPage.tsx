@@ -220,10 +220,9 @@ export const PosPage: React.FC = () => {
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
           <h1 className="text-base sm:text-lg font-bold text-white flex items-center gap-2"><ShoppingCart className="w-5 h-5 text-emerald-300" aria-hidden="true" />{t('Caisse', 'Cash register')}{spaces.length > 1 ? ` · ${current.name}` : ''}</h1>
-          <p className="text-[11px] text-slate-400">{t('Tapez le nom du produit, touchez-le, encaissez en espèces. Le stock et l\'argent se mettent à jour tout seuls.', 'Type the product name, tap it, take cash. Stock and money update by themselves.')}</p>
           <PosDayChipAdmin t={t} onOpen={() => setTab('sales')} />
           </div>
-          <PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} />
+          <PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} view={products.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols } : undefined} help={t('Tapez le nom du produit, touchez-le, encaissez en espèces. Le stock et l\'argent se mettent à jour tout seuls.', 'Type the product name, tap it, take cash. Stock and money update by themselves.')} />
         </div>
       </div>
 

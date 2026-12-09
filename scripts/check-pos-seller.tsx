@@ -233,7 +233,7 @@ const htmlEn = renderToString(<AppProvider><PosSellerPage /></AppProvider>).repl
 ok(!bad(html) && !bad(htmlEn) && html.length > 800, 'écran vendeur : s\'affiche en FR et EN sans NaN ni undefined');
 ok(html.includes('Caisse') && html.includes('Mes ventes') && html.includes('Nom du produit') && html.includes('Chargement des produits') && html.includes('data-pos-seller-page'), 'FR : titre, onglets, recherche, chargement');
 ok(htmlEn.includes('Cash register') && htmlEn.includes('My sales') && htmlEn.includes('Product name') && htmlEn.includes('Loading products') && !/Mes ventes|Nom du produit|Chargement/.test(htmlEn), 'EN : mêmes éléments en anglais, aucun libellé français');
-ok(html.includes('Sans réseau, vous pouvez continuer') && htmlEn.includes('Without a network you can keep going') && !html.includes('Il faut du réseau'), 'l\'écran dit que la Caisse marche sans réseau (C14)');
+ok(read('src/views/PosSellerPage.tsx').includes('Sans réseau, vous pouvez continuer') && read('src/views/PosSellerPage.tsx').includes('Without a network you can keep going') && /help=\{helpText\}/.test(read('src/views/PosSellerPage.tsx')) && !html.includes('Il faut du réseau'), 'la page Réglages dit que la Caisse marche sans réseau (C14)');
 ok(html.includes('data-pos-calc-toggle') && !html.includes('data-pos-calc-panel'), 'calculatrice : bouton présent, masquée au départ');
 // Garantie : jamais la copie locale
 const page = read('src/views/PosSellerPage.tsx');
@@ -287,7 +287,7 @@ ok(JSON.stringify(menuFor('employee', '', S.sellerViews(asView({ id: 'a', role: 
   const addSrc = fs.readFileSync('src/components/pos/PosSellerAddProduct.tsx', 'utf8'), pageSrc = fs.readFileSync('src/views/PosSellerPage.tsx', 'utf8');
   ok(/onKeyDown=\{next\(priceRef\)\}/.test(addSrc) && /onKeyDown=\{next\(qtyRef\)\}/.test(addSrc) && /if \(e\.key === 'Enter'\) \{ e\.preventDefault\(\); void save\(true\)/.test(addSrc), 'nouveau produit : Entrée passe au champ suivant, Entrée dans la quantité = ajouter un autre');
   ok(/idRef\.current = newProductId\(\);/.test(addSrc) && !/idRef\.current = newProductId\(\);[\s\S]{0,40}if \(!r\.ok\)/.test(addSrc) && /nameRef\.current\?\.focus\(\)/.test(addSrc), 'nouveau produit : l\'identifiant ne change qu\'après un succès, le curseur revient sur le nom');
-  ok(/\{canAdd && <button[\s\S]{0,400}data-pos-add-open/.test(pageSrc) && /setCanAdd\(r\.canAdd === true\)/.test(pageSrc) && /\{addOpen && canAdd && <PosSellerAddProduct/.test(pageSrc), 'caisse vendeur : le bouton « Nouveau produit » n\'apparaît que si le serveur dit que c\'est autorisé');
+  ok(/\{canAdd && <PosSettingsAction[\s\S]{0,400}data-pos-add-open|\{canAdd && <PosSettingsAction data="data-pos-add-open"/.test(pageSrc) && /setCanAdd\(r\.canAdd === true\)/.test(pageSrc) && /\{addOpen && canAdd && <PosSellerAddProduct/.test(pageSrc), 'caisse vendeur : le bouton « Nouveau produit » n\'apparaît que si le serveur dit que c\'est autorisé');
   const paySrc = fs.readFileSync('src/components/pos/PosPaySheet.tsx', 'utf8');
   ok(/useEffect\(\(\) => \{ if \(finePointer\(\)\) ref\.current\?\.focus\(\); \}, \[\]\);/.test(paySrc) && !/useEffect\(\(\) => \{ ref\.current\?\.focus\(\); \}, \[\]\);/.test(paySrc), 'paiement : le clavier ne s\'ouvre pas tout seul sur tablette (curseur automatique seulement avec une souris)');
   ok(/autoFocus=\{finePointer\(\)\}/.test(addSrc) && /if \(finePointer\(\)\) setTimeout\(\(\) => nameRef\.current\?\.focus\(\), 0\)/.test(addSrc) && !/ autoFocus value=/.test(addSrc), 'nouveau produit : pas de clavier tout seul sur tablette, ni après « ajouter un autre »');
@@ -297,8 +297,8 @@ ok(JSON.stringify(menuFor('employee', '', S.sellerViews(asView({ id: 'a', role: 
   ok(S.sellerInSpace(L, 'main').map(p => p.id).join() === 'a,c' && S.sellerInSpace(L, 'depot').map(p => p.id).join() === 'b,d', 'vendeur : chaque stockage ne montre que ses produits');
   ok(S.sellerSpaces([mk('x', '', 1), mk('y', 'main', 1)]).length === 1 && S.sellerSpaces([]).length === 0, 'vendeur : un seul stockage ou aucun produit = pas de choix');
   const page = read('src/views/PosSellerPage.tsx');
-  ok(/<PosSettingsButton[^]*?extra=\{!mySpace && spaces\.length > 1/.test(page) && !/chips=\{spaces/.test(page), 'vendeur : le choix du stockage est dans les réglages (engrenage), plus dans la barre du haut');
-  ok(/data-pos-seller-spaces/.test(page) && /disabled=\{cart\.length > 0 && current\?\.id !== s\.id\}/.test(page) && /sellerInSpace\(list, current\.id\)/.test(page), 'vendeur : sélecteur de stockage, bloqué tant que le ticket n\'est pas vide, liste filtrée');
+  ok(/<PosSettingsButton[^]*?extra=\{settingsExtra\}/.test(page) && /settingsExtra[^]*?data-pos-settings-space/.test(page) && !/chips=\{spaces/.test(page), 'vendeur : le choix du stockage est dans la page Réglages (engrenage), plus sur la page de vente');
+  ok(/data-pos-space-chip/.test(page) && /disabled=\{cart\.length > 0 && current\?\.id !== s\.id\}/.test(page) && /sellerInSpace\(list, current\.id\)/.test(page), 'vendeur : sélecteur de stockage, bloqué tant que le ticket n\'est pas vide, liste filtrée');
   ok(!/localStorage/.test(page) && /loadPosSpace/.test(page), 'vendeur : le choix passe par posDevice (la page ne touche jamais le stockage local)');
 }
 
