@@ -3,7 +3,7 @@
 // Pour modifier : les règles (recherche, panier, total, monnaie, stock, écritures) sont dans utils/pos.ts ; la vente s'écrit avec db.sellCart (db/parts/stock.ts).
 // Un seul stockage vend à la fois (choix en haut, gardé sur l'appareil, bloqué tant que le ticket n'est pas vide). Responsable seulement ; textes FR/EN avec t(fr, en).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Calculator, CheckCircle2, Search, ShoppingCart, X } from 'lucide-react';
+import { Calculator, CheckCircle2, Search, X } from 'lucide-react';
 import { db } from '../../db/store';
 import { useApp } from '../../context/AppContext';
 import { askConfirm } from '../../components/ConfirmModal';
@@ -17,7 +17,6 @@ import { PosCalculator } from '../../components/pos/PosCalculator';
 import { PosFloatingPanel } from '../../components/pos/PosFloatingPanel';
 import { PosCalcHistory } from '../../components/pos/PosCalcHistory';
 import { PosUndoLast } from '../../components/pos/PosUndoLast';
-import { PosDayChipAdmin } from '../../components/pos/PosDayChip';
 import { calcSession } from '../../utils/posCalcSession';
 import { PosSales } from '../../components/pos/PosSales';
 import { PosCredits } from '../../components/pos/PosCredits';
@@ -206,7 +205,7 @@ export const PosPage: React.FC = () => {
           </div>
   );
   const topBar = (withSearch: boolean) => (
-    <PosTopBar t={t} stickyClass="sticky top-[calc(var(--hdr,65px)+0.5rem)]" calcOpen={calcOpen} onCalc={() => { setCalcOpen(v => (tab === 'sell' ? !v : true)); setTab('sell'); }}
+    <PosTopBar t={t} stickyClass="sticky top-[calc(var(--hdr,65px)+0.5rem)]" settings={<PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} view={products.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols } : undefined} help={t('Tapez le nom du produit, touchez-le, encaissez en espèces. Le stock et l\'argent se mettent à jour tout seuls.', 'Type the product name, tap it, take cash. Stock and money update by themselves.')} />} calcOpen={calcOpen} onCalc={() => { setCalcOpen(v => (tab === 'sell' ? !v : true)); setTab('sell'); }}
       search={withSearch ? searchBox : undefined}
       chips={spaces.length > 1 ? <div className="shrink-0 flex items-center gap-1.5" role="group" aria-label={t('Stockage qui vend', 'Selling storage')}>{spaces.map(s => <button key={s.id} type="button" aria-pressed={current.id === s.id} disabled={cart.length > 0 && current.id !== s.id} title={cart.length > 0 ? t('Videz le ticket pour changer de stockage', 'Empty the ticket to change storage') : undefined} onClick={() => pickSpace(s.id)} className={`min-h-[40px] px-3 shrink-0 rounded-xl text-sm font-semibold border disabled:opacity-40 ${current.id === s.id ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-300'}`}>{s.name}</button>)}</div> : undefined}
       view={withSearch && products.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols } : undefined}
@@ -216,16 +215,7 @@ export const PosPage: React.FC = () => {
 
   return (
     <div className="space-y-3 max-w-3xl lg:max-w-none lg:px-4 mx-auto pb-24 lg:pb-4" {...(l === 'en' ? { 'data-notranslate': '' } : {})} data-pos-page>
-      <div className="bg-[#0f1722] border rounded-xl border-slate-700 p-3 sm:p-4 space-y-2">
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-          <h1 className="text-base sm:text-lg font-bold text-white flex items-center gap-2"><ShoppingCart className="w-5 h-5 text-emerald-300" aria-hidden="true" />{t('Caisse', 'Cash register')}{spaces.length > 1 ? ` · ${current.name}` : ''}</h1>
-          <PosDayChipAdmin t={t} onOpen={() => setTab('sales')} />
-          </div>
-          <PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} view={products.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols } : undefined} help={t('Tapez le nom du produit, touchez-le, encaissez en espèces. Le stock et l\'argent se mettent à jour tout seuls.', 'Type the product name, tap it, take cash. Stock and money update by themselves.')} />
-        </div>
-      </div>
-
+      <h1 className="sr-only">{t('Caisse', 'Cash register')}</h1>
       {tab !== 'sell' && topBar(false)}
       {tab === 'credits' && posSet.client_link === true ? <PosCredits t={t} /> : tab === 'sales' ? <PosSales t={t} lang={l} onRepeat={repeatSale} /> : (
       <>

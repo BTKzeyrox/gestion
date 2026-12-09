@@ -6,7 +6,7 @@
 // le serveur ne l'écrit qu'UNE fois. La liste des produits vient alors de l'appareil, le stock affiché = dernier stock connu − ventes en attente. Ce que le serveur refuse va dans « À revoir ». La page ne touche jamais le stockage local.
 // Les règles sont dans utils/posSeller.ts et utils/pos.ts ; les composants (carte produit, ticket, paiement, calculatrice) sont ceux de la Caisse du responsable. FR/EN avec t(fr, en).
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Calculator, LayoutGrid, LogOut, Plus, RefreshCw, Search, ShoppingCart, X } from 'lucide-react';
+import { Calculator, LayoutGrid, LogOut, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { db } from '../db/store';
 import { applyUpdate, hasUpdatePending, onUpdateAvailable } from '../utils/updateWatcher';
 import { useApp } from '../context/AppContext';
@@ -24,7 +24,6 @@ import { PosPaySheet } from '../components/pos/PosPaySheet';
 import { computeDiscount, type DiscountInput } from '../utils/posDiscount';
 import { PosCalculator } from '../components/pos/PosCalculator';
 import { calcSession } from '../utils/posCalcSession';
-import { PosDayChipSeller } from '../components/pos/PosDayChip';
 import { PosSellerSales } from '../components/pos/PosSellerSales';
 import { PosSellerReturnSheet } from '../components/pos/PosSellerReturnSheet';
 import { PosSellerAddProduct } from '../components/pos/PosSellerAddProduct';
@@ -271,6 +270,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   );
   const topBar = (withSearch: boolean) => (
     <PosTopBar t={t} stickyClass={fullscreen ? 'sticky top-0' : 'sticky top-[calc(var(--hdr,65px)+0.5rem)]'} calcOpen={calcOpen} onCalc={() => setCalcOpen(v => !v)}
+      settings={<PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} view={settingsView} help={helpText} who={fullscreen ? userName : undefined} extra={settingsExtra} />}
       search={withSearch ? searchBox : undefined}
       view={withSearch && shown.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols, hide: ['week', 'month'] } : undefined}
       tabs={[{ id: 'sell', label: t('Vente', 'Sale') }, { id: 'sales', label: t('Mes ventes', 'My sales') }]} tab={tab} onTab={id => setTab(id as typeof tab)} />
@@ -310,16 +310,8 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
 
   return (
     <div className="space-y-3 max-w-3xl lg:max-w-none mx-auto pb-24 lg:pb-4" {...(l === 'en' ? { 'data-notranslate': '' } : {})} data-pos-seller-page {...(fullscreen ? { 'data-pos-fullscreen': '' } : {})}>
-      <div className="bg-[#0f1722] border rounded-xl border-slate-700 p-3 sm:p-4 space-y-2">
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <h1 className="text-base sm:text-lg font-bold text-white flex items-center gap-2"><ShoppingCart className="w-5 h-5 text-emerald-300" aria-hidden="true" />{t('Caisse', 'Cash register')}{fullscreen && userName ? <span className="text-xs font-normal text-slate-400 truncate"> · {userName}</span> : null}</h1>
-            <PosDayChipSeller t={t} onOpen={() => setTab('sales')} refreshKey={`${done?.no ?? ''}|${off.box.pending.length}`} />
-          </div>
-          <PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} view={settingsView} help={helpText} extra={settingsExtra} />
-          {fullscreen && updateReady && <button type="button" onClick={requestUpdate} data-pos-seller-update title={t('Une nouvelle version est prête', 'A new version is ready')} className="shrink-0 min-h-[44px] px-3 rounded-lg border border-blue-400 bg-blue-600 text-white text-sm font-semibold flex items-center gap-1.5"><RefreshCw className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Mettre à jour', 'Update')}</span><span className="sm:hidden">{t('Mise à jour', 'Update')}</span></button>}
-        </div>
-      </div>
+      <h1 className="sr-only">{t('Caisse', 'Cash register')}</h1>
+      {fullscreen && updateReady && <button type="button" onClick={requestUpdate} data-pos-seller-update title={t('Une nouvelle version est prête', 'A new version is ready')} className="w-full min-h-[44px] px-3 rounded-lg border border-blue-400 justify-center bg-blue-600 text-white text-sm font-semibold flex items-center gap-1.5"><RefreshCw className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Mettre à jour', 'Update')}</span><span className="sm:hidden">{t('Mise à jour', 'Update')}</span></button>}
 
       <PosSellerOfflineBar down={netDown} cachedAt={cachedAt} pending={off.box.pending} review={off.box.review} flushing={off.flushing} days={s => daysLeft(s, Date.now())} names={s => s.lines.map(x => x.name)}
         onSend={() => void off.flushNow()} onRetry={id => off.retryReviewSale(id)} onShare={s => void shareReceipt(s)} t={t}

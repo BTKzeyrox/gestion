@@ -31,10 +31,11 @@ interface Props {
   theme: 'dark' | 'light'; onToggleTheme: () => void;
   view?: PosView;
   help?: string;
+  who?: string;                         // nom du vendeur connecté, affiché dans le titre
   extra?: React.ReactNode;
 }
 
-export const PosSettingsPage: React.FC<Props> = ({ t, onClose, theme, onToggleTheme, view, help, extra }) => {
+export const PosSettingsPage: React.FC<Props> = ({ t, onClose, theme, onToggleTheme, view, help, who, extra }) => {
   useLockBodyScroll(true);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -45,7 +46,7 @@ export const PosSettingsPage: React.FC<Props> = ({ t, onClose, theme, onToggleTh
     <div role="dialog" aria-modal="true" aria-label={t('Réglages de la Caisse', 'Cash register settings')} data-pos-settings-page className="fixed inset-0 z-[95] bg-[#0b1220] text-slate-100 overflow-y-auto">
       <div className="sticky top-0 z-10 bg-[#0b1220] border-b border-slate-700 px-3 py-2 flex items-center gap-3">
         <button type="button" onClick={onClose} data-pos-settings-back className="min-h-[52px] px-4 rounded-xl bg-emerald-600 text-white font-bold flex items-center gap-2"><ArrowLeft className="w-5 h-5" aria-hidden="true" />{t('Retour à la vente', 'Back to sale')}</button>
-        <h1 className="text-base font-bold">{t('Réglages de la Caisse', 'Cash register settings')}</h1>
+        <h1 className="text-base font-bold">{t('Réglages de la Caisse', 'Cash register settings')}{who ? <span className="block text-xs font-normal text-slate-400">{who}</span> : null}</h1>
       </div>
       <div className="max-w-xl mx-auto p-3 space-y-3 pb-10">
         <PosSettingsSection title={t('Apparence', 'Appearance')}>
