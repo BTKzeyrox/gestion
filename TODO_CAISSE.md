@@ -389,3 +389,7 @@ Le ticket (`PosTicket`, commun aux deux écrans) est réduit : boutons « − »
 - [x] Script `20261212_stock_levels.sql` lancé sur la base de gestion (10/12, après sauvegarde n° 22, par Claude via le connecteur Supabase).
 - [ ] Redéployer `df-api` (commit 8c1638e ou plus récent).
 - [x] Vérifié : 67 produits, 0 différence avec l'ancien calcul, fermée à anon et authenticated.
+
+## Étape P2 (2026-12-10) — fonction de vente fermée au navigateur
+- [x] `20261213_revoke_make_sale.sql` : `revoke` sur `df_make_sale` à 9 arguments (oubli de `20261211_price_up.sql`). Lancé sur la base de gestion et vérifié (anon et authenticated : non ; service : oui).
+- [x] Échange avec hausse de prix : pas un défaut. Le site n'envoie jamais de prix payé dans un échange (`exchangeBody`) ; l'échange vend au prix normal, comme prévu. Rien à changer.
