@@ -54,6 +54,16 @@ export function soldProducts(sales: SaleView[], products: Product[], start: stri
   });
 }
 
+/** Gain des hausses : sur les pièces restantes (retours déduits), ce qui a été payé EN PLUS du prix normal (payé > prix du catalogue). Marche sans prix d'achat. */
+export function upGain(sales: SaleView[], start: string, end: string): number {
+  let t = 0;
+  for (const s of sales) {
+    if (s.date < start || s.date > end || !isItemSale(s.lines)) continue;
+    for (const l of s.lines) if (l.remaining > 0 && l.paid! > l.price) t += lineTotal(l.remaining, l.paid!) - lineTotal(l.remaining, l.price);
+  }
+  return t;
+}
+
 /** Argent net vendu sur la période (jour de la vente, retours déduits), même pour un produit disparu : sert à comparer avec l'argent de la caisse. */
 export function soldAmount(sales: SaleView[], start: string, end: string): number {
   let t = 0;

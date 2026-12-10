@@ -4,8 +4,9 @@
 // Utilisé par : db/parts/stock.ts (sellCart), components/pos/PosPaySheet.tsx. Contrôle : npm run check:pos-discount.
 // Interrupteurs : Réglages > Conditions > Caisse > « Remises » (discounts) et « Arrondi à 50 Ar » (round_50), éteints au départ ; plafond « Remise maximale » (discount_max_pct, 20 % si non réglé).
 export type DiscountKind = 'pct' | 'ar' | 'final'; // final = le prix final négocié (le client discute : 6 000 → 5 000) ; la remise est calculée = prix − prix final
-export interface DiscountInput { kind: DiscountKind; value: string | number; paid?: Record<string, number> /* prix payé par pièce, par produit (prix par article) : la remise `value` est alors la somme de ces baisses */ }
+export interface DiscountInput { kind: DiscountKind; value: string | number; paid?: Record<string, number> /* prix payé par pièce, par produit (prix par article) : la remise `value` est alors la somme des baisses */; up?: number /* somme des hausses (prix payé plus haut que le prix normal) */ }
 export const DEFAULT_MAX_PCT = 20;
+export const DEFAULT_UP_PCT = 50; // hausse maximale d'un prix (réglage « Prix plus haut que le prix normal »), en % du prix normal
 export const ROUND_STEP = 50;
 
 export type DiscountError = 'value' | 'cap' | 'total';

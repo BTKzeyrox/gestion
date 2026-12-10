@@ -1,7 +1,7 @@
 // Prix payé article par article : assiette 3000 → 2500, fourchette 2000 → 1500, cup 10000 → 9000, le reste au prix normal. Lancer : npm run check:sale-lines
 import type { Product, StockMove } from '../src/types';
 import { buildReturn, buildSale, isItemSale, listSales, parseSaleNote } from '../src/utils/pos';
-import { soldProducts } from '../src/utils/posStats';
+import { soldProducts, upGain } from '../src/utils/posStats';
 import { computeDiscount } from '../src/utils/posDiscount';
 import { refundValue } from '../src/utils/posSellerReturn';
 import { sellerSaleBody } from '../src/utils/posSeller';
@@ -67,5 +67,31 @@ t(pend.ok && pend.sale.total === 15000 && pend.sale.lines.find(l => l.product_id
 if (pend.ok) { const pb = pendingBody(pend.sale); t(!('discount' in pb) && pb.lines.find(l => l.product_id === 'c')?.paid === 9000, 'renvoi : lignes avec « paid », pas de remise en plus'); }
 // retour côté vendeur : prix payé exact
 t(refundValue({ total: 15000, discount: 2000, lines: [{ product_id: 'a', name: 'A', qty: 1, price: 3000, paid: 2500, returned: 0 }, { product_id: 'x', name: 'X', qty: 2, price: 1000, paid: 1000, returned: 0 }] } as never, [{ product_id: 'a', qty: 1 }]) === 2500, 'retour vendeur : 2500 exact');
+
+// ---- prix plus haut que le prix normal (réglage « Prix plus haut que le prix normal », hausse maximale en %) ----
+const up1 = buildSale({ cart: [{ product_id: 'a', qty: 1 }], products: prods, qty, date: day, no, received: 6000, paid: { a: 4000 }, maxUpPct: 50 });
+t(up1.ok && up1.gross === 3000 && up1.total === 4000 && up1.discount === 0, 'assiette 3000 vendue 4000 : total 4000, aucune remise');
+t(up1.ok && up1.cash.amount === 4000 && up1.moves[0].note === 'Vente V-20261210-001 · prix 3000 · payé 4000', 'la caisse reçoit 4000 ; la note dit « prix 3000 · payé 4000 »');
+t(!buildSale({ cart: [{ product_id: 'a', qty: 1 }], products: prods, qty, date: day, no, received: 6000, paid: { a: 4000 } }).ok, 'réglage éteint (pas de hausse maximale) : prix plus haut refusé');
+t(!buildSale({ cart: [{ product_id: 'a', qty: 1 }], products: prods, qty, date: day, no, received: 6000, paid: { a: 4501 }, maxUpPct: 50 }).ok, 'au-dessus de la hausse maximale (4501 > 4500) : refusé');
+t(buildSale({ cart: [{ product_id: 'a', qty: 1 }], products: prods, qty, date: day, no, received: 6000, paid: { a: 4500 }, maxUpPct: 50 }).ok, 'pile à la hausse maximale (4500) : accepté');
+const mix = buildSale({ cart, products: prods, qty, date: day, no, received: 20000, paid: { a: 2500, c: 11000 }, maxUpPct: 50, discountCap: 5000 });
+t(mix.ok && mix.gross === 17000 && mix.discount === 500 && mix.total === 17500, 'une baisse (−500) et une hausse (+1000) : total 17500, remise 500');
+if (mix.ok) {
+  const mvm: StockMove[] = mix.moves.map((x, i) => ({ id: 'u' + i, ...x } as StockMove));
+  const sm = listSales(mvm)[0];
+  t(sm.total === 17500 && sm.gross === 17000 && isItemSale(sm.lines), 'la vente relue : total 17500 (catalogue 17000)');
+  const rc = buildReturn({ sale: sm, picks: [{ product_id: 'c', qty: 1 }], date: day, kind: 'return' });
+  t(rc.ok && rc.amount === 11000, 'retour de la cup vendue 11000 : on rend 11000');
+  t(upGain(listSales(mvm), day, day) === 1000, 'Gain des hausses : +1000 (la cup vendue 11000 au lieu de 10000)');
+  const spm = soldProducts(listSales(mvm), prods, day, day);
+  t(spm.find(x => x.product.id === 'c')!.amount === 11000 && spm.find(x => x.product.id === 'c')!.margin === 11000 - 5000, 'rapport : la cup rapporte 11000 et le bénéfice est 11000 − 5000 = 6000');
+}
+// vendeur : corps du serveur avec hausse
+const sbu = sellerSaleBody('id2', [{ product_id: 'a', qty: 1 }], prods, 5000, undefined, 0, { a: 4000 }, 50);
+t(sbu.ok && sbu.total === 4000 && sbu.change === 1000 && sbu.body.lines[0].paid === 4000 && !('discount' in sbu.body), 'corps vendeur avec hausse : paid 4000, aucun total envoyé, aucune remise');
+t(!sellerSaleBody('id2', [{ product_id: 'a', qty: 1 }], prods, 5000, undefined, 0, { a: 4000 }).ok, 'vendeur : hausse sans réglage : refusée');
+// PaySheet : hausse
+t(computeDiscount(3000, { kind: 'ar', value: '', paid: { a: 4000 }, up: 1000 }, { enabled: false, maxPct: 20, round50: true }).ok, 'computeDiscount : une hausse seule (remises éteintes, arrondi allumé) ne crée ni remise ni arrondi');
 console.log(`${ok} OK, ${bad} KO`);
 process.exit(bad ? 1 : 0);

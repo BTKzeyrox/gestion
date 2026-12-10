@@ -66,6 +66,14 @@ export const settingsMethods = defineMethods({
     return { success: true };
   },
 
+  /** Hausse maximale d'un prix à la Caisse, en % du prix normal (entier de 1 à 500). Admin seulement. */
+  setPriceUpCap(pct: number): { success: boolean; error?: string } {
+    if (this.currentUser?.role !== 'admin') return { success: false, error: 'Réservé au responsable.' };
+    if (!Number.isInteger(pct) || pct < 1 || pct > 500) return { success: false, error: 'Un nombre entier de 1 à 500.' };
+    this.updateSettings({ pos: { ...this.getPosSettings(), price_up_max_pct: pct } } as any);
+    return { success: true };
+  },
+
   /** Limites des retours et échanges du vendeur : plafond par opération en Ar (1 à 10 000 000) et durée maximale après la vente en heures (1 à 720). Admin seulement. */
   setSellerReturnLimits(maxAr: number, hours: number): { success: boolean; error?: string } {
     if (this.currentUser?.role !== 'admin') return { success: false, error: 'Réservé au responsable.' };

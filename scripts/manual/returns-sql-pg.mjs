@@ -17,7 +17,7 @@ await db.exec(`create role anon nologin; create role authenticated nologin; crea
   create function public.df_next_counter(p_key text) returns bigint language plpgsql as $$ declare x bigint; begin insert into public.df_counters values (p_key, 1) on conflict (k) do update set v = df_counters.v + 1 returning v into x; return x; end $$;
   insert into public.df_products values ('p1', '{"id":"p1","name":"Riz","unit":"kg","sell_price_ar":1000,"buy_price_ar":600}'::jsonb, now()), ('p2', '{"id":"p2","name":"Huile","unit":"litre","sell_price_ar":3000,"buy_price_ar":2000}'::jsonb, now());
   insert into public.df_stock_moves values ('i1', '{"id":"i1","product_id":"p1","type":"in","qty":50,"date":"2026-12-08","note":"Stock de départ"}'::jsonb, now()), ('i2', '{"id":"i2","product_id":"p2","type":"in","qty":50,"date":"2026-12-08","note":"Stock de départ"}'::jsonb, now());`);
-for (const f of ['20261129_create_df_sales.sql', '20261207_sale_discount.sql', '20261208_returns_reason_exchange.sql', '20261209_sale_cost.sql', '20261210_sale_line_prices.sql']) {
+for (const f of ['20261129_create_df_sales.sql', '20261207_sale_discount.sql', '20261208_returns_reason_exchange.sql', '20261209_sale_cost.sql', '20261210_sale_line_prices.sql', '20261211_price_up.sql']) {
   let e = null; try { await db.exec(fs.readFileSync('supabase/migrations/' + f, 'utf8')); } catch (x) { e = x; }
   ok(e === null, 'migration ' + f + ' s\'exécute' + (e ? ' : ' + e.message : ''));
 }
@@ -25,6 +25,8 @@ let e2 = null; try { await db.exec(fs.readFileSync('supabase/migrations/20261208
 ok(e2 === null, 'la migration peut être lancée une 2e fois' + (e2 ? ' : ' + e2.message : ''));
 let e3 = null; try { await db.exec(fs.readFileSync('supabase/migrations/20261210_sale_line_prices.sql', 'utf8')); await db.exec(fs.readFileSync('supabase/migrations/20261210_sale_line_prices.sql', 'utf8')); } catch (x) { e3 = x; }
 ok(e3 === null, 'la migration des prix par article peut être lancée deux fois' + (e3 ? ' : ' + e3.message : ''));
+let e4 = null; try { await db.exec(fs.readFileSync('supabase/migrations/20261211_price_up.sql', 'utf8')); await db.exec(fs.readFileSync('supabase/migrations/20261211_price_up.sql', 'utf8')); } catch (x) { e4 = x; }
+ok(e4 === null, 'la migration « prix plus haut » peut être lancée deux fois' + (e4 ? ' : ' + e4.message : ''));
 
 const q = async (sql, args = []) => (await db.query(sql, args)).rows;
 const call = async (sql, args) => { try { return { ok: true, r: (await db.query(sql, args)).rows[0].r }; } catch (e) { return { ok: false, err: String(e.message).trim() }; } };
@@ -92,7 +94,7 @@ ok(x.ok && x.r.refund === 3000 && x.r.sale.total === 1000 && x.r.sale.change ===
 x = await exch('E-3', 'S3', [{ product_id: 'p1', qty: 1 }], 'N-3', [{ product_id: 'p2', qty: 1 }], 2000, 'seller2', { ...SELLER, onlyBy: 'seller2', reason: 'Change' });
 ok(!x.ok && /not_yours/.test(x.err), 'échange : un autre vendeur ne peut pas rendre cette vente');
 // ---- prix payé article par article (20261210) ----
-const saleP = (id, lines, received, disc = 0, pct = 20) => call(`select public.df_make_sale($1, $2, $3::jsonb, $4, 'seller1', false, $5, $6) as r`, [id, D, JSON.stringify(lines), received, disc, pct]);
+const saleP = (id, lines, received, disc = 0, pct = 20, up = null) => call(`select public.df_make_sale($1, $2, $3::jsonb, $4, 'seller1', false, $5, $6, $7) as r`, [id, D, JSON.stringify(lines), received, disc, pct, up]);
 b = await counts();
 let lp = await saleP('LP-off', [{ product_id: 'p1', qty: 2, paid: 800 }], 1600, 0, null);
 ok(!lp.ok && /discount_off/.test(lp.err) && await counts() === b, 'prix par article sans le réglage « Remises » : refusé (discount_off), rien n\'est écrit');
@@ -123,6 +125,23 @@ lp = await saleP('LP-old', [{ product_id: 'p1', qty: 2 }, { product_id: 'p2', qt
 ok(lp.ok && lp.r.sale.discount === 1000 && !('paid' in lp.r.sale.lines[0]), 'remise globale seule : comme avant, aucune ligne « paid »');
 r = await ret('LP-OR', 'LP-old', [{ product_id: 'p2', qty: 1 }], 'boss', {});
 ok(r.ok && r.r.cash.amount_ar === 2400, 'retour d\'une vente à remise globale : toujours au prorata (3000 × 4000 / 5000 = 2400)');
+// ---- prix plus haut que le prix normal (20261211) ----
+b = await counts();
+lp = await saleP('UP-off', [{ product_id: 'p1', qty: 1, paid: 1200 }], 1200);
+ok(!lp.ok && /bad_paid/.test(lp.err) && await counts() === b, 'prix plus haut, réglage éteint : refusé (bad_paid), rien n\'est écrit');
+lp = await saleP('UP-big', [{ product_id: 'p1', qty: 1, paid: 1600 }], 1600, 0, 20, 50);
+ok(!lp.ok && /bad_paid/.test(lp.err) && await counts() === b, 'prix au-dessus de la hausse maximale (1600 > 1500 pour 50 %) : refusé');
+lp = await saleP('UP-1', [{ product_id: 'p1', qty: 1, paid: 1400 }], 1400, 0, null, 50);
+ok(lp.ok && lp.r.sale.total === 1400 && lp.r.sale.gross === 1000 && lp.r.sale.discount === 0 && lp.r.sale.surcharge === 400, 'vendu 1400 au lieu de 1000 : total 1400, catalogue 1000, hausse 400, aucune remise');
+ok(lp.ok && lp.r.cash.amount_ar === 1400 && lp.r.moves[0].note.endsWith('prix 1000 · payé 1400'), 'la caisse reçoit 1400 ; la note dit « prix 1000 · payé 1400 »');
+r = await ret('UP-R1', 'UP-1', [{ product_id: 'p1', qty: 1 }], 'boss', {});
+ok(r.ok && r.r.cash.amount_ar === 1400, 'retour : on rend 1400, le prix payé');
+lp = await saleP('UP-mix', [{ product_id: 'p1', qty: 1, paid: 1500 }, { product_id: 'p2', qty: 1, paid: 2500 }], 4000, 0, 20, 50);
+ok(lp.ok && lp.r.sale.gross === 4000 && lp.r.sale.total === 4000 && lp.r.sale.discount === 500 && lp.r.sale.surcharge === 500, 'une ligne monte (+500), une baisse (−500) : total 4000, remise 500, hausse 500');
+lp = await saleP('UP-mix2', [{ product_id: 'p1', qty: 1, paid: 1500 }, { product_id: 'p2', qty: 1, paid: 2500 }], 4000, 0, null, 50);
+ok(!lp.ok && /discount_off/.test(lp.err), 'une baisse sans le réglage « Remises » : refusée même si la hausse est permise');
+lp = await saleP('UP-short', [{ product_id: 'p1', qty: 1, paid: 1400 }], 1000, 0, null, 50);
+ok(!lp.ok && /short/.test(lp.err), 'montant reçu plus petit que le total avec hausse : refusé (short)');
 // ---- droits ----
 const g = (await q(`select has_function_privilege('anon', 'public.df_exchange_sale(text,text,jsonb,text,jsonb,numeric,text,text,text,boolean,text,numeric,numeric,boolean)', 'execute') a, has_function_privilege('authenticated', 'public.df_return_sale(text,text,text,jsonb,text,text,text,boolean,text,numeric,numeric)', 'execute') b`))[0];
 ok(g.a === false && g.b === false, 'le navigateur (anon, authenticated) ne peut appeler ni le retour ni l\'échange');

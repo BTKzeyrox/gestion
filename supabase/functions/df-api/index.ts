@@ -707,7 +707,7 @@ const POS_ERRORS: Record<string, [number, string]> = {
   bad_received: [400, "Montant reçu invalide (un nombre entier d'Ar)."], empty: [422, "Le ticket est vide."],
   product_missing: [409, "Un produit du ticket n'existe plus."], price_missing: [409, "Un produit du ticket n'a pas de prix de vente."],
   qty_decimal: [422, "Une quantité décimale n'est permise que pour kg, litre ou mètre."], stock: [409, "Stock insuffisant."],
-  bad_discount: [400, "Remise invalide (un nombre entier d'Ar)."], bad_paid: [422, "Un prix payé est invalide (entier, au plus le prix normal)."], discount_off: [403, "Les remises ne sont pas permises."], discount_cap: [422, "Remise trop grande."],
+  bad_discount: [400, "Remise invalide (un nombre entier d'Ar)."], bad_paid: [422, "Un prix payé est invalide (entier ; plus haut que le prix normal seulement si le réglage le permet)."], discount_off: [403, "Les remises ne sont pas permises."], discount_cap: [422, "Remise trop grande."],
   total: [422, "Le total de la vente doit être supérieur à 0."], short: [409, "Le montant reçu est plus petit que le total."],
   sale_missing: [404, "Vente introuvable."], sale: [422, "Une ligne du retour n'est pas dans cette vente."],
   qty: [422, "On ne peut pas rendre plus que le reste retournable."], already: [409, "Il n'y a plus rien à rendre sur cette vente."],
@@ -2610,9 +2610,9 @@ const withoutClientPrice = (rec: any, me: any) => {
 // ===== END PRIVACY =====
 
 // ===== BEGIN POSSETTINGS (réglages de la Caisse, C6 : copie exacte de src/utils/posSettings.ts ; contrôlée par scripts/check-pos-settings.ts) =====
-const POS_KEYS = ["below_zero", "sound", "server_sales", "scanner", "payments", "discounts", "receipt", "client_link", "round_50", "seller_returns"] as const;
+const POS_KEYS = ["below_zero", "sound", "server_sales", "scanner", "payments", "discounts", "receipt", "client_link", "round_50", "seller_returns", "price_up"] as const;
 type PosFlag = (typeof POS_KEYS)[number];
-type PosSettings = Partial<Record<PosFlag, boolean>> & { discount_max_pct?: number; seller_return_max_ar?: number; seller_return_hours?: number };
+type PosSettings = Partial<Record<PosFlag, boolean>> & { discount_max_pct?: number; price_up_max_pct?: number; seller_return_max_ar?: number; seller_return_hours?: number };
 /** Seules les clés connues, seulement des vrais/faux. Jamais d'erreur : ce qui est faux est ignoré ; vrai est gardé, le reste = éteint. */
 function cleanPosSettings(v: unknown): PosSettings {
   const out: PosSettings = {};
@@ -2620,6 +2620,8 @@ function cleanPosSettings(v: unknown): PosSettings {
   for (const k of POS_KEYS) if (Object.prototype.hasOwnProperty.call(v, k) && (v as Record<string, unknown>)[k] === true) out[k] = true;
   const pct = Object.prototype.hasOwnProperty.call(v, "discount_max_pct") ? (v as Record<string, unknown>).discount_max_pct : undefined;
   if (typeof pct === "number" && Number.isInteger(pct) && pct >= 1 && pct <= 100) out.discount_max_pct = pct; // plafond des remises, en % de la vente
+  const up = Object.prototype.hasOwnProperty.call(v, "price_up_max_pct") ? (v as Record<string, unknown>).price_up_max_pct : undefined;
+  if (typeof up === "number" && Number.isInteger(up) && up >= 1 && up <= 500) out.price_up_max_pct = up; // hausse maximale d'un prix par rapport au prix normal, en %
   const maxAr = Object.prototype.hasOwnProperty.call(v, "seller_return_max_ar") ? (v as Record<string, unknown>).seller_return_max_ar : undefined;
   if (typeof maxAr === "number" && Number.isInteger(maxAr) && maxAr >= 1 && maxAr <= 10000000) out.seller_return_max_ar = maxAr; // plafond d'un retour ou échange fait par un vendeur, en Ar
   const hrs = Object.prototype.hasOwnProperty.call(v, "seller_return_hours") ? (v as Record<string, unknown>).seller_return_hours : undefined;
@@ -4570,12 +4572,12 @@ async function posSpaceNames(): Promise<{ id: string; name: string }[]> {
     return cleanStockSpaces(data && data.data && data.data.stock_spaces) || [{ id: "main", name: "Stockage 1" }];
   } catch { return [{ id: "main", name: "Stockage 1" }]; }
 }
-async function posDiscountRule(): Promise<{ on: boolean; max_pct: number }> {
+async function posDiscountRule(): Promise<{ on: boolean; max_pct: number; up_max_pct: number | null }> {
   try {
     const { data } = await sb.from(T.settings).select("data").eq("id", "general").maybeSingle();
     const pos = cleanPosSettings(data && data.data && data.data.pos);
-    return { on: pos.discounts === true, max_pct: pos.discount_max_pct || 20 };
-  } catch { return { on: false, max_pct: 20 }; }
+    return { on: pos.discounts === true, max_pct: pos.discount_max_pct || 20, up_max_pct: pos.price_up === true ? (pos.price_up_max_pct || 50) : null }; // up_max_pct : hausse maximale d'un prix en %, null = réglage éteint
+  } catch { return { on: false, max_pct: 20, up_max_pct: null }; }
 }
 /** Vente : tout est recalculé ici et dans la base (prix, total, monnaie, stock, date, numéro). Le vendeur ne reçoit que sa vente ; le responsable reçoit aussi les écritures pour sa copie locale. */
 async function posSaleRoute(req: any, res: any, me: any) {
@@ -4585,7 +4587,7 @@ async function posSaleRoute(req: any, res: any, me: any) {
   if (!(await posSpaceOk(me, v.lines.map((l: any) => l.product_id)))) return posFail(res, "space"); // le vendeur ne vend que dans son stockage (même si le site est contourné)
   const at = posSoldAt(req.body && req.body.sold_at, Date.now()); // vente faite sans réseau (C14) : le jour et l'heure de l'appareil, SEULEMENT s'ils sont plausibles ; sinon l'heure du serveur
   const rule = await posDiscountRule();
-  const { data, error } = await sb.rpc("df_make_sale", { p_sale_id: v.sale_id, p_date: at ? at.date : invTodayMada(), p_lines: v.lines, p_received: v.received, p_by: me.id, p_allow_below_zero: false, p_discount: v.discount, p_max_pct: rule.on ? rule.max_pct : null });
+  const { data, error } = await sb.rpc("df_make_sale", { p_sale_id: v.sale_id, p_date: at ? at.date : invTodayMada(), p_lines: v.lines, p_received: v.received, p_by: me.id, p_allow_below_zero: false, p_discount: v.discount, p_max_pct: rule.on ? rule.max_pct : null, p_max_up_pct: rule.up_max_pct });
   if (error) return posFail(res, error.message);
   if (at && data && !data.duplicate && data.sale && typeof data.sale.id === "string") {
     // L'heure de la vente (la base écrit l'heure de la réception) et la marque « faite sans réseau », pour que le responsable la voie. Jamais bloquant : la vente est déjà écrite.
@@ -4644,7 +4646,7 @@ async function posProductsRoute(_req: any, res: any, me: any) {
   const rr = await posReturnRule(); // idem pour les retours et échanges : permis ou non, plafond en Ar, durée en heures
   const mine = await posMySpace(me); // stockage du vendeur (choisi par le responsable, sinon le principal) : il ne reçoit que ses produits
   const rq = me.space_request && typeof me.space_request.to === "string" ? { to: me.space_request.to, at: String(me.space_request.at || "") } : null;
-  return res.json({ my_space: mine, space_request: rq, can_add: posCanAdd(me), products: products.filter((p: any) => p && p.id && Number(p.sell_price_ar) > 0 && (!mine || posStorageOf(p) === mine)).map((p: any) => posSellerProduct(p, q.get(String(p.id)) || 0)), discount: { on: rule.on, max_pct: rule.max_pct }, spaces, returns: { on: rr.on, max_ar: rr.max_ar, hours: rr.hours } });
+  return res.json({ my_space: mine, space_request: rq, can_add: posCanAdd(me), products: products.filter((p: any) => p && p.id && Number(p.sell_price_ar) > 0 && (!mine || posStorageOf(p) === mine)).map((p: any) => posSellerProduct(p, q.get(String(p.id)) || 0)), discount: { on: rule.on, max_pct: rule.max_pct, ...(rule.up_max_pct ? { up_max_pct: rule.up_max_pct } : {}) }, spaces, returns: { on: rr.on, max_ar: rr.max_ar, hours: rr.hours } });
 }
 /** Ventes d'un jour : le vendeur voit les siennes, aujourd'hui seulement ; le responsable voit tout, le jour de son choix. */
 async function posSalesRoute(req: any, res: any, me: any) {

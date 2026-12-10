@@ -86,18 +86,18 @@ export type SellerBodyResult = { ok: true; body: { sale_id: string; lines: { pro
  * Le site vérifie quand même total et monnaie pour refuser tout de suite un montant trop petit (le serveur le refuse aussi).
  * `soldAt` (heure de l'appareil, ISO) n'est donné que pour une vente faite SANS réseau puis envoyée plus tard (C14) : le serveur la reprend si elle est plausible (`soldAtInfo`).
  */
-export function sellerSaleBody(saleId: string, cart: Cart, products: Product[], received: string | number, soldAt?: string, discount = 0, paid?: Record<string, number>): SellerBodyResult {
+export function sellerSaleBody(saleId: string, cart: Cart, products: Product[], received: string | number, soldAt?: string, discount = 0, paid?: Record<string, number>, upPct?: number): SellerBodyResult {
   if (!cart.length) return { ok: false, error: 'empty' };
   const gross = cartTotal(cart, products);
   if (paid && Object.keys(paid).length > 0) { // prix par article : la remise vient des prix payés ; le serveur la recalcule et revérifie réglage et plafond
-    let itemDisc = 0;
+    let down = 0, up = 0;
     for (const l of cart) {
       const cat = products.find(p => p.id === l.product_id)?.sell_price_ar ?? 0, pd = paid[l.product_id] ?? cat;
-      if (!Number.isInteger(pd) || pd < 1 || pd > cat) return { ok: false, error: 'discount' };
-      itemDisc += lineTotal(l.qty, cat) - lineTotal(l.qty, pd);
+      if (!Number.isInteger(pd) || pd < 1 || (pd > cat && (!upPct || pd > Math.floor(cat * (1 + Math.min(500, upPct) / 100))))) return { ok: false, error: 'discount' }; // plus cher que le prix normal : seulement si le réglage est allumé, jusqu'à la hausse maximale
+      down += Math.max(0, lineTotal(l.qty, cat) - lineTotal(l.qty, pd)); up += Math.max(0, lineTotal(l.qty, pd) - lineTotal(l.qty, cat));
     }
-    if (itemDisc !== discount || itemDisc >= gross) return { ok: false, error: 'discount' };
-    const total = gross - itemDisc, c = changeDue(total, received);
+    if (down !== discount || down >= gross) return { ok: false, error: 'discount' };
+    const total = gross - down + up, c = changeDue(total, received);
     if (!c.ok) return { ok: false, error: c.error };
     return { ok: true, total, change: c.change, body: { sale_id: saleId, lines: cart.map(l => (paid[l.product_id] !== undefined ? { product_id: l.product_id, qty: l.qty, paid: paid[l.product_id] } : { product_id: l.product_id, qty: l.qty })), received: total + c.change, ...(soldAt ? { sold_at: soldAt } : {}) } };
   }

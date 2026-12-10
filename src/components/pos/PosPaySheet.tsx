@@ -16,9 +16,9 @@ import { useLockBodyScroll } from '../../utils/useLockBodyScroll';
 
 /** Une ligne du ticket, pour le prix payé article par article. */
 export interface PayLine { product_id: string; name: string; qty: number; price: number }
-interface Props { lines?: PayLine[]; total: number; busy: boolean; error: string; calc?: CalcState; onCalc?: (next: CalcState) => void; onClose: () => void; onConfirm: (received: string, pay?: SalePay, discount?: DiscountInput, credit?: { client_id: string }) => void; methods?: boolean; creditOn?: boolean; clients?: { id: string; name: string }[]; discountOn?: boolean; maxPct?: number; round50?: boolean; t: (fr: string, en: string) => string }
+interface Props { upPct?: number; lines?: PayLine[]; total: number; busy: boolean; error: string; calc?: CalcState; onCalc?: (next: CalcState) => void; onClose: () => void; onConfirm: (received: string, pay?: SalePay, discount?: DiscountInput, credit?: { client_id: string }) => void; methods?: boolean; creditOn?: boolean; clients?: { id: string; name: string }[]; discountOn?: boolean; maxPct?: number; round50?: boolean; t: (fr: string, en: string) => string }
 
-export const PosPaySheet: React.FC<Props> = ({ lines = [], total, busy, error, calc, onCalc, onClose, onConfirm, methods = false, creditOn = false, clients = [], discountOn = false, maxPct = 20, round50 = false, t }) => {
+export const PosPaySheet: React.FC<Props> = ({ upPct, lines = [], total, busy, error, calc, onCalc, onClose, onConfirm, methods = false, creditOn = false, clients = [], discountOn = false, maxPct = 20, round50 = false, t }) => {
   const [received, setReceived] = useState('');
   const [showCalc, setShowCalc] = useState(false);
   const [target, setTarget] = useState<string>('received'); // 'price' | 'received' | 'mobile' | 'card' | 'item:<produit>' // champ rempli par le pavé de chiffres
@@ -34,21 +34,23 @@ export const PosPaySheet: React.FC<Props> = ({ lines = [], total, busy, error, c
   // Le vendeur tape DIRECT le prix que le client accepte (ex. 7 000 → 5 500) ; la remise (Ar et %) est calculée et affichée. Vide = prix normal.
   const [dVal, setDVal] = useState('');
   // Prix par article : chaque produit peut baisser d'un montant différent (assiette 3000 → 2500, fourchette 2000 → 1500), les autres restent au prix normal
-  const itemsOk = discountOn && lines.length > 0;
-  const [dMode, setDMode] = useState<'items' | 'total'>(lines.length > 1 ? 'items' : 'total');
+  const itemsOk = (discountOn || !!upPct) && lines.length > 0; // « Par article » : baisser (réglage Remises) et/ou monter (réglage Prix plus haut que le prix normal)
+  const [dMode, setDMode] = useState<'items' | 'total'>(lines.length > 0 && (lines.length > 1 || !!upPct || !discountOn) ? 'items' : 'total');
   const [pv, setPv] = useState<Record<string, string>>({});
-  const mode = itemsOk ? dMode : 'total';
+  const mode = itemsOk ? (discountOn ? dMode : 'items') : 'total';
+  const upMax = (l: PayLine) => (upPct ? Math.floor(l.price * (1 + Math.min(500, upPct) / 100)) : l.price); // prix payé le plus haut permis pour ce produit
   const paidMap: Record<string, number> = {}; let itemBad = false;
   if (mode === 'items') for (const l of lines) {
     const raw = (pv[l.product_id] ?? '').trim(); if (raw === '') continue;
     const n = parseAmount(raw);
-    if (!Number.isFinite(n) || Math.round(n) < 1 || Math.round(n) > l.price) { itemBad = true; continue; } // jamais plus cher que le prix normal, jamais 0
-    if (Math.round(n) < l.price) paidMap[l.product_id] = Math.round(n);
+    if (!Number.isFinite(n) || Math.round(n) < 1 || Math.round(n) > upMax(l) || (Math.round(n) < l.price && !discountOn)) { itemBad = true; continue; } // jamais 0 ; plus haut que le prix normal seulement jusqu'à la hausse maximale ; plus bas seulement si « Remises » est allumé
+    if (Math.round(n) !== l.price) paidMap[l.product_id] = Math.round(n);
   }
-  const itemDisc = lines.reduce((acc, l) => (paidMap[l.product_id] !== undefined ? acc + lineTotal(l.qty, l.price) - lineTotal(l.qty, paidMap[l.product_id]) : acc), 0);
-  const dInput: DiscountInput | undefined = !discountOn ? undefined : mode === 'items' ? (itemDisc > 0 ? { kind: 'ar', value: String(itemDisc), paid: paidMap } : undefined) : (dVal.trim() !== '' ? { kind: 'final', value: dVal } : undefined);
+  const itemDisc = lines.reduce((acc, l) => (paidMap[l.product_id] !== undefined ? acc + Math.max(0, lineTotal(l.qty, l.price) - lineTotal(l.qty, paidMap[l.product_id])) : acc), 0);
+  const itemUp = lines.reduce((acc, l) => (paidMap[l.product_id] !== undefined ? acc + Math.max(0, lineTotal(l.qty, paidMap[l.product_id]) - lineTotal(l.qty, l.price)) : acc), 0);
+  const dInput: DiscountInput | undefined = mode === 'items' ? (itemDisc > 0 || itemUp > 0 ? { kind: 'ar', value: itemDisc > 0 ? String(itemDisc) : '', paid: paidMap, up: itemUp } : undefined) : !discountOn ? undefined : (dVal.trim() !== '' ? { kind: 'final', value: dVal } : undefined);
   const dr = computeDiscount(total, dInput, { enabled: discountOn, maxPct, round50 });
-  const net = dr.ok ? dr.total : total;
+  const net = (dr.ok ? dr.total : total) + (dr.ok && mode === 'items' ? itemUp : 0); // prix par article : + les hausses
   const sp = splitPay(net, pay);
   const cashDue = sp.ok ? sp.parts.cash : 0; // ce qui se paie en espèces (tout le total pour « Espèces »)
   const showCash = method === 'cash' || (method === 'mixed' && sp.ok && cashDue > 0);
@@ -82,13 +84,13 @@ export const PosPaySheet: React.FC<Props> = ({ lines = [], total, busy, error, c
         <div className="text-center">
           <div className="text-xs text-slate-400">{t('Total à payer', 'Total to pay')}</div>
           <div className="text-4xl font-extrabold text-white leading-tight" data-pos-pay-total>{formatCurrencyAr(net)}</div>
-          {dr.ok && dr.discount > 0 && <div className="text-xs text-slate-400" data-pos-pay-discount>{t('Prix', 'Price')} {formatCurrencyAr(total)}{dr.manual > 0 ? ` · ${t('remise', 'discount')} −${formatCurrencyAr(dr.manual)} (${String(pct).replace('.', ',')} %)` : ''}{dr.rounding > 0 ? ` · ${t('arrondi', 'rounding')} −${formatCurrencyAr(dr.rounding)}` : ''}</div>}
+          {dr.ok && (dr.discount > 0 || (mode === 'items' && itemUp > 0)) && <div className="text-xs text-slate-400" data-pos-pay-discount>{t('Prix', 'Price')} {formatCurrencyAr(total)}{dr.manual > 0 ? ` · ${t('remise', 'discount')} −${formatCurrencyAr(dr.manual)} (${String(pct).replace('.', ',')} %)` : ''}{dr.rounding > 0 ? ` · ${t('arrondi', 'rounding')} −${formatCurrencyAr(dr.rounding)}` : ''}{mode === 'items' && itemUp > 0 ? ` · ${t('hausse', 'increase')} +${formatCurrencyAr(itemUp)}` : ''}</div>}
         </div>
         <div className="grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_14rem] gap-3 items-start">
         <div className="space-y-3 min-w-0">
         {discountOn && (
           <div className="space-y-1" data-pos-discount>
-            {itemsOk && (
+            {itemsOk && discountOn && (
               <div role="tablist" aria-label={t('Façon de baisser le prix', 'How to lower the price')} className="grid grid-cols-2 gap-1" data-pos-dmode>
                 {(['items', 'total'] as const).map(m => (
                   <button key={m} type="button" role="tab" aria-selected={mode === m} data-pos-dmode-btn={m} onClick={() => { setDMode(m); if (m === 'items') setDVal(''); else setPv({}); setTarget(m === 'items' ? (lines[0] ? `item:${lines[0].product_id}` : 'received') : 'price'); }}
@@ -98,17 +100,17 @@ export const PosPaySheet: React.FC<Props> = ({ lines = [], total, busy, error, c
             )}
             {mode === 'items' ? (
               <div className="space-y-1.5 max-h-[38dvh] overflow-y-auto pr-0.5" data-pos-items>
-                <p className="text-xs text-slate-300">{t('Tapez le prix payé seulement pour les articles qui baissent. Les autres restent au prix normal.', 'Type the price paid only for items that go down. The others stay at the normal price.')}</p>
+                <p className="text-xs text-slate-300">{upPct && discountOn ? t('Tapez le prix payé seulement pour les articles dont le prix change (plus bas ou plus haut). Les autres restent au prix normal.', 'Type the price paid only for items whose price changes (lower or higher). The others stay at the normal price.') : upPct ? t('Tapez le prix payé seulement pour les articles dont le prix monte. Les autres restent au prix normal.', 'Type the price paid only for items whose price goes up. The others stay at the normal price.') : t('Tapez le prix payé seulement pour les articles qui baissent. Les autres restent au prix normal.', 'Type the price paid only for items that go down. The others stay at the normal price.')}</p>
                 {lines.map(l => {
-                  const id = `item:${l.product_id}`, low = paidMap[l.product_id] !== undefined, raw = (pv[l.product_id] ?? '').trim(), bad = raw !== '' && !low && (!Number.isFinite(parseAmount(raw)) || Math.round(parseAmount(raw)) < 1 || Math.round(parseAmount(raw)) > l.price), on = padOn && target === id;
+                  const id = `item:${l.product_id}`, pdv = paidMap[l.product_id], low = pdv !== undefined && pdv < l.price, high = pdv !== undefined && pdv > l.price, raw = (pv[l.product_id] ?? '').trim(), bad = raw !== '' && pdv === undefined && Math.round(parseAmount(raw)) !== l.price, on = padOn && target === id;
                   return (
-                    <div key={l.product_id} data-pos-item={l.product_id} className="flex items-center gap-2" style={{ border: `3px solid ${bad ? '#dc2626' : low ? '#f59e0b' : '#94a3b8'}`, background: low ? '#fff1cc' : '#f1f5f9', borderRadius: 14, padding: '6px 10px', boxShadow: on ? `0 0 0 4px ${low ? '#f59e0b' : '#64748b'}80` : 'none' }}>
+                    <div key={l.product_id} data-pos-item={l.product_id} className="flex items-center gap-2" style={{ border: `3px solid ${bad ? '#dc2626' : high ? '#2563eb' : low ? '#f59e0b' : '#94a3b8'}`, background: high ? '#dbeafe' : low ? '#fff1cc' : '#f1f5f9', borderRadius: 14, padding: '6px 10px', boxShadow: on ? `0 0 0 4px ${high ? '#2563eb' : low ? '#f59e0b' : '#64748b'}80` : 'none' }}>
                       <div className="min-w-0 flex-1">
                         <div className="truncate" style={{ color: '#0f172a', fontWeight: 800, fontSize: 15 }}>{l.name}{l.qty !== 1 ? ` ×${l.qty}` : ''}</div>
-                        <div style={{ color: '#475569', fontSize: 12 }}>{t('Prix normal', 'Normal price')} {formatCurrencyAr(l.price)}{low ? ` · −${formatCurrencyAr(lineTotal(l.qty, l.price) - lineTotal(l.qty, paidMap[l.product_id]))}` : ''}</div>
+                        <div style={{ color: '#475569', fontSize: 12 }}>{t('Prix normal', 'Normal price')} {formatCurrencyAr(l.price)}{low ? ` · −${formatCurrencyAr(lineTotal(l.qty, l.price) - lineTotal(l.qty, pdv!))}` : ''}{high ? ` · +${formatCurrencyAr(lineTotal(l.qty, pdv!) - lineTotal(l.qty, l.price))}` : ''}{bad && upPct ? ` · ${t('max', 'max')} ${formatCurrencyAr(upMax(l))}` : ''}</div>
                       </div>
                       <input value={pv[l.product_id] ?? ''} onChange={e => setPv(o => ({ ...o, [l.product_id]: e.target.value }))} onFocus={() => setTarget(id)} inputMode="none" placeholder={String(l.price)} aria-label={`${t('Prix payé', 'Price paid')} : ${l.name}`} data-pos-item-input
-                        className="!border-0 !shadow-none !bg-transparent !ring-0 !p-0 !text-[28px] !leading-tight !font-extrabold !text-right" style={{ width: '8.5rem', color: low ? '#9a5b00' : '#0f172a' }} />
+                        className="!border-0 !shadow-none !bg-transparent !ring-0 !p-0 !text-[28px] !leading-tight !font-extrabold !text-right" style={{ width: '8.5rem', color: high ? '#1d4ed8' : low ? '#9a5b00' : '#0f172a' }} />
                     </div>
                   );
                 })}

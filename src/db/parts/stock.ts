@@ -7,7 +7,7 @@ import { categoryKey, categoryOptions, checkMoveDraft, checkProductDraft, codeTa
 import { isMoneyRole } from '../../utils/roles';
 import { workStockMove, findWorkTypeById } from '../../utils/workStock';
 import { allowsDecimal, buildReturn, buildSale, cartTotal, listSales, nextSaleNumber, type Cart, type CartLine } from '../../utils/pos';
-import { computeDiscount, DEFAULT_MAX_PCT, totalCap, type DiscountInput } from '../../utils/posDiscount';
+import { computeDiscount, DEFAULT_MAX_PCT, DEFAULT_UP_PCT, totalCap, type DiscountInput } from '../../utils/posDiscount';
 import { cleanSellerProducts, cleanSpaceNames, cleanSellerSales, sellerSaleBody, type SellerProduct, type SellerSale } from '../../utils/posSeller';
 import { cleanReturnRule, exchangeBody, returnBody, type ReturnRule } from '../../utils/posSellerReturn';
 import { refundMethodFor } from '../../utils/posClosing';
@@ -187,7 +187,7 @@ export const stockMethods = defineMethods({
     if (!dr.ok) return { success: false, error: 'discount' };
     // C9-crédit : vente à crédit (réglage « Vente à crédit (client lié) ») : un client actif de la liste, sinon refus ; rien n'est encaissé maintenant
     if (credit && (ps.client_link !== true || !this.getClients().some(c => c.id === credit.client_id && c.active !== false))) return { success: false, error: 'client' };
-    const built = buildSale({ cart, products: this.products, qty: quantities(this.products, this.stockMoves), date, no: nextSaleNumber(date, this.stockMoves, this.cash), received, allowBelowZero: this.getPosSettings().below_zero === true, ...(pay && ps.payments === true ? { pay } : {}), ...(dr.discount > 0 ? (discount?.paid ? { paid: discount.paid, discountCap: totalCap(gross, maxPct, false) } : { discount: dr.discount, discountCap: totalCap(gross, maxPct, ps.round_50 === true) }) : {}), ...(credit ? { credit: { client_id: credit.client_id } } : {}) }); // C6 : réglage « Vendre sous zéro », éteint au départ
+    const built = buildSale({ cart, products: this.products, qty: quantities(this.products, this.stockMoves), date, no: nextSaleNumber(date, this.stockMoves, this.cash), received, allowBelowZero: this.getPosSettings().below_zero === true, ...(pay && ps.payments === true ? { pay } : {}), ...(discount?.paid ? { paid: discount.paid, discountCap: totalCap(gross, maxPct, false), ...(ps.price_up === true ? { maxUpPct: ps.price_up_max_pct ?? DEFAULT_UP_PCT } : {}) } : dr.discount > 0 ? { discount: dr.discount, discountCap: totalCap(gross, maxPct, ps.round_50 === true) } : {}), ...(credit ? { credit: { client_id: credit.client_id } } : {}) }); // C6 : réglage « Vendre sous zéro », éteint au départ
     if (!built.ok) return { success: false, error: built.error, ...(built.ids ? { ids: built.ids } : {}) };
     const savedMoves = this.stockMoves, savedCash = this.cash;
     const undo = (error: string) => { this.stockMoves = savedMoves; this.cash = savedCash; this.notify(); return { success: false, error }; };
@@ -297,10 +297,10 @@ export const stockMethods = defineMethods({
 
   // ---------- Caisse du vendeur (C8, côté site) : produits, vente et ventes du jour passent par le SERVEUR (routes pos-*), jamais par la copie locale ----------
   /** Produits vendables avec leur stock, sans prix d'achat (le vendeur ne reçoit jamais la collection « products »). */
-  async posSellerProducts(): Promise<{ ok: boolean; status: number; products: SellerProduct[]; discount?: { on: boolean; max_pct: number }; spaces?: Record<string, string>; mySpace?: string | null; spaceRequest?: { to: string; at: string } | null; canAdd?: boolean; returns?: ReturnRule; error?: string }> {
+  async posSellerProducts(): Promise<{ ok: boolean; status: number; products: SellerProduct[]; discount?: { on: boolean; max_pct: number; up_max_pct?: number }; spaces?: Record<string, string>; mySpace?: string | null; spaceRequest?: { to: string; at: string } | null; canAdd?: boolean; returns?: ReturnRule; error?: string }> {
     const r = await this.api('pos-products');
     const dc = r.data?.discount;
-    return r.ok ? { ok: true, status: r.status, products: cleanSellerProducts(r.data?.products), spaces: cleanSpaceNames(r.data?.spaces), mySpace: typeof r.data?.my_space === 'string' && r.data.my_space ? r.data.my_space : null, canAdd: r.data?.can_add === true, spaceRequest: r.data?.space_request && typeof r.data.space_request.to === 'string' ? { to: r.data.space_request.to, at: String(r.data.space_request.at || '') } : null, returns: cleanReturnRule(r.data?.returns), discount: { on: dc?.on === true, max_pct: typeof dc?.max_pct === 'number' && dc.max_pct >= 1 && dc.max_pct <= 100 ? dc.max_pct : 20 } } : { ok: false, status: r.status, products: [], error: typeof r.data?.error === 'string' ? r.data.error : 'Erreur.' };
+    return r.ok ? { ok: true, status: r.status, products: cleanSellerProducts(r.data?.products), spaces: cleanSpaceNames(r.data?.spaces), mySpace: typeof r.data?.my_space === 'string' && r.data.my_space ? r.data.my_space : null, canAdd: r.data?.can_add === true, spaceRequest: r.data?.space_request && typeof r.data.space_request.to === 'string' ? { to: r.data.space_request.to, at: String(r.data.space_request.at || '') } : null, returns: cleanReturnRule(r.data?.returns), discount: { on: dc?.on === true, max_pct: typeof dc?.max_pct === 'number' && dc.max_pct >= 1 && dc.max_pct <= 100 ? dc.max_pct : 20, ...(typeof dc?.up_max_pct === 'number' && dc.up_max_pct >= 1 && dc.up_max_pct <= 500 ? { up_max_pct: dc.up_max_pct } : {}) } } : { ok: false, status: r.status, products: [], error: typeof r.data?.error === 'string' ? r.data.error : 'Erreur.' };
   },
   /** Le vendeur autorisé ajoute un produit (nom, prix de vente, quantité de départ, photo) ; le serveur le met dans SON stockage. */
   async posProductAdd(b: { product_id: string; name: string; sell_price_ar: number; qty: number; photo_url: string }): Promise<{ ok: boolean; status: number; error?: string; duplicate?: boolean }> {
@@ -324,8 +324,8 @@ export const stockMethods = defineMethods({
     return r.ok ? { success: true } : { success: false, error: typeof r.data?.error === 'string' ? r.data.error : 'Action impossible.' };
   },
   /** Vend le ticket par le serveur. `saleId` identifie la vente : renvoyée après une coupure, elle ne s'écrit qu'une fois. Rien n'est écrit sur l'appareil ICI : une vente que le réseau n'a pas laissé passer est gardée par la page (utils/useSellerOffline.ts, C14), pas par cette méthode. */
-  async posSellerSale(saleId: string, cart: Cart, products: Product[], received: string | number, discount = 0, paid?: Record<string, number>): Promise<{ ok: boolean; status: number; code?: string; ids?: string[]; error?: string; duplicate?: boolean; sale?: SellerSale; change?: number }> {
-    const b = sellerSaleBody(saleId, cart, products, received, undefined, discount, paid);
+  async posSellerSale(saleId: string, cart: Cart, products: Product[], received: string | number, discount = 0, paid?: Record<string, number>, upPct?: number): Promise<{ ok: boolean; status: number; code?: string; ids?: string[]; error?: string; duplicate?: boolean; sale?: SellerSale; change?: number }> {
+    const b = sellerSaleBody(saleId, cart, products, received, undefined, discount, paid, upPct);
     if (!b.ok) return { ok: false, status: 400, code: b.error };
     return this.posSellerSendBody(b.body);
   },

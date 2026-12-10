@@ -179,7 +179,7 @@ export function nextSaleNumber(date: string, moves: Pick<StockMove, 'note'>[], c
 // ---------- 6) Fabrication des écritures d'une vente ----------
 
 export type SaleError = 'empty' | 'price' | 'product' | 'stock' | 'received' | 'short' | 'date' | 'total' | 'parts' | 'ref' | 'discount' | 'client';
-export interface SaleInput { cart: Cart; products: Product[]; qty: Map<string, number>; date: string; no: string; received: string | number; allowBelowZero?: boolean; pay?: SalePay; discount?: number; discountCap?: number; credit?: { client_id: string }; paid?: Record<string, number> /* prix payé par pièce, par produit (seulement ceux qui baissent) : vente à prix par article */ }
+export interface SaleInput { cart: Cart; products: Product[]; qty: Map<string, number>; date: string; no: string; received: string | number; allowBelowZero?: boolean; pay?: SalePay; discount?: number; discountCap?: number; credit?: { client_id: string }; paid?: Record<string, number> /* prix payé par pièce, par produit (seulement ceux qui changent) : vente à prix par article */; maxUpPct?: number /* hausse maximale d'un prix en % (réglage « Prix plus haut que le prix normal ») ; absent = un prix plus haut est refusé */ }
 export type SaleResult =
   | { ok: true; no: string; total: number; gross: number; discount: number; received: number; change: number; count: number; moves: MoveDraft[]; cash: CashDraft; pay: PayParts; credit?: string }
   | { ok: false; error: SaleError; ids?: string[] };
@@ -205,15 +205,15 @@ export function buildSale(i: SaleInput): SaleResult {
   if (gross < 1) return { ok: false, error: 'total' };
   const itemPaid = i.paid && Object.keys(i.paid).length > 0 ? i.paid : null; // prix par article : la remise vient des prix, pas d'un montant global
   if (itemPaid && i.discount) return { ok: false, error: 'discount' };
-  let itemDisc = 0;
+  let itemDisc = 0, itemUp = 0; // baisses (remise) et hausses (prix payé plus haut que le prix normal)
   if (itemPaid) for (const l of i.cart) {
     const cat = byId.get(l.product_id)!.sell_price_ar, pd = itemPaid[l.product_id] ?? cat;
-    if (!Number.isInteger(pd) || pd < 1 || pd > cat) return { ok: false, error: 'discount' };
-    itemDisc += lineTotal(l.qty, cat) - lineTotal(l.qty, pd);
+    if (!Number.isInteger(pd) || pd < 1 || (pd > cat && (!i.maxUpPct || pd > Math.floor(cat * (1 + Math.min(500, i.maxUpPct) / 100))))) return { ok: false, error: 'discount' };
+    itemDisc += Math.max(0, lineTotal(l.qty, cat) - lineTotal(l.qty, pd)); itemUp += Math.max(0, lineTotal(l.qty, pd) - lineTotal(l.qty, cat));
   }
   const discount = itemPaid ? itemDisc : i.discount === undefined ? 0 : i.discount; // C9 : remise sur toute la vente, en Ar entiers (calculée par utils/posDiscount.ts)
   if (!Number.isInteger(discount) || discount < 0 || discount >= gross || (i.discountCap !== undefined && discount > i.discountCap)) return { ok: false, error: 'discount' };
-  const total = gross - discount; // ce que le client paie
+  const total = gross - discount + itemUp; // ce que le client paie (catalogue − baisses + hausses)
   if (i.credit && !/^[A-Za-z0-9_-]{1,80}$/.test(i.credit.client_id)) return { ok: false, error: 'client' };
   const sp = i.credit ? { ok: true as const, parts: { cash: 0, mobile: 0, card: 0 } } : splitPay(total, i.pay); // vente à crédit : rien n'est payé maintenant (le client doit `total`) // C9 : espèces seules (comme avant), mobile money, carte ou mixte
   if (!sp.ok) return { ok: false, error: sp.error };
@@ -281,7 +281,7 @@ export function listSales(moves: StockMove[]): SaleView[] {
     const paidTotal = item ? lines.reduce((t, l) => t + lineTotal(l.qty, l.paid!), 0) : gross;
     const discount = item ? (paidTotal < gross && paidTotal >= 1 ? gross - paidTotal : 0) : s.discount > 0 && s.discount < gross ? s.discount : 0; // une remise illisible ou plus grande que la vente est ignorée (jamais de montant négatif)
     const grossReturned = lines.reduce((t, l) => t + lineTotal(l.returned, l.price), 0);
-    const total = gross - discount;
+    const total = item ? paidTotal : gross - discount;
     const returnedAmount = item ? lines.reduce((t, l) => t + lineTotal(l.returned, l.paid!), 0) : discount > 0 ? netShare(gross, discount, grossReturned) : grossReturned;
     const allBack = lines.every(l => l.remaining === 0);
     out.push({ no, date: s.date, lines, total, gross, discount, ...(s.credit ? { credit: s.credit } : {}), returnedAmount, state: allBack ? (s.cancelled ? 'cancelled' : 'returned') : lines.some(l => l.returned > 0) ? 'partial' : 'ok' });

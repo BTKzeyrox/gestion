@@ -10,7 +10,7 @@ import { monthTitle } from '../../../utils/chartData';
 import { GraphCard, GraphToggle } from './GraphCard';
 import { listSales } from '../../../utils/pos';
 import { fmtDay } from '../../../utils/posSales';
-import { lossSummary, marginSummary, productResults, profitSummary, salesPerDay, soldProducts, storageTotals, sumDays, topMargin, topSold, unsoldProducts } from '../../../utils/posStats';
+import { upGain, lossSummary, marginSummary, productResults, profitSummary, salesPerDay, soldProducts, storageTotals, sumDays, topMargin, topSold, unsoldProducts } from '../../../utils/posStats';
 import { StorageTotalsTable } from '../../../components/StorageTotalsTable';
 
 const num = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
@@ -46,6 +46,7 @@ export const GraphsStock: React.FC<Props> = ({ range, today, lang, spaceId, show
   // Bénéfice et pertes (lecture seule) : pertes = ajustements négatifs + sorties qui ne sont pas des ventes, au prix d'achat actuel ; net = marge − pertes.
   const loss = useMemo(() => lossSummary(moves, products, range.start, end), [moves, products, range.start, end]);
   const profit = profitSummary(margin, loss);
+  const upSum = useMemo(() => upGain(listSales(db.getStockMoves()), range.start, end), [moves, range.start, end]); // eslint-disable-line react-hooks/exhaustive-deps
   const results = useMemo(() => productResults(sold, loss, stockRows(products, moves)), [sold, loss, products, moves]);
   const spaces = db.getStockSpaces();
   const spaceName = (id: string) => spaces.find(sp => sp.id === id)?.name ?? '';
@@ -146,6 +147,7 @@ export const GraphsStock: React.FC<Props> = ({ range, today, lang, spaceId, show
                   <div key={k} className="rounded-lg border border-slate-700 bg-slate-900/60 p-2 min-w-0"><div className="text-[11px] text-slate-400">{k}</div><div className={`text-xs sm:text-sm font-bold break-words ${tone || 'text-white'}`}>{v}</div></div>
                 ))}
               </div>
+              {upSum > 0 && <div className="text-[12px] text-sky-300">{t(`Gain des hausses : ${ar(upSum)} (payé en plus du prix normal, déjà compté dans Vendu et Marge).`, `Gain from raised prices: ${ar(upSum)} (paid above the normal price, already in Sold and Margin).`)}</div>}
               {profit.withoutCost > 0 && <div className="text-[11px] text-amber-300">{t(`${profit.withoutCost} produit${profit.withoutCost > 1 ? 's' : ''} sans prix d'achat : pas compté${profit.withoutCost > 1 ? 's' : ''} dans le coût.`, `${profit.withoutCost} product${profit.withoutCost > 1 ? 's' : ''} without a purchase price: not counted in the cost.`)}</div>}
               {loss.byReason.length > 0 && <div className="text-[12px] text-slate-300">{t('Pertes par raison', 'Losses by reason')} : {loss.byReason.map(x => `${x.reason} ${ar(x.cost)}`).join(' · ')}</div>}
               {loss.rows.some(r => r.cost !== null) ? (

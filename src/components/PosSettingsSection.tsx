@@ -6,7 +6,7 @@ import { ShoppingCart } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { db } from '../db/store';
 import { POS_FLAGS_SHOWN, type PosFlag } from '../utils/posSettings';
-import { DEFAULT_MAX_PCT } from '../utils/posDiscount';
+import { DEFAULT_MAX_PCT, DEFAULT_UP_PCT } from '../utils/posDiscount';
 import { DEFAULT_RETURN_RULE } from '../utils/posSellerReturn';
 
 export const PosSettingsSection: React.FC = () => {
@@ -16,6 +16,8 @@ export const PosSettingsSection: React.FC = () => {
   const [err, setErr] = useState('');
   const [cap, setCap] = useState('');
   const [capSaved, setCapSaved] = useState(false);
+  const [upCap, setUpCap] = useState('');
+  const [upSaved, setUpSaved] = useState(false);
   const [retMax, setRetMax] = useState('');
   const [retHours, setRetHours] = useState('');
   const [retSaved, setRetSaved] = useState(false);
@@ -61,6 +63,15 @@ export const PosSettingsSection: React.FC = () => {
             <input value={cap} onChange={e => { setCap(e.target.value); setCapSaved(false); }} inputMode="numeric" placeholder={String(on.discount_max_pct ?? DEFAULT_MAX_PCT)} aria-label={t('Remise maximale en pourcentage', 'Maximum discount in percent')} data-pos-cap-input className="mt-1 w-full min-h-[44px] rounded-lg bg-white/5 border border-slate-600 px-3 text-white" /></label>
           <button type="button" data-pos-cap-save onClick={() => { const n = Number(cap.trim()); const r = db.setDiscountCap(n); if (!r.success) { setErr(r.error || t('Refusé.', 'Refused.')); return; } setErr(''); setCapSaved(true); setCap(''); force(x => x + 1); }} className="min-h-[44px] px-4 rounded-lg border border-slate-600 text-slate-100 text-sm font-bold cursor-pointer">{t('Enregistrer le plafond', 'Save the ceiling')}</button>
           {capSaved && <span role="status" className="ml-2 text-xs text-emerald-300">{t('Enregistré', 'Saved')}</span>}
+        </div>
+      )}
+      {on.price_up && (
+        <div className="rounded-lg border border-slate-700 p-3 space-y-2" data-pos-up-cap>
+          <label className="block"><span className="text-sm font-bold text-white">{t('Hausse maximale (% du prix normal)', 'Maximum increase (% of the normal price)')}</span>
+            <span className="block text-[11px] text-slate-300">{t(`Un prix plus haut que cela est refusé à la Caisse (5 000 Ar → 7 500 Ar au plus pour 50 %). ${DEFAULT_UP_PCT} % tant que rien n'est réglé.`, `A higher price is refused at the register (5,000 Ar → 7,500 Ar at most for 50 %). ${DEFAULT_UP_PCT} % until set.`)}</span>
+            <input value={upCap} onChange={e => { setUpCap(e.target.value); setUpSaved(false); }} inputMode="numeric" placeholder={String(on.price_up_max_pct ?? DEFAULT_UP_PCT)} aria-label={t('Hausse maximale en pourcentage', 'Maximum increase in percent')} data-pos-up-input className="mt-1 w-full min-h-[44px] rounded-lg bg-white/5 border border-slate-600 px-3 text-base text-white" /></label>
+          <button type="button" data-pos-up-save onClick={() => { const n = Number(upCap.trim()); const r = db.setPriceUpCap(n); if (!r.success) { setErr(r.error || t('Refusé.', 'Refused.')); return; } setErr(''); setUpSaved(true); setUpCap(''); force(x => x + 1); }} className="min-h-[44px] px-4 rounded-lg border border-slate-600 text-white text-sm font-semibold">{t('Enregistrer', 'Save')}</button>
+          {upSaved && <span role="status" className="ml-2 text-xs text-emerald-300">{t('Enregistré', 'Saved')}</span>}
         </div>
       )}
       {err && <div role="alert" className="text-rose-300 text-xs">{err}</div>}
