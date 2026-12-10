@@ -31,6 +31,9 @@ import { DEFAULT_RETURN_RULE, type ReturnRule } from '../utils/posSellerReturn';
 import { PosSellerDone } from '../components/pos/PosSellerDone';
 import { PosFloatingPanel } from '../components/pos/PosFloatingPanel';
 import { PosCalcHistory } from '../components/pos/PosCalcHistory';
+import { PosSoundToggle } from '../components/pos/PosSoundToggle';
+import { PosFlash } from '../components/pos/PosFlash';
+import { posSaleFail, posSaleOk } from '../utils/posFeedback';
 import { StockPlan } from '../components/pos/StockPlan';
 import { useStockPlan } from '../utils/useStockPlan'; // le plan du stock est partagé par le serveur ; ce hook en garde une copie sur l'appareil (la page ne touche jamais le stockage local)
 import { locate, placeText } from '../utils/stockPlan';
@@ -72,6 +75,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const [drawer, setDrawer] = useState(false);
   const [busy, setBusy] = useState(false);
   const [payError, setPayError] = useState('');
+  useEffect(() => { if (payError) posSaleFail(); }, [payError]); // vente refusée : tremblement rouge + son grave
   const [msg, setMsg] = useState('');
   const [done, setDone] = useState<Done | null>(null);
   const [tab, setTab] = useState<'sell' | 'sales'>('sell');
@@ -170,7 +174,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
       if (r.ok && r.sale) {
         setNetDown(false);
         keeper.clear();
-        tap('success');
+        tap('success'); posSaleOk();
         setDone({ no: r.sale.no, total: r.sale.total, change: r.sale.change, count: r.sale.count, lines: r.sale.lines });
         showToast(t(`Vente ${r.sale.no} enregistrée · À rendre ${formatCurrencyAr(r.sale.change)}`, `Sale ${r.sale.no} saved · Change ${formatCurrencyAr(r.sale.change)}`), 'success');
         setCart([]); setPaying(false); setDrawer(false); setQuery(''); setMsg('');
@@ -182,7 +186,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
         const mk = makePending(id, cart, products, received, new Date().toISOString(), dr.discount, dIn?.paid, discountCfg.up_max_pct);
         const q = mk.ok ? off.queueSale(mk.sale) : null;
         if (mk.ok && q === 'ok') {
-          keeper.clear(); tap('success');
+          keeper.clear(); tap('success'); posSaleOk();
           setDone({ no: mk.sale.no, total: mk.sale.total, change: mk.sale.change, count: mk.sale.count, lines: mk.sale.lines, pending: true });
           showToast(t(`Vente ${mk.sale.no} gardée sur l'appareil · À rendre ${formatCurrencyAr(mk.sale.change)}`, `Sale ${mk.sale.no} kept on this device · Change ${formatCurrencyAr(mk.sale.change)}`), 'success');
           setCart([]); setPaying(false); setDrawer(false); setQuery(''); setMsg('');
@@ -323,6 +327,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
         onSend={() => void off.flushNow()} onRetry={id => off.retryReviewSale(id)} onShare={s => void shareReceipt(s)} t={t}
         onDrop={id => askConfirm({ title: t('Supprimer cette vente ?', 'Delete this sale?'), message: t('Le serveur ne l\'a pas enregistrée. Une fois supprimée, il n\'en reste plus aucune trace sur cet appareil : copiez le reçu avant si besoin.', 'The server did not save it. Once deleted, no trace remains on this device: copy the receipt first if needed.'), confirmLabel: t('Supprimer', 'Delete'), danger: true, onConfirm: () => off.dropReviewSale(id) })} />
 
+      <PosFlash t={t} />
       {done && tab === 'sell' && <PosSellerDone done={done} onRepeat={() => repeatSale(done)} onShare={() => void shareReceipt(done)} onClose={() => setDone(null)} t={t} />}
 
       {tab === 'sales' ? (
@@ -379,7 +384,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
           onClose={() => setCalcOpen(false)} closeLabel={t('Masquer la calculatrice', 'Hide calculator')}
           moveLabel={t('Déplacer la calculatrice (glisser avec le doigt ou la souris, ou flèches du clavier)', 'Move the calculator (drag with finger or mouse, or keyboard arrows)')}
           resetLabel={t('Remettre la calculatrice à sa place', 'Put the calculator back in place')}
-          actions={<PosCalcHistory t={t} />} extra={{ 'data-pos-calc-panel': true }}
+          actions={<div className="flex items-center gap-1"><PosSoundToggle t={t} /><PosCalcHistory t={t} /></div>} extra={{ 'data-pos-calc-panel': true }}
         >
           <PosCalculator t={t} history={false} />
         </PosFloatingPanel>

@@ -4,7 +4,7 @@ import React from 'react';
 import { renderToString } from 'react-dom/server';
 import fs from 'node:fs';
 import { calcInitial, calcPress, type CalcKey } from '../src/utils/pos';
-import { calcFinish, calcLive, calcLiveAmount, calcPressX, calcRecall, tailExpr, type CalcXState } from '../src/utils/posCalc';
+import { calcEditAtCaret, calcSetCaret, calcFinish, calcLive, calcLiveAmount, calcPressX, calcRecall, tailExpr, type CalcXState } from '../src/utils/posCalc';
 import { HISTORY_MAX, HISTORY_TTL_MS, addEntry, createHistoryStore, minutesLeft, parseHistory, pruneHistory, serializeHistory, type HistoryEntry } from '../src/utils/posCalcHistory';
 import { PosCalculator } from '../src/components/pos/PosCalculator';
 import { calcSession, createCalcSession } from '../src/utils/posCalcSession';
@@ -197,18 +197,19 @@ ok(st.getSnapshot() === st.getSnapshot(), 'la liste ne change pas de référence
 const tFr = (fr: string, _en: string) => fr, tEn = (_fr: string, en: string) => en;
 const strip = (html: string) => html.replace(/<!-- -->/g, '');
 const noop = () => {};
+const disp = (h: string): string | null => { const m = /data-pos-calc-display="true"[^>]*>(.*?)<\/span><\/div>/s.exec(h); return m ? m[1].replace(/<[^>]+>/g, '').replace(/\u202f/g, '') : null; }; // le texte du gros chiffre (sans les balises ni les espaces de milliers)
 const initial = strip(renderToString(<PosCalculator state={calcInitial()} onChange={noop} t={tFr} />));
 ok((initial.match(/data-pos-calc-field/g) || []).length === 1, 'UN seul champ d\'affichage (expression et résultat fusionnés)');
 ok(!initial.includes('min-h-[16px]'), 'plus de ligne vide au-dessus du résultat (l\'ancienne zone inutile)');
-ok(/data-pos-calc-expr="true"[^>]*>\u00a0<\/div>/.test(initial) && /data-pos-calc-display="true">0<\/span>/.test(initial), 'calculatrice neuve : expression vide au-dessus du 0');
+ok(/data-pos-calc-expr="true"[^>]*>\u00a0<\/div>/.test(initial) && disp(initial) === '0', 'calculatrice neuve : expression vide au-dessus du 0');
 ok(initial.indexOf('data-pos-calc-expr') < initial.indexOf('data-pos-calc-display'), 'expression en haut, chiffre tapé en gros dessous');
 const withExpr = strip(renderToString(<PosCalculator state={run('2+3×4')} onChange={noop} t={tFr} />));
-ok(/data-pos-calc-display="true">4<\/span>/.test(withExpr) && /data-pos-calc-preview="true"[^>]*><span[^>]*>=[^<]*<\/span>20<\/div>/.test(withExpr), 'écran : le 4 tapé est en gros, « = 20 » en petit dessous');
+ok(disp(withExpr) === '4' && /data-pos-calc-preview="true"[^>]*><span[^>]*>=[^<]*<\/span>20<\/div>/.test(withExpr), 'écran : le 4 tapé est en gros, « = 20 » en petit dessous');
 ok(/aria-live="polite"[^>]*data-pos-calc-result/.test(withExpr), 'le résultat est annoncé aux lecteurs d\'écran (aria-live)');
 const done = strip(renderToString(<PosCalculator state={run('2+3=')} onChange={noop} t={tFr} />));
-ok(/data-pos-calc-display="true">5<\/span>/.test(done) && !/aria-hidden="true">=<\/span>/.test(done), 'après « = » : 5, sans le petit « = »');
+ok(disp(done) === '5' && !/aria-hidden="true">=<\/span>/.test(done), 'après « = » : 5, sans le petit « = »');
 const err = strip(renderToString(<PosCalculator state={run('5÷0=')} onChange={noop} t={tFr} />));
-ok(/data-pos-calc-display="true">Erreur<\/span>/.test(err) && /#dc2626/.test(err), '« Erreur » en rouge');
+ok(disp(err) === 'Erreur' && /#dc2626/.test(err), '« Erreur » en rouge');
 const big = strip(renderToString(<PosCalculator state={run('123456789012345')} onChange={noop} t={tFr} />));
 ok(/data-pos-calc-result="true"/.test(big) && /class="[^"]*text-2xl[^"]*"[^>]*aria-live="polite"[^>]*data-pos-calc-result/.test(big) && /class="[^"]*text-5xl[^"]*"[^>]*aria-live="polite"[^>]*data-pos-calc-result/.test(initial), 'un grand nombre (15 chiffres) rétrécit pour tenir ; un petit reste gros');
 const fr = strip(renderToString(<PosCalculator state={calcInitial()} onChange={noop} onUse={noop} t={tFr} />)), en = strip(renderToString(<PosCalculator state={calcInitial()} onChange={noop} t={tEn} />));
@@ -235,6 +236,30 @@ ok(!/state\.acc !== null && state\.op \? /.test(src), 'l\'ancienne ligne « acc 
   const pan = fs.readFileSync('src/components/pos/PosFloatingPanel.tsx', 'utf8');
   ok(/data-pos-float-grip/.test(pan) && /bg-red-600[^"]*"[^>]*><X/.test(pan) && /sr-only/.test(pan), 'panneau : poignée à points visible, Fermer rouge, titre caché');
 }
+
+// ---------- Curseur dans le nombre tapé (toucher un chiffre) ----------
+const at = (keys: string, caret: number): CalcXState => calcSetCaret(run(keys), caret);
+let cs = at('12345', 2);
+ok(cs.caret === 2, 'toucher entre le 2 et le 3 de 12345 : curseur en place 2');
+ok(calcEditAtCaret(cs, '9')?.display === '129345' && calcEditAtCaret(cs, '9')?.caret === 3, 'taper 9 au curseur : 129345, le curseur avance');
+ok(calcEditAtCaret(cs, '⌫')?.display === '1345' && calcEditAtCaret(cs, '⌫')?.caret === 1, '⌫ au curseur : efface le 2 (avant le curseur) : 1345');
+ok(calcEditAtCaret(at('12345', 0), '⌫')?.display === '12345', '⌫ tout au début : rien à effacer');
+ok(calcEditAtCaret(at('12345', 0), '7')?.display === '712345', 'taper 7 tout au début : 712345');
+ok(calcEditAtCaret(at('105', 1), '⌫')?.display === '5' && calcEditAtCaret(at('105', 1), '⌫')?.caret === 0, 'effacer le 1 de 105 : « 05 » devient 5 (pas de zéro inutile devant)');
+ok(calcEditAtCaret(at('12,5', 1), ',')?.display === '12,5', 'une seule virgule : la 2e est refusée');
+ok(calcEditAtCaret(at('125', 1), ',')?.display === '1,25', 'virgule au curseur : 1,25');
+ok(calcEditAtCaret(at('125', 0), ',')?.display === '0,125', 'virgule tout au début : 0,125');
+ok(calcEditAtCaret(at('123456789012345', 3), '9')?.display === '123456789012345', '15 chiffres au plus, même au curseur');
+ok(calcEditAtCaret(run('7'), '1') === null && calcEditAtCaret(at('12345', 2), '+') === null, 'sans curseur ou avec un opérateur : le moteur normal décide (null)');
+ok(calcSetCaret(run('2+'), 1).caret === undefined, 'juste après un opérateur, le nombre affiché n\'est pas une saisie : pas de curseur');
+ok(calcSetCaret(run('5÷0='), 0).caret === undefined, 'après une erreur : pas de curseur');
+const afterOp = calcPressX(cs, '+');
+ok(afterOp.display === '12345' && afterOp.op === '+' && afterOp.acc === 12345, 'un opérateur après avoir édité au curseur : calcul normal avec le nombre édité');
+const edited = calcEditAtCaret(at('12345', 2), '9') as CalcXState;
+const cur = strip(renderToString(<PosCalculator state={edited} onChange={noop} t={tFr} />));
+ok(disp(cur) === '129345' && /data-pos-caret/.test(cur) && (cur.match(/data-ci=/g) || []).length === 6, 'écran : 129 345 en caractères touchables, avec le curseur qui clignote');
+ok(!/data-pos-caret/.test(strip(renderToString(<PosCalculator state={run('12345')} onChange={noop} t={tFr} />))), 'sans curseur posé : aucun curseur affiché');
+ok(/12\u202f345/.test((/data-pos-calc-display="true"[^>]*>(.*?)<\/span><\/div>/s.exec(strip(renderToString(<PosCalculator state={run('12345')} onChange={noop} t={tFr} />))) || ['', ''])[1].replace(/<[^>]+>/g, '')), '12345 est écrit « 12 345 » (espace de milliers)');
 
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 process.exit(fails ? 1 : 0);

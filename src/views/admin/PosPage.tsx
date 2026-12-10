@@ -26,7 +26,9 @@ import { rebuildCart, repeatChangeNames } from '../../utils/posRepeat';
 import type { PayParts, SalePay } from '../../utils/posPay';
 import { DEFAULT_MAX_PCT, DEFAULT_UP_PCT, type DiscountInput } from '../../utils/posDiscount';
 import { readCompany } from '../../utils/companyRules';
-import { playBeep } from '../../utils/posSound';
+import { setPosSound } from '../../utils/posSound';
+import { posSaleFail, posSaleOk } from '../../utils/posFeedback';
+import { PosFlash } from '../../components/pos/PosFlash';
 import { readPosSort, writePosSort, type PosSort } from '../../utils/posSort';
 import { densityOf, gridClass, readPosCols, writePosCols, type PosCols } from '../../utils/posCols';
 import { bestKind, bestSellers } from '../../utils/posBest';
@@ -58,6 +60,7 @@ export const PosPage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [favoriteSaving, setFavoriteSaving] = useState<string | null>(null);
   const [payError, setPayError] = useState('');
+  useEffect(() => { if (payError) posSaleFail(); }, [payError]); // vente refusée : tremblement rouge + son grave
   const [msg, setMsg] = useState(''); // refus d'un ajout (stock, quantité)
   const [done, setDone] = useState<Done | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false); // fenêtre « Ticket » de la vente qu'on vient de faire (réglage « Ticket », C9)
@@ -70,6 +73,7 @@ export const PosPage: React.FC = () => {
 
   const spaces = db.getStockSpaces();
   const posSet = db.getPosSettings(); // C6 : réglages de la Caisse (tous éteints au départ)
+  useEffect(() => { setPosSound(posSet.sound === true); }, [posSet.sound]);
   const belowZero = posSet.below_zero === true;
   const current = spaces.find(s => s.id === spaceId) ?? spaces[0]; // un stockage supprimé ou inconnu = le premier
   const { products, moves } = inSpace(db.getProducts(), db.getStockMoves(), current.id);
@@ -143,7 +147,7 @@ export const PosPage: React.FC = () => {
     try {
       const r = db.sellCart(cart, received, pay, discount, credit);
       if (r.success && r.sale) {
-        tap('success'); if (posSet.sound) playBeep();
+        tap('success'); posSaleOk();
         setDone({ no: r.sale.no, at: Date.now(), total: r.sale.total, discount: r.sale.discount, received: r.sale.received, change: r.sale.change, count: r.sale.count, pay: r.sale.pay, ...(r.sale.credit ? { credit: r.sale.credit } : {}) });
         showToast(t(`Vente ${r.sale.no} enregistrée · À rendre ${formatCurrencyAr(r.sale.change)}`, `Sale ${r.sale.no} saved · Change ${formatCurrencyAr(r.sale.change)}`), 'success');
         setCart([]); setPaying(false); setDrawer(false); setQuery(''); setMsg('');
@@ -287,6 +291,7 @@ export const PosPage: React.FC = () => {
         return <PosReceiptSheet receipt={buildReceipt(sale, db.getProducts(), shop, t('Produit supprimé', 'Deleted product'), done.credit ? undefined : { received: done.received, change: done.change }, done.pay, done.credit ? { client: db.getClients().find(c => c.id === done.credit)?.name || '', balance: db.getCreditSales().find(c => c.no === done.no)?.balance ?? done.total } : undefined)} lang={l} onClose={() => setReceiptOpen(false)} t={t} />;
       })()}
       {holdId && products.find(p => p.id === holdId) && <PosHoldQuantity product={products.find(p => p.id === holdId)!} stock={qty.get(holdId) ?? 0} inCart={inCart(holdId)} onAdd={value => addHeldQuantity(holdId, value)} onClose={() => setHoldId(null)} t={t} />}
+      <PosFlash t={t} />
       {paying && <PosPaySheet upPct={posSet.price_up === true ? (posSet.price_up_max_pct ?? DEFAULT_UP_PCT) : undefined} lines={cart.flatMap(l => { const pr = products.find(x => x.id === l.product_id); return pr ? [{ product_id: l.product_id, name: pr.name, qty: l.qty, price: pr.sell_price_ar }] : []; })} methods={posSet.payments === true} creditOn={posSet.client_link === true} clients={db.getClients().filter(c => c.active !== false).sort((a, b) => a.name.localeCompare(b.name))} discountOn={posSet.discounts === true} maxPct={posSet.discount_max_pct ?? DEFAULT_MAX_PCT} round50={posSet.round_50 === true} total={total} busy={busy} error={payError} onClose={() => setPaying(false)} onConfirm={confirmSale} t={t} />}
       </>
       )}

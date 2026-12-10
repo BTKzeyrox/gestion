@@ -804,6 +804,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `posDayChip.ts` | Caisse C11.5 : la petite pastille « Aujourd'hui · 12 ventes · 184 500 Ar » toujours visible sous le titre. Règles pures. Plan : TODO_CAISSE.md (C11.5, décision D4 : total NET des retours). |
 | `posDevice.ts` | Réglages de la Caisse gardés SUR L'APPAREIL (tri, colonnes de la grille) : l'unique porte d'accès au stockage local pour la Caisse du vendeur. |
 | `posDiscount.ts` | Caisse C9 : remise sur toute la vente (en Ar ou en %), plafond réglable, et arrondi à 50 Ar vers le bas. Règle PURE : aucun écran, aucun réseau, aucune horloge. |
+| `posFeedback.ts` | Caisse : petit « événement » qui dit à l'animation (components/pos/PosFlash.tsx) quoi montrer : vente validée ou refusée. Aucun rendu de la page entière. |
 | `posFloat.ts` | Caisse : règles pures d'un panneau flottant qu'on DÉPLACE comme on veut (la calculatrice) : garder le panneau visible, coin par défaut, position retenue sur l'appareil, flèches du clavier, glisser. |
 | `posFuzzy.ts` | Recherche qui ressemble (C11.4) : règles pures, sans écran ni réseau. « sukre » trouve « Sucre », « lait concantré » trouve « Lait concentré », et « sez » trouve « chaisse » (même prononciation). |
 | `posHold.ts` | Caisse C11.3 : règles pures de détection d'un appui long, sans écran ni minuterie. |
@@ -819,7 +820,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `posSellerReturn.ts` | Caisse du vendeur : retours et échanges. Règles PURES (aucun réseau) : ce que le site calcule pour AFFICHER ; le serveur et la base refont tous les contrôles (SELLER : sa vente, une raison, plafond, durée). |
 | `posSettings.ts` | Réglages de la Caisse (C6, TODO_CAISSE.md) : des interrupteurs, TOUS éteints au départ. Éteint = la Caisse reste comme la version 1. |
 | `posSort.ts` | Tri de la grille de la Caisse (C13, étape P1) : règles pures, sans écran ni réseau. |
-| `posSound.ts` | Son de validation de la Caisse (C6, réglage « Son de validation », éteint au départ) : un petit bip court quand une vente est enregistrée. |
+| `posSound.ts` | Sons de la Caisse (fabriqués par le navigateur, Web Audio : aucun fichier). Tout suit le réglage « Son de validation » (éteint au départ) : `setPosSound(true/false)` est appelé par la page Caisse. |
 | `posStats.ts` | Caisse C5 : chiffres des graphiques de ventes (ventes par jour, produits les plus vendus, produits qui ne se vendent pas, marge). Règles pures : pas d'écran, pas de serveur, pas d'horloge cachée (`today` et les dates sont donnés). |
 | `posTile.ts` | Caisse : pastille d'un produit SANS photo (première lettre + une couleur stable), à la place de l'icône « image barrée » qui ressemblait à une image cassée. |
 | `posUndo.ts` | Caisse C11.1 : « Annuler cette vente » EN UN TOUCHER juste après l'encaissement. Règle pure : quand le bouton est proposé. Plan : TODO_CAISSE.md (C11.1). |

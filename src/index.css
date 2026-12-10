@@ -1342,3 +1342,17 @@ html.theme-light [data-topbar-gap] { background: var(--gp-page); }
   .hq-key { min-height: 44px; }
   .hq-value > div:first-child { min-height: 32px; font-size: 1.5rem; line-height: 2rem; }
 }
+
+/* Caisse : animation « vente validée » (coche qui grossit puis s'efface) et « vente refusée » (croix qui tremble) */
+@keyframes posflashok { 0% { transform: scale(0.3); opacity: 0; } 30% { transform: scale(1.12); opacity: 1; } 50% { transform: scale(1); } 85% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.05); opacity: 0; } }
+@keyframes posflashfail { 0% { transform: scale(0.6); opacity: 0; } 15% { transform: scale(1) translateX(0); opacity: 1; } 25% { transform: translateX(-16px); } 38% { transform: translateX(14px); } 52% { transform: translateX(-10px); } 66% { transform: translateX(8px); } 80% { transform: translateX(0); opacity: 1; } 100% { opacity: 0; } }
+.pos-flash-ok { animation: posflashok 0.95s ease-out 1 forwards; }
+.pos-flash-fail { animation: posflashfail 1.1s ease-out 1 forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .pos-flash-ok, .pos-flash-fail { animation: none; }
+}
+
+/* Calculatrice de la Caisse : curseur qui clignote dans le nombre tapé */
+@keyframes poscaretblink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+.pos-caret { display: inline-block; width: 3px; height: 0.9em; margin: 0 1px; vertical-align: -0.08em; background: #047857; animation: poscaretblink 1s steps(1) infinite; }
+@media (prefers-reduced-motion: reduce) { .pos-caret { animation: none; } }

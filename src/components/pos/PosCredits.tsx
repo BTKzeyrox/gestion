@@ -4,7 +4,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { db } from '../../db/store';
-import { formatCurrencyAr } from '../../utils/formatUtils';
+import { formatCurrencyAr, groupDigits, ungroupDigits } from '../../utils/formatUtils';
 import { creditOutstanding } from '../../utils/posCredit';
 import { PAY_LABEL, PAY_REF_MAX, type PayMethod } from '../../utils/posPay';
 import { fmtDay } from '../../utils/posSales';
@@ -83,7 +83,7 @@ export const PosCredits: React.FC<Props> = ({ t }) => {
                 </ul>
                 <div className="space-y-2">
                   <label className="block"><span className="text-xs text-slate-300">{t('Montant versé (vide = tout)', 'Amount paid (empty = all)')}</span>
-                    <input value={amount} onChange={e => setAmount(e.target.value)} inputMode="numeric" placeholder={String(d.owed)} data-pos-debt-amount className={field} /></label>
+                    <input value={groupDigits(amount)} onChange={e => setAmount(ungroupDigits(e.target.value))} inputMode="numeric" placeholder={groupDigits(String(d.owed))} data-pos-debt-amount className={field} /></label>
                   {methodsOn && (
                     <div role="group" aria-label={t('Moyen de paiement', 'Payment method')} className="grid grid-cols-3 gap-1">
                       {(['cash', 'mobile', 'card'] as PayMethod[]).map(m => (

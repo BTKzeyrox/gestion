@@ -54,7 +54,8 @@ ok(/translate3d\(/.test(panel) && /el\.style\.transform =/.test(panel), 'pendant
 ok(/willChange = 'transform'/.test(panel) && /el\.style\.willChange = ''/.test(panel), 'couche graphique dédiée SEULEMENT pendant le glissement, rendue ensuite');
 const downStart = panel.indexOf('onPointerDown={e => {'), downEnd = panel.indexOf('onPointerMove={e => {');
 const downHandler = panel.slice(downStart, downEnd);
-ok((downHandler.match(/getBoundingClientRect\(\)/g) || []).length === 1 && (downHandler.match(/cssPx\(/g) || []).length === 1 && !/setPos/.test(downHandler), 'les mesures (taille du panneau, de l\'écran, barre du haut) sont faites UNE seule fois, au début du glissement');
+const startFn = panel.slice(panel.indexOf('const startDrag ='), panel.indexOf('const end ='));
+ok((startFn.match(/getBoundingClientRect\(\)/g) || []).length === 1 && (startFn.match(/cssPx\(/g) || []).length === 1 && !/getBoundingClientRect|cssPx\(|setPos/.test(downHandler), 'les mesures (taille du panneau, de l\'écran, barre du haut) sont faites UNE seule fois, au début du glissement');
 ok(/flushSync\(\(\) => setPos\(d\.cur\)\)/.test(panel) && /movedNow/.test(panel), 'au relâchement : UNE seule écriture de la position (et seulement si on a bougé : un simple appui ne fait rien)');
 ok(/cancelAnimationFrame/.test(panel) && /useEffect\(\(\) => \(\) => \{ const d = drag\.current/.test(panel), 'image en attente annulée au relâchement et quand le panneau se ferme');
 console.log(`\n${n - fails}/${n} contrôles réussis`);

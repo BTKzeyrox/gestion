@@ -7,6 +7,7 @@ import { flushSync } from 'react-dom';
 import { GripHorizontal, X } from 'lucide-react';
 import { clampPos, dragPos, FLOAT_KEY_STEP, FLOAT_KEY_STEP_BIG, parsePos, serializePos, stepPos, type Box, type Pos } from '../../utils/posFloat';
 
+const DRAG_SLOP = 8; // pixels : en dessous c'est un toucher, au-dessus un glissement
 export const FLOAT_STORAGE_KEY = 'delta_pos_calc_pos';
 interface Props {
   title: string; icon?: React.ReactNode;
@@ -25,6 +26,8 @@ export const PosFloatingPanel: React.FC<Props> = ({ title, icon, onClose, closeL
   const ref = useRef<HTMLDivElement>(null);
   // Glissement en cours : tout est mesuré une seule fois au début (taille du panneau, de l'écran, barre du haut) ; `last` = dernier point du doigt, `cur` = dernière position appliquée.
   const drag = useRef<{ id: number; start: Pos; from: Pos; size: Box; view: Box; top: number; last: Pos; cur: Pos; raf: number | null } | null>(null);
+  const pending = useRef<{ id: number; x: number; y: number } | null>(null); // doigt posé sur le CORPS de la calculatrice : ça devient un glissement seulement après DRAG_SLOP pixels
+  const suppressClick = useRef(false); // après un glissement, le « clic » de fin ne doit rien taper
   const [pos, setPos] = useState<Pos | null>(null); // null = place par défaut (coin), sinon position choisie en pixels
   const posRef = useRef<Pos | null>(null);
   posRef.current = pos;
@@ -65,12 +68,25 @@ export const PosFloatingPanel: React.FC<Props> = ({ title, icon, onClose, closeL
     const el = ref.current;
     if (el) el.style.transform = `translate3d(${d.cur.x - d.start.x}px, ${d.cur.y - d.start.y}px, 0)`;
   };
+  const startDrag = (e: React.PointerEvent, fromX: number, fromY: number) => {
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect(); // les seules mesures du glissement : une fois, ici
+    const start = { x: r.left, y: r.top };
+    drag.current = { id: e.pointerId, start, from: { x: fromX, y: fromY }, size: { w: r.width || 320, h: r.height || 400 }, view: { w: window.innerWidth, h: window.innerHeight }, top: cssPx('--hdr', 65) + 4, last: { x: e.clientX, y: e.clientY }, cur: start, raf: null };
+    el.style.willChange = 'transform'; // le panneau passe sur sa propre couche seulement pendant le glissement (pas de mémoire gardée ensuite)
+    try { el.setPointerCapture?.(e.pointerId); } catch { /* sans capture le glissement marche quand même */ }
+  };
   const end = (e: React.PointerEvent) => {
+    if (pending.current && e.pointerId === pending.current.id) pending.current = null; // simple toucher : rien n'a bougé, le bouton touché fait son travail
+
     const d = drag.current;
     if (!d || e.pointerId !== d.id) return;
     drag.current = null;
     if (d.raf !== null) cancelAnimationFrame(d.raf);
-    try { (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId); } catch { /* déjà relâché */ }
+    suppressClick.current = true; // le clic qui suit le relâchement est ignoré (on a glissé, on n'a pas tapé)
+    setTimeout(() => { suppressClick.current = false; }, 0);
+    try { ref.current?.releasePointerCapture?.(e.pointerId); } catch { /* déjà relâché */ }
     applyDrag(d); // le dernier point du doigt compte, même si l'image n'était pas encore dessinée
     const el = ref.current;
     const movedNow = d.cur.x !== d.start.x || d.cur.y !== d.start.y;
@@ -82,31 +98,33 @@ export const PosFloatingPanel: React.FC<Props> = ({ title, icon, onClose, closeL
   };
   useEffect(() => () => { const d = drag.current; if (d && d.raf !== null) cancelAnimationFrame(d.raf); }, []); // panneau fermé en plein glissement
 
-  const panelCls = `fixed z-[60] rounded-2xl bg-[#0f1722] p-3 shadow-2xl ${moved ? '' : 'left-2 right-2 sm:left-auto sm:w-80 sm:right-4 bottom-[calc(var(--bnh,0px)+0.5rem)]'}`;
+  const panelCls = `fixed z-[60] touch-none rounded-2xl bg-[#0f1722] p-3 shadow-2xl ${moved ? '' : 'left-2 right-2 sm:left-auto sm:w-80 sm:right-4 bottom-[calc(var(--bnh,0px)+0.5rem)]'}`;
   return (
-    <div ref={ref} className={panelCls} style={moved ? { left: pos!.x, top: pos!.y, width: 'min(20rem, calc(100vw - 1rem))' } : undefined} data-pos-float {...(moved ? { 'data-pos-float-moved': true } : {})} {...extra}>
+    <div ref={ref} className={panelCls} style={moved ? { left: pos!.x, top: pos!.y, width: 'min(20rem, calc(100vw - 1rem))' } : undefined} data-pos-float {...(moved ? { 'data-pos-float-moved': true } : {})} {...extra}
+      onPointerDown={e => {
+        if (drag.current || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        if ((e.target as Element).closest('[data-pos-float-actions],[data-pos-float-close]')) return; // ↺ et ✕ sont de vrais boutons
+        if ((e.target as Element).closest('[data-pos-float-header]')) { startDrag(e, e.clientX, e.clientY); return; } // la barre du haut : glissement tout de suite
+        pending.current = { id: e.pointerId, x: e.clientX, y: e.clientY }; // le corps (chiffres, champs) : toucher = taper ; glisser = déplacer
+      }}
+      onPointerMove={e => {
+        const pd = pending.current;
+        if (pd && e.pointerId === pd.id && !drag.current) {
+          if (Math.hypot(e.clientX - pd.x, e.clientY - pd.y) < DRAG_SLOP) return; // petit tremblement du doigt : encore un toucher
+          pending.current = null;
+          startDrag(e, pd.x, pd.y);
+        }
+        const d = drag.current;
+        if (!d || e.pointerId !== d.id) return;
+        d.last = { x: e.clientX, y: e.clientY }; // on retient seulement le dernier point ; le dessin se fait au plus une fois par image
+        if (d.raf === null) d.raf = requestAnimationFrame(() => applyDrag(d));
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onClickCapture={e => { if (suppressClick.current) { e.preventDefault(); e.stopPropagation(); suppressClick.current = false; } }}>
       <div
         className="sticky top-0 z-10 bg-[#0f1722] -mx-3 -mt-3 px-3 pt-3 pb-2 flex items-center gap-1 touch-none select-none cursor-grab active:cursor-grabbing"
         data-pos-float-header
-        onPointerDown={e => {
-          if (e.pointerType === 'mouse' && e.button !== 0) return;
-          if ((e.target as Element).closest('[data-pos-float-actions],[data-pos-float-close]')) return; // ↺ et ✕ sont de vrais boutons, pas la poignée
-          const el = ref.current;
-          if (!el) return;
-          const r = el.getBoundingClientRect(); // les seules mesures du glissement : une fois, ici
-          const start = { x: r.left, y: r.top };
-          drag.current = { id: e.pointerId, start, from: { x: e.clientX, y: e.clientY }, size: { w: r.width || 320, h: r.height || 400 }, view: { w: window.innerWidth, h: window.innerHeight }, top: cssPx('--hdr', 65) + 4, last: { x: e.clientX, y: e.clientY }, cur: start, raf: null };
-          el.style.willChange = 'transform'; // le panneau passe sur sa propre couche seulement pendant le glissement (pas de mémoire gardée ensuite)
-          try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* sans capture le glissement marche quand même */ }
-        }}
-        onPointerMove={e => {
-          const d = drag.current;
-          if (!d || e.pointerId !== d.id) return;
-          d.last = { x: e.clientX, y: e.clientY }; // on retient seulement le dernier point ; le dessin se fait au plus une fois par image
-          if (d.raf === null) d.raf = requestAnimationFrame(() => applyDrag(d));
-        }}
-        onPointerUp={end}
-        onPointerCancel={end}
       >
         <button
           type="button"

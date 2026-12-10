@@ -55,7 +55,7 @@ const sk = readFileSync('src/db/parts/stock.ts', 'utf8');
 ok(/allowBelowZero: this\.getPosSettings\(\)\.below_zero === true/.test(sk), 'vente : « Vendre sous zéro » suit le réglage (éteint = refus du stock comme avant)');
 const pg = readFileSync('src/views/admin/PosPage.tsx', 'utf8');
 ok(/stockProblems\(r\.cart, qty, belowZero\)/.test(pg) && /hits\.find\(h => !h\.empty \|\| belowZero\)/.test(pg) && /belowZero=\{belowZero\}/.test(pg), 'Caisse : ajout au ticket, touche Entrée et carte produit suivent « Vendre sous zéro »');
-ok(/posSet\.sound\) playBeep\(\)/.test(pg), 'Caisse : le bip suit « Son de validation »');
+ok(/setPosSound\(posSet\.sound === true\)/.test(pg) && /posSaleOk\(\)/.test(pg), 'Caisse : les sons (vente, refus, touches) suivent « Son de validation »');
 ok(/server_sales/.test(readFileSync('src/utils/posSettings.ts', 'utf8')) && !/server_sales/.test(pg), 'Caisse : « Ventes par le serveur » n\'est pas encore utilisé par l\'écran (réservé à l\'étape du vendeur C8, faite par une autre session)');
 eq(cleanPosSettings({ seller_returns: true, seller_return_max_ar: 5000, seller_return_hours: 12 }), { seller_returns: true, seller_return_max_ar: 5000, seller_return_hours: 12 }, 'retours du vendeur : interrupteur, plafond (Ar) et durée (heures) gardés');
 eq(cleanPosSettings({ seller_returns: 'true', seller_return_max_ar: 0, seller_return_hours: 721 }), {}, 'retours du vendeur : « true » en texte, plafond 0 ou durée au-delà de 720 h = ignorés (éteint)');

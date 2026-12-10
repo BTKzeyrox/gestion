@@ -4,7 +4,8 @@
 import React, { useState, useSyncExternalStore } from 'react';
 import { ChevronDown, ChevronUp, Delete, History } from 'lucide-react';
 import { type CalcKey, type CalcState } from '../../utils/pos';
-import { calcFinish, calcKeyFromEvent, calcLive, calcLiveAmount, calcPressX, calcRecall, tailExpr, type CalcXState } from '../../utils/posCalc';
+import { playTick } from '../../utils/posSound';
+import { calcCanEdit, calcEditAtCaret, calcFinish, calcKeyFromEvent, calcLive, calcLiveAmount, calcPressX, calcRecall, calcSetCaret, tailExpr, type CalcXState } from '../../utils/posCalc';
 import { calcHistory } from '../../utils/posCalcHistory';
 import { calcSession } from '../../utils/posCalcSession';
 
@@ -20,6 +21,21 @@ type Key = CalcKey | '00';
 const ROWS: Key[][] = [['C', '⌫', '%', '÷'], ['7', '8', '9', '×'], ['4', '5', '6', '-'], ['1', '2', '3', '+'], ['0', '00', ',', '=']];
 /** Affichage seulement : « 500000 » → « 500 000 » (partie entière groupée par 3, virgule et chiffres après inchangés). Le calcul garde les vrais nombres. */
 export const spaced = (s: string): string => s.replace(/\d+(?:,\d*)?/g, m => { const [i, d] = m.split(','); return i.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f') + (d === undefined ? '' : ',' + d); });
+/** Le nombre tapé, caractère par caractère (pour poser le curseur entre deux chiffres) ; les espaces de milliers sont seulement visuels. Le curseur clignote à sa place. */
+const TypedNumber: React.FC<{ raw: string; caret: number | null }> = ({ raw, caret }) => {
+  const neg = raw.startsWith('-') ? 1 : 0;
+  const comma = raw.indexOf(',');
+  const intEnd = comma === -1 ? raw.length : comma;
+  const bar = <span key="caret" className="pos-caret" aria-hidden="true" data-pos-caret />;
+  const out: React.ReactNode[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    if (caret === i) out.push(bar);
+    if (i > neg && i < intEnd && (intEnd - i) % 3 === 0) out.push(<span key={`s${i}`}>{'\u202f'}</span>); // espace de milliers
+    out.push(<span key={i} data-ci={i}>{raw[i]}</span>);
+  }
+  if (caret !== null && caret >= raw.length) out.push(bar);
+  return <>{out}</>;
+};
 const isOp = (k: string): boolean => k === '÷' || k === '×' || k === '-' || k === '+';
 const keyBg = (k: string): React.CSSProperties | undefined => (k === '+' ? { background: '#16a34a' } : k === '=' ? { background: '#047857' } : undefined); // couleurs fixes : le thème de l'application ne doit pas les changer en bleu
 const keyCls = (k: string): string => k === '+' ? 'bg-emerald-600 text-white' : k === '-' ? 'bg-orange-500 text-white' : k === '×' ? 'bg-violet-600 text-white' : k === '÷' ? 'bg-sky-600 text-white' : k === '=' ? 'bg-emerald-800 text-white text-3xl' : k === '⌫' ? 'bg-red-600 text-white' : k === 'C' ? 'bg-red-100 text-red-700' : k === '%' ? 'bg-slate-300 text-slate-900' : 'bg-white text-slate-900';
@@ -39,7 +55,11 @@ export const PosCalculator: React.FC<Props> = ({ state, onChange, onUse, useLabe
   const change = (next: CalcState) => { if (controlled) onChange?.(next); else calcSession.set(next); };
   const press = (k: CalcKey) => {
     const base = (controlled ? st : calcSession.get()) as CalcXState; // l'état le plus récent (pas celui du dernier affichage)
+    playTick(); // petit « tac » (seulement si le son est allumé)
+    const edited = calcEditAtCaret(base, k); // un curseur a été placé dans le nombre : chiffre, virgule et ⌫ agissent À CET ENDROIT
+    if (edited) { change(edited); return; }
     const next = calcPressX(base, k);
+    if (next.caret !== undefined) delete (next as CalcXState).caret; // toute autre touche : le curseur disparaît, on tape de nouveau à la fin
     const done = calcFinish(base, k, next);
     if (done) calcHistory.add(done); // un calcul terminé avec « = » entre dans l'historique
     change(next);
@@ -52,13 +72,24 @@ export const PosCalculator: React.FC<Props> = ({ state, onChange, onUse, useLabe
     e.stopPropagation();
     press(k);
   };
+  // Toucher le gros nombre : le curseur se place entre deux chiffres, à l'endroit touché (doigt ou souris)
+  const placeCaret = (e: React.MouseEvent<HTMLElement>) => {
+    const base = (controlled ? st : calcSession.get()) as CalcXState;
+    if (!calcCanEdit(base)) return;
+    const chars = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[data-ci]'));
+    if (chars.length === 0) return;
+    let idx = 0;
+    for (const c of chars) { const r = c.getBoundingClientRect(); if (e.clientX > r.left + r.width / 2) idx = Number(c.dataset.ci) + 1; }
+    change(calcSetCaret(base, idx));
+  };
+  const caretAt = !live.preview && st.caret !== undefined && calcCanEdit(st) ? Math.min(st.caret, st.display.length) : null;
   return (
     <div style={{ background: '#fde68a' }} className="space-y-2 rounded-xl p-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" data-pos-calc role="group" aria-label={t('Calculatrice', 'Calculator')} tabIndex={0} onKeyDown={onKey} aria-keyshortcuts="0 1 2 3 4 5 6 7 8 9 , . + - * / % Enter Backspace Delete" data-pos-calc-keys>
       <div style={{ background: '#fffbeb', color: '#111827' }} className="rounded-xl px-3 py-2 h-[88px] overflow-hidden flex flex-col justify-center" data-pos-calc-field>
         <div className="truncate text-left text-sm" style={{ color: '#4b5563' }} data-pos-calc-expr title={live.expr}>{spaced(tailExpr(live.expr, 22)) || '\u00a0'}</div>
         {/* Le gros chiffre = ce que l'on TAPE ; le résultat en direct est en petit dessous (après « = » il redevient le gros chiffre) */}
         <div className={`text-right font-extrabold leading-none whitespace-nowrap overflow-hidden ${sizeCls(spaced(typed))}`} style={{ color: live.error ? '#dc2626' : '#111827' }} aria-live="polite" data-pos-calc-result>
-          <span data-pos-calc-display>{live.error ? t('Erreur', 'Error') : spaced(typed)}</span>
+          <span data-pos-calc-display onClick={placeCaret} className="cursor-text inline-block min-w-[3rem]">{live.error ? t('Erreur', 'Error') : <TypedNumber raw={typed} caret={caretAt} />}</span>
         </div>
         <div className="text-right text-base font-bold leading-tight h-5 truncate" style={{ color: '#047857' }} data-pos-calc-preview>{live.preview ? <><span aria-hidden="true">= </span>{spaced(live.value)}</> : '\u00a0'}</div>
       </div>

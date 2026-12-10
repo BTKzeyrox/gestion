@@ -3,6 +3,7 @@
 // Le produit va dans le stockage du vendeur (le serveur décide). Sans réseau : on le dit, les champs sont gardés. Même demande renvoyée = un seul produit (identifiant gardé).
 // Utilisé par : views/PosSellerPage.tsx. Règles pures : utils/posSellerAdd.ts. Contrôlé par : npm run check:pos-seller. FR/EN avec t(fr, en).
 import React, { useRef, useState } from 'react';
+import { groupDigits, ungroupDigits } from '../../utils/formatUtils';
 import { Camera, X } from 'lucide-react';
 import { db } from '../../db/store';
 import { SafeImage } from '../SafeImage';
@@ -83,11 +84,11 @@ export const PosSellerAddProduct: React.FC<{ spaceName?: string; onAdded: () => 
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="block text-xs text-slate-300 mb-1" htmlFor="pos-add-price">{t('Prix de vente (Ar)', 'Selling price (Ar)')}</label>
-            <input id="pos-add-price" ref={priceRef} inputMode="numeric" value={price} onChange={e => setPrice(e.target.value.replace(/[^\d\s]/g, ''))} onKeyDown={next(qtyRef)} enterKeyHint="next" className={field} data-pos-add-price />
+            <input id="pos-add-price" ref={priceRef} inputMode="numeric" value={groupDigits(price)} onChange={e => setPrice(ungroupDigits(e.target.value).replace(/\D/g, ''))} onKeyDown={next(qtyRef)} enterKeyHint="next" className={field} data-pos-add-price />
           </div>
           <div>
             <label className="block text-xs text-slate-300 mb-1" htmlFor="pos-add-qty">{t('Quantité en stock', 'Quantity in stock')}</label>
-            <input id="pos-add-qty" ref={qtyRef} inputMode="numeric" value={qty} onChange={e => setQty(e.target.value.replace(/[^\d\s]/g, ''))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void save(true); } }} enterKeyHint="done" className={field} data-pos-add-qty />
+            <input id="pos-add-qty" ref={qtyRef} inputMode="numeric" value={groupDigits(qty)} onChange={e => setQty(ungroupDigits(e.target.value).replace(/\D/g, ''))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void save(true); } }} enterKeyHint="done" className={field} data-pos-add-qty />
           </div>
         </div>
 

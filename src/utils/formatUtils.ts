@@ -26,6 +26,11 @@ export function formatPoints(value: number | undefined | null): string {
   return `${formatScoreM(value)} pts`;
 }
 
+/** Écrit un nombre entier tapé avec un espace tous les 3 chiffres : « 12000 » → « 12 000 » (affichage seulement ; la virgule et ce qui suit restent tels quels). */
+export const groupDigits = (s: string): string => s.replace(/\d+/, m => m.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f'));
+/** Le contraire : retire tous les espaces d'un champ (garde seulement ce que le calcul doit lire). */
+export const ungroupDigits = (s: string): string => s.replace(/[\s\u00a0\u202f]/g, '');
+
 export function formatCurrencyAr(amount: number | undefined | null): string {
   if (!amount) return '0 Ar';
   return `${amount.toLocaleString('fr-FR')} Ar`;

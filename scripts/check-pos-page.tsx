@@ -142,7 +142,7 @@ const calcFr = renderToString(<PosCalculator state={cs} onChange={() => {}} onUs
 const calcEn = renderToString(<PosCalculator state={P.calcInitial()} onChange={() => {}} t={tEn} />).replace(/<!-- -->/g, '');
 ok(!bad(calcFr) && !bad(calcEn) && (calcFr.match(/<button/g) || []).length === 22, 'calculatrice : 20 touches (dont 00) + « Utiliser ce résultat » + « Historique », sans NaN ni undefined');
 ok((calcEn.match(/<button/g) || []).length === 21 && !calcEn.includes('Utiliser'), 'calculatrice : 20 touches + « History », sans fenêtre de paiement pas de bouton « Utiliser »');
-ok(calcFr.includes('data-pos-calc-display') && />2\u202f500</.test(calcFr) && /Utiliser ce résultat \(2.500 Ar\)/.test(calcFr), 'calculatrice : l\'affichage montre 2500 et le bouton « Utiliser » propose 2 500 Ar');
+ok(calcFr.includes('data-pos-calc-display') && /2\u202f500/.test(calcFr.replace(/<[^>]+>/g, '')) && /Utiliser ce résultat \(2.500 Ar\)/.test(calcFr), 'calculatrice : l\'affichage montre 2500 et le bouton « Utiliser » propose 2 500 Ar');
 ok(!/Calculatrice|Effacer|Pourcentage|Virgule/.test(calcEn) && /Calculator|Clear all|Percent|Decimal comma/.test(calcEn), 'calculatrice : textes anglais seulement en EN');
 ok(calcFr.split('min-h-[54px]').length - 1 >= 20, 'calculatrice : touches de 54 px (téléphone)');
 const errHtml = renderToString(<PosCalculator state={P.calcPress(P.calcPress(P.calcPress(P.calcPress(P.calcInitial(), '5'), '÷'), '0'), '=')} onChange={() => {}} onUse={() => {}} t={tFr} />);
