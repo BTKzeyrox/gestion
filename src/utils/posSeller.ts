@@ -3,7 +3,7 @@
 // sa Caisse lit les produits vendables par la route `pos-products` (sans prix d'achat) et vend par `pos-sale` : le serveur recalcule prix, total, monnaie, date et numéro.
 // `canSellUser` est la copie exacte de `posCanSell` du serveur (bloc POS de df-api) ; check:pos-seller les compare.
 import type { Product } from '../types';
-import { cartTotal, changeDue, type Cart } from './pos';
+import { cartTotal, changeDue, lineTotal, type Cart } from './pos';
 import { DEFAULT_STORAGE_ID, productStorage } from './stock';
 
 export interface SellerUser { role?: unknown; can_sell?: unknown; entry_only?: unknown }
@@ -68,11 +68,11 @@ export function newSaleId(rand: () => number = Math.random, now: () => number = 
   return `sale-${now().toString(36)}-${r()}${r()}`;
 }
 /** Garde l'identifiant tant que le ticket et le montant reçu ne changent pas (retour après une coupure du réseau = même vente) ; un ticket différent = nouvelle vente. */
-export function createSaleIdKeeper(gen: () => string = newSaleId): { idFor: (cart: Cart, received: string | number, discount?: number) => string; clear: () => void } {
+export function createSaleIdKeeper(gen: () => string = newSaleId): { idFor: (cart: Cart, received: string | number, discount?: number, paid?: Record<string, number>) => string; clear: () => void } {
   let sig = '', id = '';
   return {
-    idFor: (cart, received, discount = 0) => {
-      const s = JSON.stringify([cart.map(l => [l.product_id, l.qty]).sort(), String(received).trim(), discount]);
+    idFor: (cart, received, discount = 0, paid) => {
+      const s = JSON.stringify([cart.map(l => [l.product_id, l.qty]).sort(), String(received).trim(), discount, paid ? Object.entries(paid).sort() : 0]);
       if (!id || s !== sig) { id = gen(); sig = s; }
       return id;
     },
@@ -80,15 +80,27 @@ export function createSaleIdKeeper(gen: () => string = newSaleId): { idFor: (car
   };
 }
 
-export type SellerBodyResult = { ok: true; body: { sale_id: string; lines: { product_id: string; qty: number }[]; received: number; sold_at?: string; discount?: number }; total: number; change: number } | { ok: false; error: 'empty' | 'received' | 'short' | 'discount' };
+export type SellerBodyResult = { ok: true; body: { sale_id: string; lines: { product_id: string; qty: number; paid?: number }[]; received: number; sold_at?: string; discount?: number }; total: number; change: number } | { ok: false; error: 'empty' | 'received' | 'short' | 'discount' };
 /**
  * Corps de la demande `pos-sale` : seulement produit + quantité par ligne et montant reçu entier. JAMAIS de prix, de total, de date ni d'auteur (le serveur les recalcule).
  * Le site vérifie quand même total et monnaie pour refuser tout de suite un montant trop petit (le serveur le refuse aussi).
  * `soldAt` (heure de l'appareil, ISO) n'est donné que pour une vente faite SANS réseau puis envoyée plus tard (C14) : le serveur la reprend si elle est plausible (`soldAtInfo`).
  */
-export function sellerSaleBody(saleId: string, cart: Cart, products: Product[], received: string | number, soldAt?: string, discount = 0): SellerBodyResult {
+export function sellerSaleBody(saleId: string, cart: Cart, products: Product[], received: string | number, soldAt?: string, discount = 0, paid?: Record<string, number>): SellerBodyResult {
   if (!cart.length) return { ok: false, error: 'empty' };
   const gross = cartTotal(cart, products);
+  if (paid && Object.keys(paid).length > 0) { // prix par article : la remise vient des prix payés ; le serveur la recalcule et revérifie réglage et plafond
+    let itemDisc = 0;
+    for (const l of cart) {
+      const cat = products.find(p => p.id === l.product_id)?.sell_price_ar ?? 0, pd = paid[l.product_id] ?? cat;
+      if (!Number.isInteger(pd) || pd < 1 || pd > cat) return { ok: false, error: 'discount' };
+      itemDisc += lineTotal(l.qty, cat) - lineTotal(l.qty, pd);
+    }
+    if (itemDisc !== discount || itemDisc >= gross) return { ok: false, error: 'discount' };
+    const total = gross - itemDisc, c = changeDue(total, received);
+    if (!c.ok) return { ok: false, error: c.error };
+    return { ok: true, total, change: c.change, body: { sale_id: saleId, lines: cart.map(l => (paid[l.product_id] !== undefined ? { product_id: l.product_id, qty: l.qty, paid: paid[l.product_id] } : { product_id: l.product_id, qty: l.qty })), received: total + c.change, ...(soldAt ? { sold_at: soldAt } : {}) } };
+  }
   if (!Number.isInteger(discount) || discount < 0 || discount >= gross) return { ok: false, error: 'discount' }; // remise : Ar entiers, jamais toute la vente (le serveur revérifie réglage et plafond)
   const total = gross - discount;
   const c = changeDue(total, received);
@@ -111,7 +123,7 @@ export function sellerErrorText(code: unknown, status: number, names: string[], 
     case 'empty': return t('Le ticket est vide.', 'The ticket is empty.');
     case 'space': return t('Ce produit n\'est pas dans votre stockage. Demandez au responsable de le changer.', 'This product is not in your storage. Ask the manager to change it.');
     case 'discount_off': return t('Les remises ne sont plus permises. Enlevez la remise.', 'Discounts are no longer allowed. Remove the discount.');
-    case 'discount_cap': case 'bad_discount': case 'discount': return t('Remise refusée (trop grande). Baissez-la.', 'Discount refused (too large). Lower it.');
+    case 'discount_cap': case 'bad_discount': case 'bad_paid': case 'discount': return t('Remise refusée (trop grande). Baissez-la.', 'Discount refused (too large). Lower it.');
     case 'bad_answer': return t('Réponse du serveur illisible : la vente est peut-être enregistrée. Regardez « Mes ventes », ou touchez « Valider la vente » à nouveau (elle ne sera écrite qu\'une fois).', 'Unreadable server answer: the sale may be saved. Check “My sales”, or tap “Confirm sale” again (it will be saved only once).');
     case 'too_many': return t('Trop de lignes dans le ticket.', 'Too many lines on the ticket.');
     case 'credit': return t('Vente à crédit : faites d\'abord un retour, puis une nouvelle vente.', 'Credit sale: make a return first, then a new sale.');
@@ -129,7 +141,7 @@ export function sellerErrorText(code: unknown, status: number, names: string[], 
 }
 
 /** Une vente telle que `pos-sales` la renvoie (lecture prudente). */
-export interface SellerSale { id: string; no: string; date: string; time: string; total: number; received: number; change: number; count: number; by: string; state: string; returned: number; discount: number; at: string; lines: { product_id: string; name: string; qty: number; price: number; returned: number }[] }
+export interface SellerSale { id: string; no: string; date: string; time: string; total: number; received: number; change: number; count: number; by: string; state: string; returned: number; discount: number; at: string; lines: { product_id: string; name: string; qty: number; price: number; paid?: number; returned: number }[] }
 export function cleanSellerSales(raw: unknown): SellerSale[] {
   if (!Array.isArray(raw)) return [];
   const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -141,7 +153,7 @@ export function cleanSellerSales(raw: unknown): SellerSale[] {
     out.push({
       id: (s as any).id, no: (s as any).no, date: str((s as any).date), time: str((s as any).time), total: num((s as any).total), received: num((s as any).received), change: num((s as any).change), count: num((s as any).count),
       by: str((s as any).by), state: str((s as any).state) || 'ok', returned: rets.reduce((t: number, r: any) => t + num(r && r.amount), 0), discount: num((s as any).discount), at: str((s as any).created_at),
-      lines: (Array.isArray((s as any).lines) ? (s as any).lines : []).filter((l: any) => l && typeof l === 'object').map((l: any) => ({ product_id: str(l.product_id), name: str(l.name), qty: num(l.qty), price: num(l.price), returned: Math.round(rets.reduce((t: number, r: any) => t + (Array.isArray(r && r.lines) ? r.lines.filter((x: any) => x && x.product_id === l.product_id).reduce((u: number, x: any) => u + num(x.qty), 0) : 0), 0) * 100) / 100 })),
+      lines: (Array.isArray((s as any).lines) ? (s as any).lines : []).filter((l: any) => l && typeof l === 'object').map((l: any) => ({ product_id: str(l.product_id), name: str(l.name), qty: num(l.qty), price: num(l.price), ...(num(l.paid) > 0 ? { paid: num(l.paid) } : {}), returned: Math.round(rets.reduce((t: number, r: any) => t + (Array.isArray(r && r.lines) ? r.lines.filter((x: any) => x && x.product_id === l.product_id).reduce((u: number, x: any) => u + num(x.qty), 0) : 0), 0) * 100) / 100 })),
     });
   }
   return out.sort((a, b) => (b.time || '').localeCompare(a.time || '') || b.no.localeCompare(a.no));

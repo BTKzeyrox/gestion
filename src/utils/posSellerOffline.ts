@@ -7,7 +7,7 @@ import type { Product } from '../types';
 import type { Cart } from './pos';
 import { cleanSellerProducts, cleanSpaceNames, sellerErrorText, sellerSaleBody, type SellerProduct, type SellerSale } from './posSeller';
 
-export interface PendingLine { product_id: string; name: string; qty: number; price: number }
+export interface PendingLine { product_id: string; name: string; qty: number; price: number; paid?: number /* prix payé par pièce (prix par article) */ }
 /** Une vente faite sans réseau. `at` = heure de l'appareil (ISO) : le serveur la reprend si elle est plausible. `no` = numéro PROVISOIRE (le vrai vient du serveur à l'envoi). */
 export interface PendingSale { sale_id: string; at: string; no: string; lines: PendingLine[]; received: number; total: number; change: number; count: number; tries: number; discount: number }
 /** Une vente que le serveur a refusée pour de bon (ou trop vieille) : gardée, lisible, à renvoyer ou à supprimer par la personne. */
@@ -29,7 +29,7 @@ function cleanPending(raw: unknown): PendingSale | null {
   const r = raw as Record<string, unknown>;
   const sale_id = str(r.sale_id);
   if (!/^[A-Za-z0-9_.-]{1,80}$/.test(sale_id)) return null;
-  const lines: PendingLine[] = (Array.isArray(r.lines) ? r.lines : []).filter(l => l && typeof l === 'object').map((l: any) => ({ product_id: str(l.product_id), name: str(l.name), qty: num(l.qty), price: num(l.price) })).filter(l => l.product_id && l.qty > 0);
+  const lines: PendingLine[] = (Array.isArray(r.lines) ? r.lines : []).filter(l => l && typeof l === 'object').map((l: any) => ({ product_id: str(l.product_id), name: str(l.name), qty: num(l.qty), price: num(l.price), ...(Number.isInteger(l.paid) && l.paid > 0 ? { paid: l.paid } : {}) })).filter(l => l.product_id && l.qty > 0);
   const at = iso(r.at);
   if (!lines.length || !at) return null;
   return { sale_id, at, no: str(r.no) || tempNo(sale_id), lines, received: num(r.received), total: num(r.total), change: num(r.change), count: num(r.count), tries: Math.max(0, Math.trunc(num(r.tries))), discount: Math.max(0, Math.trunc(num(r.discount))) };
@@ -59,10 +59,10 @@ export const madaTime = (at: string): string => new Date(Date.parse(at) + 3 * 36
 
 export type MakeResult = { ok: true; sale: PendingSale } | { ok: false; error: 'empty' | 'received' | 'short' | 'discount' };
 /** Fabrique la vente en attente (mêmes règles que `sellerSaleBody` : ticket non vide, montant reçu entier et suffisant). Prix, total et monnaie sont calculés ICI pour le client ; le serveur les recalculera à l'envoi. */
-export function makePending(saleId: string, cart: Cart, products: Product[], received: string | number, at: string, discount = 0): MakeResult {
-  const b = sellerSaleBody(saleId, cart, products, received, undefined, discount);
+export function makePending(saleId: string, cart: Cart, products: Product[], received: string | number, at: string, discount = 0, paid?: Record<string, number>): MakeResult {
+  const b = sellerSaleBody(saleId, cart, products, received, undefined, discount, paid);
   if (!b.ok) return b;
-  const lines: PendingLine[] = cart.map(l => { const p = products.find(x => x.id === l.product_id); return { product_id: l.product_id, name: p?.name ?? '', qty: l.qty, price: p?.sell_price_ar ?? 0 }; });
+  const lines: PendingLine[] = cart.map(l => { const p = products.find(x => x.id === l.product_id); return { product_id: l.product_id, name: p?.name ?? '', qty: l.qty, price: p?.sell_price_ar ?? 0, ...(paid && paid[l.product_id] !== undefined ? { paid: paid[l.product_id] } : {}) }; });
   const count = Math.round(cart.reduce((t, l) => t + l.qty, 0) * 100) / 100;
   return { ok: true, sale: { sale_id: saleId, at, no: tempNo(saleId), lines, received: b.body.received, total: b.total, change: b.change, count, tries: 0, discount } };
 }
@@ -130,8 +130,8 @@ export function retryReview(box: OfflineBox, saleId: string): OfflineBox {
 export const dropReview = (box: OfflineBox, saleId: string): OfflineBox => ({ ...box, review: box.review.filter(x => x.sale_id !== saleId) });
 
 /** Corps envoyé à `pos-sale` : produit + quantité, montant reçu, identifiant, heure de l'appareil, remise en Ar (seulement s'il y en a une ; le serveur revérifie le réglage et le plafond). JAMAIS de prix, de total ni d'auteur (le serveur les recalcule). */
-export const pendingBody = (s: PendingSale): { sale_id: string; lines: { product_id: string; qty: number }[]; received: number; sold_at: string; discount?: number } =>
-  ({ sale_id: s.sale_id, lines: s.lines.map(l => ({ product_id: l.product_id, qty: l.qty })), received: s.received, sold_at: s.at, ...(s.discount > 0 ? { discount: s.discount } : {}) });
+export const pendingBody = (s: PendingSale): { sale_id: string; lines: { product_id: string; qty: number; paid?: number }[]; received: number; sold_at: string; discount?: number } =>
+  ({ sale_id: s.sale_id, lines: s.lines.map(l => (l.paid !== undefined ? { product_id: l.product_id, qty: l.qty, paid: l.paid } : { product_id: l.product_id, qty: l.qty })), received: s.received, sold_at: s.at, ...(s.discount > 0 && !s.lines.some(l => l.paid !== undefined) ? { discount: s.discount } : {}) }); // prix par article : la remise vient des prix, jamais envoyée en plus
 
 export interface SendResult { ok: boolean; status: number; code?: string }
 export interface FlushStats { sent: number; review: number; stopped: boolean }

@@ -150,18 +150,18 @@ export function stockProblems(cart: Cart, qty: Map<string, number>, allowBelowZe
 // ---------- 5) Numéro de vente et notes ----------
 
 const NO_RE = /^V-(\d{8})-(\d{3,})$/;
-const NOTE_RE = /^(Vente|Retour|Annulation|Paiement) (V-\d{8}-\d{3,})(?: · prix (\d+))?(?: · remise (\d+))?(?: · crédit ([A-Za-z0-9_-]{1,80}))?/;
+const NOTE_RE = /^(Vente|Retour|Annulation|Paiement) (V-\d{8}-\d{3,})(?: · prix (\d+))?(?: · payé (\d+))?(?: · remise (\d+))?(?: · crédit ([A-Za-z0-9_-]{1,80}))?/;
 export type SaleNoteKind = 'sale' | 'return' | 'cancel' | 'payment';
-export interface SaleNote { kind: SaleNoteKind; no: string; price?: number; discount?: number; credit?: string }
+export interface SaleNote { kind: SaleNoteKind; no: string; price?: number; paid?: number /* prix payé par pièce (vente à prix par article) */; discount?: number; credit?: string }
 
 /** « Vente V-20261129-004 · prix 1500 » → { kind, no, price }. Toute autre note (entrée normale, ajustement…) → null : la caisse ne touche jamais aux autres lignes. */
 export function parseSaleNote(note: unknown): SaleNote | null {
   const m = NOTE_RE.exec(String(note ?? ''));
   if (!m) return null;
-  return { kind: m[1] === 'Vente' ? 'sale' : m[1] === 'Retour' ? 'return' : m[1] === 'Paiement' ? 'payment' : 'cancel', no: m[2], ...(m[3] !== undefined ? { price: Number(m[3]) } : {}), ...(m[4] !== undefined ? { discount: Number(m[4]) } : {}), ...(m[5] !== undefined ? { credit: m[5] } : {}) };
+  return { kind: m[1] === 'Vente' ? 'sale' : m[1] === 'Retour' ? 'return' : m[1] === 'Paiement' ? 'payment' : 'cancel', no: m[2], ...(m[3] !== undefined ? { price: Number(m[3]) } : {}), ...(m[4] !== undefined ? { paid: Number(m[4]) } : {}), ...(m[5] !== undefined ? { discount: Number(m[5]) } : {}), ...(m[6] !== undefined ? { credit: m[6] } : {}) };
 }
 const KIND_WORD: Record<SaleNoteKind, string> = { sale: 'Vente', return: 'Retour', cancel: 'Annulation', payment: 'Paiement' };
-const lineNote = (kind: SaleNoteKind, no: string, price: number, discount = 0, credit = ''): string => `${KIND_WORD[kind]} ${no} · prix ${Math.round(price)}${discount > 0 ? ` · remise ${Math.round(discount)}` : ''}${credit ? ` · crédit ${credit}` : ''}`;
+const lineNote = (kind: SaleNoteKind, no: string, price: number, discount = 0, credit = '', paid?: number): string => `${KIND_WORD[kind]} ${no} · prix ${Math.round(price)}${paid !== undefined ? ` · payé ${Math.round(paid)}` : ''}${discount > 0 ? ` · remise ${Math.round(discount)}` : ''}${credit ? ` · crédit ${credit}` : ''}`;
 const headNote = (kind: SaleNoteKind, no: string, extra: string): string => `${KIND_WORD[kind]} ${no}${extra ? ` · ${extra}` : ''}`;
 
 /** Prochain numéro du jour : le plus grand NNN déjà écrit ce jour-là + 1 (sur les mouvements ET l'argent), sur 3 chiffres. */
@@ -179,7 +179,7 @@ export function nextSaleNumber(date: string, moves: Pick<StockMove, 'note'>[], c
 // ---------- 6) Fabrication des écritures d'une vente ----------
 
 export type SaleError = 'empty' | 'price' | 'product' | 'stock' | 'received' | 'short' | 'date' | 'total' | 'parts' | 'ref' | 'discount' | 'client';
-export interface SaleInput { cart: Cart; products: Product[]; qty: Map<string, number>; date: string; no: string; received: string | number; allowBelowZero?: boolean; pay?: SalePay; discount?: number; discountCap?: number; credit?: { client_id: string } }
+export interface SaleInput { cart: Cart; products: Product[]; qty: Map<string, number>; date: string; no: string; received: string | number; allowBelowZero?: boolean; pay?: SalePay; discount?: number; discountCap?: number; credit?: { client_id: string }; paid?: Record<string, number> /* prix payé par pièce, par produit (seulement ceux qui baissent) : vente à prix par article */ }
 export type SaleResult =
   | { ok: true; no: string; total: number; gross: number; discount: number; received: number; change: number; count: number; moves: MoveDraft[]; cash: CashDraft; pay: PayParts; credit?: string }
   | { ok: false; error: SaleError; ids?: string[] };
@@ -203,7 +203,15 @@ export function buildSale(i: SaleInput): SaleResult {
   if (short.length) return { ok: false, error: 'stock', ids: short.map(s => s.product_id) };
   const gross = cartTotal(i.cart, i.products);
   if (gross < 1) return { ok: false, error: 'total' };
-  const discount = i.discount === undefined ? 0 : i.discount; // C9 : remise sur toute la vente, en Ar entiers (calculée par utils/posDiscount.ts)
+  const itemPaid = i.paid && Object.keys(i.paid).length > 0 ? i.paid : null; // prix par article : la remise vient des prix, pas d'un montant global
+  if (itemPaid && i.discount) return { ok: false, error: 'discount' };
+  let itemDisc = 0;
+  if (itemPaid) for (const l of i.cart) {
+    const cat = byId.get(l.product_id)!.sell_price_ar, pd = itemPaid[l.product_id] ?? cat;
+    if (!Number.isInteger(pd) || pd < 1 || pd > cat) return { ok: false, error: 'discount' };
+    itemDisc += lineTotal(l.qty, cat) - lineTotal(l.qty, pd);
+  }
+  const discount = itemPaid ? itemDisc : i.discount === undefined ? 0 : i.discount; // C9 : remise sur toute la vente, en Ar entiers (calculée par utils/posDiscount.ts)
   if (!Number.isInteger(discount) || discount < 0 || discount >= gross || (i.discountCap !== undefined && discount > i.discountCap)) return { ok: false, error: 'discount' };
   const total = gross - discount; // ce que le client paie
   if (i.credit && !/^[A-Za-z0-9_-]{1,80}$/.test(i.credit.client_id)) return { ok: false, error: 'client' };
@@ -216,7 +224,7 @@ export function buildSale(i: SaleInput): SaleResult {
     change = c.change; received = Math.round(parseAmount(i.received));
   }
   const count = cartCount(i.cart);
-  const moves: MoveDraft[] = i.cart.map(l => ({ product_id: l.product_id, type: 'out', qty: l.qty, date: i.date, note: lineNote('sale', i.no, byId.get(l.product_id)!.sell_price_ar, discount, i.credit?.client_id), ...(byId.get(l.product_id)!.buy_price_ar > 0 ? { cost_ar: byId.get(l.product_id)!.buy_price_ar } : {}) }));
+  const moves: MoveDraft[] = i.cart.map(l => ({ product_id: l.product_id, type: 'out', qty: l.qty, date: i.date, note: lineNote('sale', i.no, byId.get(l.product_id)!.sell_price_ar, discount, i.credit?.client_id, itemPaid ? (itemPaid[l.product_id] ?? byId.get(l.product_id)!.sell_price_ar) : undefined), ...(byId.get(l.product_id)!.buy_price_ar > 0 ? { cost_ar: byId.get(l.product_id)!.buy_price_ar } : {}) }));
   const pn = payNote(i.pay, sp.parts);
   const method = storedMethod(i.pay, sp.parts);
   const cash: CashDraft = { kind: 'in', category: SALES_CATEGORY, amount: total, date: i.date, note: headNote('sale', i.no, `${count} article${count > 1 ? 's' : ''}${discount > 0 ? ` · remise ${discount}` : ''}${pn ? ` · ${pn}` : ''}`), ...(method !== 'espèces' ? { payment_method: method } : {}) };
@@ -225,7 +233,7 @@ export function buildSale(i: SaleInput): SaleResult {
 
 // ---------- 7) Ventes reconstruites, retours, annulations ----------
 
-export interface SaleLineView { product_id: string; qty: number; returned: number; remaining: number; price: number; cost?: number /* prix d'achat par pièce le jour de la vente ; absent = vente ancienne */ }
+export interface SaleLineView { product_id: string; qty: number; returned: number; remaining: number; price: number; paid?: number /* prix payé par pièce (vente à prix par article ; alors TOUTES les lignes l'ont) */; cost?: number /* prix d'achat par pièce le jour de la vente ; absent = vente ancienne */ }
 export interface SaleView {
   no: string; date: string; lines: SaleLineView[];
   total: number; // ce que le client a payé : total des lignes − remise (sans remise : le total des lignes)
@@ -240,8 +248,11 @@ export interface SaleView {
 /** Part de ce qui a été payé qui correspond à `part` (en prix du catalogue) d'une vente de total `gross` avec `discount` : proportionnelle ; toute la vente (part = gross) rend exactement gross − discount. */
 export const netShare = (gross: number, discount: number, part: number): number => gross > 0 ? Math.round((part * (gross - discount)) / gross) : 0;
 
+/** Vente à prix par article : toutes les lignes ont un prix payé. Alors l'argent de chaque ligne = quantité × prix payé (jamais de prorata). */
+export const isItemSale = (lines: { paid?: number }[]): boolean => lines.length > 0 && lines.every(l => l.paid !== undefined);
+
 export function listSales(moves: StockMove[]): SaleView[] {
-  const sales = new Map<string, { date: string; lines: Map<string, { qty: number; returned: number; price: number; costQty: number; costSum: number }>; cancelled: boolean; discount: number; credit: string }>();
+  const sales = new Map<string, { date: string; lines: Map<string, { qty: number; returned: number; price: number; paid?: number; costQty: number; costSum: number }>; cancelled: boolean; discount: number; credit: string }>();
   const ordered = moves.filter(m => parseSaleNote(m.note)).slice().sort((a, b) => a.date.localeCompare(b.date) || String(a.created_at || '').localeCompare(String(b.created_at || '')));
   for (const m of ordered) { // d'abord les ventes, ensuite les retours (un retour sans vente connue est ignoré)
     const n = parseSaleNote(m.note)!;
@@ -249,7 +260,7 @@ export function listSales(moves: StockMove[]): SaleView[] {
     const s = sales.get(n.no) ?? { date: m.date, lines: new Map(), cancelled: false, discount: 0, credit: '' };
     if (n.discount && n.discount > s.discount) s.discount = n.discount;
     if (n.credit && !s.credit) s.credit = n.credit;
-    const l = s.lines.get(m.product_id) ?? { qty: 0, returned: 0, price: n.price ?? 0, costQty: 0, costSum: 0 };
+    const l = s.lines.get(m.product_id) ?? { qty: 0, returned: 0, price: n.price ?? 0, ...(n.paid !== undefined ? { paid: n.paid } : {}), costQty: 0, costSum: 0 };
     l.qty = round2(l.qty + Math.abs(m.qty));
     if (typeof m.cost_ar === 'number' && m.cost_ar > 0) { l.costQty = round2(l.costQty + Math.abs(m.qty)); l.costSum += Math.abs(m.qty) * m.cost_ar; }
     s.lines.set(m.product_id, l); sales.set(n.no, s);
@@ -264,12 +275,14 @@ export function listSales(moves: StockMove[]): SaleView[] {
   }
   const out: SaleView[] = [];
   for (const [no, s] of sales) {
-    const lines: SaleLineView[] = [...s.lines].map(([product_id, l]) => ({ product_id, qty: l.qty, returned: Math.min(l.qty, l.returned), remaining: round2(Math.max(0, l.qty - l.returned)), price: l.price, ...(l.costQty > 0 && l.costQty >= l.qty ? { cost: l.costSum / l.qty } : {}) }));
+    const lines: SaleLineView[] = [...s.lines].map(([product_id, l]) => ({ product_id, qty: l.qty, returned: Math.min(l.qty, l.returned), remaining: round2(Math.max(0, l.qty - l.returned)), price: l.price, ...(l.paid !== undefined ? { paid: l.paid } : {}), ...(l.costQty > 0 && l.costQty >= l.qty ? { cost: l.costSum / l.qty } : {}) }));
     const gross = lines.reduce((t, l) => t + lineTotal(l.qty, l.price), 0);
-    const discount = s.discount > 0 && s.discount < gross ? s.discount : 0; // une remise illisible ou plus grande que la vente est ignorée (jamais de montant négatif)
+    const item = isItemSale(lines); // prix par article : le payé et le rendu se comptent ligne par ligne, au prix payé
+    const paidTotal = item ? lines.reduce((t, l) => t + lineTotal(l.qty, l.paid!), 0) : gross;
+    const discount = item ? (paidTotal < gross && paidTotal >= 1 ? gross - paidTotal : 0) : s.discount > 0 && s.discount < gross ? s.discount : 0; // une remise illisible ou plus grande que la vente est ignorée (jamais de montant négatif)
     const grossReturned = lines.reduce((t, l) => t + lineTotal(l.returned, l.price), 0);
     const total = gross - discount;
-    const returnedAmount = discount > 0 ? netShare(gross, discount, grossReturned) : grossReturned;
+    const returnedAmount = item ? lines.reduce((t, l) => t + lineTotal(l.returned, l.paid!), 0) : discount > 0 ? netShare(gross, discount, grossReturned) : grossReturned;
     const allBack = lines.every(l => l.remaining === 0);
     out.push({ no, date: s.date, lines, total, gross, discount, ...(s.credit ? { credit: s.credit } : {}), returnedAmount, state: allBack ? (s.cancelled ? 'cancelled' : 'returned') : lines.some(l => l.returned > 0) ? 'partial' : 'ok' });
   }
@@ -320,8 +333,13 @@ export function buildReturn(i: ReturnInput): ReturnResult {
   const grossBefore = lines.reduce((t, l) => t + lineTotal(l.returned, l.price), 0);
   const grossRest = lines.filter(l => !pickedIds.has(l.product_id)).reduce((t, l) => t + lineTotal(l.returned, l.price), 0);
   const grossAfterAll = grossAfter + grossRest; // tout ce qui aura été rendu (prix du catalogue) après ce retour
-  const returnedAfter = i.sale.discount > 0 ? netShare(i.sale.gross, i.sale.discount, grossAfterAll) : grossAfterAll;
-  if (i.sale.discount > 0) amount = returnedAfter - netShare(i.sale.gross, i.sale.discount, grossBefore); // vente avec remise : on rend au prorata de ce qui a été payé (les retours successifs totalisent exactement le payé)
+  let returnedAfter = i.sale.discount > 0 ? netShare(i.sale.gross, i.sale.discount, grossAfterAll) : grossAfterAll;
+  if (isItemSale(lines)) { // prix par article : chaque pièce rendue = son prix payé exact ; tout annuler = rendre exactement le reste du payé
+    const before = lines.reduce((t, l) => t + lineTotal(l.returned, l.paid!), 0);
+    const after = lines.reduce((t, l) => { const pk = picks.find(p => p.product_id === l.product_id); return t + lineTotal(round2(l.returned + (pk ? round2(Number(pk.qty)) : 0)), l.paid!); }, 0);
+    returnedAfter = i.kind === 'cancel' ? i.sale.total : after;
+    amount = returnedAfter - before;
+  } else if (i.sale.discount > 0) amount = returnedAfter - netShare(i.sale.gross, i.sale.discount, grossBefore); // vente avec remise : on rend au prorata de ce qui a été payé (les retours successifs totalisent exactement le payé)
   if (amount < 1) return { ok: false, error: 'qty' };
   // `value` = la valeur des articles qui reviennent (ce que la dette baisse pour une vente à crédit) ; `refund` = l'argent réellement rendu
   let refund = amount;

@@ -4,7 +4,7 @@
 // Utilisé par : db/parts/stock.ts (sellCart), components/pos/PosPaySheet.tsx. Contrôle : npm run check:pos-discount.
 // Interrupteurs : Réglages > Conditions > Caisse > « Remises » (discounts) et « Arrondi à 50 Ar » (round_50), éteints au départ ; plafond « Remise maximale » (discount_max_pct, 20 % si non réglé).
 export type DiscountKind = 'pct' | 'ar' | 'final'; // final = le prix final négocié (le client discute : 6 000 → 5 000) ; la remise est calculée = prix − prix final
-export interface DiscountInput { kind: DiscountKind; value: string | number }
+export interface DiscountInput { kind: DiscountKind; value: string | number; paid?: Record<string, number> /* prix payé par pièce, par produit (prix par article) : la remise `value` est alors la somme de ces baisses */ }
 export const DEFAULT_MAX_PCT = 20;
 export const ROUND_STEP = 50;
 
@@ -40,7 +40,7 @@ export function computeDiscount(gross: number, input: DiscountInput | undefined,
     if (manual > manualCap(gross, opts.maxPct)) return { ok: false, error: 'cap' };
   }
   const after = gross - manual;
-  const rounding = opts.round50 && after >= ROUND_STEP + 1 ? after % ROUND_STEP : 0;
+  const rounding = opts.round50 && !input?.paid && after >= ROUND_STEP + 1 ? after % ROUND_STEP : 0; // prix par article : pas d'arrondi en plus
   const discount = manual + rounding;
   return { ok: true, manual, rounding, discount, total: gross - discount };
 }

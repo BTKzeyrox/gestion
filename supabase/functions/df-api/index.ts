@@ -638,7 +638,7 @@ const posIdOk = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0
 const posCanSell = (me: any): boolean => !!me && me.entry_only !== true && (me.role === "admin" || me.role === "seller" || ((me.role === "employee" || me.role === "team_lead") && me.can_sell === true));
 /** Retour et annulation : le responsable seulement. */
 const posCanReturn = (me: any): boolean => !!me && me.role === "admin";
-type PosLine = { product_id: string; qty: number };
+type PosLine = { product_id: string; qty: number; paid?: number }; // paid : prix payé par pièce (entier d'Ar), seulement quand le vendeur baisse le prix d'un article
 
 function posCleanLines(raw: unknown): { ok: true; lines: PosLine[] } | { ok: false; code: string } {
   if (!Array.isArray(raw) || raw.length === 0) return { ok: false, code: "empty" };
@@ -648,7 +648,9 @@ function posCleanLines(raw: unknown): { ok: true; lines: PosLine[] } | { ok: fal
     if (!l || typeof l !== "object" || typeof (l as any).product_id !== "string" || !(l as any).product_id || (l as any).product_id.length > 80 || typeof (l as any).qty !== "number" || !Number.isFinite((l as any).qty)) return { ok: false, code: "bad_line" };
     const q = posRound2((l as any).qty);
     if (!(q > 0) || q > POS_MAX_QTY) return { ok: false, code: "bad_qty" };
-    lines.push({ product_id: (l as any).product_id, qty: q });
+    const pd = (l as any).paid;
+    if (pd !== undefined && pd !== null && (typeof pd !== "number" || !Number.isInteger(pd) || pd < 1 || pd > POS_MAX_AMOUNT)) return { ok: false, code: "bad_paid" };
+    lines.push(pd === undefined || pd === null ? { product_id: (l as any).product_id, qty: q } : { product_id: (l as any).product_id, qty: q, paid: pd });
   }
   return { ok: true, lines };
 }
@@ -705,7 +707,7 @@ const POS_ERRORS: Record<string, [number, string]> = {
   bad_received: [400, "Montant reçu invalide (un nombre entier d'Ar)."], empty: [422, "Le ticket est vide."],
   product_missing: [409, "Un produit du ticket n'existe plus."], price_missing: [409, "Un produit du ticket n'a pas de prix de vente."],
   qty_decimal: [422, "Une quantité décimale n'est permise que pour kg, litre ou mètre."], stock: [409, "Stock insuffisant."],
-  bad_discount: [400, "Remise invalide (un nombre entier d'Ar)."], discount_off: [403, "Les remises ne sont pas permises."], discount_cap: [422, "Remise trop grande."],
+  bad_discount: [400, "Remise invalide (un nombre entier d'Ar)."], bad_paid: [422, "Un prix payé est invalide (entier, au plus le prix normal)."], discount_off: [403, "Les remises ne sont pas permises."], discount_cap: [422, "Remise trop grande."],
   total: [422, "Le total de la vente doit être supérieur à 0."], short: [409, "Le montant reçu est plus petit que le total."],
   sale_missing: [404, "Vente introuvable."], sale: [422, "Une ligne du retour n'est pas dans cette vente."],
   qty: [422, "On ne peut pas rendre plus que le reste retournable."], already: [409, "Il n'y a plus rien à rendre sur cette vente."],
@@ -715,7 +717,7 @@ const POS_ERRORS: Record<string, [number, string]> = {
 /** Traduit le texte d'une erreur de la base (« stock:<id>:<reste> », « short:<total> », « empty »…) en réponse claire. Une erreur inconnue ne montre jamais le texte technique. */
 function posErrorOf(message: string): { status: number; error: string; code: string; id?: string; have?: number; total?: number } {
   const m = String(message || "").trim();
-  const p = /^(stock|short|bad_qty|product_missing|price_missing|qty_decimal):(.*)$/.exec(m);
+  const p = /^(stock|short|bad_qty|bad_paid|product_missing|price_missing|qty_decimal):(.*)$/.exec(m);
   const code = p ? p[1] : m;
   const e = Object.prototype.hasOwnProperty.call(POS_ERRORS, code) ? POS_ERRORS[code] : null;
   if (!e) return { status: 500, error: "La vente n'a pas pu être enregistrée. Rien n'a été écrit.", code: "error" };

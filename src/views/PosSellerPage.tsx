@@ -165,8 +165,8 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
     try {
       const dr = computeDiscount(total, dIn, { enabled: discountCfg.on, maxPct: discountCfg.max_pct, round50: false }); // remise du vendeur : seulement vers le bas, avec le plafond ; le serveur revérifie
       if (!dr.ok) { setPayError(sellerErrorText('discount', 400, [], t)); return; }
-      const id = keeper.idFor(cart, received, dr.discount); // même ticket + même montant = même identifiant : une vente renvoyée après une coupure ne s'écrit qu'une fois
-      const r = typeof navigator !== 'undefined' && navigator.onLine === false ? { ok: false, status: 0 } as Awaited<ReturnType<typeof db.posSellerSale>> : await db.posSellerSale(id, cart, products, received, dr.discount); // appareil sans réseau : on ne perd pas de temps à essayer
+      const id = keeper.idFor(cart, received, dr.discount, dIn?.paid); // même ticket + même montant = même identifiant : une vente renvoyée après une coupure ne s'écrit qu'une fois
+      const r = typeof navigator !== 'undefined' && navigator.onLine === false ? { ok: false, status: 0 } as Awaited<ReturnType<typeof db.posSellerSale>> : await db.posSellerSale(id, cart, products, received, dr.discount, dIn?.paid); // appareil sans réseau : on ne perd pas de temps à essayer
       if (r.ok && r.sale) {
         setNetDown(false);
         keeper.clear();
@@ -179,7 +179,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
       } else if (r.status === 0 || r.status >= 500 || r.status === 401) {
         // Pas de réseau, serveur en panne ou session expirée (C14) : la vente est GARDÉE sur l'appareil avec son identifiant, elle partira toute seule ; envoyée deux fois, elle ne s'écrit qu'une fois.
         setNetDown(true);
-        const mk = makePending(id, cart, products, received, new Date().toISOString(), dr.discount);
+        const mk = makePending(id, cart, products, received, new Date().toISOString(), dr.discount, dIn?.paid);
         const q = mk.ok ? off.queueSale(mk.sale) : null;
         if (mk.ok && q === 'ok') {
           keeper.clear(); tap('success');
@@ -385,7 +385,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
         </PosFloatingPanel>
       )}
       {holdId && products.find(p => p.id === holdId) && <PosHoldQuantity product={products.find(p => p.id === holdId)!} stock={qty.get(holdId) ?? 0} inCart={inCart(holdId)} onAdd={value => addHeldQuantity(holdId, value)} onClose={() => setHoldId(null)} t={t} />}
-      {paying && <PosPaySheet total={total} busy={busy} error={payError} onClose={() => setPaying(false)} discountOn={discountCfg.on} maxPct={discountCfg.max_pct} onConfirm={(r, _pay, d) => { void confirmSale(r, d); }} t={t} />}
+      {paying && <PosPaySheet lines={cart.flatMap(l => { const pr = products.find(x => x.id === l.product_id); return pr ? [{ product_id: l.product_id, name: pr.name, qty: l.qty, price: pr.sell_price_ar }] : []; })} total={total} busy={busy} error={payError} onClose={() => setPaying(false)} discountOn={discountCfg.on} maxPct={discountCfg.max_pct} onConfirm={(r, _pay, d) => { void confirmSale(r, d); }} t={t} />}
       {addOpen && canAdd && <PosSellerAddProduct spaceName={mySpace ? spaceNames[mySpace] : undefined} onAdded={() => { void loadProducts(); }} onClose={() => setAddOpen(false)} t={t} />}
       {retSheet && <PosSellerReturnSheet sale={retSheet.sale} mode={retSheet.mode} products={list} rule={returnRule} onClose={() => setRetSheet(null)} onDone={msg => { setRetSheet(null); showToast(msg, 'success'); void loadSales(); void loadProducts(); }} t={t} />}
     </div>

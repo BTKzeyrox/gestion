@@ -46,12 +46,13 @@ export function returnBlock(sale: SellerSale, rule: ReturnRule, nowMs: number): 
 /** Argent rendu pour ces quantités : au prix payé ; si la vente avait une remise, au prorata de ce qui a été payé (comme `df_return_sale`). */
 export function refundValue(sale: Pick<SellerSale, 'total' | 'discount' | 'lines'>, picks: { product_id: string; qty: number }[]): number {
   const gross = sale.total + sale.discount;
+  const item = sale.lines.length > 0 && sale.lines.every(l => (l as { paid?: number }).paid !== undefined); // prix par article : chaque pièce rendue = son prix payé exact
   let amount = 0;
   for (const p of picks) {
     const line = sale.lines.find(l => l.product_id === p.product_id);
     if (!line || !(p.qty > 0)) continue;
     const q = Math.min(p.qty, leftOf(line));
-    amount += sale.discount > 0 && gross > 0 ? Math.round(q * line.price * sale.total / gross) : Math.round(q * line.price);
+    amount += item ? Math.round(q * (line as { paid?: number }).paid!) : sale.discount > 0 && gross > 0 ? Math.round(q * line.price * sale.total / gross) : Math.round(q * line.price);
   }
   return amount;
 }

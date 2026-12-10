@@ -3,7 +3,7 @@
 // Utilisé par : views/admin/graphs/GraphsStock.tsx. Contrôlé par : npm run check:pos-stats.
 // Pour modifier : un retour compte pour le jour où l'argent a été rendu (par jour) et pour le jour de la vente (par produit) ; sur une période qui contient les deux, les totaux sont égaux.
 import type { CashEntry, Product, StockMove } from '../types';
-import { dayClosing, lineTotal, parseSaleNote, type DayClosing, type SaleView } from './pos';
+import { dayClosing, isItemSale, lineTotal, parseSaleNote, type DayClosing, type SaleView } from './pos';
 import { shiftDate } from './posSales';
 import { lossReasonOf, productStorage, stockRows, type StockRow } from './stock';
 
@@ -35,7 +35,7 @@ export function soldProducts(sales: SaleView[], products: Product[], start: stri
     const live = s.lines.filter(l => l.remaining > 0);
     // Argent de chaque ligne : prix du catalogue moins ce qui a été rendu ; avec une remise sur la vente, l'argent net de la vente (payé − rendu) est réparti entre les lignes au prorata (plus grand reste), jamais perdu ni inventé
     const gross = live.map(l => lineTotal(l.qty, l.price) - lineTotal(l.returned, l.price));
-    const money = s.discount > 0 ? spread(s.total - s.returnedAmount, gross) : gross;
+    const money = isItemSale(s.lines) ? live.map(l => lineTotal(l.qty, l.paid!) - lineTotal(l.returned, l.paid!)) : s.discount > 0 ? spread(s.total - s.returnedAmount, gross) : gross; // prix par article : l'argent de la ligne est exact
     live.forEach((l, i) => {
       if (!byId.has(l.product_id)) return;
       const cur = acc.get(l.product_id) ?? { qty: 0, amount: 0, cost: 0, unknown: false };

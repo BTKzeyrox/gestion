@@ -151,6 +151,7 @@
     "check:watch-shared": "npx --yes tsx scripts/check-watch-shared.ts",
     "check:health-acks-shared": "npx --yes tsx scripts/check-health-acks-shared.ts",
     "check:sale-cost": "npx --yes tsx scripts/check-sale-cost.ts",
+    "check:sale-lines": "npx --yes tsx scripts/check-sale-lines.ts",
     "check:lot": "npx --yes tsx scripts/check-lot.ts",
     "check:stock-categories": "npx --yes tsx scripts/check-stock-categories.ts",
     "check:stock-spaces": "npx --yes tsx scripts/check-stock-spaces.ts",

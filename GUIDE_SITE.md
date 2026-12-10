@@ -1365,6 +1365,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:watch-shared` | Contrôle des seuils de Surveillance PARTAGÉS (Conditions > Surveillance, M11.14 « Accord Surveillance »). Sans réseau. Lancer : npm run check:watch-shared |
 | `npm run check:health-acks-shared` | Contrôle des marques « Ignorer / Vérifié » PARTAGÉES (M11.7 / « Accord Ignorer »). Sans réseau. Lancer : npm run check:health-acks-shared |
 | `npm run check:sale-cost` | Coût du jour sur chaque vente : le bénéfice ne change pas quand le prix d'achat change plus tard. Lancer : npm run check:sale-cost |
+| `npm run check:sale-lines` | Prix payé article par article : assiette 3000 → 2500, fourchette 2000 → 1500, cup 10000 → 9000, le reste au prix normal. Lancer : npm run check:sale-lines |
 | `npm run check:lot` | Prix du lot, moyenne pondérée, raison des pertes. |
 | `npm run check:stock-categories` | Contrôle de la liste des catégories du Stockage (site = serveur). Sans réseau. Lancer : npm run check:stock-categories |
 | `npm run check:stock-spaces` | Contrôle des stockages (Stockage 1, 2…) : site = serveur. Sans réseau. Lancer : npm run check:stock-spaces |

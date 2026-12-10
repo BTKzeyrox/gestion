@@ -187,7 +187,7 @@ export const stockMethods = defineMethods({
     if (!dr.ok) return { success: false, error: 'discount' };
     // C9-crédit : vente à crédit (réglage « Vente à crédit (client lié) ») : un client actif de la liste, sinon refus ; rien n'est encaissé maintenant
     if (credit && (ps.client_link !== true || !this.getClients().some(c => c.id === credit.client_id && c.active !== false))) return { success: false, error: 'client' };
-    const built = buildSale({ cart, products: this.products, qty: quantities(this.products, this.stockMoves), date, no: nextSaleNumber(date, this.stockMoves, this.cash), received, allowBelowZero: this.getPosSettings().below_zero === true, ...(pay && ps.payments === true ? { pay } : {}), ...(dr.discount > 0 ? { discount: dr.discount, discountCap: totalCap(gross, maxPct, ps.round_50 === true) } : {}), ...(credit ? { credit: { client_id: credit.client_id } } : {}) }); // C6 : réglage « Vendre sous zéro », éteint au départ
+    const built = buildSale({ cart, products: this.products, qty: quantities(this.products, this.stockMoves), date, no: nextSaleNumber(date, this.stockMoves, this.cash), received, allowBelowZero: this.getPosSettings().below_zero === true, ...(pay && ps.payments === true ? { pay } : {}), ...(dr.discount > 0 ? (discount?.paid ? { paid: discount.paid, discountCap: totalCap(gross, maxPct, false) } : { discount: dr.discount, discountCap: totalCap(gross, maxPct, ps.round_50 === true) }) : {}), ...(credit ? { credit: { client_id: credit.client_id } } : {}) }); // C6 : réglage « Vendre sous zéro », éteint au départ
     if (!built.ok) return { success: false, error: built.error, ...(built.ids ? { ids: built.ids } : {}) };
     const savedMoves = this.stockMoves, savedCash = this.cash;
     const undo = (error: string) => { this.stockMoves = savedMoves; this.cash = savedCash; this.notify(); return { success: false, error }; };
@@ -324,13 +324,13 @@ export const stockMethods = defineMethods({
     return r.ok ? { success: true } : { success: false, error: typeof r.data?.error === 'string' ? r.data.error : 'Action impossible.' };
   },
   /** Vend le ticket par le serveur. `saleId` identifie la vente : renvoyée après une coupure, elle ne s'écrit qu'une fois. Rien n'est écrit sur l'appareil ICI : une vente que le réseau n'a pas laissé passer est gardée par la page (utils/useSellerOffline.ts, C14), pas par cette méthode. */
-  async posSellerSale(saleId: string, cart: Cart, products: Product[], received: string | number, discount = 0): Promise<{ ok: boolean; status: number; code?: string; ids?: string[]; error?: string; duplicate?: boolean; sale?: SellerSale; change?: number }> {
-    const b = sellerSaleBody(saleId, cart, products, received, undefined, discount);
+  async posSellerSale(saleId: string, cart: Cart, products: Product[], received: string | number, discount = 0, paid?: Record<string, number>): Promise<{ ok: boolean; status: number; code?: string; ids?: string[]; error?: string; duplicate?: boolean; sale?: SellerSale; change?: number }> {
+    const b = sellerSaleBody(saleId, cart, products, received, undefined, discount, paid);
     if (!b.ok) return { ok: false, status: 400, code: b.error };
     return this.posSellerSendBody(b.body);
   },
   /** Envoie une vente DÉJÀ prête au serveur (`pos-sale`) : celle d'un ticket validé en ligne, ou une vente gardée sans réseau et renvoyée (avec `sold_at`, l'heure de l'appareil). Même identifiant = jamais écrite deux fois. */
-  async posSellerSendBody(body: { sale_id: string; lines: { product_id: string; qty: number }[]; received: number; sold_at?: string; discount?: number }): Promise<{ ok: boolean; status: number; code?: string; ids?: string[]; error?: string; duplicate?: boolean; sale?: SellerSale; change?: number }> {
+  async posSellerSendBody(body: { sale_id: string; lines: { product_id: string; qty: number; paid?: number }[]; received: number; sold_at?: string; discount?: number }): Promise<{ ok: boolean; status: number; code?: string; ids?: string[]; error?: string; duplicate?: boolean; sale?: SellerSale; change?: number }> {
     const r = await this.api('pos-sale', { method: 'POST', body: JSON.stringify(body) });
     if (!r.ok) return { ok: false, status: r.status, code: typeof r.data?.code === 'string' ? r.data.code : undefined, ids: typeof r.data?.id === 'string' ? [r.data.id] : undefined, error: typeof r.data?.error === 'string' ? r.data.error : undefined };
     const sale = cleanSellerSales([r.data?.sale])[0];
