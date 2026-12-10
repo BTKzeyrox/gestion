@@ -393,3 +393,4 @@ Le ticket (`PosTicket`, commun aux deux écrans) est réduit : boutons « − »
 ## Étape P2 (2026-12-10) — fonction de vente fermée au navigateur
 - [x] `20261213_revoke_make_sale.sql` : `revoke` sur `df_make_sale` à 9 arguments (oubli de `20261211_price_up.sql`). Lancé sur la base de gestion et vérifié (anon et authenticated : non ; service : oui).
 - [x] Échange avec hausse de prix : pas un défaut. Le site n'envoie jamais de prix payé dans un échange (`exchangeBody`) ; l'échange vend au prix normal, comme prévu. Rien à changer.
+- [x] `df-api` redéployé le 10/12/2026 (version 19, commit `8cf8fe0`) après la sauvegarde n° 23, par Claude via le connecteur Supabase. **Retour arrière** = redéployer le commit `c263b37` (version 18).
