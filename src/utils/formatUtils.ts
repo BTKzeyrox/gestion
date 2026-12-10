@@ -27,13 +27,13 @@ export function formatPoints(value: number | undefined | null): string {
 }
 
 /** Écrit un nombre entier tapé avec un espace tous les 3 chiffres : « 12000 » → « 12 000 » (affichage seulement ; la virgule et ce qui suit restent tels quels). */
-export const groupDigits = (s: string): string => s.replace(/\d+/, m => m.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f'));
+export const groupDigits = (s: string): string => s.replace(/\d+/, m => m.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0'));
 /** Le contraire : retire tous les espaces d'un champ (garde seulement ce que le calcul doit lire). */
 export const ungroupDigits = (s: string): string => s.replace(/[\s\u00a0\u202f]/g, '');
 
 export function formatCurrencyAr(amount: number | undefined | null): string {
   if (!amount) return '0 Ar';
-  return `${amount.toLocaleString('fr-FR')} Ar`;
+  return `${amount.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0')} Ar`; // espace de milliers plus large (insécable)
 }
 
 // « 1 avance », « 2 avances » : accord du pluriel (0 et 1 = singulier)

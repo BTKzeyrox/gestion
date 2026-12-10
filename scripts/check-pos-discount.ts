@@ -175,11 +175,11 @@ ok(/PosNumPad/.test(sh) && /inputMode="none"/.test(sh) && !/inputMode="numeric"/
 ok(/const dr = computeDiscount\(total, dInput, \{ enabled: discountOn, maxPct, round50 \}\)/.test(sh) && /const net = \(dr\.ok \? dr\.total : total\)/.test(sh) && /splitPay\(net, pay\)/.test(sh) && /canValidate = !busy && dr\.ok/.test(sh), 'fenêtre de paiement : tout (total, monnaie, mixte) se calcule sur le total APRÈS remise ; une remise refusée bloque la validation');
 ok(/data-pos-pay-discount/.test(sh) && /data-pos-discount-error/.test(sh), 'fenêtre de paiement : prix, remise et arrondi affichés ; erreur claire');
 const pg = readFileSync('src/views/admin/PosPage.tsx', 'utf8');
-ok(/discountOn=\{posSet\.discounts === true\} maxPct=\{posSet\.discount_max_pct \?\? DEFAULT_MAX_PCT\} round50=\{posSet\.round_50 === true\}/.test(pg) && /db\.sellCart\(cart, received, pay, discount(, credit)?\)/.test(pg), 'Caisse : la remise et l\'arrondi n\'apparaissent que si leurs réglages sont allumés ; plafond 20 % par défaut');
+ok(/discountOn=\{posSet\.discounts === true\} maxPct=\{posSet\.discount_free === true \? 100 : \(posSet\.discount_max_pct \?\? DEFAULT_MAX_PCT\)\} round50=\{posSet\.round_50 === true\}/.test(pg) && /db\.sellCart\(cart, received, pay, discount(, credit)?\)/.test(pg), 'Caisse : la remise et l\'arrondi n\'apparaissent que si leurs réglages sont allumés ; plafond 20 % par défaut');
 ok(/remise', 'discount'\)\} −\$\{formatCurrencyAr\(done\.discount\)\}/.test(pg) || /done\.discount > 0/.test(pg), 'Caisse : la remise est rappelée après la vente');
 ok(/s\.discount > 0 \? ` · \$\{t\('remise'/.test(readFileSync('src/components/pos/PosSales.tsx', 'utf8')), 'Ventes du jour : la remise est affichée sur la vente');
 const sec = readFileSync('src/components/PosSettingsSection.tsx', 'utf8');
-ok(/on\.discounts && \(/.test(sec) && /data-pos-cap-input/.test(sec) && /db\.setDiscountCap\(n\)/.test(sec) && /DEFAULT_MAX_PCT/.test(sec), 'réglages : le champ « Remise maximale » n\'apparaît que si « Remises » est allumé');
+ok(/on\.discounts && !on\.discount_free && \(/.test(sec) && /data-pos-cap-input/.test(sec) && /db\.setDiscountCap\(n\)/.test(sec) && /DEFAULT_MAX_PCT/.test(sec), 'réglages : le champ « Remise maximale » n\'apparaît que si « Remises » est allumé');
 const ps = readFileSync('src/utils/posSettings.ts', 'utf8');
 ok(/id: 'discounts'/.test(ps) && /id: 'round_50'/.test(ps), 'les réglages « Remises » et « Arrondi à 50 Ar » sont dans l\'écran des réglages (éteints au départ)');
 ok(!/setInterval|setTimeout|Date\.now\(\)|fetch\(/.test(readFileSync('src/utils/posDiscount.ts', 'utf8')), 'règles de remise : ni horloge ni réseau');

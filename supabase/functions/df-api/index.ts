@@ -2610,7 +2610,7 @@ const withoutClientPrice = (rec: any, me: any) => {
 // ===== END PRIVACY =====
 
 // ===== BEGIN POSSETTINGS (réglages de la Caisse, C6 : copie exacte de src/utils/posSettings.ts ; contrôlée par scripts/check-pos-settings.ts) =====
-const POS_KEYS = ["below_zero", "sound", "server_sales", "scanner", "payments", "discounts", "receipt", "client_link", "round_50", "seller_returns", "price_up"] as const;
+const POS_KEYS = ["below_zero", "sound", "server_sales", "scanner", "payments", "discounts", "receipt", "client_link", "round_50", "seller_returns", "price_up", "discount_free"] as const;
 type PosFlag = (typeof POS_KEYS)[number];
 type PosSettings = Partial<Record<PosFlag, boolean>> & { discount_max_pct?: number; price_up_max_pct?: number; seller_return_max_ar?: number; seller_return_hours?: number };
 /** Seules les clés connues, seulement des vrais/faux. Jamais d'erreur : ce qui est faux est ignoré ; vrai est gardé, le reste = éteint. */
@@ -4576,7 +4576,7 @@ async function posDiscountRule(): Promise<{ on: boolean; max_pct: number; up_max
   try {
     const { data } = await sb.from(T.settings).select("data").eq("id", "general").maybeSingle();
     const pos = cleanPosSettings(data && data.data && data.data.pos);
-    return { on: pos.discounts === true, max_pct: pos.discount_max_pct || 20, up_max_pct: pos.price_up === true ? (pos.price_up_max_pct || 50) : null }; // up_max_pct : hausse maximale d'un prix en %, null = réglage éteint
+    return { on: pos.discounts === true, max_pct: pos.discount_free === true ? 100 : (pos.discount_max_pct || 20), up_max_pct: pos.price_up === true ? (pos.price_up_max_pct || 50) : null }; // up_max_pct : hausse maximale d'un prix en %, null = réglage éteint
   } catch { return { on: false, max_pct: 20, up_max_pct: null }; }
 }
 /** Vente : tout est recalculé ici et dans la base (prix, total, monnaie, stock, date, numéro). Le vendeur ne reçoit que sa vente ; le responsable reçoit aussi les écritures pour sa copie locale. */

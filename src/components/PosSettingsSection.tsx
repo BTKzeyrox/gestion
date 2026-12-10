@@ -56,7 +56,7 @@ export const PosSettingsSection: React.FC = () => {
           <button type="button" data-pos-return-save onClick={() => { const m = retMax.trim() === '' ? (on.seller_return_max_ar ?? DEFAULT_RETURN_RULE.max_ar) : Number(retMax.replace(/\s/g, '')); const h = retHours.trim() === '' ? (on.seller_return_hours ?? DEFAULT_RETURN_RULE.hours) : Number(retHours.replace(/\s/g, '')); const r = db.setSellerReturnLimits(m, h); if (!r.success) { setErr(r.error || t('Refusé.', 'Refused.')); return; } setErr(''); setRetSaved(true); setRetMax(''); setRetHours(''); force(x => x + 1); }} className="min-h-[44px] px-4 rounded-lg border border-emerald-500 text-emerald-100 text-sm font-bold">{retSaved ? t('Enregistré', 'Saved') : t('Enregistrer', 'Save')}</button>
         </div>
       )}
-      {on.discounts && (
+      {on.discounts && !on.discount_free && (
         <div className="rounded-lg border border-slate-700 p-3 space-y-2" data-pos-cap>
           <label className="block"><span className="text-sm font-bold text-white">{t('Remise maximale (% de la vente)', 'Maximum discount (% of the sale)')}</span>
             <span className="block text-[11px] text-slate-300">{t(`Une remise plus grande est refusée à la Caisse. ${DEFAULT_MAX_PCT} % tant que rien n'est réglé.`, `A larger discount is refused at the register. ${DEFAULT_MAX_PCT} % until set.`)}</span>

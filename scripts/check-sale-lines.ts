@@ -93,5 +93,6 @@ t(sbu.ok && sbu.total === 4000 && sbu.change === 1000 && sbu.body.lines[0].paid 
 t(!sellerSaleBody('id2', [{ product_id: 'a', qty: 1 }], prods, 5000, undefined, 0, { a: 4000 }).ok, 'vendeur : hausse sans réglage : refusée');
 // PaySheet : hausse
 t(computeDiscount(3000, { kind: 'ar', value: '', paid: { a: 4000 }, up: 1000 }, { enabled: false, maxPct: 20, round50: true }).ok, 'computeDiscount : une hausse seule (remises éteintes, arrondi allumé) ne crée ni remise ni arrondi');
+t(computeDiscount(3000, { kind: 'ar', value: '2500', paid: { a: 500 } }, { enabled: true, maxPct: 100, round50: false }).ok && !computeDiscount(3000, { kind: 'ar', value: '2500', paid: { a: 500 } }, { enabled: true, maxPct: 20, round50: false }).ok, '« sans limite » : baisser de 3000 à 500 passe avec 100 %, refusé avec 20 %');
 console.log(`${ok} OK, ${bad} KO`);
 process.exit(bad ? 1 : 0);

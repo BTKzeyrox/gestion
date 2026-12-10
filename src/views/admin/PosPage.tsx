@@ -266,7 +266,7 @@ export const PosPage: React.FC = () => {
       )}
       {drawer && (
         <div className="lg:hidden fixed inset-0 z-[90] bg-black/70 flex items-end" role="dialog" aria-modal="true" aria-label={t('Ticket', 'Ticket')} onClick={() => setDrawer(false)}>
-          <div className="w-full max-h-[92dvh] overflow-hidden flex flex-col rounded-t-2xl bg-[#0b1220] px-2 pt-2 pb-0" onClick={e => e.stopPropagation()}>
+          <div className="w-full h-[88dvh] overflow-hidden flex flex-col rounded-t-2xl bg-[#0b1220] px-2 pt-2 pb-0" onClick={e => e.stopPropagation()}>
             <button type="button" onClick={() => setDrawer(false)} className="w-full min-h-[44px] shrink-0 text-sm text-slate-300">{t('Fermer le ticket', 'Close ticket')}</button>
             <div className="min-h-0 flex-1 flex flex-col">{ticket}</div>
           </div>
@@ -292,7 +292,7 @@ export const PosPage: React.FC = () => {
       })()}
       {holdId && products.find(p => p.id === holdId) && <PosHoldQuantity product={products.find(p => p.id === holdId)!} stock={qty.get(holdId) ?? 0} inCart={inCart(holdId)} onAdd={value => addHeldQuantity(holdId, value)} onClose={() => setHoldId(null)} t={t} />}
       <PosFlash t={t} />
-      {paying && <PosPaySheet upPct={posSet.price_up === true ? (posSet.price_up_max_pct ?? DEFAULT_UP_PCT) : undefined} lines={cart.flatMap(l => { const pr = products.find(x => x.id === l.product_id); return pr ? [{ product_id: l.product_id, name: pr.name, qty: l.qty, price: pr.sell_price_ar }] : []; })} methods={posSet.payments === true} creditOn={posSet.client_link === true} clients={db.getClients().filter(c => c.active !== false).sort((a, b) => a.name.localeCompare(b.name))} discountOn={posSet.discounts === true} maxPct={posSet.discount_max_pct ?? DEFAULT_MAX_PCT} round50={posSet.round_50 === true} total={total} busy={busy} error={payError} onClose={() => setPaying(false)} onConfirm={confirmSale} t={t} />}
+      {paying && <PosPaySheet upPct={posSet.price_up === true ? (posSet.price_up_max_pct ?? DEFAULT_UP_PCT) : undefined} lines={cart.flatMap(l => { const pr = products.find(x => x.id === l.product_id); return pr ? [{ product_id: l.product_id, name: pr.name, qty: l.qty, price: pr.sell_price_ar }] : []; })} methods={posSet.payments === true} creditOn={posSet.client_link === true} clients={db.getClients().filter(c => c.active !== false).sort((a, b) => a.name.localeCompare(b.name))} discountOn={posSet.discounts === true} maxPct={posSet.discount_free === true ? 100 : (posSet.discount_max_pct ?? DEFAULT_MAX_PCT)} round50={posSet.round_50 === true} total={total} busy={busy} error={payError} onClose={() => setPaying(false)} onConfirm={confirmSale} t={t} />}
       </>
       )}
     </div>

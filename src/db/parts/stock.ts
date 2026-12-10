@@ -182,7 +182,7 @@ export const stockMethods = defineMethods({
     if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
     const date = todayMada();
     const ps = this.getPosSettings(); // C9 : remises (plafond réglable, 20 % si non réglé) et arrondi à 50 Ar, éteints au départ
-    const maxPct = ps.discount_max_pct ?? DEFAULT_MAX_PCT, gross = cartTotal(cart, this.products);
+    const maxPct = ps.discount_free === true ? 100 : (ps.discount_max_pct ?? DEFAULT_MAX_PCT), gross = cartTotal(cart, this.products);
     const dr = computeDiscount(gross, discount, { enabled: ps.discounts === true, maxPct, round50: ps.round_50 === true });
     if (!dr.ok) return { success: false, error: 'discount' };
     // C9-crédit : vente à crédit (réglage « Vente à crédit (client lié) ») : un client actif de la liste, sinon refus ; rien n'est encaissé maintenant

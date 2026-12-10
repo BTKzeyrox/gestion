@@ -140,6 +140,12 @@ lp = await saleP('UP-mix', [{ product_id: 'p1', qty: 1, paid: 1500 }, { product_
 ok(lp.ok && lp.r.sale.gross === 4000 && lp.r.sale.total === 4000 && lp.r.sale.discount === 500 && lp.r.sale.surcharge === 500, 'une ligne monte (+500), une baisse (−500) : total 4000, remise 500, hausse 500');
 lp = await saleP('UP-mix2', [{ product_id: 'p1', qty: 1, paid: 1500 }, { product_id: 'p2', qty: 1, paid: 2500 }], 4000, 0, null, 50);
 ok(!lp.ok && /discount_off/.test(lp.err), 'une baisse sans le réglage « Remises » : refusée même si la hausse est permise');
+lp = await saleP('FREE-1', [{ product_id: 'p1', qty: 1, paid: 1 }], 1, 0, 20);
+ok(!lp.ok && /discount_cap/.test(lp.err), 'plafond 20 % : un produit à 1000 vendu 1 Ar est refusé');
+lp = await saleP('FREE-2', [{ product_id: 'p1', qty: 1, paid: 1 }], 1, 0, 100);
+ok(lp.ok && lp.r.sale.total === 1 && lp.r.sale.discount === 999, '« sans limite » (100) : vendu 1 Ar au lieu de 1000, la remise est 999');
+lp = await saleP('FREE-3', [{ product_id: 'p1', qty: 1, paid: 0 }], 0, 0, 100);
+ok(!lp.ok && /bad_paid/.test(lp.err), 'même sans limite : 0 Ar est refusé (au moins 1 Ar)');
 lp = await saleP('UP-short', [{ product_id: 'p1', qty: 1, paid: 1400 }], 1000, 0, null, 50);
 ok(!lp.ok && /short/.test(lp.err), 'montant reçu plus petit que le total avec hausse : refusé (short)');
 // ---- droits ----

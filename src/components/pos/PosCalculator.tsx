@@ -20,7 +20,7 @@ interface Props {
 type Key = CalcKey | '00';
 const ROWS: Key[][] = [['C', '⌫', '%', '÷'], ['7', '8', '9', '×'], ['4', '5', '6', '-'], ['1', '2', '3', '+'], ['0', '00', ',', '=']];
 /** Affichage seulement : « 500000 » → « 500 000 » (partie entière groupée par 3, virgule et chiffres après inchangés). Le calcul garde les vrais nombres. */
-export const spaced = (s: string): string => s.replace(/\d+(?:,\d*)?/g, m => { const [i, d] = m.split(','); return i.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f') + (d === undefined ? '' : ',' + d); });
+export const spaced = (s: string): string => s.replace(/\d+(?:,\d*)?/g, m => { const [i, d] = m.split(','); return i.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0') + (d === undefined ? '' : ',' + d); });
 /** Le nombre tapé, caractère par caractère (pour poser le curseur entre deux chiffres) ; les espaces de milliers sont seulement visuels. Le curseur clignote à sa place. */
 const TypedNumber: React.FC<{ raw: string; caret: number | null }> = ({ raw, caret }) => {
   const neg = raw.startsWith('-') ? 1 : 0;
@@ -30,7 +30,7 @@ const TypedNumber: React.FC<{ raw: string; caret: number | null }> = ({ raw, car
   const out: React.ReactNode[] = [];
   for (let i = 0; i < raw.length; i++) {
     if (caret === i) out.push(bar);
-    if (i > neg && i < intEnd && (intEnd - i) % 3 === 0) out.push(<span key={`s${i}`}>{'\u202f'}</span>); // espace de milliers
+    if (i > neg && i < intEnd && (intEnd - i) % 3 === 0) out.push(<span key={`s${i}`} style={{ display: 'inline-block', width: '0.32em' }} data-sep>{'\u00a0'}</span>); // espace de milliers
     out.push(<span key={i} data-ci={i}>{raw[i]}</span>);
   }
   if (caret !== null && caret >= raw.length) out.push(bar);

@@ -197,7 +197,7 @@ ok(st.getSnapshot() === st.getSnapshot(), 'la liste ne change pas de référence
 const tFr = (fr: string, _en: string) => fr, tEn = (_fr: string, en: string) => en;
 const strip = (html: string) => html.replace(/<!-- -->/g, '');
 const noop = () => {};
-const disp = (h: string): string | null => { const m = /data-pos-calc-display="true"[^>]*>(.*?)<\/span><\/div>/s.exec(h); return m ? m[1].replace(/<[^>]+>/g, '').replace(/\u202f/g, '') : null; }; // le texte du gros chiffre (sans les balises ni les espaces de milliers)
+const disp = (h: string): string | null => { const m = /data-pos-calc-display="true"[^>]*>(.*?)<\/span><\/div>/s.exec(h); return m ? m[1].replace(/<[^>]+>/g, '').replace(/\u00a0/g, '') : null; }; // le texte du gros chiffre (sans les balises ni les espaces de milliers)
 const initial = strip(renderToString(<PosCalculator state={calcInitial()} onChange={noop} t={tFr} />));
 ok((initial.match(/data-pos-calc-field/g) || []).length === 1, 'UN seul champ d\'affichage (expression et résultat fusionnés)');
 ok(!initial.includes('min-h-[16px]'), 'plus de ligne vide au-dessus du résultat (l\'ancienne zone inutile)');
@@ -231,7 +231,7 @@ ok(!/state\.acc !== null && state\.op \? /.test(src), 'l\'ancienne ligne « acc 
 // ---- Touche 00, nombres avec espaces, fond jaune, poignée et Fermer rouge ----
 {
   const { spaced } = await import('../src/components/pos/PosCalculator');
-  ok(spaced('500000') === '500\u202f000' && spaced('1234567,25') === '1\u202f234\u202f567,25' && spaced('999') === '999' && spaced('12 × 3000') === '12 × 3\u202f000', 'espaces : 500 000, 1 234 567,25, petits nombres inchangés');
+  ok(spaced('500000') === '500\u00a0000' && spaced('1234567,25') === '1\u00a0234\u00a0567,25' && spaced('999') === '999' && spaced('12 × 3000') === '12 × 3\u00a0000', 'espaces : 500 000, 1 234 567,25, petits nombres inchangés');
   ok(/data-pos-calc-key-00|aria-label="Double zéro"/.test(fr) && /#fde68a/.test(fr), 'touche 00 présente, fond jaune doux (couleur fixe)');
   const pan = fs.readFileSync('src/components/pos/PosFloatingPanel.tsx', 'utf8');
   ok(/data-pos-float-grip/.test(pan) && /bg-red-600[^"]*"[^>]*><X/.test(pan) && /sr-only/.test(pan), 'panneau : poignée à points visible, Fermer rouge, titre caché');
@@ -259,7 +259,7 @@ const edited = calcEditAtCaret(at('12345', 2), '9') as CalcXState;
 const cur = strip(renderToString(<PosCalculator state={edited} onChange={noop} t={tFr} />));
 ok(disp(cur) === '129345' && /data-pos-caret/.test(cur) && (cur.match(/data-ci=/g) || []).length === 6, 'écran : 129 345 en caractères touchables, avec le curseur qui clignote');
 ok(!/data-pos-caret/.test(strip(renderToString(<PosCalculator state={run('12345')} onChange={noop} t={tFr} />))), 'sans curseur posé : aucun curseur affiché');
-ok(/12\u202f345/.test((/data-pos-calc-display="true"[^>]*>(.*?)<\/span><\/div>/s.exec(strip(renderToString(<PosCalculator state={run('12345')} onChange={noop} t={tFr} />))) || ['', ''])[1].replace(/<[^>]+>/g, '')), '12345 est écrit « 12 345 » (espace de milliers)');
+ok(/12\u00a0345/.test((/data-pos-calc-display="true"[^>]*>(.*?)<\/span><\/div>/s.exec(strip(renderToString(<PosCalculator state={run('12345')} onChange={noop} t={tFr} />))) || ['', ''])[1].replace(/<[^>]+>/g, '')), '12345 est écrit « 12 345 » (espace de milliers)');
 
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 process.exit(fails ? 1 : 0);
