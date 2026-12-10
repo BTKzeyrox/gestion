@@ -3,7 +3,7 @@
 // Pour modifier : le tri garde la règle de utils/posSort.ts ; le tri en liste et le choix des colonnes sont dans la page Réglages.
 import React, { useState } from 'react';
 import { Calculator, Settings, Star } from 'lucide-react';
-import { PosSettingsPage, type PosView } from './PosSettingsPage';
+import { PosSettingsPage, type PosView, type PosSettingsTab } from './PosSettingsPage';
 import { toggleSortKey } from '../../utils/posSort';
 
 export interface PosBarTab { id: string; label: string }
@@ -22,12 +22,12 @@ const btn = 'shrink-0 min-h-[40px] px-3 rounded-xl border text-sm font-bold inli
 const on = 'bg-emerald-600 border-emerald-500 text-white';
 const off = 'bg-[#0f1722] border-slate-700 text-slate-200';
 
-export const PosSettingsButton: React.FC<{ t: (fr: string, en: string) => string; theme: 'dark' | 'light'; onToggleTheme: () => void; view?: PosView; help?: string; who?: string; extra?: React.ReactNode | ((close: () => void) => React.ReactNode) }> = ({ t, theme, onToggleTheme, view, help, who, extra }) => {
+export const PosSettingsButton: React.FC<{ t: (fr: string, en: string) => string; theme: 'dark' | 'light'; onToggleTheme: () => void; view?: PosView; help?: string; who?: string; tabs?: PosSettingsTab[] | ((close: () => void) => PosSettingsTab[]) }> = ({ t, theme, onToggleTheme, view, help, who, tabs }) => {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   return <div className="shrink-0">
     <button type="button" aria-expanded={open} aria-haspopup="dialog" aria-label={t('Réglages de la Caisse', 'Cash register settings')} title={t('Réglages', 'Settings')} onClick={() => setOpen(true)} data-pos-settings-toggle className="shrink-0 min-h-[44px] min-w-[44px] rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 flex items-center justify-center cursor-pointer"><Settings className="w-5 h-5" aria-hidden="true" /></button>
-    {open && <PosSettingsPage t={t} onClose={close} theme={theme} onToggleTheme={onToggleTheme} view={view} help={help} who={who} extra={typeof extra === 'function' ? extra(close) : extra} />}
+    {open && <PosSettingsPage t={t} onClose={close} theme={theme} onToggleTheme={onToggleTheme} view={view} help={help} who={who} tabs={typeof tabs === 'function' ? tabs(close) : tabs} />}
   </div>;
 };
 

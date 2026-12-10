@@ -15,7 +15,7 @@ import { showToast } from '../components/ToastHost';
 import { PosProductCard } from '../components/pos/PosProductCard';
 import { PosHoldQuantity } from '../components/pos/PosHoldQuantity';
 import { PosSettingsButton, PosTopBar } from '../components/pos/PosTopBar';
-import { PosSettingsAction, PosSettingsSection } from '../components/pos/PosSettingsPage';
+import { PosSettingsAction, PosSettingsSection, type PosSettingsTab } from '../components/pos/PosSettingsPage';
 import { type PosSort, type PosSortKey } from '../utils/posSort';
 import { densityOf, gridClass, type PosCols } from '../utils/posCols';
 import { loadPosCols, loadPosSort, loadPosSpace, savePosCols, savePosSort, savePosSpace } from '../utils/posDevice'; // réglages d'affichage seulement ; jamais de stockage local dans cette page
@@ -270,7 +270,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   );
   const topBar = (withSearch: boolean) => (
     <PosTopBar t={t} stickyClass={fullscreen ? 'sticky top-0' : 'sticky top-[calc(var(--hdr,65px)+0.5rem)]'} calcOpen={calcOpen} onCalc={() => setCalcOpen(v => !v)}
-      settings={<PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} view={settingsView} help={helpText} who={fullscreen ? userName : undefined} extra={settingsExtra} />}
+      settings={<>{canAdd && <button type="button" onClick={() => setAddOpen(true)} data-pos-add-top className="shrink-0 min-h-[44px] px-3 rounded-xl bg-emerald-600 text-white text-sm font-bold flex items-center gap-1"><Plus className="w-5 h-5" aria-hidden="true" />{t('Produit', 'Product')}</button>}<PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} view={settingsView} help={helpText} who={fullscreen ? userName : undefined} tabs={settingsTabs} /></>}
       search={withSearch ? searchBox : undefined}
       view={withSearch && shown.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols, hide: ['week', 'month'] } : undefined}
       tabs={[{ id: 'sell', label: t('Vente', 'Sale') }, { id: 'sales', label: t('Mes ventes', 'My sales') }]} tab={tab} onTab={id => setTab(id as typeof tab)} />
@@ -279,8 +279,9 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   // Page « Réglages » (engrenage) : tout ce qui ne sert pas à chaque vente
   const settingsView = shown.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols, hide: ['week', 'month'] as PosSortKey[] } : undefined;
   const helpText = t('Tapez le nom du produit, touchez-le, encaissez en espèces. Sans réseau, vous pouvez continuer : les ventes partent toutes seules au retour de la connexion.', 'Type the product name, tap it, take cash. Without a network you can keep going: sales are sent automatically when the connection is back.');
-  const settingsExtra = (close: () => void) => (<>
-    {(Object.keys(spaceNames).length > 1 || spaces.length > 1) && <PosSettingsSection title={t('Stockage qui vend', 'Selling storage')} data="data-pos-settings-space"><div>
+  const settingsTabs = (close: () => void): PosSettingsTab[] => [
+    ...((Object.keys(spaceNames).length > 1 || spaces.length > 1) ? [{ id: 'storage', label: t('Stockage', 'Storage'), badge: !!spaceReq, node: (<>
+    <PosSettingsSection title={t('Stockage qui vend', 'Selling storage')} data="data-pos-settings-space"><div>
             {mySpace && Object.keys(spaceNames).length > 1 && <div className="mt-1.5 space-y-1.5" data-pos-space-fixed>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[11px] text-slate-400">{t('Vend sur :', 'Selling from:')}</span>
@@ -299,14 +300,19 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
               <span className="text-[11px] text-slate-400">{t('Vend sur :', 'Selling from:')}</span>
               {spaces.map(s => <button key={s.id} type="button" aria-pressed={current?.id === s.id} disabled={cart.length > 0 && current?.id !== s.id} onClick={() => pickSpace(s.id)} title={cart.length > 0 && current?.id !== s.id ? t('Videz le ticket pour changer de stockage.', 'Empty the ticket to change storage.') : undefined} className={`min-h-[36px] max-w-[11rem] px-3 rounded-full text-sm font-semibold border truncate disabled:opacity-40 ${current?.id === s.id ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-300'}`} data-pos-space-chip>{s.name}</button>)}
             </div>}
-    </div></PosSettingsSection>}
+    </div></PosSettingsSection>
+    </>) }] : []),
+    { id: 'products', label: t('Produits', 'Products'), node: (<>
     <PosSettingsSection title={t('Produits et stock', 'Products and stock')}>
       {canAdd && <PosSettingsAction data="data-pos-add-open" onClick={() => { close(); setAddOpen(true); }}><Plus className="w-5 h-5" aria-hidden="true" />{t('Nouveau produit', 'New product')}</PosSettingsAction>}
       <PosSettingsAction data="data-pos-plan-toggle" onClick={() => { close(); setTab('sell'); setPlanOpen(v => !v); }}><LayoutGrid className="w-5 h-5" aria-hidden="true" />{planOpen ? t('Fermer le plan du stock', 'Close the stock plan') : t('Plan du stock', 'Stock plan')}</PosSettingsAction>
       <PosSettingsAction data="data-pos-refresh" disabled={loading || salesState === 'loading'} onClick={() => { void (tab === 'sales' ? loadSales() : loadProducts()); if (tab !== 'sales') sp.retry(); }}><RefreshCw className={`w-5 h-5 ${(loading || salesState === 'loading') ? 'animate-spin' : ''}`} aria-hidden="true" />{t('Actualiser les données', 'Refresh data')}</PosSettingsAction>
     </PosSettingsSection>
-    {fullscreen && onLogout && <PosSettingsSection title={t('Compte', 'Account')}><PosSettingsAction data="data-pos-seller-logout" tone="danger" onClick={() => { close(); requestLogout(); }}><LogOut className="w-5 h-5" aria-hidden="true" />{t('Déconnexion', 'Log out')}</PosSettingsAction></PosSettingsSection>}
-  </>);
+    </>) },
+    ...(fullscreen && onLogout ? [{ id: 'account', label: t('Compte', 'Account'), node: (<>
+    <PosSettingsSection title={t('Compte', 'Account')}><PosSettingsAction data="data-pos-seller-logout" tone="danger" onClick={() => { close(); requestLogout(); }}><LogOut className="w-5 h-5" aria-hidden="true" />{t('Déconnexion', 'Log out')}</PosSettingsAction></PosSettingsSection>
+    </>) }] : []),
+  ];
 
   return (
     <div className="space-y-3 max-w-3xl lg:max-w-none mx-auto pb-24 lg:pb-4" {...(l === 'en' ? { 'data-notranslate': '' } : {})} data-pos-seller-page {...(fullscreen ? { 'data-pos-fullscreen': '' } : {})}>

@@ -693,8 +693,8 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
               <label data-employee-can-add className="flex items-start gap-2 rounded-lg border border-slate-700 bg-[#141e2a] p-2 cursor-pointer">
                 <input type="checkbox" checked={editCanAdd} onChange={e => setEditCanAdd(e.target.checked)} className="mt-0.5 w-5 h-5 shrink-0" />
                 <span>
-                  <span className="block text-slate-200 font-semibold">Peut ajouter des produits (Caisse)</span>
-                  <span className="block text-[11px] text-slate-400">Un bouton « Nouveau produit » apparaît dans sa Caisse : photo, nom, quantité, prix de vente, rien d'autre. Le produit va dans son stockage. Il ne peut ni modifier ni supprimer un produit existant. Chaque ajout est noté dans le journal.</span>
+                  <span className="block text-slate-200 font-semibold">Peut ajouter des produits à la Caisse</span>
+                  <span className="block text-[11px] text-slate-400">Un bouton « + Produit » apparaît en haut de sa Caisse, à côté de la roue : photo, nom, quantité, prix de vente, rien d'autre. Le produit va dans son stockage. Il ne peut ni modifier ni supprimer un produit existant. Chaque ajout est noté dans le journal. Vous le retrouvez dans Stockage → « Produits ajoutés par un vendeur ».</span>
                 </span>
               </label>
               )}
