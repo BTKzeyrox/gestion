@@ -386,5 +386,6 @@ Le ticket (`PosTicket`, commun aux deux écrans) est réduit : boutons « − »
 - [x] `posAllRows` : une erreur de lecture donne une erreur (plus jamais une liste partielle, donc plus de stock faux).
 - [x] `posSpaceOk` : ne lit que les produits de la vente (`in`), plus tout le catalogue.
 - [x] `pos-products` : stock calculé par la base (`df_stock_levels`, fichier `supabase/migrations/20261212_stock_levels.sql`) ; si la fonction n'est pas installée, ancien calcul (repli automatique).
-- [ ] BTK : lancer `20261212_stock_levels.sql` dans l'éditeur SQL de Supabase (ajoute une fonction seulement), puis redéployer `df-api`.
-- [ ] Vérification après lancement : `select public.df_stock_levels();` doit répondre un objet `{ "id_produit": quantité, ... }`.
+- [x] Script `20261212_stock_levels.sql` lancé sur la base de gestion (10/12, après sauvegarde n° 22, par Claude via le connecteur Supabase).
+- [ ] Redéployer `df-api` (commit 8c1638e ou plus récent).
+- [x] Vérifié : 67 produits, 0 différence avec l'ancien calcul, fermée à anon et authenticated.
