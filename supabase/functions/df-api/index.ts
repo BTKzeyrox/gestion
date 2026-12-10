@@ -4466,7 +4466,8 @@ async function posAllRows(table: string): Promise<any[]> {
   const out: any[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await sb.from(table).select("data").order("id").range(from, from + 999);
-    if (error || !data || !data.length) break;
+    if (error) throw new Error("pos_read"); // jamais de liste partielle en silence : un stock faux est pire qu'une erreur
+    if (!data || !data.length) break;
     out.push(...data.map((r: any) => r.data));
     if (data.length < 1000) break;
   }
@@ -4488,8 +4489,12 @@ const posStorageOf = (p: any): string => (p && typeof p.storage_id === "string" 
 async function posSpaceOk(me: any, ids: string[]): Promise<boolean> {
   const mine = await posMySpace(me);
   if (!mine) return true;
-  const byId = new Map((await posAllRows(T.products)).map((p: any) => [String(p && p.id), p]));
-  return ids.every((id) => { const p = byId.get(String(id)); return !p || posStorageOf(p) === mine; });
+  const want = [...new Set(ids.map((id) => String(id)))];
+  if (!want.length) return true;
+  const { data, error } = await sb.from(T.products).select("data").in("id", want); // seulement les produits de la vente, pas tout le catalogue
+  if (error) throw new Error("pos_read");
+  const byId = new Map((data || []).map((r: any) => [String(r.data && r.data.id), r.data]));
+  return want.every((id) => { const p = byId.get(id); return !p || posStorageOf(p) === mine; });
 }
 /** Ajouter des produits : le responsable l'autorise PAR VENDEUR (`can_add_products` sur la fiche). Le responsable le peut toujours. */
 const posCanAdd = (me: any): boolean => posCanSell(me) && (me.role === "admin" || me.can_add_products === true);
@@ -4635,12 +4640,21 @@ async function posExchangeRoute(req: any, res: any, me: any) {
   const full = admin && !(data && data.duplicate);
   return res.json({ ok: true, duplicate: !!(data && data.duplicate), sale: data.sale, return_sale: data.return_sale, refund: data.refund, ...(full ? { moves: data.moves, cash: data.cash } : {}) });
 }
+/** Stock de chaque produit (id → quantité) : calculé par la base (df_stock_levels, un seul résultat). Si la fonction n'est pas encore installée, ancien calcul (lecture de tous les mouvements). Erreur de lecture = erreur, jamais un stock partiel. */
+async function posStockLevels(): Promise<Map<string, number>> {
+  const q = new Map<string, number>();
+  const r: any = await sb.rpc("df_stock_levels");
+  if (r && !r.error && r.data && typeof r.data === "object" && !Array.isArray(r.data)) {
+    for (const [id, n] of Object.entries(r.data)) q.set(id, posRound2(Number(n) || 0));
+    return q;
+  }
+  for (const m of await posAllRows(T.stock)) if (m && typeof m.product_id === "string") q.set(m.product_id, posRound2((q.get(m.product_id) || 0) + posDelta(m)));
+  return q;
+}
 /** Produits vendables avec leur stock, sans prix d'achat ni fournisseur : ce que la Caisse montre au vendeur (le vendeur ne reçoit JAMAIS la collection « products » de la synchro). */
 async function posProductsRoute(_req: any, res: any, me: any) {
   if (!posCanSell(me)) return posForbidden(res);
-  const [products, moves] = await Promise.all([posAllRows(T.products), posAllRows(T.stock)]);
-  const q = new Map<string, number>();
-  for (const m of moves) if (m && typeof m.product_id === "string") q.set(m.product_id, posRound2((q.get(m.product_id) || 0) + posDelta(m)));
+  const [products, q] = await Promise.all([posAllRows(T.products), posStockLevels()]);
   const rule = await posDiscountRule(); // le vendeur apprend seulement : remise permise ou non, et le plafond en % (rien d'autre des réglages)
   const spaces = await posSpaceNames();
   const rr = await posReturnRule(); // idem pour les retours et échanges : permis ou non, plafond en Ar, durée en heures

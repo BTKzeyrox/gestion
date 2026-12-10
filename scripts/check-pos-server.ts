@@ -18,6 +18,7 @@ const js = transformSync(`${block}\n${routes}\nreturn { posCleanSale, posCleanRe
 // ---- fausse base ----
 interface Call { fn: string; args: any }
 let calls: Call[] = [];
+let levelsResult: { data?: any; error?: { message: string } | null } = { data: null, error: { message: 'missing' } }; // df_stock_levels absente : repli sur l'ancien calcul
 let rpcResult: { data?: any; error?: { message: string } | null } = { data: null, error: null };
 let tables: Record<string, any[]> = {};
 let salesEq: [string, string][] = [];
@@ -26,11 +27,11 @@ const audit: any[] = [];
 let upserts: { table: string; value: any }[] = [];
 const getUserRow = async (id: string) => (tables.df_users || []).find((u: any) => u.id === id) ?? null; // copie simple de celle du serveur
 const sb = {
-  rpc: async (fn: string, args: any) => { calls.push({ fn, args }); return rpcResult; },
+  rpc: async (fn: string, args: any) => { if (fn === 'df_stock_levels') return levelsResult; calls.push({ fn, args }); return rpcResult; },
   from: (table: string) => {
     const rows = tables[table] || [];
     const chain: any = {
-      select: () => chain, eq: (k: string, v: string) => { if (table === 'df_sales') salesEq.push([k, v]); if (salesUpdates.length && salesUpdates[salesUpdates.length - 1].id === undefined) salesUpdates[salesUpdates.length - 1].id = v; return chain; }, order: () => chain,
+      select: () => chain, in: async (_k: string, ids: string[]) => ({ data: rows.filter((d: any) => ids.includes(d.id)).map((d: any) => ({ id: d.id, data: d })), error: null }), eq: (k: string, v: string) => { if (table === 'df_sales') salesEq.push([k, v]); if (salesUpdates.length && salesUpdates[salesUpdates.length - 1].id === undefined) salesUpdates[salesUpdates.length - 1].id = v; return chain; }, order: () => chain,
       update: (value: any) => { salesUpdates.push({ table, value }); return chain; },
       upsert: async (v: any) => { upserts.push({ table, value: v }); const arr = (tables[table] = tables[table] || []); const i = arr.findIndex((x: any) => x.id === v.id); if (i >= 0) arr[i] = v.data; else arr.push(v.data); return { error: null }; },
       range: async (a: number, b: number) => ({ data: rows.slice(a, b + 1).map((d: any) => ({ id: d.id, data: d })), error: null }),
@@ -178,6 +179,10 @@ ok(r.code === 200 && list.length === 2 && list.find((p: any) => p.id === 'p1').q
 ok(!JSON.stringify(list).includes('2000') && !JSON.stringify(list).includes('1500') && !JSON.stringify(list).includes('supplier'), 'aucun prix d\'achat ni fournisseur dans la réponse');
 r = res(); await R.posProductsRoute({}, r, plain);
 ok(r.code === 403, 'produits de la Caisse : refusés à un employé non autorisé');
+levelsResult = { data: { p1: 18, p3: 5 }, error: null }; r = res(); await R.posProductsRoute({}, r, seller);
+ok(r.code === 200 && r.body.products.find((p: any) => p.id === 'p1').qty === 18 && r.body.products.find((p: any) => p.id === 'p3').qty === 5, 'stock donné par la base (df_stock_levels) : mêmes quantités, sans relire les mouvements');
+levelsResult = { data: null, error: { message: 'missing' } };
+{ const real = tables.df_stock_moves; const old = sb.from; sb.from = (t: string) => { const c = old(t); if (t === 'df_stock_moves') c.range = async () => ({ data: null, error: { message: 'boom' } }); return c; }; let threw = false; r = res(); try { await R.posProductsRoute({}, r, seller); } catch { threw = true; } sb.from = old; tables.df_stock_moves = real; ok(threw, 'lecture des mouvements en erreur : erreur franche, jamais un stock partiel'); }
 reset(); tables = { df_sales: [saleRow] };
 r = res(); await R.posSalesRoute({ query: { date: '2026-01-01' } }, r, seller);
 ok(r.code === 200 && r.body.date === '2026-11-29' && salesEq.some(([k, v]) => k === 'data->>date' && v === '2026-11-29') && salesEq.some(([k, v]) => k === 'data->>by' && v === 's1') && !salesEq.some(([, v]) => v === '2026-01-01'), 'ventes du vendeur : aujourd\'hui et lui seul, même s\'il demande un autre jour');
