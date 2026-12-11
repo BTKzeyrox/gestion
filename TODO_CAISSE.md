@@ -400,3 +400,4 @@ Le ticket (`PosTicket`, commun aux deux écrans) est réduit : boutons « − »
 - [x] Bouton du site : « Supprimer (archivé s'il a déjà été vendu) ».
 - [x] **P4 — heure des ventes hors ligne** : l'heure du téléphone est refusée si elle est avant la dernière vente déjà écrite du vendeur (horloge reculée) : la vente garde l'heure du serveur et porte `offline` + `late_clock`. Écriture de l'heure après la vente : 2 essais.
 - [ ] À faire plus tard (si BTK le veut) : un écran du responsable pour voir les produits archivés et les ventes `late_clock`.
+- [x] `df-api` redéployé le 11/12/2026 (version 20, commit `e806d4e`) après la sauvegarde n° 25, par Claude via le connecteur Supabase. **Retour arrière** = redéployer le commit `8cf8fe0` (version 19).
