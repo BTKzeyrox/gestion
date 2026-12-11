@@ -421,3 +421,4 @@ Choix par défaut : zone bloquée = visible, grisée, ses produits ne se vendent
 - [ ] Phase 3 — les zones sur la page de vente (+ noms de zones dans la rangée du haut)
 - [ ] Phase 4 — vue plan et réglages du plan (dans les Réglages)
 - [ ] Phase 5 — retrait de l'ancien plan (étages, cubes), tests, guide, déploiement
+- [x] Phase 1 mise en ligne : `df-api` v22 (commit `2972758`) le 11/12/2026 après la sauvegarde n° 27, par Claude via le connecteur Supabase. **Retour arrière** = redéployer le commit `a9465ce` (v21).
