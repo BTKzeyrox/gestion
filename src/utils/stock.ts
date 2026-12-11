@@ -7,7 +7,7 @@ export const MAX_QTY = 1_000_000_000;
 export const DEFAULT_UNIT = 'unité';
 export const round2 = (n: number): number => Math.round(n * 100) / 100;
 
-export interface ProductDraft { name: string; category?: string; unit?: string; buy_price?: string | number; sell_price?: string | number; alert_threshold?: string | number; photo_url?: string; code?: string; favorite?: boolean; storage_id?: string }
+export interface ProductDraft { name: string; category?: string; unit?: string; buy_price?: string | number; sell_price?: string | number; alert_threshold?: string | number; photo_url?: string; code?: string; favorite?: boolean; storage_id?: string; zone_id?: string }
 export type ProductError = 'name' | 'buy' | 'sell' | 'threshold' | 'photo' | 'code';
 export type ProductResult =
   | { ok: true; clean: { name: string; category: string; unit: string; buy_price_ar: number; sell_price_ar: number; alert_threshold: number; photo_url: string; code: string; favorite: boolean } }

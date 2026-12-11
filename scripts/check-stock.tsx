@@ -39,6 +39,12 @@ ok(p1.ok && p1.save.created_by === 'admin-1' && p1.save.created_at === NOW && p1
 const p2 = srv.cleanProduct({ ...gp, buy_price_ar: 99.6, name: 'Autre' }, { created_by: 'admin-0', created_at: '2026-01-01T00:00:00.000Z' }, 'admin-1', NOW);
 ok(p2.ok && p2.save.created_by === 'admin-0' && p2.save.created_at === '2026-01-01T00:00:00.000Z' && p2.save.buy_price_ar === 100, 'modification : créateur conservé, prix arrondi');
 ok(srv.cleanProduct({ id: 'p', name: 'X' }, undefined, 'a', NOW).save.unit === 'unité' && srv.cleanProduct({ id: 'p', name: 'X' }, undefined, 'a', NOW).save.buy_price_ar === 0, 'prix vides = 0, unité par défaut');
+// ---- zone du plan de zones (phase 2) ----
+const zp = (patch: any, existing?: any) => srv.cleanProduct({ ...gp, ...patch }, existing, 'a', NOW).save;
+ok(zp({ zone_id: 'zcave' }).zone_id === 'zcave' && zp({ zone_id: 'Z_a-9' }).zone_id === 'Z_a-9', 'zone : un identifiant valide est gardé sur le produit');
+ok(!('zone_id' in zp({})) && !('zone_id' in zp({ zone_id: '' })) && !('zone_id' in zp({ zone_id: 'home' })) && ['a b', 'x'.repeat(41), '../a', 5, {}, []].every(v => !('zone_id' in zp({ zone_id: v }))), 'zone : vide, « home » ou fausse = aucune zone écrite (= « Accueil »)');
+ok(zp({}, { zone_id: 'zcave' }).zone_id === 'zcave' && zp({ zone_id: null }, { zone_id: 'zcave' }).zone_id === 'zcave', 'zone : un envoi qui n\'en parle pas (ancienne version du site) garde la zone déjà enregistrée');
+ok(!('zone_id' in zp({ zone_id: '' }, { zone_id: 'zcave' })) && zp({ zone_id: 'zb' }, { zone_id: 'zcave' }).zone_id === 'zb', 'zone : vide = retour dans « Accueil » ; une autre zone remplace l\'ancienne');
 const badP = (patch: any, reason: string, name: string) => { const r = srv.cleanProduct({ ...gp, ...patch }, undefined, 'a', NOW); ok(!r.ok && r.reason === reason, name); };
 badP({ name: '   ' }, 'name', 'produit sans nom refusé');
 badP({ buy_price_ar: -1 }, 'buy', 'prix d\'achat négatif refusé');
@@ -160,6 +166,13 @@ ok(db.updateProduct(pid, { name: 'Essai 2', unit: 'kg', buy_price: 1200 }).succe
 // C7 : code produit côté site (même règle que le serveur, unique, majuscules ignorées)
 ok(S.cleanProductCode(' ab12 ') === 'ab12' && S.cleanProductCode('') === '' && S.cleanProductCode(undefined) === '' && S.cleanProductCode('a b') === null && S.cleanProductCode('x'.repeat(33)) === null && S.cleanProductCode(5) === null, 'site : cleanProductCode = même règle que le serveur');
 ok((S.checkProductDraft({ name: 'X', code: 'a b' }) as any).error === 'code', 'site : code invalide refusé avec l\'erreur « code »');
+// ---- zone du plan de zones (phase 2) : site ----
+const zA = db.addProduct({ name: 'Zone A', zone_id: 'zcave' }), zB = db.addProduct({ name: 'Zone B' }), zC = db.addProduct({ name: 'Zone C', zone_id: 'home' }), zD = db.addProduct({ name: 'Zone D', zone_id: '../x' });
+const zOf = (id?: string) => db.getProducts().find(x => x.id === id)?.zone_id;
+ok(zOf(zA.id) === 'zcave' && zOf(zB.id) === undefined && zOf(zC.id) === undefined && zOf(zD.id) === undefined && !('zone_id' in db.getProducts().find(x => x.id === zB.id)!), 'zone : à l\'ajout, la zone valide est gardée ; sans zone, « home » ou fausse = aucune zone (« Accueil »)');
+ok(db.updateProduct(zA.id!, { name: 'Zone A2' }).success && zOf(zA.id) === 'zcave', 'zone : une modification qui n\'en parle pas garde la zone du produit');
+ok(db.updateProduct(zA.id!, { name: 'Zone A2', zone_id: 'zb' }).success && zOf(zA.id) === 'zb', 'zone : une autre zone remplace l\'ancienne');
+ok(db.updateProduct(zA.id!, { name: 'Zone A2', zone_id: '' }).success && zOf(zA.id) === undefined && !('zone_id' in db.getProducts().find(x => x.id === zA.id)!), 'zone : vide = retour dans « Accueil » (la clé est enlevée)');
 const c1 = db.addProduct({ name: 'Avec code', code: ' ZX-9 ' });
 ok(c1.success && db.getProducts().find(p => p.id === c1.id)?.code === 'ZX-9', 'site : produit créé avec son code (espaces retirés)');
 ok(db.addProduct({ name: 'Doublon', code: 'zx-9' }).error === 'code_exists', 'site : même code (majuscules ignorées) refusé : code_exists');

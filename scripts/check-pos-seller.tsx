@@ -51,7 +51,7 @@ const raw = [
 ];
 const sp = S.cleanSellerProducts(raw);
 ok(sp.length === 2 && sp[0].id === 'p1' && sp[1].id === 'p4', 'produits : seuls ceux qui ont un identifiant et un prix de vente > 0 sont gardés');
-ok(Object.keys(sp[0]).sort().join() === 'alert_threshold,category,favorite,id,name,photo_url,qty,sell_price_ar,storage_id,unit' && sp[0].sell_price_ar === 3500 && sp[0].qty === 18, 'produit : seulement les champs de vente (jamais de prix d\'achat ni de fournisseur), prix arrondi, stock à 2 décimales');
+ok(Object.keys(sp[0]).sort().join() === 'alert_threshold,category,favorite,id,name,photo_url,qty,sell_price_ar,storage_id,unit,zone_id' && sp[0].sell_price_ar === 3500 && sp[0].qty === 18, 'produit : seulement les champs de vente (jamais de prix d\'achat ni de fournisseur), prix arrondi, stock à 2 décimales');
 // C13 / P5 : favori du vendeur
 const fav = S.cleanSellerProducts([{ id: 'f1', sell_price_ar: 100, favorite: true }, { id: 'f2', sell_price_ar: 100, favorite: 'oui' }, { id: 'f3', sell_price_ar: 100 }, { id: 'f4', sell_price_ar: 100, favorite: 1 }]);
 ok(fav[0].favorite === true && fav.slice(1).every(x => x.favorite === false), 'vendeur : seul le vrai booléen true fait un favori (« oui », 1, absent = pas favori)');

@@ -10,10 +10,14 @@ import { SafeImage } from '../SafeImage';
 import { compressImageToDataUrl } from '../../utils/imageUtils';
 import { checkAddDraft, newProductId } from '../../utils/posSellerAdd';
 import { finePointer } from '../../utils/finePointer';
+import { useZoneGrid } from '../../utils/useZoneGrid';
+import { ZonePicker } from '../ZonePicker';
 
 type T = (fr: string, en: string) => string;
 
-export const PosSellerAddProduct: React.FC<{ spaceName?: string; onAdded: () => void; onClose: () => void; t: T }> = ({ spaceName, onAdded, onClose, t }) => {
+export const PosSellerAddProduct: React.FC<{ spaceName?: string; storageId?: string | null; onAdded: () => void; onClose: () => void; t: T }> = ({ spaceName, storageId, onAdded, onClose, t }) => {
+  const grid = useZoneGrid(storageId || 'main'); // les zones du stockage du vendeur ; hors ligne : « Accueil » seule, le choix reste caché
+  const [zone, setZone] = useState(''); // vide = « Accueil »
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [qty, setQty] = useState('');
@@ -46,7 +50,7 @@ export const PosSellerAddProduct: React.FC<{ spaceName?: string; onAdded: () => 
       return;
     }
     setBusy(true);
-    const r = await db.posProductAdd({ product_id: idRef.current, name: v.clean.name, sell_price_ar: v.clean.sell_price_ar, qty: v.clean.qty, photo_url: photo });
+    const r = await db.posProductAdd({ product_id: idRef.current, name: v.clean.name, sell_price_ar: v.clean.sell_price_ar, qty: v.clean.qty, photo_url: photo, zone_id: zone });
     setBusy(false);
     if (!r.ok) { setError(r.status === 0 ? t('Pas de réseau : rien n\'est parti. Vos champs sont gardés, réessayez.', 'No network: nothing was sent. Your fields are kept, try again.') : (r.error || t('Ajout impossible.', 'Could not add.'))); return; }
     onAdded();
@@ -91,6 +95,8 @@ export const PosSellerAddProduct: React.FC<{ spaceName?: string; onAdded: () => 
             <input id="pos-add-qty" ref={qtyRef} inputMode="numeric" value={groupDigits(qty)} onChange={e => setQty(ungroupDigits(e.target.value).replace(/\D/g, ''))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void save(true); } }} enterKeyHint="done" className={field} data-pos-add-qty />
           </div>
         </div>
+
+        <ZonePicker grid={grid} value={zone} onChange={setZone} t={t} className="w-full min-h-[48px] rounded-xl border border-slate-700 bg-slate-900/60 px-3 text-white mt-1" />
 
         {error && <p role="alert" className="text-sm text-red-300" data-pos-add-error>{error}</p>}
         {done && !error && <p role="status" className="text-sm text-emerald-300" data-pos-add-done>{done}</p>}

@@ -463,10 +463,12 @@ function cleanProduct(rec: any, existing: any, meId: string, now: string): { ok:
   if (code === null || code.length > 32 || /[\s\u0000-\u001f\u007f]/.test(code)) return { ok: false, reason: "code" };
   // Favori de la Caisse (C13 / P4) : partagé. Si l'envoi n'en parle pas (ancienne version du site), on garde ce qui est déjà enregistré : jamais effacé par oubli.
   const favorite = rec.favorite === undefined || rec.favorite === null ? existing?.favorite === true : rec.favorite === true;
+  // Zone du plan de zones : l'envoi n'en parle pas (ancienne version du site) = on garde la zone déjà enregistrée ; une zone valide = elle ; vide ou fausse = « Accueil » (pas de zone). Une zone inconnue du plan est de toute façon dans « Accueil ».
+  const zone = rec.zone_id === undefined || rec.zone_id === null ? (typeof existing?.zone_id === "string" ? existing.zone_id : "") : typeof rec.zone_id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(rec.zone_id) && rec.zone_id !== "home" ? rec.zone_id : "";
   return {
     ok: true,
     save: {
-      id: rec.id, name, photo_url: photo, code, favorite, storage_id: sid, category: String(rec.category || "").trim().slice(0, 40), unit: String(rec.unit || "").trim().slice(0, 16) || "unité",
+      id: rec.id, name, photo_url: photo, code, favorite, storage_id: sid, ...(zone ? { zone_id: zone } : {}), category: String(rec.category || "").trim().slice(0, 40), unit: String(rec.unit || "").trim().slice(0, 16) || "unité",
       buy_price_ar: Math.round(buy), sell_price_ar: Math.round(sell), alert_threshold: round2s(thr),
       created_by: existing?.created_by || meId, created_at: existing?.created_at || now, updated_at: now,
       ...(existing?.archived === true ? { archived: true, archived_at: existing.archived_at || now } : {}), // un produit archivé le reste : une ancienne copie du site ne le « désarchive » jamais
@@ -751,6 +753,7 @@ function posSellerProduct(p: any, qty: number): any {
     sell_price_ar: Math.round(Number(p.sell_price_ar) || 0), photo_url: typeof p.photo_url === "string" ? p.photo_url : "",
     storage_id: typeof p.storage_id === "string" ? p.storage_id : "", alert_threshold: Number(p.alert_threshold) || 0, qty: posRound2(qty),
     favorite: p.favorite === true, // favori de la Caisse (C13 / P5) : partagé, rien de secret ; seul le vrai booléen true compte
+    zone_id: typeof p.zone_id === "string" ? p.zone_id : "", // zone du plan de zones (vide = « Accueil »), rien de secret
   };
 }
 const posDelta = (m: any): number => (m && m.type === "out" ? -Math.abs(Number(m.qty) || 0) : m && m.type === "in" ? Math.abs(Number(m.qty) || 0) : Number(m && m.qty) || 0);
@@ -4573,7 +4576,7 @@ async function posProductAddRoute(req: any, res: any, me: any) {
   const key = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
   if (rows.some((p: any) => p && p.archived !== true && key(String(p.name || "")) === key(name) && posStorageOf(p) === sid)) return posFail(res, "name_taken");
   const now = new Date().toISOString();
-  const c = cleanProduct({ id: b.product_id, name, sell_price_ar: price, buy_price_ar: 0, photo_url: typeof b.photo_url === "string" ? b.photo_url : "", storage_id: sid }, null, me.id, now);
+  const c = cleanProduct({ id: b.product_id, name, sell_price_ar: price, buy_price_ar: 0, photo_url: typeof b.photo_url === "string" ? b.photo_url : "", storage_id: sid, zone_id: typeof b.zone_id === "string" ? b.zone_id : undefined }, null, me.id, now);
   if (!c.ok) return posFail(res, c.reason === "photo" ? "bad_photo" : "bad_name");
   const up: any = await sb.from(T.products).upsert({ id: b.product_id, data: c.save, updated_at: now });
   if (up && up.error) return posFail(res, "internal");

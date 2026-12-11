@@ -72,6 +72,12 @@ ok(sixFull.slots.length === 36 && sixFull.slots.includes('home') && sixFull.zone
 ok(Z.cleanGrid({ cols: 9, rows: 0, slots: [], zones: [] }).cols === 6 && Z.cleanGrid({ cols: 9, rows: 0, slots: [], zones: [] }).rows === 1, 'tailles : ramenées entre 1 et 6');
 ok(Z.cleanGrid({ cols: 2, rows: 1, slots: ['x y', '../a'], zones: [{ id: 'x y', name: 'a' }, { id: '../a', name: 'b' }] }).zones.length === 1, 'identifiants : lettres, chiffres, _ et - seulement');
 
+// ---- identifiant de zone d'un produit ----
+ok(Z.cleanZoneId('zcave') === 'zcave' && Z.cleanZoneId('home') === '' && Z.cleanZoneId('') === '' && [5, null, undefined, {}, 'a b', '../x', 'x'.repeat(41)].every(v => Z.cleanZoneId(v) === ''), 'identifiant de zone d\'un produit : valide = gardé ; vide, « home » ou faux = vide (« Accueil »)');
+const P = await import('../src/utils/posSeller');
+const sp = P.cleanSellerProducts([{ id: 'p1', name: 'A', sell_price_ar: 100, zone_id: 'zcave' }, { id: 'p2', name: 'B', sell_price_ar: 100 }, { id: 'p3', name: 'C', sell_price_ar: 100, zone_id: 5 }]);
+ok(sp[0].zone_id === 'zcave' && sp[1].zone_id === '' && sp[2].zone_id === '', 'Caisse : la zone du produit est lue avec prudence (texte valide, sinon vide)');
+
 // ---- au hasard : toujours propre, et propre deux fois = propre une fois ----
 let seed = 777; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 let bad = 0;

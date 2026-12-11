@@ -22,6 +22,9 @@ const clean = (s: unknown): string => (typeof s === 'string' ? s.replace(/\s+/g,
 const typing = (s: unknown): string => (typeof s === 'string' ? s.replace(/\s+/g, ' ').replace(/^ /, '').slice(0, ZONE_MAX_NAME) : '');
 const idOk = (s: unknown): s is string => typeof s === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(s);
 
+/** Identifiant de zone d'un produit : le texte valide, sinon vide (= « Accueil »). « home » n'est jamais écrit : « Accueil » = pas de zone. Même règle que le serveur (cleanProduct). */
+export const cleanZoneId = (v: unknown): string => (idOk(v) && v !== HOME_ID ? v : '');
+
 export const defaultGrid = (): ZoneGrid => ({ cols: 1, rows: 1, slots: [HOME_ID], zones: [{ id: HOME_ID, name: HOME_NAME, color: ZONE_COLORS[0], status: 'active' }] });
 
 /** Remet une grille en état sûr : tout ce qui est faux est ignoré ; « Accueil » existe toujours et n'est jamais bloquée ; une zone n'a qu'UNE case. Ne plante jamais. */

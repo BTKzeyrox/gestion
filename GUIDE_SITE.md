@@ -913,6 +913,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `usePerformance.ts` | Performance des salariés (module 3, M3.3) : branche les règles pures (performanceScore.ts) sur les données du site. |
 | `useSellerOffline.ts` | Caisse du vendeur HORS LIGNE (C14) : branche la file des ventes (règles : utils/posSellerOffline.ts) sur la page. Garde la file sur l'appareil par utils/posSellerDevice.ts (la page ne touche JAMAIS le stockage local). |
 | `useStockPlan.ts` | Plan du stock du vendeur : garde le plan du stockage choisi, le PARTAGE par le serveur (routes pos-plan et pos-plan-save, table df_stock_plans) et en garde une copie sur l'appareil (par stockPlanDevice, seule porte vers le stockage local). |
+| `useZoneGrid.ts` | Lit la grille de zones d'un stockage (route pos-plan) pour les formulaires de produit. Hors ligne ou en erreur : la grille de départ (« Accueil » seule), donc le choix de zone reste caché et rien n'est changé. |
 | `viewportWidth.ts` | Largeur de l'écran en pixels du site, fiable APRÈS une rotation (téléphone ou tablette). |
 | `workChecks.ts` | Contrôles du travail saisi (module 26, M26.8) : boîtes déclarées contre entrées en Stock, boîtes par heure, régularité. Règles pures, sans écran, sans serveur. |
 | `workDays.ts` | Jours de travail réglables (Réglages) : 0 = dimanche … 6 = samedi. Par défaut lundi à samedi (le dimanche est un jour de repos). Pur : sans écran ni serveur. |
@@ -1164,6 +1165,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `WhyFigure.tsx` | Bouton « Pourquoi ce chiffre ? » qui ouvre une fenêtre avec la formule, la période, les composantes, les plus grosses lignes et les sources. |
 | `WorkModeCard.tsx` | Carte « Ma façon de travailler » : tableau préparé sur le site ou fichier Excel externe, mission par mission. |
 | `WorksheetShortcut.tsx` | Raccourci « Saisir la feuille du jour » (module 26) : visible sur le Tableau de bord du responsable et sur la page du chef d'équipe, seulement quand le module est ouvert. |
+| `ZonePicker.tsx` | Choix de la zone d'un produit (plan de zones). Caché quand il n'y a qu'« Accueil » : rien à choisir. Valeur vide = « Accueil ». |
 
 **Graphiques (`src/components/charts/`)**
 

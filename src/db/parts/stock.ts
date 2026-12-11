@@ -13,6 +13,7 @@ import { cleanReturnRule, exchangeBody, returnBody, type ReturnRule } from '../.
 import { refundMethodFor } from '../../utils/posClosing';
 import { cleanPlan, emptyPlan, type Plan } from '../../utils/stockPlan';
 import { cleanVersion } from '../../utils/stockPlanSync';
+import { cleanGrid, cleanZoneId, defaultGrid, type ZoneGrid } from '../../utils/zonePlan';
 import type { PayMethod, PayParts, SalePay } from '../../utils/posPay';
 import { buildClientPayment, buildPayment, clientDebts, creditSales, paymentsOf, refundsOf, type ClientDebt, type CreditSale } from '../../utils/posCredit';
 import { todayMada } from '../../utils/stats';
@@ -94,7 +95,8 @@ export const stockMethods = defineMethods({
     const id = `prod-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
     const spaces = this.getStockSpaces();
     const storage_id = spaces.some(s => s.id === d.storage_id) ? (d.storage_id as string) : spaces[0].id; // un stockage inconnu = le premier
-    this.products = [{ id, ...v.clean, storage_id, created_by: this.currentUser.id, created_at: now, updated_at: now }, ...this.products];
+    const zone = cleanZoneId(d.zone_id); // zone du plan de zones (vide = « Accueil »)
+    this.products = [{ id, ...v.clean, storage_id, ...(zone ? { zone_id: zone } : {}), created_by: this.currentUser.id, created_at: now, updated_at: now }, ...this.products];
     this.notify();
     return { success: true, id };
   },
@@ -106,7 +108,8 @@ export const stockMethods = defineMethods({
     if (!v.ok) return { success: false, error: v.error };
     if (codeTaken(this.products, v.clean.code, id)) return { success: false, error: 'code_exists' };
     // Favori (C13 / P4) : un brouillon qui n'en parle pas (ancien écran, import…) ne le remet jamais à zéro.
-    this.products = this.products.map(x => x.id === id ? { ...x, ...v.clean, favorite: d.favorite === undefined ? x.favorite === true : v.clean.favorite, updated_at: new Date().toISOString() } : x);
+    // Zone : un brouillon qui n'en parle pas garde celle du produit ; vide = retour dans « Accueil » (la clé est enlevée).
+    this.products = this.products.map(x => { if (x.id !== id) return x; const { zone_id: oldZone, ...rest } = x; const zone = d.zone_id === undefined ? (oldZone ?? '') : cleanZoneId(d.zone_id); return { ...rest, ...v.clean, ...(zone ? { zone_id: zone } : {}), favorite: d.favorite === undefined ? x.favorite === true : v.clean.favorite, updated_at: new Date().toISOString() }; });
     this.notify();
     return { success: true };
   },
@@ -304,7 +307,7 @@ export const stockMethods = defineMethods({
     return r.ok ? { ok: true, status: r.status, products: cleanSellerProducts(r.data?.products), spaces: cleanSpaceNames(r.data?.spaces), mySpace: typeof r.data?.my_space === 'string' && r.data.my_space ? r.data.my_space : null, canAdd: r.data?.can_add === true, spaceRequest: r.data?.space_request && typeof r.data.space_request.to === 'string' ? { to: r.data.space_request.to, at: String(r.data.space_request.at || '') } : null, returns: cleanReturnRule(r.data?.returns), discount: { on: dc?.on === true, max_pct: typeof dc?.max_pct === 'number' && dc.max_pct >= 1 && dc.max_pct <= 100 ? dc.max_pct : 20, ...(typeof dc?.up_max_pct === 'number' && dc.up_max_pct >= 1 && dc.up_max_pct <= 500 ? { up_max_pct: dc.up_max_pct } : {}) } } : { ok: false, status: r.status, products: [], error: typeof r.data?.error === 'string' ? r.data.error : 'Erreur.' };
   },
   /** Le vendeur autorisé ajoute un produit (nom, prix de vente, quantité de départ, photo) ; le serveur le met dans SON stockage. */
-  async posProductAdd(b: { product_id: string; name: string; sell_price_ar: number; qty: number; photo_url: string }): Promise<{ ok: boolean; status: number; error?: string; duplicate?: boolean }> {
+  async posProductAdd(b: { product_id: string; name: string; sell_price_ar: number; qty: number; photo_url: string; zone_id?: string }): Promise<{ ok: boolean; status: number; error?: string; duplicate?: boolean }> {
     const r = await this.api('pos-product-add', { method: 'POST', body: JSON.stringify(b) });
     return r.ok ? { ok: true, status: r.status, duplicate: r.data?.duplicate === true } : { ok: false, status: r.status, error: typeof r.data?.error === 'string' ? r.data.error : undefined };
   },
@@ -344,6 +347,13 @@ export const stockMethods = defineMethods({
     if (!r.ok) return { ok: false, status: r.status, plan: emptyPlan(), version: 0 };
     if (!r.data || !r.data.plan || !Array.isArray(r.data.plan.floors)) return { ok: false, status: 502, plan: emptyPlan(), version: 0 };
     return { ok: true, status: r.status, plan: cleanPlan(r.data.plan), version: cleanVersion(r.data.version) };
+  },
+  /** Grille de zones d'un stockage (plan de zones), lue par le SERVEUR (route pos-plan). Pas de grille enregistrée = la grille de départ (« Accueil » seule). Une réponse qui n'a pas la forme d'un plan est refusée. */
+  async posSellerZones(storageId: string): Promise<{ ok: boolean; status: number; grid: ZoneGrid; version: number }> {
+    const r = await this.api(`pos-plan?storage=${encodeURIComponent(storageId)}`);
+    if (!r.ok) return { ok: false, status: r.status, grid: defaultGrid(), version: 0 };
+    if (!r.data || !r.data.plan || typeof r.data.plan !== 'object') return { ok: false, status: 502, grid: defaultGrid(), version: 0 };
+    return { ok: true, status: r.status, grid: cleanGrid(r.data.plan.grid), version: cleanVersion(r.data.version) };
   },
   /** Enregistre le plan en disant de quelle version on part. `conflict: true` = quelqu'un avait enregistré entre-temps : RIEN n'a été écrit, `plan` et `version` sont ceux du serveur. */
   async posSellerPlanSave(storageId: string, plan: Plan, baseVersion: number): Promise<{ ok: boolean; status: number; conflict: boolean; plan: Plan; version: number; code?: string }> {
