@@ -132,7 +132,7 @@ export default function App() {
   }, [lang]);
   const [currentUser, setCurrentUser] = useState<User | null>(db.getCurrentUser());
   const resumeRef = useRef(readResume(db.getCurrentUser()?.id)); // reprise après rechargement (moins de 30 min) : même page, même position
-  const [activeView, setActiveView] = useState<string>(() => { const r = resumeRef.current; setBootChat(r && r.view === 'chat' ? r.chat : ''); return r && (isKnownView(r.view) || r.view === 'feed' || r.view === 'grid' || r.view === 'chat') ? r.view : 'feed'; });
+  const [activeView, setActiveView] = useState<string>(() => { const r = resumeRef.current; setBootChat(r && r.view === 'chat' ? r.chat : ''); return r && (isKnownView(r.view) || r.view === 'feed' || r.view === 'grid' || r.view === 'chat') && !((r.view === 'pos' || r.view === 'storage') && canManagePos(db.currentUser)) ? r.view : 'feed'; }); // Caisse/Stockage d'un gestionnaire = appli plein écran : au retour au site on arrive sur l'accueil, sinon elle se rouvre toute seule
   const mobileSwipe = useRef<{ x: number; y: number; axis: 'x' | 'y' | null; prepared?: boolean } | null>(null);
   const mobileSwipeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const swipeBusy = useRef(false);
