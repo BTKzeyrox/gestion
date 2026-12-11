@@ -1,3 +1,4 @@
+// (11/12) Publié sur Vercel : relancé par un 2e commit car le premier n'avait pas déclenché de déploiement.
 // Menu latéral des appli plein écran (gestionnaire et vendeur) : un bouton « trois barres » ouvre un panneau à gauche ; on touche une rubrique, le panneau se ferme et la page de cette rubrique s'ouvre. « Déconnexion » est tout en bas du panneau.
 // Utilisé par : views/GestionApp.tsx et views/PosSellerPage.tsx (mode plein écran). Pour modifier : ajouter une rubrique = une entrée dans `items`. Contrôlé par : npm run check:gestion-app.
 import React, { useEffect } from 'react';
