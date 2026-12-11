@@ -86,10 +86,10 @@ db.enterDemo('employee');
 const html = renderToString(<AppProvider><SellerApp /></AppProvider>).replace(/<!-- -->/g, '');
 mem.delta_lang = 'en';
 const htmlEn = renderToString(<AppProvider><SellerApp /></AppProvider>).replace(/<!-- -->/g, '');
-ok(html.includes('data-seller-app') && html.includes('data-pos-fullscreen') && html.includes('data-pos-settings-toggle') && html.includes('Caisse') && html.includes('Mes ventes'), 'écran plein : la Caisse, ses deux onglets et l\'engrenage (Déconnexion est dans la page Réglages)');
-ok(/data-pos-seller-logout/.test(read('src/views/PosSellerPage.tsx')) && /Déconnexion/.test(read('src/views/PosSellerPage.tsx')) && /Log out/.test(read('src/views/PosSellerPage.tsx')), 'la Déconnexion du vendeur est dans la page Réglages');
-ok(htmlEn.includes('Cash register') && htmlEn.includes('My sales') && !/Déconnexion|Mes ventes|Caisse/.test(htmlEn), 'écran plein en anglais : aucun libellé français');
-ok(!/<header|<nav|role="navigation"|data-tour=|data-sidebar|df-bottom|Actualités|Notifications|Messagerie|Messages|Statistiques|Facturation|Paramètres/i.test(html), 'écran plein : AUCUN en-tête, menu latéral, barre du bas, notifications, messages ni autre page');
+ok(html.includes('data-seller-app') && html.includes('data-pos-fullscreen') && html.includes('data-side-menu-button') && html.includes('data-seller-header') && html.includes('Vente') && /Mes ventes[\s\S]*Plan du stock[\s\S]*Réglages/.test(read('src/views/PosSellerPage.tsx')), 'écran plein : la Caisse avec le bouton « trois barres » (menu : Vente, Mes ventes, Plan du stock, Réglages)');
+ok(/onLogout=\{requestLogout\}/.test(read('src/views/PosSellerPage.tsx')) && /data-side-menu-logout/.test(read('src/components/SideMenu.tsx')) && !/data-pos-seller-logout/.test(read('src/views/PosSellerPage.tsx')), 'la Déconnexion du vendeur est tout en bas du menu latéral (plus dans les Réglages)');
+ok(htmlEn.includes('Cash register') && htmlEn.includes('Open the menu') && !/Déconnexion|Mes ventes|Caisse/.test(htmlEn), 'écran plein en anglais : aucun libellé français');
+ok(!/<header(?![^>]*data-seller-header)|<nav|role="navigation"|data-tour=|data-sidebar|df-bottom|Actualités|Notifications|Messagerie|Messages|Statistiques|Facturation|Paramètres/i.test(html), 'écran plein : AUCUN en-tête, menu latéral, barre du bas, notifications, messages ni autre page');
 ok((html.match(/<aside/g) || []).length === 1 && /<aside[^>]*>\s*<div[^>]*data-pos-ticket/.test(html), 'le seul « aside » de l\'écran est le ticket de la Caisse lui-même (pas un menu)');
 ok(!/NaN|Infinity|undefined|\[object/.test(html + htmlEn), 'écran plein : pas de NaN ni undefined');
 const app = read('src/views/SellerApp.tsx'), page = read('src/views/PosSellerPage.tsx'), root = read('src/Root.tsx'), main = read('src/main.tsx');
@@ -113,7 +113,7 @@ ok(netCalls === 0, `aucun appel réseau réel (${netCalls})`);
   // Pleine largeur : plus de grands vides de chaque côté sur une tablette en paysage
   const mainCls = (app.match(/<main className="([^"]*)"[^>]*data-seller-main/) || [])[1] || '';
   ok(mainCls !== '' && !/max-w-/.test(mainCls) && !/mx-auto/.test(mainCls) && /\bw-full\b/.test(mainCls), 'écran vendeur : la page remplit toute la largeur (aucune largeur maximale, pas centrée)');
-  ok(/lg:grid-cols-\[minmax\(0,1fr\)_clamp\(340px,26vw,420px\)\]/.test(page) && /data-pos-seller-split/.test(page), 'Caisse du vendeur en paysage : les produits prennent tout l\'espace, le ticket reste modeste (340 px au moins, 26 % de l\'écran, 420 px au plus : comme celui du responsable)');
+  ok(/lg:grid-cols-\[minmax\(0,1fr\)_clamp\(300px,22vw,360px\)\]/.test(page) && /data-pos-seller-split/.test(page), 'Caisse du vendeur en paysage : les produits prennent tout l\'espace, le ticket reste modeste (300 px au moins, 22 % de l\'écran, 360 px au plus)');
   ok(!/lg:max-w-none lg:px-4/.test(page) && /lg:max-w-none/.test(page), 'Caisse du vendeur : pas de marge en plus de celle de l\'écran (pas de double marge)');
 }
 console.log(`\n${n - fails}/${n} contrôles réussis`);

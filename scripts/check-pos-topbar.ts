@@ -17,7 +17,7 @@ for (const [name, src] of [['responsable', admin], ['vendeur', seller]] as const
   ok(!/<button[^>]*data-pos-calc-toggle/.test(src), `Caisse ${name} : la calculatrice est un bouton de la barre`);
 }
 ok(/chips=\{spaces\.length > 1/.test(admin) && /Stockage qui vend/.test(admin), 'Caisse responsable : le choix du stockage est dans la barre quand il y a plusieurs stockages');
-ok(/data-pos-refresh/.test(seller) && /data-pos-seller-logout/.test(seller) && !/<PosTopBar[\s\S]{0,1500}data-pos-seller-logout/.test(seller), 'Caisse vendeur : Actualiser et Déconnexion restent dans le bandeau qui défile, hors de la barre');
+ok(/data-pos-refresh/.test(seller) && /onLogout=\{requestLogout\}/.test(seller) && !/<PosTopBar[\s\S]{0,1500}onLogout=\{requestLogout\}/.test(seller), 'Caisse vendeur : Actualiser reste dans les Réglages, Déconnexion tout en bas du menu latéral, hors de la barre');
 ok(/useSyncExternalStore\(onUpdateAvailable, hasUpdatePending/.test(seller) && /data-pos-seller-update/.test(seller) && /fullscreen && updateReady/.test(seller) && /cart\.length\) \{ applyUpdate\(\)/.test(seller), 'Caisse vendeur : bouton « Mettre à jour » dans la page (pas d\'en-tête), avertit si un ticket est en cours');
 ok(/data-pos-settings-back/.test(setPage) && /Retour à la vente/.test(setPage) && /e\.key === 'Escape'\) onClose\(\)/.test(setPage) && /min-h-\[52px\]/.test(setPage), 'réglages : grand bouton « Retour à la vente » et touche Échap');
 console.log(`\n${n - fails}/${n} contrôles réussis`);

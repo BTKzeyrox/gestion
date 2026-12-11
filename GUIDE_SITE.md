@@ -1139,6 +1139,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `SheetForm.tsx` | Vue Formulaire d'un tableau : une fiche par ligne avec champs étiquetés, recherche et navigation, lisible sur téléphone. |
 | `SheetOutboxBanner.tsx` | Feuilles du jour gardées sur le téléphone (M27.9) : « N feuille(s) en attente » + « Envoyer maintenant », et les feuilles refusées au renvoi avec la raison écrite. |
 | `ShortcutsHelp.tsx` | Liste des raccourcis clavier (touche « ? »). Utilisé par : App.tsx. Contenu : utils/shortcuts.ts (SHORTCUT_LIST). |
+| `SideMenu.tsx` | Menu latéral des appli plein écran (gestionnaire et vendeur) : un bouton « trois barres » ouvre un panneau à gauche ; on touche une rubrique, le panneau se ferme et la page de cette rubrique s'ouvre. « Déconnexion » est tout en bas du panneau. |
 | `Sidebar.tsx` | Menu de gauche : profil, entrées de navigation selon le rôle, pastilles de comptage et boutons de thème, déconnexion et signalement. |
 | `SignupSettings.tsx` | Réglages, section Inscriptions : le responsable ouvre ou ferme la création de compte. |
 | `SmartField.tsx` | Champ de saisie intelligent d'une colonne de tableau : dates, nombres, montants, téléphone, heure et suggestions de texte. |

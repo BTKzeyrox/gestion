@@ -2,7 +2,7 @@
 // Utilisé par : views/GestionApp.tsx. « Conditions » (remises, hausse, retours, sons…) = le réglage de la Caisse déjà existant (components/PosSettingsSection) ; seulement le responsable.
 // Affichage : thème, tri et colonnes de la grille de la Caisse (gardés sur l'appareil ; la Caisse les relit tout de suite grâce à l'événement df-pos-view).
 import React, { useState } from 'react';
-import { LogOut, Moon, Sun, ArrowLeft } from 'lucide-react';
+import { Moon, Sun, ArrowLeft } from 'lucide-react';
 import { db } from '../db/store';
 import { useApp } from '../context/AppContext';
 import { askConfirm } from '../components/ConfirmModal';
@@ -45,10 +45,6 @@ export const GestionSettings: React.FC = () => {
   const [sel, setSel] = useState<SettingPage>(readSettingPage);
   const cur: SettingPage = pages.includes(sel) ? sel : pages[0];
   const pick = (p: SettingPage) => { setSel(p); writeSettingPage(p); };
-  const logout = () => askConfirm({
-    title: t('Se déconnecter ?', 'Log out?'), message: t('Vous devrez vous reconnecter avec votre pseudo et votre mot de passe.', 'You will need to sign in again.'),
-    confirmLabel: t('Se déconnecter', 'Log out'), onConfirm: () => { setGestionOn(false); db.logout(); },
-  });
   const body: Record<SettingPage, React.ReactNode> = {
     affichage: <Display t={t} />,
     conditions: <div data-gestion-conditions><PosSettingsSection /></div>,
@@ -56,7 +52,6 @@ export const GestionSettings: React.FC = () => {
       <Card title={t('Compte', 'Account')}>
         <p className="text-sm text-slate-300">{user?.name || '—'} · {user?.role === 'admin' ? t('Responsable', 'Manager') : t('Chef d\'équipe (gestionnaire de Caisse)', 'Team lead (register manager)')}</p>
         <button type="button" data-gestion-back-site onClick={() => setGestionOn(false)} className="w-full min-h-[52px] px-4 rounded-xl border border-slate-600 text-sm font-semibold flex items-center gap-2"><ArrowLeft className="w-5 h-5" aria-hidden="true" />{t('Retour au site', 'Back to the site')}</button>
-        <button type="button" data-gestion-logout onClick={logout} className="w-full min-h-[52px] px-4 rounded-xl border border-red-500/60 text-red-300 text-sm font-semibold flex items-center gap-2"><LogOut className="w-5 h-5" aria-hidden="true" />{t('Se déconnecter', 'Log out')}</button>
       </Card>
     </>),
     aide: (<Card title={t('Aide', 'Help')}>

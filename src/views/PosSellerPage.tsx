@@ -6,7 +6,8 @@
 // le serveur ne l'écrit qu'UNE fois. La liste des produits vient alors de l'appareil, le stock affiché = dernier stock connu − ventes en attente. Ce que le serveur refuse va dans « À revoir ». La page ne touche jamais le stockage local.
 // Les règles sont dans utils/posSeller.ts et utils/pos.ts ; les composants (carte produit, ticket, paiement, calculatrice) sont ceux de la Caisse du responsable. FR/EN avec t(fr, en).
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Calculator, LayoutGrid, LogOut, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { Calculator, LayoutGrid, LogOut, Plus, Receipt, RefreshCw, Search, Settings, ShoppingCart, X } from 'lucide-react';
+import { SideMenu, SideMenuButton, type SideItem } from '../components/SideMenu';
 import { db } from '../db/store';
 import { applyUpdate, hasUpdatePending, onUpdateAvailable } from '../utils/updateWatcher';
 import { useApp } from '../context/AppContext';
@@ -15,7 +16,7 @@ import { showToast } from '../components/ToastHost';
 import { PosProductCard } from '../components/pos/PosProductCard';
 import { PosHoldQuantity } from '../components/pos/PosHoldQuantity';
 import { PosSettingsButton, PosTopBar } from '../components/pos/PosTopBar';
-import { PosSettingsAction, PosSettingsSection, type PosSettingsTab } from '../components/pos/PosSettingsPage';
+import { PosSettingsAction, PosSettingsPage, PosSettingsSection, type PosSettingsTab } from '../components/pos/PosSettingsPage';
 import { type PosSort, type PosSortKey } from '../utils/posSort';
 import { densityOf, gridClass, type PosCols } from '../utils/posCols';
 import { loadPosCols, loadPosSort, loadPosSpace, savePosCols, savePosSort, savePosSpace } from '../utils/posDevice'; // réglages d'affichage seulement ; jamais de stockage local dans cette page
@@ -73,6 +74,8 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const [cart, setCart] = useState<Cart>([]);
   const [paying, setPaying] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false); // plein écran : menu latéral (bouton trois barres)
+  const [settingsOpen, setSettingsOpen] = useState(false); // plein écran : page Réglages ouverte depuis le menu
   const [busy, setBusy] = useState(false);
   const [payError, setPayError] = useState('');
   useEffect(() => { if (payError) posSaleFail(); }, [payError]); // vente refusée : tremblement rouge + son grave
@@ -273,11 +276,11 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
                   </div>
   );
   const topBar = (withSearch: boolean) => (
-    <PosTopBar t={t} stickyClass={fullscreen ? 'sticky top-0' : 'sticky top-[calc(var(--hdr,65px)+0.5rem)]'} calcOpen={calcOpen} onCalc={() => setCalcOpen(v => !v)}
-      settings={<>{canAdd && <button type="button" onClick={() => setAddOpen(true)} data-pos-add-top className="shrink-0 min-h-[44px] px-3 rounded-xl bg-emerald-600 text-white text-sm font-bold flex items-center gap-1"><Plus className="w-5 h-5" aria-hidden="true" />{t('Produit', 'Product')}</button>}<PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} view={settingsView} help={helpText} who={fullscreen ? userName : undefined} tabs={settingsTabs} /></>}
+    <PosTopBar t={t} stickyClass={fullscreen ? 'sticky top-[52px]' : 'sticky top-[calc(var(--hdr,65px)+0.5rem)]'} calcOpen={calcOpen} onCalc={() => setCalcOpen(v => !v)}
+      settings={fullscreen ? undefined : <>{canAdd && <button type="button" onClick={() => setAddOpen(true)} data-pos-add-top className="shrink-0 min-h-[44px] px-3 rounded-xl bg-emerald-600 text-white text-sm font-bold flex items-center gap-1"><Plus className="w-5 h-5" aria-hidden="true" />{t('Produit', 'Product')}</button>}<PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} view={settingsView} help={helpText} who={fullscreen ? userName : undefined} tabs={settingsTabs} /></>}
       search={withSearch ? searchBox : undefined}
       view={withSearch && shown.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols, hide: ['week', 'month'] } : undefined}
-      tabs={[{ id: 'sell', label: t('Vente', 'Sale') }, { id: 'sales', label: t('Mes ventes', 'My sales') }]} tab={tab} onTab={id => setTab(id as typeof tab)} />
+      tabs={fullscreen ? [] : [{ id: 'sell', label: t('Vente', 'Sale') }, { id: 'sales', label: t('Mes ventes', 'My sales') }]} tab={tab} onTab={id => setTab(id as typeof tab)} />
   );
 
   // Page « Réglages » (engrenage) : tout ce qui ne sert pas à chaque vente
@@ -313,14 +316,26 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
       <PosSettingsAction data="data-pos-refresh" disabled={loading || salesState === 'loading'} onClick={() => { void (tab === 'sales' ? loadSales() : loadProducts()); if (tab !== 'sales') sp.retry(); }}><RefreshCw className={`w-5 h-5 ${(loading || salesState === 'loading') ? 'animate-spin' : ''}`} aria-hidden="true" />{t('Actualiser les données', 'Refresh data')}</PosSettingsAction>
     </PosSettingsSection>
     </>) },
-    ...(fullscreen && onLogout ? [{ id: 'account', label: t('Compte', 'Account'), node: (<>
-    <PosSettingsSection title={t('Compte', 'Account')}><PosSettingsAction data="data-pos-seller-logout" tone="danger" onClick={() => { close(); requestLogout(); }}><LogOut className="w-5 h-5" aria-hidden="true" />{t('Déconnexion', 'Log out')}</PosSettingsAction></PosSettingsSection>
-    </>) }] : []),
   ];
 
   return (
     <div className="space-y-3 max-w-3xl lg:max-w-none mx-auto pb-24 lg:pb-4" {...(l === 'en' ? { 'data-notranslate': '' } : {})} data-pos-seller-page {...(fullscreen ? { 'data-pos-fullscreen': '' } : {})}>
       <h1 className="sr-only">{t('Caisse', 'Cash register')}</h1>
+      {fullscreen && (<>
+        <header className="sticky top-0 z-20 -mx-2 sm:-mx-4 lg:-mx-6 px-2 sm:px-4 lg:px-6 h-[52px] flex items-center gap-2 border-b border-slate-700 bg-[#0b1220]" data-seller-header>
+          <SideMenuButton onClick={() => setMenuOpen(true)} open={menuOpen} label={t('Ouvrir le menu', 'Open the menu')} />
+          <div className="flex-1 min-w-0 truncate text-base font-bold" data-seller-title>{planOpen && tab === 'sell' ? t('Plan du stock', 'Stock plan') : tab === 'sales' ? t('Mes ventes', 'My sales') : t('Vente', 'Sale')}<span className="hidden sm:inline text-xs font-normal text-slate-400"> · {userName}</span></div>
+        </header>
+        <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)} title={userName || t('Caisse', 'Cash register')} closeLabel={t('Fermer le menu', 'Close the menu')} logoutLabel={t('Déconnexion', 'Log out')} onLogout={requestLogout}
+          items={[
+            { id: 'sell', label: t('Vente', 'Sale'), icon: ShoppingCart, on: tab === 'sell' && !planOpen, onClick: () => { setTab('sell'); setPlanOpen(false); } },
+            { id: 'sales', label: t('Mes ventes', 'My sales'), icon: Receipt, on: tab === 'sales', onClick: () => { setTab('sales'); setPlanOpen(false); } },
+            { id: 'plan', label: t('Plan du stock', 'Stock plan'), icon: LayoutGrid, on: tab === 'sell' && planOpen, onClick: () => { setTab('sell'); setPlanOpen(true); } },
+            ...(canAdd ? [{ id: 'add', label: t('Nouveau produit', 'New product'), icon: Plus, onClick: () => setAddOpen(true) } as SideItem] : []),
+            { id: 'settings', label: t('Réglages', 'Settings'), icon: Settings, onClick: () => setSettingsOpen(true) },
+          ]} />
+        {settingsOpen && <PosSettingsPage t={t} onClose={() => setSettingsOpen(false)} theme={theme} onToggleTheme={toggleTheme} view={settingsView} help={helpText} who={userName} tabs={settingsTabs(() => setSettingsOpen(false))} />}
+      </>)}
       {fullscreen && updateReady && <button type="button" onClick={requestUpdate} data-pos-seller-update title={t('Une nouvelle version est prête', 'A new version is ready')} className="w-full min-h-[44px] px-3 rounded-lg border border-blue-400 justify-center bg-blue-600 text-white text-sm font-semibold flex items-center gap-1.5"><RefreshCw className="w-4 h-4" aria-hidden="true" /><span className="hidden sm:inline">{t('Mettre à jour', 'Update')}</span><span className="sm:hidden">{t('Mise à jour', 'Update')}</span></button>}
 
       <PosSellerOfflineBar down={netDown} cachedAt={cachedAt} pending={off.box.pending} review={off.box.review} flushing={off.flushing} days={s => daysLeft(s, Date.now())} names={s => s.lines.map(x => x.name)}
@@ -333,7 +348,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
       {tab === 'sales' ? (
         <PosSellerSales topBar={topBar(false)} sales={allSales} state={salesState} onReload={() => void loadSales()} onRepeat={repeatSale} onShare={s => void shareReceipt(s)} rule={returnRule} onReturn={(sale, mode) => setRetSheet({ sale, mode })} t={t} />
       ) : (
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(340px,26vw,420px)] lg:gap-5 items-start" data-pos-seller-split>
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(300px,22vw,360px)] lg:gap-5 items-start" data-pos-seller-split>
           <section className="space-y-3 min-w-0">
             {topBar(true)}
             {planOpen && <StockPlan plan={plan} onChange={sp.setPlan} products={planProducts} query={query} litIds={litIds} chipsHost={wide ? chipsHost : null} onClose={() => setPlanOpen(false)} sync={sp.sync} notice={sp.notice} onRetry={sp.retry} onDismissNotice={sp.dismissNotice} t={t} />}
@@ -372,7 +387,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
       )}
       {drawer && tab === 'sell' && !planOpen && (
         <div className="lg:hidden fixed inset-0 z-[90] bg-black/70 flex items-end" role="dialog" aria-modal="true" aria-label={t('Ticket', 'Ticket')} onClick={() => setDrawer(false)}>
-          <div className="w-full h-[88dvh] overflow-hidden flex flex-col rounded-t-2xl bg-[#0b1220] px-2 pt-2 pb-0" onClick={e => e.stopPropagation()}>
+          <div className="w-full h-[64dvh] max-h-[560px] overflow-hidden flex flex-col rounded-t-2xl bg-[#0b1220] px-2 pt-2 pb-0" onClick={e => e.stopPropagation()}>
             <button type="button" onClick={() => setDrawer(false)} className="w-full min-h-[44px] shrink-0 text-sm text-slate-300">{t('Fermer le ticket', 'Close ticket')}</button>
             <div className="min-h-0 flex-1 flex flex-col">{ticket}</div>
           </div>

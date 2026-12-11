@@ -53,9 +53,9 @@ export const PosTopBar: React.FC<Props> = ({ t, stickyClass, search, calcOpen, o
             <button type="button" aria-pressed={fav} onClick={() => view.onSort(toggleSortKey(view.sort, 'favorite'))} data-pos-fav-toggle className={`${btn} ${fav ? on : off}`}><Star className="w-4 h-4" aria-hidden="true" />{t('Favoris', 'Favorites')}</button>
           </>
         )}
-        <div role="tablist" aria-label={t('Caisse', 'Cash register')} className="shrink-0 inline-flex rounded-xl border border-slate-700 overflow-hidden" data-pos-tabs {...(tabsExtra || {})}>
+        {tabs.length > 0 && <div role="tablist" aria-label={t('Caisse', 'Cash register')} className="shrink-0 inline-flex rounded-xl border border-slate-700 overflow-hidden" data-pos-tabs {...(tabsExtra || {})}>
           {tabs.map(x => <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => onTab(x.id)} data-pos-tab={x.id} className={`min-h-[40px] px-3 text-sm font-bold cursor-pointer ${tab === x.id ? on : off}`}>{x.label}</button>)}
-        </div>
+        </div>}
       </div>
     </div>
   );

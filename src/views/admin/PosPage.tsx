@@ -239,7 +239,7 @@ export const PosPage: React.FC<{ forceTab?: { tab: 'sell' | 'sales' | 'credits';
         </div>
       )}
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-4 items-start">
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-4 items-start">
         <section className="space-y-3 min-w-0">
           {topBar(true)}
           {msg && <p role="alert" className="text-sm text-amber-300">{msg}</p>}
@@ -273,7 +273,7 @@ export const PosPage: React.FC<{ forceTab?: { tab: 'sell' | 'sales' | 'credits';
       )}
       {drawer && (
         <div className="lg:hidden fixed inset-0 z-[90] bg-black/70 flex items-end" role="dialog" aria-modal="true" aria-label={t('Ticket', 'Ticket')} onClick={() => setDrawer(false)}>
-          <div className="w-full h-[88dvh] overflow-hidden flex flex-col rounded-t-2xl bg-[#0b1220] px-2 pt-2 pb-0" onClick={e => e.stopPropagation()}>
+          <div className="w-full h-[64dvh] max-h-[560px] overflow-hidden flex flex-col rounded-t-2xl bg-[#0b1220] px-2 pt-2 pb-0" onClick={e => e.stopPropagation()}>
             <button type="button" onClick={() => setDrawer(false)} className="w-full min-h-[44px] shrink-0 text-sm text-slate-300">{t('Fermer le ticket', 'Close ticket')}</button>
             <div className="min-h-0 flex-1 flex flex-col">{ticket}</div>
           </div>

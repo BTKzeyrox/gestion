@@ -28,11 +28,12 @@ ok(/canManagePos\(u\) && isGestionOn\(\) \? 'gestion'/.test(root) && /<GestionAp
 ok((app.match(/<OpenGestion page=/g) || []).length === 3 && /canManagePos\(viewUser\) \? <OpenGestion/.test(app), 'site : « Caisse » et « Stockage » ouvrent l\'appli plein écran (responsable) ; le chef autorisé aussi');
 ok(/managerViews\(viewUser\)/.test(app) && /canManagePos\(currentUser\)/.test(side), 'site : le chef autorisé reçoit les entrées Caisse et Stockage dans son menu');
 ok(!/<(Sidebar|TopBar|BottomNav|TourGuide|ChatView)/.test(gest) && /<ConfirmHost \/>/.test(gest) && /<ToastHost \/>/.test(gest), 'appli plein écran : ni menu du site, ni messagerie, ni visite guidée');
-ok(/data-gestion-rail/.test(gest) && /data-gestion-bottom/.test(gest) && /hidden=\{!posShown\}/.test(gest), 'menu à gauche + barre du bas ; la Caisse reste montée (le ticket n\'est pas perdu)');
+ok(/<SideMenuButton/.test(gest) && /<SideMenu /.test(gest) && !/data-gestion-rail|data-gestion-bottom/.test(gest) && /hidden=\{!posShown\}/.test(gest), 'menu : bouton trois barres + panneau latéral (plus de barre du bas) ; la Caisse reste montée (le ticket n\'est pas perdu)');
+ok(/onLogout=\{logout\}/.test(gest) && /data-side-menu-logout/.test(src('src/components/SideMenu.tsx')) && /data-side-menu-button/.test(src('src/components/SideMenu.tsx')), 'Déconnexion tout en bas du menu latéral');
 ok(/useEffect\(\(\) => \{ if \(!canManagePos\(user\)\) setGestionOn\(false\); \}/.test(gest), 'si le droit est retiré, retour au site');
 ok(/StoragePage/.test(gest) && /GestionGraphs/.test(gest) && /GestionSettings/.test(gest) && /<PosPage forceTab=/.test(gest), 'pages : Caisse/Ventes (PosPage), Produits (StoragePage), Graphiques, Réglages');
 ok(/isAdmin \? <GraphsMoney/.test(gg.replace(/\{isAdmin && <GraphsMoney/, 'isAdmin ? <GraphsMoney')) && /const grp[^\n]*isAdmin \? group : 'stock'/.test(gg), 'graphiques : le chef ne voit que Stock (Argent contient les salaires)');
-ok(/settingPagesFor\(user\)/.test(gs) && /data-gestion-back-site/.test(gs) && /data-gestion-logout/.test(gs), 'réglages : sous-menus selon le rôle, Retour au site, Déconnexion');
+ok(/settingPagesFor\(user\)/.test(gs) && /data-gestion-back-site/.test(gs) && !/data-gestion-logout/.test(gs), 'réglages : sous-menus selon le rôle, Retour au site (la Déconnexion est dans le menu latéral, plus ici)');
 
 // ---- serveur : le chef gestionnaire (même règle que le site, et seulement 4 collections) ----
 const srv = src('supabase/functions/df-api/index.ts');
