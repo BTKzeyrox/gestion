@@ -6,20 +6,25 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import App from './App.tsx';
 import { db } from './db/store';
 import { isSellerRole } from './utils/posSeller';
+import { canManagePos, GESTION_EVENT, isGestionOn } from './utils/gestionMode';
 import { ActingPill } from './components/ActingBar'; // changer de compte (admin) : pastille « Revenir à mon compte admin » (l'écran plein du Vendeur a sa barre dans la page)
 
+const GestionApp = lazy(() => import('./views/GestionApp').then(m => ({ default: m.GestionApp }))); // application plein écran du gestionnaire (admin, ou chef d'équipe autorisé)
 const SellerApp = lazy(() => import('./views/SellerApp').then(m => ({ default: m.SellerApp })));
 
 export const Root: React.FC = () => {
-  const [mode, setMode] = useState<'wait' | 'seller' | 'app'>('wait');
+  const [mode, setMode] = useState<'wait' | 'seller' | 'gestion' | 'app'>('wait');
   useEffect(() => {
     let alive = true;
-    const pick = (): 'seller' | 'app' => (isSellerRole(db.getCurrentUser()) ? 'seller' : 'app');
+    const pick = (): 'seller' | 'gestion' | 'app' => { const u = db.getCurrentUser(); return isSellerRole(u) ? 'seller' : canManagePos(u) && isGestionOn() ? 'gestion' : 'app'; };
     void db.whenReady().then(() => { if (alive) setMode(pick()); });
-    const off = db.subscribe(() => { const next = pick(); setMode(m => (m === 'wait' || m === next ? m : next)); });
-    return () => { alive = false; off(); };
+    const again = () => { const next = pick(); setMode(m => (m === 'wait' || m === next ? m : next)); };
+    const off = db.subscribe(again);
+    window.addEventListener(GESTION_EVENT, again); // « Caisse » dans le site / « Retour au site » dans l'appli plein écran
+    return () => { alive = false; off(); window.removeEventListener(GESTION_EVENT, again); };
   }, []);
   if (mode === 'wait') return null;
+  if (mode === 'gestion') return <><Suspense fallback={null}><GestionApp /></Suspense><ActingPill /></>;
   if (mode === 'seller') return <><Suspense fallback={null}><SellerApp /></Suspense><ActingPill /></>;
   return <><App /><ActingPill /></>;
 };

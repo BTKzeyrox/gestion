@@ -8,6 +8,7 @@ import { SidebarProfile } from './ConnectionBanner';
 import { db } from '../db/store';
 import { viewAllowedFor } from '../utils/roles';
 import { isSeller, sellerViews } from '../utils/posSeller';
+import { canManagePos } from '../utils/gestionMode';
 import { isViewHidden } from '../utils/moduleSwitch';
 import { readCompany } from '../utils/companyRules';
 import { teamPendingPosts } from '../utils/teamLead';
@@ -127,8 +128,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           { id: 'accounting', label: 'Comptabilité', icon: BookOpen },
           ...(isAccountant || isAdmin ? [{ id: 'treasury', label: 'Trésorerie', icon: Landmark }] : []),
           { id: 'purchasing', label: 'Achats', icon: Truck },
-          ...(isAdmin || isSeller(currentUser) ? [{ id: 'pos', label: lang === 'en' ? 'Cash register' : 'Caisse', icon: ShoppingCart }] : []),
-          ...(isAdmin ? [{ id: 'storage', label: 'Stockage', icon: Package, badge: db.getUsers().filter(u => u.space_request).length > 0 ? String(db.getUsers().filter(u => u.space_request).length) : undefined, tone: 'alert' as const }] : []),
+          ...(isAdmin || isSeller(currentUser) || canManagePos(currentUser) ? [{ id: 'pos', label: lang === 'en' ? 'Cash register' : 'Caisse', icon: ShoppingCart }] : []),
+          ...(isAdmin || (isTeamLead && canManagePos(currentUser)) ? [{ id: 'storage', label: 'Stockage', icon: Package, badge: db.getUsers().filter(u => u.space_request).length > 0 ? String(db.getUsers().filter(u => u.space_request).length) : undefined, tone: 'alert' as const }] : []),
           { id: 'performance', label: 'Performance', icon: BarChart3 },
           { id: 'stats', label: 'Statistiques', icon: TrendingUp, badge: alertCount > 0 ? String(alertCount) : undefined, tone: 'alert' as const },
           ...(isAdmin ? [{ id: 'charts', label: lang === 'en' ? 'Charts' : 'Graphiques', icon: LayoutGrid }] : []),
@@ -152,7 +153,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     ...(isAdmin ? [{ id: 'health', label: 'Santé du site', icon: HeartPulse, badge: health.total > 0 ? String(health.total) : undefined, tone: 'alert' as const }] : []),
     ...(isAdmin ? [{ id: 'errors', label: 'Journal des erreurs', icon: Bug }] : []),
     { id: 'settings', label: 'Réglages', icon: Settings },
-  ].filter(it => (viewAllowedFor(currentUser.role, it.id) || (it.id === 'pos' && isSeller(currentUser))) && !isViewHidden(readCompany(db.getSettings().company).modules.hidden, it.id)).map(it => (isAdmin && !it.badge && health.byItem[it.id] ? { ...it, badge: String(health.byItem[it.id].count), tone: 'alert' as const } : it));
+  ].filter(it => (viewAllowedFor(currentUser.role, it.id) || ((it.id === 'pos' || it.id === 'storage') && canManagePos(currentUser)) || (it.id === 'pos' && isSeller(currentUser))) && !isViewHidden(readCompany(db.getSettings().company).modules.hidden, it.id)).map(it => (isAdmin && !it.badge && health.byItem[it.id] ? { ...it, badge: String(health.byItem[it.id].count), tone: 'alert' as const } : it));
 
   // Menu simplifié (M22.6) : 12 entrées au lieu de 25 ; les anciennes pages sont les onglets de chaque entrée (règles dans utils/menuGroups.ts)
   const merged = mergedFor(currentUser.role, useMenuMode());

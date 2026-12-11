@@ -155,6 +155,7 @@ export interface User {
   can_add_products?: boolean; // le responsable autorise ce vendeur à AJOUTER des produits depuis la Caisse (nom, prix, quantité, photo)
   sell_space?: string; // stockage qui vend (choisi par le responsable seulement) : vide = pas de limite
   space_request?: { to: string; at: string }; // demande du vendeur à changer de stockage, en attente de la décision du responsable (écrite par le serveur seulement)
+  can_manage_pos?: boolean; // Application plein écran du gestionnaire (Caisse, produits, graphiques, réglages) : le responsable l'autorise à UN chef d'équipe avec compte ; jamais un autre rôle (le serveur le garde seulement pour team_lead)
   can_sell?: boolean; // Caisse (C8) : le responsable autorise cet opérateur / chef d'équipe à vendre depuis la Caisse (le serveur ne le garde que pour ces deux rôles, avec compte)
   entry_only?: boolean; // module 26 (M26.7) : suivi par saisie seulement (sans compte ni téléphone) ; posé par le serveur à la création, jamais modifiable ensuite
   pay_mode?: 'mission' | 'day' | 'hour' | 'piece' | 'commission' | 'fixed'; // module 26 : mode de paie de CET employé (absent = celui de l'entreprise, sinon « par mission »)

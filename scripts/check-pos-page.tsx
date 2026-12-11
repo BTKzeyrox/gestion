@@ -116,11 +116,11 @@ ok(!menuFor('admin', 'pos').some(g => g.tabs.some(x => x.view === 'pos')) && men
 ok(HIDEABLE_MODULES.some(m => m.id === 'pos' && m.fr === 'Caisse' && m.en === 'Cash register') && parseHidden('pos').join() === 'pos' && (BOUTIQUE_KEEP as readonly string[]).includes('pos'), 'interrupteur de modules : « Caisse » cachable, gardée par le préréglage Boutique');
 ok(KNOWN_VIEWS.includes('pos'), 'Santé du site : « pos » est une page connue');
 const side = fs.readFileSync('src/components/Sidebar.tsx', 'utf8');
-ok(/\.\.\.\(isAdmin \|\| isSeller\(currentUser\) \? \[\{ id: 'pos'/.test(side), 'menu latéral : « Caisse » pour l\'admin, et pour un vendeur autorisé (C8) seulement');
+ok(/\.\.\.\(isAdmin \|\| isSeller\(currentUser\) \|\| canManagePos\(currentUser\) \? \[\{ id: 'pos'/.test(side), 'menu latéral : « Caisse » pour l\'admin, et pour un vendeur autorisé (C8) seulement');
 const app = fs.readFileSync('src/App.tsx', 'utf8');
 const posAt = app.indexOf("activeView === 'pos'");
 const adminPart = app.slice(app.indexOf("viewUser.role === 'admin' ? ("));
-ok((app.match(/activeView === 'pos' \? \(/g) || []).length === 1 && /activeView === 'pos' \? \(\s*<PosPage \/>/.test(adminPart) && (app.match(/activeView === 'pos' && isSeller\(viewUser\)/g) || []).length === 2, 'la Caisse complète n\'est que dans la partie admin ; le vendeur a sa propre page, gardée par isSeller (C8)');
+ok((app.match(/activeView === 'pos' \? \(/g) || []).length === 1 && /activeView === 'pos' \? \(\s*<OpenGestion page="caisse" \/>/.test(adminPart) && (app.match(/activeView === 'pos' && isSeller\(viewUser\)/g) || []).length === 2, 'la Caisse complète (plein écran du gestionnaire, ouverte par OpenGestion) n\'est que dans la partie admin ; le vendeur a sa propre page, gardée par isSeller (C8)');
 const { loaderKey, LOADER_KEYS } = await import('../src/utils/pagePreload');
 ok(loaderKey('pos', 'admin') === 'pos' && LOADER_KEYS.includes('pos'), 'préchargement : la Caisse a son fichier de page');
 const { findPage } = await import('../src/utils/siteKnowledge');

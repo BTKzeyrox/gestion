@@ -1,0 +1,72 @@
+// Graphiques de l'application plein écran du gestionnaire : seulement ce qui touche la Caisse et le stock (Argent : ventes, bénéfice, pertes ; Stock : valeur, produits qui sortent). Pas de graphiques des missions.
+// Utilisé par : views/GestionApp.tsx. Les cartes elles-mêmes viennent de views/admin/graphs/. Le responsable voit Argent + Stock ; un chef d'équipe autorisé voit SEULEMENT Stock (Argent contient les salaires).
+import React, { useEffect, useState } from 'react';
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { db } from '../db/store';
+import { useApp } from '../context/AppContext';
+import { comparableRanges, periodLabel, shiftAnchor, todayMada, type StatsGranularity } from '../utils/stats';
+import { ALL_SPACES, DEFAULT_STORAGE_ID } from '../utils/stock';
+import { visibleCards, type GraphFilter } from '../utils/graphsPage';
+import { GraphsMoney } from './admin/graphs/GraphsMoney';
+import { GraphsStock } from './admin/graphs/GraphsStock';
+
+const GRANS: StatsGranularity[] = ['week', 'month', 'year'];
+const GRAN_LABEL: Record<string, { fr: string; en: string }> = { week: { fr: 'Semaine', en: 'Week' }, month: { fr: 'Mois', en: 'Month' }, year: { fr: 'Année', en: 'Year' } };
+const btn = (on: boolean) => `min-h-[44px] rounded-lg text-sm font-semibold border ${on ? 'bg-emerald-700 border-emerald-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-200'}`;
+const arrow = 'min-h-[44px] min-w-[44px] rounded-lg border border-slate-700 bg-slate-900/60 text-white flex items-center justify-center disabled:opacity-40';
+const read = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
+const write = (k: string, v: string): void => { try { localStorage.setItem(k, v); } catch { /* pas gardé */ } };
+
+export const GestionGraphs: React.FC = () => {
+  const { lang } = useApp();
+  const l = lang === 'en' ? 'en' : 'fr';
+  const t = (fr: string, en: string) => (l === 'en' ? en : fr);
+  const [, force] = useState(0);
+  useEffect(() => db.subscribe(() => force(n => n + 1)), []);
+  const isAdmin = db.getCurrentUser()?.role === 'admin';
+  const today = todayMada();
+  const [group, setGroup] = useState<'all' | 'money' | 'stock'>(() => { const v = read('df_gestion_graph_group'); return v === 'money' || v === 'stock' || v === 'all' ? v : 'all'; });
+  const [g, setG] = useState<StatsGranularity>(() => { const v = read('df_gestion_graph_gran'); return v === 'week' || v === 'year' || v === 'month' ? v : 'month'; });
+  const [anchor, setAnchor] = useState(today);
+  const spaces = db.getStockSpaces();
+  const [pickedSpace, setPickedSpace] = useState('');
+  const grp: 'all' | 'money' | 'stock' = isAdmin ? group : 'stock'; // un chef d'équipe : Stock seulement
+  const spaceId = spaces.length > 1 ? (spaces.some(s => s.id === pickedSpace) ? pickedSpace : ALL_SPACES) : spaces[0]?.id || DEFAULT_STORAGE_ID;
+  const ranges = comparableRanges(g, anchor, today), range = ranges.cur;
+  const atPresent = today >= range.start && today <= range.end || ranges.isFuture;
+  const filters: GraphFilter[] = grp === 'all' ? ['money', 'stock'] : [grp];
+  const ids = new Set(filters.flatMap(f => visibleCards(f).map(c => c.id))), show = (id: string) => ids.has(id);
+  const GROUPS: { id: 'all' | 'money' | 'stock'; fr: string; en: string }[] = [{ id: 'all', fr: 'Tout', en: 'All' }, { id: 'money', fr: 'Argent', en: 'Money' }, { id: 'stock', fr: 'Stock', en: 'Stock' }];
+  return (
+    <div className="max-w-7xl mx-auto px-2 sm:px-3 py-3 space-y-3" data-gestion-graphs>
+      <div className="bg-[#0f1722] border rounded-xl border-slate-700 p-3 sm:p-4 space-y-3">
+        {isAdmin && (
+          <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label={t('Groupe de graphiques', 'Chart group')}>
+            {GROUPS.map(x => <button key={x.id} type="button" role="tab" aria-selected={grp === x.id} onClick={() => { setGroup(x.id); write('df_gestion_graph_group', x.id); }} className={btn(grp === x.id)}>{l === 'en' ? x.en : x.fr}</button>)}
+          </div>
+        )}
+        <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label={t('Période', 'Period')}>
+          {GRANS.map(id => <button key={id} type="button" role="tab" aria-selected={g === id} onClick={() => { setG(id); write('df_gestion_graph_gran', id); }} className={btn(g === id)}>{GRAN_LABEL[id][l]}</button>)}
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <button type="button" aria-label={t('Période précédente', 'Previous period')} onClick={() => setAnchor(shiftAnchor(g, anchor, -1))} className={arrow}><ChevronLeft className="w-5 h-5" /></button>
+          <div data-notranslate="" className="text-base sm:text-lg font-bold text-white truncate text-center min-w-0">{periodLabel(g, anchor, l)}</div>
+          <button type="button" aria-label={t('Période suivante', 'Next period')} disabled={atPresent} onClick={() => setAnchor(shiftAnchor(g, anchor, 1))} className={arrow}><ChevronRight className="w-5 h-5" /></button>
+        </div>
+        <button type="button" onClick={() => setAnchor(today)} disabled={range.start <= today && today <= range.end} className="w-full min-h-[40px] rounded-lg border border-slate-700 bg-slate-900/60 text-slate-200 text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-40"><CalendarDays className="w-4 h-4" /> {t('Aujourd\'hui', 'Today')}</button>
+        {spaces.length > 1 && (
+          <label className="flex items-center gap-2 text-sm text-slate-300">{t('Stockage', 'Storage')}
+            <select value={spaceId} onChange={e => setPickedSpace(e.target.value)} className="min-h-[44px] flex-1 rounded-lg border border-slate-700 bg-slate-900/60 text-white px-2">
+              <option value={ALL_SPACES}>{t('Tous les stockages', 'All storages')}</option>
+              {spaces.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
+        )}
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-stretch">
+        {isAdmin && <GraphsMoney g={g} range={range} anchor={anchor} today={today} lang={l} show={show} />}
+        <GraphsStock range={range} today={today} lang={l} spaceId={spaceId} show={show} />
+      </div>
+    </div>
+  );
+};

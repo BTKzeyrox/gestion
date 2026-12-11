@@ -42,7 +42,8 @@ const SPACE_KEY = 'df_pos_space'; // le stockage qui vend, gardé sur l'appareil
 const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
 interface Done { no: string; at: number; total: number; discount: number; received: number; change: number; count: number; pay?: PayParts; credit?: string }
 
-export const PosPage: React.FC = () => {
+/** `forceTab` : l'application plein écran du gestionnaire demande l'onglet « Ventes » ou « Crédits » depuis son menu (n change à chaque demande). */
+export const PosPage: React.FC<{ forceTab?: { tab: 'sell' | 'sales' | 'credits'; n: number } }> = ({ forceTab }) => {
   const { lang, theme, toggleTheme } = useApp();
   const l = lang === 'en' ? 'en' : 'fr';
   const t = (fr: string, en: string) => (l === 'en' ? en : fr);
@@ -64,7 +65,13 @@ export const PosPage: React.FC = () => {
   const [msg, setMsg] = useState(''); // refus d'un ajout (stock, quantité)
   const [done, setDone] = useState<Done | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false); // fenêtre « Ticket » de la vente qu'on vient de faire (réglage « Ticket », C9)
-  const [tab, setTab] = useState<'sell' | 'sales' | 'credits'>('sell'); // « Vente » (ticket) ou « Ventes du jour » (retours, annulations, clôture) ; le ticket reste en place quand on change d'onglet
+  const [tab, setTab] = useState<'sell' | 'sales' | 'credits'>(forceTab?.tab ?? 'sell'); // « Vente » (ticket) ou « Ventes du jour » (retours, annulations, clôture) ; le ticket reste en place quand on change d'onglet
+  useEffect(() => { if (forceTab) setTab(forceTab.tab); }, [forceTab?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { // Réglages du gestionnaire (tri, colonnes) : la Caisse relit les choix gardés sur l'appareil
+    const again = () => { const st = typeof localStorage === 'undefined' ? null : localStorage; setSortState(readPosSort(st)); setColsState(readPosCols(st)); };
+    window.addEventListener('df-pos-view', again);
+    return () => window.removeEventListener('df-pos-view', again);
+  }, []);
   const [calcOpen, setCalcOpen] = useState(false); // la calculatrice se masque / s'affiche ; son état reste quand on la masque
   const [holdId, setHoldId] = useState<string | null>(null);
   useEffect(() => () => calcSession.reset(), []); // quitter la Caisse remet la calculatrice à 0 (comme avant) ; son état vit hors de la page (utils/posCalcSession.ts)

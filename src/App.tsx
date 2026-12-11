@@ -44,6 +44,8 @@ import { ReportProblemModal } from './components/ReportProblemModal';
 import { setCurrentPage } from './utils/errorReport';
 import { isViewHidden } from './utils/moduleSwitch';
 import { isSeller, sellerViews } from './utils/posSeller';
+import { canManagePos, managerViews } from './utils/gestionMode';
+import { OpenGestion } from './components/OpenGestion';
 import { readCompany } from './utils/companyRules';
 import { countPending } from './utils/pendingCount';
 import { hideSplash } from './utils/splash';
@@ -584,7 +586,7 @@ export default function App() {
   // Menu simplifié : où est la page ouverte (entrée + onglet) et la rangée d'onglets de cette entrée
   const merged = mergedFor(viewUser.role, menuMode);
   const hiddenCsv = readCompany(db.getSettings().company).modules.hidden;
-  const sellerExtra = sellerViews(viewUser);
+  const sellerExtra = [...sellerViews(viewUser), ...managerViews(viewUser)];
   const loc = merged ? locate(viewUser.role, activeView, hiddenCsv, getStatsTab(), sellerExtra) : null;
   const grp = loc ? menuFor(viewUser.role, hiddenCsv, sellerExtra).find(g => g.id === loc.group) : undefined;
   const showTabs = !!grp && grp.tabs.length > 1;
@@ -674,6 +676,7 @@ export default function App() {
             activeView === 'chat' ? <ChatView currentUser={viewUser} onOpenProfile={handleOpenEmployeeCV} onNavigate={view => setActiveView(view)} />
               : activeView === 'settings' ? <SettingsView personalOnly />
               : activeView === 'worksheet' && WORK_SETTINGS_LIVE ? <WorksheetView currentUser={viewUser} />
+              : (activeView === 'pos' || activeView === 'storage') && canManagePos(viewUser) ? <OpenGestion page={activeView === 'storage' ? 'produits' : 'caisse'} />
               : activeView === 'pos' && isSeller(viewUser) && !isViewHidden(readCompany(db.getSettings().company).modules.hidden, 'pos') ? <PosSellerPage />
               : <TeamValidations currentUser={viewUser} onOpenProofLightbox={handleOpenProofLightbox} />
           ) : viewUser.role === 'accountant' ? (
@@ -720,9 +723,9 @@ export default function App() {
               ) : activeView === 'purchasing' ? (
                 <PurchasingPage />
               ) : activeView === 'pos' ? (
-                <PosPage />
+                <OpenGestion page="caisse" />
               ) : activeView === 'storage' ? (
-                <StoragePage />
+                <OpenGestion page="produits" />
               ) : activeView === 'invoices' ? (
                 <InvoicesView />
               ) : activeView === 'stats' ? (
