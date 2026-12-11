@@ -12,6 +12,7 @@ interface Props {
   stickyClass: string;                 // position collante (dépend de l'en-tête de l'appareil)
   search?: React.ReactNode;            // rangée 1 : le champ de recherche (absent hors de l'onglet Vente)
   calcOpen: boolean; onCalc: () => void;
+  menu?: React.ReactNode;              // plein écran : le bouton « trois barres » (menu latéral), tout à gauche de la rangée 1
   settings?: React.ReactNode;          // l'engrenage (page Réglages), à côté de la recherche et de la calculatrice
   chips?: React.ReactNode;             // stockages (responsable, s'il y en a plusieurs)
   view?: PosView;
@@ -31,7 +32,7 @@ export const PosSettingsButton: React.FC<{ t: (fr: string, en: string) => string
   </div>;
 };
 
-export const PosTopBar: React.FC<Props> = ({ t, stickyClass, search, calcOpen, onCalc, settings, chips, view, tabs, tab, onTab, tabsExtra }) => {
+export const PosTopBar: React.FC<Props> = ({ t, stickyClass, search, calcOpen, onCalc, menu, settings, chips, view, tabs, tab, onTab, tabsExtra }) => {
   const fav = !!view && view.sort.some(x => x.key === 'favorite');
   const calc = (
     <button type="button" aria-pressed={calcOpen} aria-label={t('Calculatrice', 'Calculator')} onClick={onCalc} data-pos-calc-toggle
@@ -43,6 +44,7 @@ export const PosTopBar: React.FC<Props> = ({ t, stickyClass, search, calcOpen, o
   return (
     <div className={`${stickyClass} z-10 -mx-1 px-1 py-1.5 space-y-1.5 bg-[#0b1220]`} data-pos-topbar>
       <div className="relative flex items-center gap-2">
+        {menu}
         {search && <div className="flex items-center gap-2 flex-1 min-w-0">{search}{calc}{settings}</div>}
         {!search && <>{calc}{settings}</>}
       </div>

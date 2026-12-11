@@ -290,7 +290,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
                   </div>
   );
   const topBar = (withSearch: boolean) => (
-    <PosTopBar t={t} stickyClass={fullscreen ? 'sticky top-[52px]' : 'sticky top-[calc(var(--hdr,65px)+0.5rem)]'} calcOpen={calcOpen} onCalc={() => setCalcOpen(v => !v)}
+    <PosTopBar t={t} stickyClass={fullscreen ? 'sticky top-0' : 'sticky top-[calc(var(--hdr,65px)+0.5rem)]'} calcOpen={calcOpen} onCalc={() => setCalcOpen(v => !v)} menu={fullscreen ? <SideMenuButton onClick={() => setMenuOpen(true)} open={menuOpen} label={t('Ouvrir le menu', 'Open the menu')} /> : undefined}
       settings={fullscreen ? undefined : <>{canAdd && <button type="button" onClick={() => setAddOpen(true)} data-pos-add-top className="shrink-0 min-h-[44px] px-3 rounded-xl bg-emerald-600 text-white text-sm font-bold flex items-center gap-1"><Plus className="w-5 h-5" aria-hidden="true" />{t('Produit', 'Product')}</button>}<PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} view={settingsView} help={helpText} who={fullscreen ? userName : undefined} tabs={settingsTabs} /></>}
       search={withSearch ? searchBox : undefined}
       view={withSearch && shown.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols, hide: ['week', 'month'] } : undefined}
@@ -336,10 +336,6 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
     <div className="space-y-3 max-w-3xl lg:max-w-none mx-auto pb-24 lg:pb-4" {...(l === 'en' ? { 'data-notranslate': '' } : {})} data-pos-seller-page {...(fullscreen ? { 'data-pos-fullscreen': '' } : {})}>
       <h1 className="sr-only">{t('Caisse', 'Cash register')}</h1>
       {fullscreen && (<>
-        <header className="sticky top-0 z-20 -mx-2 sm:-mx-4 lg:-mx-6 px-2 sm:px-4 lg:px-6 h-[52px] flex items-center gap-2 border-b border-slate-700 bg-[#0b1220]" data-seller-header>
-          <SideMenuButton onClick={() => setMenuOpen(true)} open={menuOpen} label={t('Ouvrir le menu', 'Open the menu')} />
-          <div className="flex-1 min-w-0 truncate text-base font-bold" data-seller-title>{planOpen && tab === 'sell' ? t('Plan du stock', 'Stock plan') : tab === 'sales' ? t('Mes ventes', 'My sales') : t('Vente', 'Sale')}<span className="hidden sm:inline text-xs font-normal text-slate-400"> · {userName}</span></div>
-        </header>
         <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)} title={userName || t('Caisse', 'Cash register')} closeLabel={t('Fermer le menu', 'Close the menu')} logoutLabel={t('Déconnexion', 'Log out')} onLogout={requestLogout}
           items={[
             { id: 'sell', label: t('Vente', 'Sale'), icon: ShoppingCart, on: tab === 'sell' && !planOpen, onClick: () => { setTab('sell'); setPlanOpen(false); } },
