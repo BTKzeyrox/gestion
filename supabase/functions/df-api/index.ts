@@ -4792,6 +4792,46 @@ function planClean(raw: unknown): { floors: any[] } {
   for (const f of floors) for (const c of f.cubes) c.products = c.products.filter((x: string) => (placed.has(x) ? false : (placed.add(x), true)));
   return { floors };
 }
+// ----- Plan de zones (phase 1) : `gridClean` est la COPIE de `cleanGrid` de src/utils/zonePlan.ts (comparées au hasard par check:stock-plan-server). Le plan garde `floors` (ancien plan, retiré en phase 5) et `grid` (les zones). -----
+const GRID_HOME = "home", GRID_HOME_NAME = "Accueil", GRID_MAX_SIDE = 6, GRID_MAX_ZONES = 36, GRID_MAX_NAME = 24;
+const GRID_COLORS = ["#F4D35E", "#C8B6FF", "#FF8FA3", "#8ECAE6", "#FFB86B", "#B7E4C7", "#1B2A49", "#6D2E46"];
+const gridSide = (n: unknown, fallback: number): number => (planFin(n) ? Math.min(Math.max(Math.round(n), 1), GRID_MAX_SIDE) : fallback);
+const gridText = (s: unknown): string => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, GRID_MAX_NAME) : "");
+const gridIdOk = (s: unknown): s is string => typeof s === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(s);
+function gridClean(raw: unknown): { cols: number; rows: number; slots: (string | null)[]; zones: any[] } {
+  const r: any = raw && typeof raw === "object" ? raw : {};
+  let cols = gridSide(r.cols, 1), rows = gridSide(r.rows, 1);
+  const known = new Map<string, any>();
+  for (const z of Array.isArray(r.zones) ? r.zones : []) {
+    if (!z || typeof z !== "object" || !gridIdOk(z.id) || known.has(z.id) || known.size >= GRID_MAX_ZONES) continue;
+    known.set(z.id, { id: z.id, name: gridText(z.name) || (z.id === GRID_HOME ? GRID_HOME_NAME : "Zone"), color: typeof z.color === "string" && GRID_COLORS.includes(z.color) ? z.color : GRID_COLORS[0], status: z.status === "blocked" && z.id !== GRID_HOME ? "blocked" : "active" });
+  }
+  let slots: (string | null)[] = [];
+  const rawSlots: unknown[] = Array.isArray(r.slots) ? r.slots : [];
+  const used = new Set<string>();
+  for (let i = 0; i < cols * rows; i++) {
+    const id = rawSlots[i];
+    if (typeof id === "string" && known.has(id) && !used.has(id)) { used.add(id); slots.push(id); } else slots.push(null);
+  }
+  if (!used.has(GRID_HOME)) {
+    const free = slots.indexOf(null);
+    if (free >= 0) slots[free] = GRID_HOME;
+    else if (rows < GRID_MAX_SIDE) { slots = [...slots, GRID_HOME, ...Array(cols - 1).fill(null)]; rows += 1; }
+    else if (cols < GRID_MAX_SIDE) { const out: (string | null)[] = []; for (let y = 0; y < rows; y++) { out.push(...slots.slice(y * cols, (y + 1) * cols), y === 0 ? GRID_HOME : null); } slots = out; cols += 1; }
+    else slots[slots.length - 1] = GRID_HOME;
+    if (!known.has(GRID_HOME)) known.set(GRID_HOME, { id: GRID_HOME, name: GRID_HOME_NAME, color: GRID_COLORS[0], status: "active" });
+    used.clear(); slots = slots.map(id => (id !== null && !used.has(id) ? (used.add(id), id) : null));
+  }
+  const zones: any[] = [];
+  for (const id of slots) if (id !== null) zones.push(known.get(id));
+  return { cols, rows, slots, zones };
+}
+/** Plan complet nettoyé : les étages (ancien plan) + la grille de zones SI le plan en a une (sinon aucune clé `grid`). */
+function planCleanFull(raw: unknown): { floors: any[]; grid?: any } {
+  const base: any = planClean(raw);
+  const g = raw && typeof raw === "object" ? (raw as any).grid : undefined;
+  return g && typeof g === "object" ? { ...base, grid: gridClean(g) } : base;
+}
 const planVersion = (v: unknown): number => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 1_000_000_000 ? (v as number) : 0);
 const PLAN_ERRORS: Record<string, [number, string]> = {
   bad_storage: [400, "Demande invalide."], bad_version: [400, "Demande invalide."], bad_plan: [400, "Plan invalide."],
@@ -4818,7 +4858,7 @@ async function posPlanRoute(req: any, res: any, me: any) {
   if (!posIdOk(id)) return planFail(res, "bad_storage");
   const { data, error } = await sb.rpc("df_get_stock_plan", { p_storage_id: id });
   if (error) return planFail(res, error.message);
-  return res.json({ plan: planClean(data && data.plan), version: planVersion(data && data.version) });
+  return res.json({ plan: planCleanFull(data && data.plan), version: planVersion(data && data.version) });
 }
 /** Enregistrer le plan : le navigateur dit « je pars de la version N ». Version périmée = RIEN n'est écrit, on renvoie le plan actuel avec `conflict: true`. Un plan qui n'a pas la forme d'un plan est REFUSÉ (jamais nettoyé en plan vide : il effacerait tout). */
 async function posPlanSaveRoute(req: any, res: any, me: any) {
@@ -4830,9 +4870,15 @@ async function posPlanSaveRoute(req: any, res: any, me: any) {
   let size = 0; try { size = JSON.stringify(b.plan).length; } catch { return planFail(res, "bad_plan"); }
   if (size > PLAN_MAX_CHARS) return planFail(res, "plan_too_big");
   if (!(await planStorageKnown(b.storage_id))) return planFail(res, "storage_unknown");
-  const { data, error } = await sb.rpc("df_save_stock_plan", { p_storage_id: b.storage_id, p_plan: planClean(b.plan), p_base_version: b.base_version, p_by: me.id });
+  let toSave: any = planCleanFull(b.plan);
+  if (toSave.grid === undefined) { // un envoi sans grille (ancien écran) ne l'efface JAMAIS : on garde celle qui est déjà enregistrée
+    const cur: any = await sb.rpc("df_get_stock_plan", { p_storage_id: b.storage_id });
+    const g = cur && !cur.error && cur.data && cur.data.plan ? cur.data.plan.grid : undefined;
+    if (g && typeof g === "object") toSave = { ...toSave, grid: gridClean(g) };
+  }
+  const { data, error } = await sb.rpc("df_save_stock_plan", { p_storage_id: b.storage_id, p_plan: toSave, p_base_version: b.base_version, p_by: me.id });
   if (error) return planFail(res, error.message);
-  return res.json({ ok: true, conflict: !!(data && data.conflict), version: planVersion(data && data.version), plan: planClean(data && data.plan) });
+  return res.json({ ok: true, conflict: !!(data && data.conflict), version: planVersion(data && data.version), plan: planCleanFull(data && data.plan) });
 }
 // ===== END STOCKPLAN =====
 

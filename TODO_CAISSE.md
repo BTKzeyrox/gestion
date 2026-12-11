@@ -412,3 +412,12 @@ Le ticket (`PosTicket`, commun aux deux écrans) est réduit : boutons « − »
 - Fiche d'un chef d'équipe (responsable seulement) : interrupteur « Gestionnaire de Caisse » (`can_manage_pos`). Il entre dans la MÊME appli plein écran que le responsable.
 - Serveur (df-api v21, commit a9465ce, sauvegarde n°26 avant) : `posCanManage` = copie de `canManagePos` du site ; `POS_COLS` = produits, stock, caisse, clients seulement (jamais fournisseurs, achats, factures, devis, écritures, journal, comptes, réglages). Il peut vendre, rendre, échanger, ajouter des produits et décider des changements de stockage. Retour en arrière : redéployer le chargeur avec le commit e806d4e (v20).
 - Reste : « produits ajoutés par le vendeur à valider » (réglage, éteint par défaut) — pas encore fait.
+
+## Plan de zones (remplace le « Plan du stock » étages/cubes) — décidé avec BTK le 11/12/2026
+Idée : grille de zones plein écran (comme Planengrille.html), sans étagère ; chaque produit est dans une zone ; les noms des zones sont dans la rangée du haut avec Favoris, Vente et Mes ventes ; « Vue plan » et réglages du plan dans les Réglages ; le champ « Zone » à l'ajout d'un produit (vendeur et admin) ; les produits actuels sont tous dans « Accueil » (un produit sans zone = « Accueil », rien à écrire dans la base).
+Choix par défaut : zone bloquée = visible, grisée, ses produits ne se vendent pas ; zone supprimée = ses produits reviennent dans « Accueil » ; « Accueil » ne se supprime ni ne se bloque.
+- [x] **Phase 1 — le fond (invisible)** : `src/utils/zonePlan.ts` (règles), copie exacte côté serveur (`gridClean`, `planCleanFull`), `pos-plan` renvoie la grille, `pos-plan-save` l'enregistre et ne l'efface jamais quand un ancien écran envoie un plan sans grille. Aucune migration : la grille est dans `df_stock_plans.data` (clé `grid`). Contrôles : `check:zone-plan` (44), `check:stock-plan-server` (70).
+- [ ] Phase 2 — le champ « Zone » (produit, ajout rapide du vendeur, fiche produit du site)
+- [ ] Phase 3 — les zones sur la page de vente (+ noms de zones dans la rangée du haut)
+- [ ] Phase 4 — vue plan et réglages du plan (dans les Réglages)
+- [ ] Phase 5 — retrait de l'ancien plan (étages, cubes), tests, guide, déploiement

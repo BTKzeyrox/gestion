@@ -924,6 +924,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `workTypeStockEdit.ts` | Modifier le lien avec le stock d'un type de travail déjà créé (E8, TODO_SUIVI_PAIE.md). Règle PURE : aucun réseau, aucune donnée, aucune horloge. |
 | `workTypes.ts` | Types de travail, modes de paie et modèles d'entreprise (module 26, M26.2) : règles pures, SANS écran, SANS serveur, SANS réseau, SANS horloge. |
 | `xlsxA4.ts` | Excel au format A4 (règle de BTK) : Times New Roman 12, page A4 prête à imprimer, texte jamais rétréci. |
+| `zonePlan.ts` | Plan de zones du vendeur : règles pures (grille, zones, lignes, colonnes, bloquer, supprimer), sans écran, sans réseau, sans stockage. |
 
 **Santé du site : moteur (`src/utils/health/`)**
 
@@ -1428,6 +1429,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:pos-calc` | Contrôle de la calculatrice de la Caisse : résultat EN DIRECT (sans « = »), un seul champ fusionné (plus de ligne vide), historique EFFACÉ après 1 h (règles + magasin avec horloge et minuterie simulées). |
 | `npm run check:pos-calc-keys` | Calculatrice de la Caisse : touches du clavier d'ordinateur (chiffres, opérations, Entrée, Retour arrière). Lancer : npm run check:pos-calc-keys |
 | `npm run check:stock-plan-server` | Contrôle du serveur du plan du stock (B3) : le VRAI code du bloc STOCKPLAN (routes pos-plan et pos-plan-save) est extrait de df-api et joué avec une fausse base (aucun réseau). |
+| `npm run check:zone-plan` | Contrôle du plan de zones (phase 1) : règles pures de src/utils/zonePlan.ts (grille, zones, lignes, colonnes, bloquer, supprimer, « Accueil »), sans réseau. Lancer : npm run check:zone-plan |
 | `npm run check:stock-plan-sql` | Contrôle de la migration SQL du plan du stock (partie B1, base de données) : lecture du fichier, sans réseau. Les essais « en vrai » (versions, conflit, refus, droits, sauvegarde et restauration) |
 | `npm run check:stock-plan` | Contrôle du plan du stock du vendeur (étages, cubes, boîtes), sans réseau : règles pures (utils/stockPlan.ts), écran (FR et EN), branchement dans la page vendeur. |
 | `npm run check:pos-float` | Contrôle de la calculatrice DÉPLAÇABLE (panneau flottant de la Caisse) : règles de position, rendu, câblage. Le glissement réel (souris, doigt, clavier) est dans scripts/manual/pos-float-dom.tsx (npm run test:dom:pos-float). |

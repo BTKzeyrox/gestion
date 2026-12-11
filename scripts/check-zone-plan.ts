@@ -1,0 +1,91 @@
+// Contrôle du plan de zones (phase 1) : règles pures de src/utils/zonePlan.ts (grille, zones, lignes, colonnes, bloquer, supprimer, « Accueil »), sans réseau. Lancer : npm run check:zone-plan
+import * as Z from '../src/utils/zonePlan';
+
+let fails = 0, n = 0;
+const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.log(`ECHEC ${m}`); } else console.log(`OK    ${m}`); };
+let k = 0; const ids: Z.IdGen = p => `${p}${++k}`;
+const home = (g: Z.ZoneGrid) => g.zones.find(z => z.id === Z.HOME_ID);
+
+// ---- départ ----
+let g = Z.defaultGrid();
+ok(g.cols === 1 && g.rows === 1 && g.slots[0] === 'home' && g.zones.length === 1 && home(g)?.name === 'Accueil' && home(g)?.status === 'active', 'départ : une grille 1 × 1 avec « Accueil »');
+ok(JSON.stringify(Z.cleanGrid(g)) === JSON.stringify(g), 'départ : la grille de départ est déjà propre');
+for (const bad of [null, undefined, 5, 'x', [], true, {}, { cols: 'a' }]) ok(JSON.stringify(Z.cleanGrid(bad)) === JSON.stringify(Z.defaultGrid()), `nettoyage : ${JSON.stringify(bad)} → grille de départ`);
+
+// ---- lignes et colonnes ----
+const g2 = Z.addCol(g)!; const g3 = Z.addRow(g2)!;
+ok(g2.cols === 2 && g2.rows === 1 && g2.slots.length === 2 && g3.rows === 2 && g3.slots.length === 4 && g3.slots[0] === 'home', 'ajouter une colonne puis une ligne : la grille passe à 2 × 2, « Accueil » ne bouge pas');
+let big = g; for (let i = 0; i < 20; i++) big = Z.addRow(big) ?? big; for (let i = 0; i < 20; i++) big = Z.addCol(big) ?? big;
+ok(big.cols === 6 && big.rows === 6 && big.slots.length === 36 && Z.addRow(big) === null && Z.addCol(big) === null, 'limite : 6 lignes et 6 colonnes au plus');
+ok(Z.removeRow(g) === null && Z.removeCol(g) === null, 'une grille 1 × 1 ne perd ni ligne ni colonne');
+ok(Z.removeRow(g3)?.rows === 1 && Z.removeCol(g3)?.cols === 1, 'enlever la dernière ligne ou colonne quand elle est vide');
+const withB = Z.addZone(g3, 3, 'Cave', Z.ZONE_COLORS[1], ids)!;
+ok(Z.removeRow(withB.grid) === null && Z.removeCol(withB.grid) === null, 'une ligne ou une colonne qui contient une zone ne s\'enlève pas (aucune zone perdue)');
+const colTest = Z.addZone(Z.addCol(Z.addCol(g)!)!, 2, 'Fond', Z.ZONE_COLORS[2], ids)!.grid;
+ok(Z.removeCol(colTest) === null && Z.addRow(colTest)!.slots.length === 6, 'colonne du fond occupée : refus ; ajouter une ligne garde les places');
+const middle = Z.addCol(Z.addRow(Z.addZone(Z.addCol(g)!, 1, 'B', Z.ZONE_COLORS[1], ids)!.grid)!)!; // 3 colonnes × 2 lignes
+ok(middle.cols === 3 && middle.slots.join() === 'home,' + [...middle.slots].slice(1).join() && middle.slots[1] !== null && middle.slots[2] === null && middle.slots.length === 6, 'ajouter une colonne ne change pas la place des zones déjà posées');
+
+// ---- zones ----
+const a = Z.addZone(g3, 1, '  Rayon   fruits ', Z.ZONE_COLORS[2], ids)!;
+ok(a && a.grid.slots[1] === a.zoneId && Z.zoneById(a.grid, a.zoneId)?.name === 'Rayon fruits' && Z.zoneById(a.grid, a.zoneId)?.status === 'active', 'créer une zone dans une case vide (nom nettoyé, active)');
+ok(Z.addZone(a.grid, 1, 'Autre', Z.ZONE_COLORS[0], ids) === null && Z.addZone(a.grid, 0, 'Autre', Z.ZONE_COLORS[0], ids) === null && Z.addZone(a.grid, 99, 'Autre', Z.ZONE_COLORS[0], ids) === null && Z.addZone(a.grid, -1, 'Autre', Z.ZONE_COLORS[0], ids) === null && Z.addZone(a.grid, 1.5, 'x', Z.ZONE_COLORS[0], ids) === null, 'créer : case prise, hors grille ou fausse = refusé');
+ok(Z.zoneById(Z.addZone(g3, 2, '', 'rouge', ids)!.grid, 'z' + k)?.name.startsWith('Zone') === true, 'créer sans nom ni couleur connue : « Zone N » et une couleur de la liste');
+let full = big; let made = 0; for (let i = 0; i < 36; i++) { const r = Z.addZone(full, i, 'z', Z.ZONE_COLORS[0], ids); if (r) { full = r.grid; made++; } }
+ok(made === 35 && full.zones.length === 36 && Z.addZone(full, 0, 'x', Z.ZONE_COLORS[0], ids) === null, 'limite : 36 zones (la 36e case est « Accueil »)');
+const mv = Z.moveZone(a.grid, a.zoneId, 3);
+ok(mv.slots[3] === a.zoneId && mv.slots[1] === null && mv.zones.length === a.grid.zones.length, 'déplacer une zone vers une case vide');
+const sw = Z.moveZone(a.grid, a.zoneId, 0);
+ok(sw.slots[0] === a.zoneId && sw.slots[1] === 'home', 'déplacer sur une zone occupée : elles échangent leur place (« Accueil » aussi)');
+ok(Z.moveZone(a.grid, a.zoneId, 1) === a.grid && Z.moveZone(a.grid, a.zoneId, 99) === a.grid && Z.moveZone(a.grid, 'inconnue', 2) === a.grid, 'déplacer : même case, hors grille ou zone inconnue = rien ne change');
+const rn = Z.renameZone(a.grid, a.zoneId, '  Fruits ');
+ok(Z.zoneById(rn, a.zoneId)?.name === 'Fruits ' && Z.zoneById(Z.finishName(rn, a.zoneId), a.zoneId)?.name === 'Fruits', 'renommer : l\'espace de la fin reste pendant la frappe, puis il est enlevé');
+ok(Z.zoneById(Z.finishName(Z.renameZone(a.grid, a.zoneId, ''), a.zoneId), a.zoneId)?.name === 'Zone' && Z.zoneById(Z.finishName(Z.renameZone(g, 'home', ''), 'home'), 'home')?.name === 'Accueil', 'nom vide : « Zone », et « Accueil » pour la page principale');
+ok(Z.zoneById(Z.renameZone(a.grid, a.zoneId, 'x'.repeat(50)), a.zoneId)!.name.length === Z.ZONE_MAX_NAME, `nom : ${Z.ZONE_MAX_NAME} caractères au plus`);
+const bl = Z.setBlocked(a.grid, a.zoneId, true);
+ok(Z.zoneById(bl, a.zoneId)?.status === 'blocked' && Z.zoneById(Z.setBlocked(bl, a.zoneId, false), a.zoneId)?.status === 'active', 'bloquer puis débloquer une zone');
+ok(Z.setBlocked(a.grid, 'home', true) === a.grid && home(Z.cleanGrid({ ...a.grid, zones: a.grid.zones.map(z => (z.id === 'home' ? { ...z, status: 'blocked' } : z)) }))?.status === 'active', '« Accueil » ne se bloque jamais (même si le plan reçu le dit)');
+ok(Z.removeZone(a.grid, 'home') === null && Z.removeZone(a.grid, 'inconnue') === null, '« Accueil » et une zone inconnue ne se suppriment pas');
+const rm = Z.removeZone(a.grid, a.zoneId)!;
+ok(rm.slots[1] === null && !Z.zoneById(rm, a.zoneId) && rm.zones.length === 1, 'supprimer une zone : sa case redevient vide');
+ok(Z.recolorZone(a.grid, a.zoneId, Z.ZONE_COLORS[5]).zones.find(z => z.id === a.zoneId)?.color === Z.ZONE_COLORS[5] && Z.recolorZone(a.grid, a.zoneId, 'rouge') === a.grid, 'couleur : seulement une de la liste');
+
+// ---- produits : « Accueil » par défaut ----
+ok(Z.zoneFor(a.grid, undefined) === 'home' && Z.zoneFor(a.grid, '') === 'home' && Z.zoneFor(a.grid, 5) === 'home' && Z.zoneFor(a.grid, 'inconnue') === 'home' && Z.zoneFor(a.grid, a.zoneId) === a.zoneId, 'un produit sans zone (ou dont la zone n\'existe plus) est dans « Accueil » : les produits actuels y sont tous');
+ok(Z.zoneFor(rm, a.zoneId) === 'home', 'zone supprimée : ses produits reviennent dans « Accueil », sans rien écrire sur eux');
+ok(Z.sellableIn(a.grid, a.zoneId) && !Z.sellableIn(bl, a.zoneId) && Z.sellableIn(bl, undefined) && Z.sellableIn(bl, 'inconnue'), 'zone bloquée : ses produits ne se vendent pas ; les autres oui');
+
+// ---- ordre et voisins ----
+const o = Z.addZone(Z.addZone(g3, 1, 'B', Z.ZONE_COLORS[1], ids)!.grid, 2, 'C', Z.ZONE_COLORS[2], ids)!.grid;
+ok(Z.zonesInOrder(o).map(z => z.name).join() === 'Accueil,B,C', 'l\'ordre des noms de zones suit la lecture (gauche → droite, haut → bas)');
+const idB = o.slots[1]!, idC = o.slots[2]!;
+ok(Z.neighbor(o, 'home', 'r') === idB && Z.neighbor(o, 'home', 'd') === idC && Z.neighbor(o, 'home', 'l') === null && Z.neighbor(o, 'home', 'u') === null && Z.neighbor(o, idB, 'd') === null, 'voisins : droite, bas, bord de la grille et case vide');
+ok(Z.neighbor(Z.setBlocked(o, idB, true), 'home', 'r') === null, 'une zone bloquée ne s\'ouvre pas en glissant');
+
+// ---- nettoyage d'un plan abîmé ----
+const dup = Z.cleanGrid({ cols: 2, rows: 1, slots: ['a', 'a'], zones: [{ id: 'a', name: 'A' }, { id: 'a', name: 'B' }] });
+ok(dup.slots.filter(s => s === 'a').length === 1 && dup.zones.filter(z => z.id === 'a').length === 1 && dup.slots.includes('home') && home(dup) !== undefined, 'plan abîmé : une zone n\'a qu\'une case ; « Accueil » est remise');
+const noHomeFull = Z.cleanGrid({ cols: 1, rows: 1, slots: ['a'], zones: [{ id: 'a', name: 'A' }] });
+ok(noHomeFull.slots.includes('home') && noHomeFull.zones.some(z => z.id === 'a') && noHomeFull.rows === 2, 'plan sans « Accueil » et sans place : une ligne est ajoutée, aucune zone perdue');
+const sixFull = Z.cleanGrid({ cols: 6, rows: 6, slots: Array.from({ length: 36 }, (_, i) => `q${i}`), zones: Array.from({ length: 36 }, (_, i) => ({ id: `q${i}`, name: 'q' })) });
+ok(sixFull.slots.length === 36 && sixFull.slots.includes('home') && sixFull.zones.length === 36, 'grille 6 × 6 pleine sans « Accueil » : elle prend une case');
+ok(Z.cleanGrid({ cols: 9, rows: 0, slots: [], zones: [] }).cols === 6 && Z.cleanGrid({ cols: 9, rows: 0, slots: [], zones: [] }).rows === 1, 'tailles : ramenées entre 1 et 6');
+ok(Z.cleanGrid({ cols: 2, rows: 1, slots: ['x y', '../a'], zones: [{ id: 'x y', name: 'a' }, { id: '../a', name: 'b' }] }).zones.length === 1, 'identifiants : lettres, chiffres, _ et - seulement');
+
+// ---- au hasard : toujours propre, et propre deux fois = propre une fois ----
+let seed = 777; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+let bad = 0;
+for (let i = 0; i < 3000; i++) {
+  let x = Z.defaultGrid();
+  for (let j = 0; j < 25; j++) {
+    const t = Math.floor(rnd() * 9), z = x.zones[Math.floor(rnd() * x.zones.length)];
+    x = (t === 0 ? Z.addRow(x) : t === 1 ? Z.addCol(x) : t === 2 ? Z.removeRow(x) : t === 3 ? Z.removeCol(x) : t === 4 ? Z.addZone(x, Math.floor(rnd() * x.slots.length), 'z', Z.ZONE_COLORS[0], ids)?.grid : t === 5 ? Z.moveZone(x, z.id, Math.floor(rnd() * x.slots.length)) : t === 6 ? Z.removeZone(x, z.id) : t === 7 ? Z.setBlocked(x, z.id, rnd() < .5) : Z.renameZone(x, z.id, 'n' + j)) ?? x;
+  }
+  const c = Z.cleanGrid(x);
+  const placed = x.slots.filter(s => s !== null);
+  if (JSON.stringify(c) !== JSON.stringify(Z.cleanGrid(c)) || c.slots.length !== c.cols * c.rows || !c.slots.includes('home') || new Set(placed).size !== placed.length || x.zones.length !== placed.length || c.zones.length !== placed.length || x.zones.some(zz => !x.slots.includes(zz.id)) || Z.zoneById(x, 'home')?.status !== 'active' || x.cols > 6 || x.rows > 6) bad++;
+}
+ok(bad === 0, 'au hasard (3000 suites de 25 actions) : « Accueil » existe toujours, une zone = une case, aucune zone perdue, grille propre');
+
+console.log(`\n${n - fails}/${n} contrôles réussis`);
+if (fails) process.exit(1);

@@ -13,7 +13,7 @@ const grab = (a: string, b: string): string => { const i = src.indexOf(a), j = s
 const pos = grab('// ===== BEGIN ROLES', '// ===== END ROLES =====') + grab('// ===== BEGIN POS', '// ===== END POS =====');
 const posRoutes = grab('const posFail = ', 'async function posDiscountRule');
 const plan = grab('// ===== BEGIN STOCKPLAN', '// ===== END STOCKPLAN =====');
-const js = transformSync(`${pos}\n${posRoutes}\n${plan}\nreturn { planClean, planErrorOf, planVersion, posPlanRoute, posPlanSaveRoute, PLAN_ERRORS, planStorageKnown };`, { loader: 'ts', target: 'es2022' }).code;
+const js = transformSync(`${pos}\n${posRoutes}\n${plan}\nreturn { planClean, gridClean, planCleanFull, planErrorOf, planVersion, posPlanRoute, posPlanSaveRoute, PLAN_ERRORS, planStorageKnown };`, { loader: 'ts', target: 'es2022' }).code;
 
 // ---- fausse base ----
 interface Call { fn: string; args: any }
@@ -33,6 +33,7 @@ const S = mk(sb, { products: 'df_products' });
 const res = () => { const r: any = { code: 200, body: null }; r.status = (c: number) => { r.code = c; return r; }; r.json = (b: any) => { r.body = b; return r; }; return r; };
 const seller = { id: 's1', role: 'seller' }, admin = { id: 'a1', role: 'admin' }, canSellEmp = { id: 'e2', role: 'employee', can_sell: true }, plain = { id: 'e1', role: 'employee' }, entryOnly = { id: 'e3', role: 'employee', can_sell: true, entry_only: true };
 const reset = () => { calls = []; rpcResult = { data: null, error: null }; productStorages = []; };
+const sv = () => calls.find(c => c.fn === 'df_save_stock_plan'); // l'enregistrement ; un envoi sans grille lit d'abord la grille déjà enregistrée (df_get_stock_plan)
 const canon = (v: unknown): unknown => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v as object).sort().map(k => [k, canon((v as any)[k])])) : v);
 const J = (v: unknown) => JSON.stringify(canon(v));
 
@@ -82,17 +83,17 @@ ok(r.code === 500 && !JSON.stringify(r.body).includes('10.0.0.1') && r.body.code
 const good = { floors: [{ id: 'f', name: 'Haut', cubes: [{ id: 'c', label: 'A', x: 0, y: 0, w: 2, h: 2, shape: 'small', color: P.COLORS[0], products: ['p1'] }] }] };
 reset(); rpcResult = { data: { conflict: false, version: 5, plan: good }, error: null };
 r = res(); await S.posPlanSaveRoute({ body: { storage_id: 'main', plan: good, base_version: 4 } }, r, seller);
-ok(r.code === 200 && r.body.ok === true && r.body.conflict === false && r.body.version === 5 && calls.length === 1 && calls[0].fn === 'df_save_stock_plan' && calls[0].args.p_storage_id === 'main' && calls[0].args.p_base_version === 4 && calls[0].args.p_by === 's1' && J(calls[0].args.p_plan) === J(good), 'enregistrer : appelle df_save_stock_plan avec le stockage, la version de départ et l\'AUTEUR (le compte, pas ce que dit le navigateur)');
+ok(r.code === 200 && r.body.ok === true && r.body.conflict === false && r.body.version === 5 && !!sv() && sv()!.args.p_storage_id === 'main' && sv()!.args.p_base_version === 4 && sv()!.args.p_by === 's1' && J(sv()!.args.p_plan) === J(good), 'enregistrer : appelle df_save_stock_plan avec le stockage, la version de départ et l\'AUTEUR (le compte, pas ce que dit le navigateur)');
 reset(); rpcResult = { data: { conflict: false, version: 1, plan: good }, error: null };
 r = res(); await S.posPlanSaveRoute({ body: { storage_id: 'main', plan: good, base_version: 0, by: 'hack', p_by: 'hack' } }, r, seller);
-ok(calls[0].args.p_by === 's1', 'enregistrer : un « auteur » envoyé par le navigateur est ignoré');
+ok(sv()!.args.p_by === 's1', 'enregistrer : un « auteur » envoyé par le navigateur est ignoré');
 reset(); rpcResult = { data: { conflict: true, version: 9, plan: { floors: [] } }, error: null };
 r = res(); await S.posPlanSaveRoute({ body: { storage_id: 'main', plan: good, base_version: 2 } }, r, seller);
 ok(r.code === 200 && r.body.conflict === true && r.body.version === 9 && r.body.plan.floors.length === 0, 'enregistrer : version périmée = « conflict » avec le plan du serveur (la base n\'a rien écrit)');
 reset(); rpcResult = { data: { conflict: false, version: 2, plan: good }, error: null };
 const dirty = { floors: [{ id: 'f', name: 'x', cubes: [{ id: 'a', x: 0, y: 0, w: 3, h: 3, products: ['p1'] }, { id: 'b', x: 1, y: 1, w: 3, h: 3, products: ['p1'] }] }, 5] };
 r = res(); await S.posPlanSaveRoute({ body: { storage_id: 'main', plan: dirty, base_version: 1 } }, r, seller);
-ok(calls.length === 1 && calls[0].args.p_plan.floors.length === 1 && calls[0].args.p_plan.floors[0].cubes.length === 1, 'enregistrer : le plan est NETTOYÉ avant d\'aller à la base (le navigateur n\'est pas cru)');
+ok(!!sv() && sv()!.args.p_plan.floors.length === 1 && sv()!.args.p_plan.floors[0].cubes.length === 1, 'enregistrer : le plan est NETTOYÉ avant d\'aller à la base (le navigateur n\'est pas cru)');
 // refus
 const refus: [string, any, number, string][] = [
   ['corps vide', null, 400, 'bad_storage'], ['corps texte', 'x', 400, 'bad_storage'], ['sans stockage', { plan: good, base_version: 0 }, 400, 'bad_storage'], ['stockage avec espace', { storage_id: 'a b', plan: good, base_version: 0 }, 400, 'bad_storage'],
@@ -106,13 +107,13 @@ for (const [label, body, code, c] of refus) { reset(); r = res(); await S.posPla
 reset(); r = res(); await S.posPlanSaveRoute({ body: { storage_id: 'main', plan: { floors: 'x' }, base_version: 3 } }, r, seller);
 ok(r.code === 400 && calls.length === 0, 'enregistrer : un plan qui n\'a pas la forme d\'un plan n\'est JAMAIS nettoyé en plan vide (il effacerait tout) : il est refusé');
 reset(); r = res(); await S.posPlanSaveRoute({ body: { storage_id: 'main', plan: { floors: [] }, base_version: 3 } }, r, seller);
-ok(r.code === 200 && calls.length === 1 && calls[0].args.p_plan.floors.length === 0, 'enregistrer : un plan VRAIMENT vide (tous les étages supprimés) est accepté');
+ok(r.code === 200 && !!sv() && sv()!.args.p_plan.floors.length === 0, 'enregistrer : un plan VRAIMENT vide (tous les étages supprimés) est accepté');
 // stockage inconnu
 reset(); productStorages = ['sous-sol']; rpcResult = { data: { conflict: false, version: 1, plan: good }, error: null };
 r = res(); await S.posPlanSaveRoute({ body: { storage_id: 'hors-sol', plan: good, base_version: 0 } }, r, seller);
 ok(r.code === 404 && r.body.code === 'storage_unknown' && calls.length === 0, 'enregistrer : stockage où il n\'y a aucun produit = refusé (404), un vendeur ne crée pas de lignes au hasard');
 r = res(); await S.posPlanSaveRoute({ body: { storage_id: 'sous-sol', plan: good, base_version: 0 } }, r, seller);
-ok(r.code === 200 && calls.length === 1, 'enregistrer : stockage où il y a un produit = accepté');
+ok(r.code === 200 && !!sv(), 'enregistrer : stockage où il y a un produit = accepté');
 reset(); rpcResult = { data: { conflict: false, version: 1, plan: good }, error: null };
 r = res(); await S.posPlanSaveRoute({ body: { storage_id: 'main', plan: good, base_version: 0 } }, r, seller);
 ok(r.code === 200, 'enregistrer : « main » (stockage par défaut) toujours accepté');
@@ -127,12 +128,38 @@ ok(src.includes('if (action === "pos-plan" && req.method === "GET") return await
 ok(/const SELLER_ROUTES = \["state", "pos-products", "pos-sales", "pos-sale", "pos-plan", "pos-plan-save", "pos-return", "pos-exchange", "pos-space-request", "pos-product-add", "pos-upload", "logout"\];/.test(src) && R.SELLER_ROUTES.join() === 'state,pos-products,pos-sales,pos-sale,pos-plan,pos-plan-save,pos-return,pos-exchange,pos-space-request,pos-product-add,pos-upload,logout', 'le Vendeur a ces deux routes en plus (même liste sur le serveur et sur le site)');
 ok(R.canRoute('seller', 'pos-plan') && R.canRoute('seller', 'pos-plan-save') && !R.canRoute('seller', 'invoice-pay') && !R.canRoute('seller', 'plan-reset'), 'le Vendeur passe par pos-plan et pos-plan-save, toujours pas par le reste');
 ok(!/\bT = \{[\s\S]*?\} as const/.exec(src)![0].includes('df_stock_plans') && !/from\("df_stock_plans"\)|sb\.from\(.*stock_plans/.test(src), 'df_stock_plans n\'est ni dans la synchro (T) ni lue en direct : seulement par les fonctions SQL');
-ok(/rpc\("df_get_stock_plan", \{ p_storage_id: id \}\)/.test(plan) && /rpc\("df_save_stock_plan", \{ p_storage_id: b\.storage_id, p_plan: planClean\(b\.plan\), p_base_version: b\.base_version, p_by: me\.id \}\)/.test(plan), 'le serveur appelle les fonctions SQL avec les bons noms d\'arguments');
+ok(/rpc\("df_get_stock_plan", \{ p_storage_id: id \}\)/.test(plan) && /rpc\("df_save_stock_plan", \{ p_storage_id: b\.storage_id, p_plan: toSave, p_base_version: b\.base_version, p_by: me\.id \}\)/.test(plan), 'le serveur appelle les fonctions SQL avec les bons noms d\'arguments');
 ok(/create or replace function public\.df_get_stock_plan\(p_storage_id text\)/.test(sql) && /create or replace function public\.df_save_stock_plan\(p_storage_id text, p_plan jsonb, p_base_version integer, p_by text default ''\)/.test(sql), 'ces noms d\'arguments existent dans la migration SQL');
 const sqlErrs = [...sql.matchAll(/raise exception '(\w+)'/g)].map(m => m[1]);
 ok(sqlErrs.length > 0 && sqlErrs.every(e => e in S.PLAN_ERRORS), `toutes les erreurs de la base sont traduites par le serveur (${[...new Set(sqlErrs)].join(', ')})`);
 ok(/PLAN_MAX_FLOORS = 12\b/.test(plan) && /PLAN_MAX_CUBES = 60\b/.test(plan) && P.MAX_FLOORS === 12 && P.MAX_CUBES === 60 && /PLAN_MAX_CHARS = 300000/.test(plan) && /length\(p_plan::text\) > 300000/.test(sql), 'mêmes limites partout : site, serveur, base (12 étages, 60 cubes, 300 000 caractères)');
 ok(!/sell_price|buy_price|\bprice\b|\bqty\b|received|total/i.test(plan.replace(/\/\/.*$/gm, '')), 'le bloc ne lit ni n\'écrit aucun prix, stock ni montant');
+
+
+// ---------- 5) Plan de zones (phase 1) : le serveur nettoie la grille comme le site, et ne l'efface jamais ----------
+const Z = await import('../src/utils/zonePlan');
+const gridR = (): unknown => {
+  const pick = <T,>(a: T[]): T => a[Math.floor(rnd() * a.length)];
+  const ids: unknown[] = ['home', 'a', 'b', 'c', 'd', 'x y', '', 5, null, 'z'.repeat(41)];
+  return rnd() < .15 ? pick<unknown>([null, 5, 'x', [], true]) : {
+    cols: pick<unknown>([undefined, 0, 1, 2, 3, 6, 7, 2.6, NaN, '3', -1]), rows: pick<unknown>([undefined, 0, 1, 2, 3, 6, 7, 1.4, 'x']),
+    slots: rnd() < .1 ? pick<unknown>(['a', 5, null, {}]) : Array.from({ length: Math.floor(rnd() * 40) }, () => (rnd() < .3 ? null : pick(ids))),
+    zones: rnd() < .1 ? pick<unknown>(['a', 5, null]) : Array.from({ length: Math.floor(rnd() * 8) }, () => (rnd() < .1 ? pick<unknown>([null, 3, 'a']) : { id: pick(ids), name: pick<unknown>(['  Cave  ', '', 'x'.repeat(40), 5, undefined, 'A  B']), color: pick<unknown>(['#F4D35E', '#000', 5, undefined, '#6D2E46']), status: pick<unknown>(['blocked', 'active', 'x', undefined]) })),
+  };
+};
+let gs = 0, gd: any = null; for (let i = 0; i < 4000; i++) { const raw = gridR(); const a = J(S.gridClean(raw)), b = J(Z.cleanGrid(raw)); if (a === b) gs++; else if (!gd) gd = { raw, a, b }; }
+ok(gs === 4000, `grille : le nettoyage du serveur donne EXACTEMENT celui du site sur 4000 cas au hasard${gd ? ' (écart : ' + JSON.stringify(gd).slice(0, 300) + ')' : ''}`);
+const g1 = { cols: 2, rows: 1, slots: ['home', 'a'], zones: [{ id: 'home', name: 'Accueil', color: '#F4D35E', status: 'active' }, { id: 'a', name: 'Cave', color: '#C8B6FF', status: 'blocked' }] };
+ok(J(S.planCleanFull({ floors: [], grid: g1 }).grid) === J(g1), 'plan : une grille valide est gardée telle quelle');
+ok(S.planCleanFull({ floors: [] }).grid === undefined && J(S.planCleanFull({ floors: [] })) === J(S.planClean({ floors: [] })), 'plan : sans grille, le résultat est celui d\'avant (aucune clé « grid »)');
+reset(); rpcResult = { data: { conflict: false, version: 6, plan: { floors: [], grid: g1 } }, error: null }; r = res(); await S.posPlanSaveRoute({ body: { storage_id: 'main', base_version: 5, plan: { floors: [], grid: g1 } } }, r, seller);
+ok(r.code === 200 && J(sv()!.args.p_plan.grid) === J(g1) && !calls.some(c => c.fn === 'df_get_stock_plan'), 'enregistrer : un plan AVEC grille l\'enregistre (sans relire la base)');
+reset(); rpcResult = { data: { conflict: false, version: 6, plan: { floors: [], grid: g1 } }, error: null }; r = res(); await S.posPlanSaveRoute({ body: { storage_id: 'main', base_version: 5, plan: { floors: [] } } }, r, seller);
+ok(r.code === 200 && calls[0].fn === 'df_get_stock_plan' && J(sv()!.args.p_plan.grid) === J(g1), 'enregistrer : un envoi SANS grille (ancien écran) garde la grille déjà enregistrée, il ne l\'efface jamais');
+reset(); rpcResult = { data: { plan: { floors: [], grid: g1 }, version: 3 }, error: null }; r = res(); await S.posPlanRoute({ query: { storage: 'main' } }, r, seller);
+ok(r.code === 200 && J(r.body.plan.grid) === J(g1), 'lire : le plan renvoyé contient la grille de zones');
+reset(); rpcResult = { data: { plan: { floors: [] }, version: 0 }, error: null }; r = res(); await S.posPlanRoute({ query: { storage: 'main' } }, r, seller);
+ok(r.code === 200 && r.body.plan.grid === undefined, 'lire : pas de grille enregistrée = pas de clé « grid » (le site prend la grille de départ)');
 
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 process.exit(fails ? 1 : 0);
