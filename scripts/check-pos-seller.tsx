@@ -58,8 +58,8 @@ ok(fav[0].favorite === true && fav.slice(1).every(x => x.favorite === false), 'v
 ok(S.sellerAsProducts(fav)[0].favorite === true && S.sellerAsProducts(fav)[1].favorite === false, 'vendeur : le favori suit jusqu\'à la carte produit');
 const sellerPage = fs.readFileSync('src/views/PosSellerPage.tsx', 'utf8');
 ok(/<PosTopBar[\s\S]{0,2400}onSort: setSort[\s\S]{0,120}hide: \['week', 'month'\]/.test(sellerPage), 'page vendeur : tri dans la barre du haut, SANS « Plus vendus » (il n\'a pas les chiffres de vente)');
-ok(/cols, onCols: setCols/.test(sellerPage) && /className=\{gridClass\(cols\)\}/.test(sellerPage) && !/grid-cols-2 sm:grid-cols-3 xl:grid-cols-4/.test(sellerPage), 'page vendeur : colonnes réglables, plus de grille écrite en dur');
-ok(/searchProducts\(products, qty, query, 60, sort\)/.test(sellerPage) && /noSold\(loadPosSort\(\)\)/.test(sellerPage), 'page vendeur : le tri est donné à la recherche ; un tri « Plus vendus » gardé sur l\'appareil par le responsable est ignoré');
+ok(/cols, onCols: setCols/.test(sellerPage) && /gridClass\(cols\)/.test(sellerPage) && !/grid-cols-2 sm:grid-cols-3 xl:grid-cols-4/.test(sellerPage), 'page vendeur : colonnes réglables, plus de grille écrite en dur');
+ok(/searchProducts\(zoneProducts, qty, query, 60, sort\)/.test(sellerPage) && /zoneBarOn \? productsInView\(grid, view, products, searching\) : products/.test(sellerPage) && /noSold\(loadPosSort\(\)\)/.test(sellerPage), 'page vendeur : le tri est donné à la recherche ; un tri « Plus vendus » gardé sur l\'appareil par le responsable est ignoré');
 const dev = fs.readFileSync('src/utils/posDevice.ts', 'utf8');
 ok(/loadPosSort/.test(sellerPage) && /savePosSort/.test(sellerPage) && /loadPosCols/.test(sellerPage) && /savePosCols/.test(sellerPage), 'page vendeur : les réglages d\'affichage passent par utils/posDevice.ts');
 ok(!/sale|cart|panier|vente|amount|total/i.test(dev.replace(/\/\/.*$/gm, '')), 'posDevice.ts : aucun mot de vente, de panier ou de montant dans le code (seulement tri et colonnes)');

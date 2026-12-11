@@ -78,6 +78,30 @@ const P = await import('../src/utils/posSeller');
 const sp = P.cleanSellerProducts([{ id: 'p1', name: 'A', sell_price_ar: 100, zone_id: 'zcave' }, { id: 'p2', name: 'B', sell_price_ar: 100 }, { id: 'p3', name: 'C', sell_price_ar: 100, zone_id: 5 }]);
 ok(sp[0].zone_id === 'zcave' && sp[1].zone_id === '' && sp[2].zone_id === '', 'Caisse : la zone du produit est lue avec prudence (texte valide, sinon vide)');
 
+// ---- Caisse : vue par zone (phase 3) ----
+const V = await import('../src/utils/zoneView');
+const W = await import('../src/utils/useSwipe');
+const zg = Z.setBlocked(Z.addZone(Z.addZone(Z.addRow(Z.addCol(Z.defaultGrid())!)!, 1, 'Cave', Z.ZONE_COLORS[1], ids)!.grid, 2, 'Fruits', Z.ZONE_COLORS[2], ids)!.grid, 'z' + (k), true);
+const zCave = zg.slots[1]!, zFruits = zg.slots[2]!;
+ok(!V.showZoneBar(Z.defaultGrid()) && V.showZoneBar(zg), 'la barre des zones se montre seulement avec au moins deux zones (« Accueil » seule : page comme avant)');
+ok(V.viewItems(zg, 'Favoris').map(i => i.name).join() === 'Favoris,Accueil,Cave,Fruits' && V.viewItems(zg, 'Favoris')[0].kind === 'fav' && V.viewItems(zg, 'F').find(i => i.id === zFruits)?.blocked === true, 'la barre : « Favoris », puis les zones dans l\'ordre du plan ; la zone bloquée est marquée');
+const prods = [{ id: 'a' }, { id: 'b', zone_id: zCave, favorite: true }, { id: 'c', zone_id: 'inconnue' }, { id: 'd', zone_id: zFruits }, { id: 'e', favorite: true }];
+const ofView = (v: string) => prods.filter(p => V.inView(zg, v, p)).map(p => p.id).join('');
+ok(ofView('home') === 'ace' && ofView(zCave) === 'b' && ofView(zFruits) === 'd' && ofView(V.FAV_VIEW) === 'be', 'chaque vue montre ses produits : sans zone ou zone inconnue = « Accueil » ; Favoris = les favoris de toutes les zones');
+ok(V.resolveView(zg, 'zsupprimee') === 'home' && V.resolveView(zg, V.FAV_VIEW) === 'fav' && V.resolveView(zg, zCave) === zCave, 'une zone supprimée : on revient dans « Accueil »');
+ok(V.productsInView(zg, zCave, prods, true).length === 5 && V.productsInView(zg, zCave, prods, false).map(p => p.id).join('') === 'b', 'en recherche : tous les produits (toutes zones) ; sinon ceux de la vue');
+ok(V.stepView(zg, 'fav', 1) === 'home' && V.stepView(zg, 'home', 1) === zCave && V.stepView(zg, zFruits, 1) === zFruits && V.stepView(zg, 'fav', -1) === 'fav' && V.stepView(zg, zCave, -1) === 'home', 'glisser : zone suivante ou précédente, sans boucle (on reste au bout)');
+ok(V.isBlockedProduct(zg, prods[3]) && !V.isBlockedProduct(zg, prods[0]) && !V.isBlockedProduct(zg, prods[2]) && !V.isBlockedProduct(zg, undefined), 'zone bloquée : ses produits ne se vendent pas ; les autres oui');
+ok(V.zoneNameOf(zg, prods[1]) === 'Cave' && V.zoneNameOf(zg, prods[2]) === 'Accueil' && V.zoneNameOf(zg, prods[0]) === 'Accueil', 'nom de la zone d\'un produit (écrit sur sa carte pendant une recherche)');
+ok(W.swipeOf(-80, 10, 200) === 'left' && W.swipeOf(90, -20, 300) === 'right' && W.swipeOf(-40, 0, 100) === null && W.swipeOf(-80, 70, 200) === null && W.swipeOf(-120, 5, 900) === null, 'glissement : net (60 px et plus, plutôt horizontal, rapide) ; un défilement vertical ou une pression longue ne change pas de zone');
+
+// ---- la page de vente est bien branchée (lecture du code) ----
+const fs = await import('node:fs');
+const page = fs.readFileSync('src/views/PosSellerPage.tsx', 'utf8');
+ok(/\{zoneBarOn && <PosZoneBar /.test(page) && /useZoneGrid\(current\?\.id\)/.test(page) && /\.\.\.\(zoneBarOn && !searching \? swipe : \{\}\)/.test(page), 'page de vente : barre des zones et glissement seulement quand il y a au moins deux zones (sinon la page est comme avant)');
+ok(/isBlockedProduct\(grid, p\)\) \{ setMsg/.test(page) && /p && !isBlockedProduct\(grid, p\) \? apply\(cartAdd/.test(page) && /if \(!isBlockedProduct\(grid, h\.product\)\) setHoldId/.test(page), 'page de vente : un produit d\'une zone bloquée ne s\'ajoute pas au ticket (ajout, quantité tenue, « Entrée »)');
+ok(/onChange=\{id => \{ setZoneView\(id\); setQuery\(''\); \}\}/.test(page) && /setZoneView\(HOME_ID\)/.test(page), 'page de vente : toucher une zone vide la recherche ; changer de stockage revient dans « Accueil »');
+
 // ---- au hasard : toujours propre, et propre deux fois = propre une fois ----
 let seed = 777; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 let bad = 0;

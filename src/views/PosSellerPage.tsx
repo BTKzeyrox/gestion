@@ -36,6 +36,11 @@ import { PosSoundToggle } from '../components/pos/PosSoundToggle';
 import { PosFlash } from '../components/pos/PosFlash';
 import { posSaleFail, posSaleOk } from '../utils/posFeedback';
 import { StockPlan } from '../components/pos/StockPlan';
+import { useZoneGrid } from '../utils/useZoneGrid';
+import { PosZoneBar } from '../components/pos/PosZoneBar';
+import { useSwipe } from '../utils/useSwipe';
+import { FAV_VIEW, isBlockedProduct, productsInView, resolveView, showZoneBar, stepView, viewItems, zoneNameOf } from '../utils/zoneView';
+import { HOME_ID, zoneById } from '../utils/zonePlan';
 import { useStockPlan } from '../utils/useStockPlan'; // le plan du stock est partagé par le serveur ; ce hook en garde une copie sur l'appareil (la page ne touche jamais le stockage local)
 import { locate, placeText } from '../utils/stockPlan';
 import { cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type Cart } from '../utils/pos';
@@ -116,10 +121,18 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const spaces = useMemo(() => sellerSpaces(list, spaceNames), [list, spaceNames]);
   const current = spaces.find(s => s.id === (mySpace ?? spaceId)) ?? spaces[0]; // inconnu ou disparu = le premier
   const shown = useMemo(() => (current ? sellerInSpace(list, current.id) : list), [list, current]);
-  const pickSpace = (id: string) => { if (cart.length > 0 || !current || id === current.id) return; setSpaceId(id); savePosSpace(id); setQuery(''); };
+  const pickSpace = (id: string) => { if (cart.length > 0 || !current || id === current.id) return; setSpaceId(id); savePosSpace(id); setQuery(''); setZoneView(HOME_ID); };
   const products = useMemo(() => sellerAsProducts(shown), [shown]);
   const qty = useMemo(() => sellerQty(shown), [shown]);
-  const hits = useMemo(() => searchProducts(products, qty, query, 60, sort), [products, qty, query, sort]);
+  const grid = useZoneGrid(current?.id); // zones du stockage (copie gardée sur l'appareil) ; « Accueil » seule = la page reste comme avant
+  const [zoneView, setZoneView] = useState<string>(HOME_ID); // zone affichée (ou « Favoris »)
+  const view = resolveView(grid, zoneView);
+  const zoneBarOn = showZoneBar(grid);
+  const searching = query.trim() !== '';
+  const zoneProducts = useMemo(() => (zoneBarOn ? productsInView(grid, view, products, searching) : products), [zoneBarOn, grid, view, products, searching]); // en recherche : tous les produits, toutes zones
+  const hits = useMemo(() => searchProducts(zoneProducts, qty, query, 60, sort), [zoneProducts, qty, query, sort]);
+  const swipe = useSwipe(dir => setZoneView(stepView(grid, view, dir === 'left' ? 1 : -1))); // glisser à gauche = zone suivante, à droite = précédente
+  const blockedView = zoneBarOn && !searching && view !== FAV_VIEW && zoneById(grid, view)?.status === 'blocked';
   const sp = useStockPlan(current?.id ?? '', planOpen); const plan = sp.plan; // plan partagé par le serveur ; copie sur l'appareil par le hook
   const planProducts = useMemo(() => products.map(p => ({ id: p.id, name: p.name })), [products]);
   const litIds = useMemo(() => new Set(query.trim() ? hits.filter(h => !h.fuzzy).map(h => h.product.id) : []), [hits, query]); // les cubes des produits trouvés s'allument
@@ -155,12 +168,13 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   };
   const add = (id: string) => {
     const p = products.find(x => x.id === id); if (!p) return;
+    if (isBlockedProduct(grid, p)) { setMsg(t(`« ${p.name} » est dans une zone bloquée : il ne se vend pas.`, `“${p.name}” is in a blocked zone: it cannot be sold.`)); return; }
     if ((qty.get(id) ?? 0) <= 0) { setMsg(t(`« ${p.name} » est épuisé.`, `“${p.name}” is out of stock.`)); return; }
     if (apply(cartAdd(cart, p, 1), p.name)) tap('light');
   };
   const addHeldQuantity = (id: string, value: string): boolean => {
     const p = products.find(x => x.id === id);
-    return p ? apply(cartAdd(cart, p, value), p.name) : false;
+    return p && !isBlockedProduct(grid, p) ? apply(cartAdd(cart, p, value), p.name) : false;
   };
   const step = (id: string, d: 1 | -1) => { const p = products.find(x => x.id === id); if (p) apply(cartStep(cart, p, d), p.name); };
   const setQty = (id: string, v: string): boolean => { const p = products.find(x => x.id === id); return p ? apply(cartSetQty(cart, p, v), p.name) : false; };
@@ -353,22 +367,26 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
             {topBar(true)}
             {planOpen && <StockPlan plan={plan} onChange={sp.setPlan} products={planProducts} query={query} litIds={litIds} chipsHost={wide ? chipsHost : null} onClose={() => setPlanOpen(false)} sync={sp.sync} notice={sp.notice} onRetry={sp.retry} onDismissNotice={sp.dismissNotice} t={t} />}
             {!planOpen && (<>
+            {zoneBarOn && <PosZoneBar items={viewItems(grid, t('Favoris', 'Favorites'))} value={searching ? '' : view} onChange={id => { setZoneView(id); setQuery(''); }} t={t} />}
+            {blockedView && <p role="status" className="text-sm text-amber-300" data-pos-zone-blocked>{t('Zone bloquée : ses produits ne se vendent pas.', 'Blocked zone: its products cannot be sold.')}</p>}
             {msg && <p role="alert" className="text-sm text-amber-300">{msg}</p>}
             {loadError && <p role="alert" className="text-sm text-amber-300" data-pos-seller-error>{loadError}</p>}
+            <div className="touch-pan-y min-h-[40vh]" data-pos-zone-area {...(zoneBarOn && !searching ? swipe : {})}>
             {loading && list.length === 0 && !loadError ? (
               <p className="text-sm text-slate-400 py-8 text-center">{t('Chargement des produits…', 'Loading products…')}</p>
             ) : list.length === 0 ? (
               !loadError && <p className="text-sm text-slate-400 py-8 text-center">{t('Aucun produit à vendre pour le moment (il faut un prix de vente). Prévenez le responsable.', 'No product to sell for now (a selling price is needed). Tell the manager.')}</p>
             ) : hits.length === 0 ? (
-              <p className="text-sm text-slate-400 py-8 text-center">{t('Aucun produit ne correspond.', 'No product matches.')}</p>
+              <p className="text-sm text-slate-400 py-8 text-center">{zoneBarOn && !searching ? (view === FAV_VIEW ? t('Aucun produit favori.', 'No favorite product.') : t('Cette zone est vide.', 'This zone is empty.')) : t('Aucun produit ne correspond.', 'No product matches.')}</p>
             ) : (
               <>
                 {hits.every(h => h.fuzzy) && <p role="status" className="text-xs text-amber-300 pb-2" data-pos-fuzzy-note>{t('Résultats proches de votre recherche (faute de frappe ?). Touchez le bon produit.', 'Results close to your search (typo?). Tap the right product.')}</p>}
-              <div className={gridClass(cols)} data-pos-grid>
-                {hits.map(h => <PosProductCard key={h.product.id} dense={densityOf(cols)} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} onHold={() => setHoldId(h.product.id)} place={placeText(locate(plan, h.product.id))} t={t} />)}
+              <div className={`${gridClass(cols)}${blockedView ? ' opacity-60' : ''}`} data-pos-grid>
+                {hits.map(h => <PosProductCard key={h.product.id} dense={densityOf(cols)} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} onHold={() => { if (!isBlockedProduct(grid, h.product)) setHoldId(h.product.id); }} place={zoneBarOn && (searching || view === FAV_VIEW) ? zoneNameOf(grid, h.product) : placeText(locate(plan, h.product.id))} t={t} />)}
               </div>
               </>
             )}
+            </div>
             </>)}
           </section>
           {planOpen ? <aside ref={setChipsHost} className="hidden lg:block lg:sticky lg:top-2" data-pos-plan-side /> : <aside className="hidden lg:block lg:sticky lg:top-2">{ticket}</aside>}

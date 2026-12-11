@@ -913,7 +913,8 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `usePerformance.ts` | Performance des salariés (module 3, M3.3) : branche les règles pures (performanceScore.ts) sur les données du site. |
 | `useSellerOffline.ts` | Caisse du vendeur HORS LIGNE (C14) : branche la file des ventes (règles : utils/posSellerOffline.ts) sur la page. Garde la file sur l'appareil par utils/posSellerDevice.ts (la page ne touche JAMAIS le stockage local). |
 | `useStockPlan.ts` | Plan du stock du vendeur : garde le plan du stockage choisi, le PARTAGE par le serveur (routes pos-plan et pos-plan-save, table df_stock_plans) et en garde une copie sur l'appareil (par stockPlanDevice, seule porte vers le stockage local). |
-| `useZoneGrid.ts` | Lit la grille de zones d'un stockage (route pos-plan) pour les formulaires de produit. Hors ligne ou en erreur : la grille de départ (« Accueil » seule), donc le choix de zone reste caché et rien n'est changé. |
+| `useSwipe.ts` | Glissement horizontal d'un doigt (ou d'une souris) sur un élément : gauche ou droite. Le défilement vertical reste celui du navigateur (mettre `touch-pan-y` sur l'élément). |
+| `useZoneGrid.ts` | Lit la grille de zones d'un stockage (route pos-plan). Une copie est gardée sur l'appareil : sans réseau, la dernière grille connue sert encore (les produits restent dans leurs zones). Jamais de copie = la grille de départ (« Accueil » seule), donc rien ne change à l'écran. |
 | `viewportWidth.ts` | Largeur de l'écran en pixels du site, fiable APRÈS une rotation (téléphone ou tablette). |
 | `workChecks.ts` | Contrôles du travail saisi (module 26, M26.8) : boîtes déclarées contre entrées en Stock, boîtes par heure, régularité. Règles pures, sans écran, sans serveur. |
 | `workDays.ts` | Jours de travail réglables (Réglages) : 0 = dimanche … 6 = samedi. Par défaut lundi à samedi (le dimanche est un jour de repos). Pur : sans écran ni serveur. |
@@ -926,6 +927,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `workTypes.ts` | Types de travail, modes de paie et modèles d'entreprise (module 26, M26.2) : règles pures, SANS écran, SANS serveur, SANS réseau, SANS horloge. |
 | `xlsxA4.ts` | Excel au format A4 (règle de BTK) : Times New Roman 12, page A4 prête à imprimer, texte jamais rétréci. |
 | `zonePlan.ts` | Plan de zones du vendeur : règles pures (grille, zones, lignes, colonnes, bloquer, supprimer), sans écran, sans réseau, sans stockage. |
+| `zoneView.ts` | Caisse du vendeur : quelle zone est affichée, quels produits elle montre, et comment on passe d'une zone à l'autre. Règles pures, sans écran ni réseau. |
 
 **Santé du site : moteur (`src/utils/health/`)**
 
@@ -1140,7 +1142,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `SheetForm.tsx` | Vue Formulaire d'un tableau : une fiche par ligne avec champs étiquetés, recherche et navigation, lisible sur téléphone. |
 | `SheetOutboxBanner.tsx` | Feuilles du jour gardées sur le téléphone (M27.9) : « N feuille(s) en attente » + « Envoyer maintenant », et les feuilles refusées au renvoi avec la raison écrite. |
 | `ShortcutsHelp.tsx` | Liste des raccourcis clavier (touche « ? »). Utilisé par : App.tsx. Contenu : utils/shortcuts.ts (SHORTCUT_LIST). |
-| `SideMenu.tsx` | Menu latéral des appli plein écran (gestionnaire et vendeur) : un bouton « trois barres » ouvre un panneau à gauche ; on touche une rubrique, le panneau se ferme et la page de cette rubrique s'ouvre. « Déconnexion » est tout en bas du panneau. |
+| `SideMenu.tsx` | (11/12) Publié sur Vercel : relancé par un 2e commit car le premier n'avait pas déclenché de déploiement. |
 | `Sidebar.tsx` | Menu de gauche : profil, entrées de navigation selon le rôle, pastilles de comptage et boutons de thème, déconnexion et signalement. |
 | `SignupSettings.tsx` | Réglages, section Inscriptions : le responsable ouvre ou ferme la création de compte. |
 | `SmartField.tsx` | Champ de saisie intelligent d'une colonne de tableau : dates, nombres, montants, téléphone, heure et suggestions de texte. |

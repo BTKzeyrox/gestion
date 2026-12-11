@@ -43,7 +43,7 @@ export function cleanSellerProducts(raw: unknown): SellerProduct[] {
 }
 /** Les mêmes produits dans la forme que les composants de la Caisse attendent (prix d'achat à 0 : le vendeur ne le connaît pas). */
 export const sellerAsProducts = (list: SellerProduct[]): Product[] =>
-  list.map(p => ({ id: p.id, name: p.name, category: p.category, unit: p.unit, buy_price_ar: 0, sell_price_ar: p.sell_price_ar, alert_threshold: p.alert_threshold, photo_url: p.photo_url, storage_id: p.storage_id, favorite: p.favorite }));
+  list.map(p => ({ id: p.id, name: p.name, category: p.category, unit: p.unit, buy_price_ar: 0, sell_price_ar: p.sell_price_ar, alert_threshold: p.alert_threshold, photo_url: p.photo_url, storage_id: p.storage_id, favorite: p.favorite, zone_id: p.zone_id || undefined }));
 /** Les stockages qu'un vendeur voit : ceux de ses produits (« main » d'abord, puis les autres), nommés avec les vrais noms reçus du serveur (« Stockage 1, 2… » à défaut). Un seul = pas de choix à faire. */
 export function sellerSpaces(list: SellerProduct[], names: Record<string, string> = {}): { id: string; name: string }[] {
   const ids = [...new Set(list.map(productStorage))].sort((a, b) => (a === DEFAULT_STORAGE_ID ? -1 : b === DEFAULT_STORAGE_ID ? 1 : a.localeCompare(b)));
