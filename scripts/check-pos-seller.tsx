@@ -28,7 +28,7 @@ const tFr = (fr: string, _en: string) => fr, tEn = (_fr: string, en: string) => 
 // ---------- 1) Qui peut vendre (et le serveur dit pareil) ----------
 const src = read('supabase/functions/df-api/index.ts');
 const blockStart = src.indexOf('// ===== BEGIN POS'), blockEnd = src.indexOf('// ===== END POS =====');
-const server = new Function(`${transformSync(src.slice(blockStart, blockEnd), { loader: 'ts' }).code}\nreturn { posCanSell, posCleanSale, posSoldAt };`)() as { posCanSell: (me: any) => boolean; posCleanSale: (b: any) => any; posSoldAt: (raw: unknown, now: number) => unknown };
+const server = new Function(`${transformSync(src.slice(src.indexOf('// ===== BEGIN ROLES'), src.indexOf('// ===== END ROLES =====')) + src.slice(blockStart, blockEnd), { loader: 'ts' }).code}\nreturn { posCanSell, posCleanSale, posSoldAt };`)() as { posCanSell: (me: any) => boolean; posCleanSale: (b: any) => any; posSoldAt: (raw: unknown, now: number) => unknown };
 const users: any[] = [
   null, undefined, {}, { role: 'admin' }, { role: 'admin', can_sell: false }, { role: 'accountant', can_sell: true }, { role: 'employee' }, { role: 'employee', can_sell: true }, { role: 'employee', can_sell: false },
   { role: 'team_lead', can_sell: true }, { role: 'team_lead' }, { role: 'employee', can_sell: true, entry_only: true }, { role: 'employee', can_sell: 'true' }, { role: 'employee', can_sell: 1 },

@@ -58,7 +58,9 @@ eq(src.includes('const isTrackedRole = (role: unknown): boolean => role === "emp
 eq(fn('queueRoute').includes("me.role !== 'employee'"), true, 'file d\'attente : réservée aux opérateurs');
 const syncSrc = fn('sync');
 eq(syncSrc.includes('!canWriteMoneyCol(me.role, col)'), true, 'sync : écriture d\'argent filtrée par rôle');
-eq((syncSrc.match(/isMoneyRole\(me\.role\) && MONEY_COLS\.includes\(col\)/g) || []).length, 2, 'sync : le Comptable passe seulement sur les collections d\'argent (écriture et suppression)');
+eq((src.match(/isMoneyRole\(me\.role\) && MONEY_COLS\.includes\(col\)/g) || []).length, 1, 'sync : le Comptable passe seulement sur les collections d\'argent (règle canMoneyCol)');
+eq((syncSrc.match(/!admin && !canMoneyCol\(me, col\)/g) || []).length, 2, 'sync : écriture et suppression passent par canMoneyCol (Comptable : argent ; chef gestionnaire : produits, stock, caisse, clients)');
+eq(/const POS_COLS: string\[\] = \["products", "stock", "cash", "clients"\];/.test(src), true, 'sync : le chef gestionnaire n\'a que produits, stock, caisse et clients');
 eq(src.includes("['employee', 'accountant', 'team_lead'].includes(user.role)") && src.includes("user.role === 'admin'"), true, 'vacations : opérateur, comptable et chef d\'équipe (jamais le responsable)');
 eq(/!isOperator\(user\.role\)\) return null/.test(src), true, 'maintenance : seulement les opérateurs');
 const cu = fn('createUser');
@@ -87,7 +89,7 @@ eq(/const staff = users\.filter\(u => u\.role !== 'employee' && u\.role !== 'adm
 eq(/export type UserRole = 'admin' \| 'employee' \| 'accountant' \| 'team_lead'/.test(types), true, 'Type UserRole : 4 rôles');
 // côté site : l'argent est ouvert au Comptable, tout le reste reste réservé au responsable
 const money = ['addCash', 'updateCash', 'deleteCash', 'saveInvoiceDraft', 'deleteInvoiceDraft', 'addClient', 'updateClient', 'setClientActive', 'deleteClient', 'addSupplier', 'updateSupplier', 'setSupplierActive', 'deleteSupplier', 'addProduct', 'updateProduct', 'deleteProduct', 'addStockMove', 'deleteStockMove'];
-for (const f of money) { const mm = new RegExp(`  (?:async )?${f}\\([\\s\\S]{0,260}?\\n    if \\(([^\\n]*)\\) return`).exec(store); eq(!!mm && mm[1].includes('isMoneyRole'), true, `store.${f} : admin ou Comptable`); }
+for (const f of money) { const mm = new RegExp(`  (?:async )?${f}\\([\\s\\S]{0,260}?\\n    if \\(([^\\n]*)\\) return`).exec(store); eq(!!mm && (mm[1].includes('isMoneyRole') || mm[1].includes('canUsePosData')), true, `store.${f} : admin ou Comptable`); }
 for (const f of ['publishNews', 'deleteNews', 'togglePinNews']) { const mm = new RegExp(`  (?:async )?${f}\\([\\s\\S]{0,340}?role !== 'admin'`).exec(store); eq(!!mm, true, `store.${f} : reste réservé au responsable`); }
 
 console.log(fails ? `\n${fails} contrôle(s) en échec` : '\nRôles : tout est bon.');

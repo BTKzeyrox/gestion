@@ -55,7 +55,7 @@ ok(authAt < src.indexOf('action === "login"') === false && src.indexOf('action =
 const state = (src.match(/async function state\(req: any, res: any, me: any\) \{[\s\S]*?\n}\n/) || [''])[0];
 const sellerBranch = state.indexOf("if (me.role === 'seller') return res.json(posSellerState(");
 ok(sellerBranch > 0 && sellerBranch < state.indexOf('sb.from(') && sellerBranch < state.indexOf('touchPresence'), 'state : la branche Vendeur est AVANT toute lecture de la base et avant la présence (aucune autre donnée n\'est même lue)');
-const pos = js(blk('// ===== BEGIN POS', '// ===== END POS ====='), 'return { posCanSell, posCanReturn, posSellerState, posSalesScope };') as any;
+const pos = js(blk('// ===== BEGIN ROLES', '// ===== END ROLES =====') + blk('// ===== BEGIN POS', '// ===== END POS ====='), 'return { posCanSell, posCanReturn, posSellerState, posSalesScope };') as any;
 const COLS = ['users', 'posts', 'messages', 'settings', 'cash', 'products', 'stock', 'securityLogs'];
 const me = { id: 'v1', role: 'seller', name: 'Rova', username: 'rova', hr: { salaire: 'SECRET' } };
 const st = pos.posSellerState(COLS, me, '2026-12-02T00:00:00Z', (u: any) => { const { hr: _h, ...rest } = u; return rest; });

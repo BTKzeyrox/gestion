@@ -10,7 +10,7 @@ const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.log(`ECH
 const src = fs.readFileSync('supabase/functions/df-api/index.ts', 'utf8');
 const sql = fs.readFileSync('supabase/migrations/20261207_create_df_stock_plans.sql', 'utf8').replace(/^--.*$/gm, '');
 const grab = (a: string, b: string): string => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error(`bloc introuvable : ${a}`); return src.slice(i, j); };
-const pos = grab('// ===== BEGIN POS', '// ===== END POS =====');
+const pos = grab('// ===== BEGIN ROLES', '// ===== END ROLES =====') + grab('// ===== BEGIN POS', '// ===== END POS =====');
 const posRoutes = grab('const posFail = ', 'async function posDiscountRule');
 const plan = grab('// ===== BEGIN STOCKPLAN', '// ===== END STOCKPLAN =====');
 const js = transformSync(`${pos}\n${posRoutes}\n${plan}\nreturn { planClean, planErrorOf, planVersion, posPlanRoute, posPlanSaveRoute, PLAN_ERRORS, planStorageKnown };`, { loader: 'ts', target: 'es2022' }).code;

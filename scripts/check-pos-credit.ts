@@ -194,7 +194,7 @@ ok(/credit && \(ps\.client_link !== true \|\| !this\.getClients\(\)\.some\(c => 
 ok(/if \(!built\.credit\) \{[\s\S]{0,200}this\.addCash\(built\.cash\)/.test(stt) && /if \(built\.amount >= 1\) \{[\s\S]{0,200}this\.addCash\(built\.cash\)/.test(stt), 'magasin : aucune ligne d\'argent pour une vente à crédit ; un retour n\'écrit de l\'argent que s\'il y a de l\'argent à rendre');
 const credBlock = stt.slice(stt.indexOf('Caisse C9-crédit : ventes à crédit'), stt.indexOf('Caisse du vendeur (C8'));
 ok(credBlock.length > 500 && !/this\.api\(|await |issueInvoice|saveInvoiceDraft|payInvoice|fetch\(/.test(credBlock), 'HORS LIGNE : ni appel serveur, ni facture, ni attente dans les méthodes de crédit (tout est écrit localement puis synchronisé)');
-ok(/receiveCreditPayment[\s\S]{0,300}isMoneyRole[\s\S]{0,260}client_link !== true/.test(credBlock) && /receiveClientPayment[\s\S]{0,300}isMoneyRole/.test(credBlock), 'magasin : encaisser une dette = responsable seul, réglage allumé');
+ok(/receiveCreditPayment[\s\S]{0,300}canUsePosData[\s\S]{0,260}client_link !== true/.test(credBlock) && /receiveClientPayment[\s\S]{0,300}canUsePosData/.test(credBlock), 'magasin : encaisser une dette = responsable seul, réglage allumé');
 ok(/ps\.payments === true \? method : 'cash'/.test(credBlock), 'magasin : un paiement de dette par mobile money ou carte exige aussi « Moyens de paiement »');
 ok(!/fetch\(|setInterval|setTimeout|Date\.now\(\)|new Date\(/.test(readFileSync('src/utils/posCredit.ts', 'utf8')), 'règles du crédit : ni réseau, ni horloge, ni minuteur');
 ok(/id: 'client_link'/.test(readFileSync('src/utils/posSettings.ts', 'utf8')), 'le réglage « Vente à crédit (client lié) » est dans l\'écran des réglages (éteint au départ)');

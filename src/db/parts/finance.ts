@@ -11,6 +11,7 @@ import { readCompany } from '../../utils/companyRules';
 import { isMoneyRole } from '../../utils/roles';
 import type { Entry, CloseState } from '../../utils/accounting';
 import { CashEntry, Quote, QuoteStatus, Invoice } from '../../types';
+import { canUsePosData } from '../../utils/gestionMode';
 
 export const financeMethods = defineMethods({
   /** Lignes d'argent (entrées et sorties). Toujours vide pour un employé : le serveur ne lui envoie rien. */
@@ -22,7 +23,7 @@ export const financeMethods = defineMethods({
   // Finances (responsable seulement ; le serveur revérifie chaque ligne). Les lignes partent avec la synchro habituelle.
   // En cas de refus, `error` est un code : 'admin' | 'kind' | 'amount' | 'date' | 'category' | 'missing'.
   addCash(d: CashDraft): { success: boolean; error?: string; id?: string } {
-    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
     const v = checkDraft(d);
     if (!v.ok) return { success: false, error: v.error };
     if (v.clean.supplier_id && !this.suppliers.some(s => s.id === v.clean.supplier_id)) return { success: false, error: 'supplier' };
@@ -34,7 +35,7 @@ export const financeMethods = defineMethods({
   },
 
   updateCash(id: string, d: CashDraft): { success: boolean; error?: string } {
-    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
     const old = this.cash.find(x => x.id === id);
     if (!old) return { success: false, error: 'missing' };
     const v = checkDraft(d);
@@ -47,7 +48,7 @@ export const financeMethods = defineMethods({
   },
 
   deleteCash(id: string): { success: boolean; error?: string } {
-    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
     if (!this.cash.some(x => x.id === id)) return { success: false, error: 'missing' };
     this.cash = this.cash.filter(x => x.id !== id);
     this.notify();

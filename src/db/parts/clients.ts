@@ -6,9 +6,9 @@ import { defineMethods } from './define';
 import { checkDeadline } from '../../utils/deadlines';
 import { checkTasks } from '../../utils/taskList';
 import { checkClientDraft, checkMissionClient, matchContract, MISSION_CLIENT_MESSAGE, normalizeName, type ClientDraft } from '../../utils/clients';
-import { isMoneyRole } from '../../utils/roles';
 import { ClientContract, Client } from '../../types';
 import { TASKS_MESSAGE, DEADLINE_MESSAGE } from '../storeShared';
+import { canUsePosData } from '../../utils/gestionMode';
 
 export const clientsMethods = defineMethods({
   getClients(): Client[] { return [...this.clients]; }, // admin seulement (l'opérateur n'en reçoit jamais)
@@ -16,7 +16,7 @@ export const clientsMethods = defineMethods({
   // Clients (responsable seulement ; le serveur revérifie chaque fiche). Codes d'erreur : 'admin' | 'name' | 'email' | 'terms' | 'price' | 'price_by_type' | 'duplicate' | 'missing' | 'in_use'.
   // Le statut d'un client n'est jamais enregistré : il se calcule (src/utils/clients.ts).
   addClient(d: ClientDraft): { success: boolean; error?: string; id?: string } {
-    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
     const v = checkClientDraft(d);
     if (!v.ok) return { success: false, error: v.error };
     if (this.clients.some(x => normalizeName(x.name) === normalizeName(v.clean.name))) return { success: false, error: 'duplicate' };
@@ -28,7 +28,7 @@ export const clientsMethods = defineMethods({
   },
 
   updateClient(id: string, d: ClientDraft): { success: boolean; error?: string } {
-    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
     const old = this.clients.find(x => x.id === id);
     if (!old) return { success: false, error: 'missing' };
     const v = checkClientDraft(d);
@@ -43,7 +43,7 @@ export const clientsMethods = defineMethods({
 
   /** Désactive (archive) ou réactive un client. Un client désactivé reste là avec ses missions et n'apparaît plus dans les listes de choix. */
   setClientActive(id: string, active: boolean): { success: boolean; error?: string } {
-    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
     if (!this.clients.some(x => x.id === id)) return { success: false, error: 'missing' };
     this.clients = this.clients.map(x => x.id === id ? { ...x, active, updated_at: new Date().toISOString() } : x);
     this.notify();
@@ -52,7 +52,7 @@ export const clientsMethods = defineMethods({
 
   /** Supprime une fiche seulement si aucune mission ni session ne la cite (le serveur refuse aussi) : sinon, on la désactive. */
   deleteClient(id: string): { success: boolean; error?: string } {
-    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
     if (!this.clients.some(x => x.id === id)) return { success: false, error: 'missing' };
     if (this.contracts.some(c => c.client_id === id) || this.posts.some(p => p.client_id === id)) return { success: false, error: 'in_use' };
     this.clients = this.clients.filter(x => x.id !== id);

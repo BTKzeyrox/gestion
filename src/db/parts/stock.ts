@@ -17,6 +17,7 @@ import type { PayMethod, PayParts, SalePay } from '../../utils/posPay';
 import { buildClientPayment, buildPayment, clientDebts, creditSales, paymentsOf, refundsOf, type ClientDebt, type CreditSale } from '../../utils/posCredit';
 import { todayMada } from '../../utils/stats';
 import { Product, StockMove } from '../../types';
+import { canUsePosData } from '../../utils/gestionMode';
 
 export const stockMethods = defineMethods({
   getProducts(): Product[] { return [...this.products]; },
@@ -85,7 +86,7 @@ export const stockMethods = defineMethods({
   getStockMoves(): StockMove[] { return [...this.stockMoves]; },
 
   addProduct(d: ProductDraft): { success: boolean; error?: string; id?: string } {
-    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
     const v = checkProductDraft(d);
     if (!v.ok) return { success: false, error: v.error };
     if (codeTaken(this.products, v.clean.code)) return { success: false, error: 'code_exists' };
@@ -99,7 +100,7 @@ export const stockMethods = defineMethods({
   },
 
   updateProduct(id: string, d: ProductDraft): { success: boolean; error?: string } {
-    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
     if (!this.products.some(x => x.id === id)) return { success: false, error: 'missing' };
     const v = checkProductDraft(d);
     if (!v.ok) return { success: false, error: v.error };
@@ -112,7 +113,7 @@ export const stockMethods = defineMethods({
 
   /** Marque ou démarque un produit favori de la Caisse (C13 / P4). Partagé : tout le monde voit le même favori. Responsable seulement. */
   setProductFavorite(id: string, favorite: boolean): { success: boolean; error?: string } {
-    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
     if (!this.products.some(x => x.id === id)) return { success: false, error: 'missing' };
     this.products = this.products.map(x => x.id === id ? { ...x, favorite: favorite === true, updated_at: new Date().toISOString() } : x);
     this.notify();
@@ -131,7 +132,7 @@ export const stockMethods = defineMethods({
 
   /** Supprime le produit ET tous ses mouvements (le serveur fait pareil). */
   deleteProduct(id: string): { success: boolean; error?: string } {
-    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
     if (!this.products.some(x => x.id === id)) return { success: false, error: 'missing' };
     if (this.purchases.some(o => (o.status === 'draft' || o.status === 'ordered') && o.lines.some(l => l.product_id === id))) return { success: false, error: 'in_use' };
     this.products = this.products.filter(x => x.id !== id);
@@ -145,7 +146,7 @@ export const stockMethods = defineMethods({
    * `withExpense` (entrée avec un prix payé) : crée aussi une dépense « Achats » du même montant, liée à l'entrée (S3.3).
    */
   addStockMove(d: MoveDraft, opts: { withExpense?: boolean; expenseAmount?: number; avgPrice?: boolean } = {}): { success: boolean; error?: string; id?: string; cashId?: string } {
-    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
     const v = checkMoveDraft(d);
     if (!v.ok) return { success: false, error: v.error };
     const p = this.products.find(x => x.id === v.clean.product_id);
@@ -179,7 +180,7 @@ export const stockMethods = defineMethods({
    * Refus : code d'erreur de `buildSale` ('empty' | 'price' | 'product' | 'stock' | 'received' | 'short' | 'date' | 'total'), `ids` = produits en cause ; 'admin' si ce n'est pas le responsable.
    */
   sellCart(cart: Cart, received: string | number, pay?: SalePay, discount?: DiscountInput, credit?: { client_id: string }): { success: boolean; error?: string; ids?: string[]; sale?: { no: string; total: number; gross: number; discount: number; received: number; change: number; count: number; pay: PayParts; credit?: string } } {
-    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
     const date = todayMada();
     const ps = this.getPosSettings(); // C9 : remises (plafond réglable, 20 % si non réglé) et arrondi à 50 Ar, éteints au départ
     const maxPct = ps.discount_free === true ? 100 : (ps.discount_max_pct ?? DEFAULT_MAX_PCT), gross = cartTotal(cart, this.products);
@@ -208,7 +209,7 @@ export const stockMethods = defineMethods({
    * Tout est écrit dans la même synchronisation, ou RIEN (retour en arrière si une écriture est refusée). Refus : 'admin' | 'sale' (vente inconnue) | 'empty' | 'qty' | 'date' | 'already' | 'error'.
    */
   returnSale(no: string, picks: CartLine[], kind: 'return' | 'cancel', opts: { reason?: string; restock?: boolean } = {}): { success: boolean; error?: string; amount?: number; value?: number; no?: string } {
-    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
     const sale = listSales(this.stockMoves).find(x => x.no === no);
     if (!sale) return { success: false, error: 'sale' };
     for (const p of picks) { // une unité entière (boîte, pièce) ne se rend jamais en morceaux
@@ -237,7 +238,7 @@ export const stockMethods = defineMethods({
    * La nouvelle vente est essayée à blanc d'abord (stock APRÈS le retour, montant reçu = payé + rendu) : rien n'est écrit si elle serait refusée. Vente à crédit : pas d'échange (retour d'abord). Refus : 'admin' | 'sale' | 'credit' | 'received' | + ceux de returnSale et sellCart.
    */
   exchangeSale(no: string, picks: CartLine[], cart: Cart, paid: string | number, opts: { reason?: string; restock?: boolean } = {}): { success: boolean; error?: string; ids?: string[]; refund?: number; sale?: { no: string; total: number } } {
-    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
     const sale = listSales(this.stockMoves).find(x => x.no === no);
     if (!sale) return { success: false, error: 'sale' };
     if (sale.credit) return { success: false, error: 'credit' };
@@ -265,7 +266,7 @@ export const stockMethods = defineMethods({
 
   /** Le client paie (en entier ou en partie) UNE vente à crédit. Jamais plus que ce qui reste à payer. Responsable seulement. */
   receiveCreditPayment(no: string, amount: string | number, method: PayMethod = 'cash', ref = ''): { success: boolean; error?: string; balanceAfter?: number } {
-    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
     const ps = this.getPosSettings();
     if (ps.client_link !== true) return { success: false, error: 'off' };
     const credit = this.getCreditSales().find(c => c.no === no);
@@ -280,7 +281,7 @@ export const stockMethods = defineMethods({
 
   /** Un client verse un montant : réparti sur ses ventes ouvertes, les plus anciennes d'abord. Tout est écrit ou rien. Responsable seulement. */
   receiveClientPayment(clientId: string, amount: string | number, method: PayMethod = 'cash', ref = ''): { success: boolean; error?: string; balanceAfter?: number; count?: number } {
-    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
     const ps = this.getPosSettings();
     if (ps.client_link !== true) return { success: false, error: 'off' };
     const debt = this.getClientDebts().find(d => d.client_id === clientId);
@@ -376,7 +377,7 @@ export const stockMethods = defineMethods({
    */
   applyWorkStock(postId: string): { done: boolean; skip?: string; error?: string } {
     try {
-      if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { done: false, skip: 'role' };
+      if (!canUsePosData(this.currentUser)) return { done: false, skip: 'role' };
       const post = this.posts.find(p => p.id === postId);
       const r = workStockMove(post, findWorkTypeById(post?.work_type, this.getCustomWorkTypes()), new Set<string>(this.products.map(p => p.id)), this.stockMoves);
       if (!('move' in r)) {
@@ -400,7 +401,7 @@ export const stockMethods = defineMethods({
   undoWorkStock(postId: string): boolean {
     try {
       const m = this.stockMoves.find(x => x.work_post_id === postId);
-      if (!m || !this.currentUser || !isMoneyRole(this.currentUser.role)) return false;
+      if (!m || !canUsePosData(this.currentUser)) return false;
       const r = this.deleteStockMove(m.id);
       if (!r.success) this.workStockNotice(postId, r.error || 'error');
       return r.success;
@@ -415,7 +416,7 @@ export const stockMethods = defineMethods({
 
   /** Supprime un mouvement (la quantité se recalcule). Refusé si cela rendrait le stock négatif. La dépense liée, s'il y en a une, reste : elle se supprime dans Finances. */
   deleteStockMove(id: string): { success: boolean; error?: string } {
-    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
     const m = this.stockMoves.find(x => x.id === id);
     if (!m) return { success: false, error: 'missing' };
     const rest = this.stockMoves.filter(x => x.id !== id);

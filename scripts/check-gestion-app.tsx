@@ -1,6 +1,7 @@
 // Contrôle de l'application PLEIN ÉCRAN du gestionnaire : qui entre, pages, sous-menus, câblage dans le site. L'essai sur navigateur réel est fait à la main (scratch).
 // Lancer : npm run check:gestion-app
 import fs from 'node:fs';
+import { transformSync } from 'esbuild';
 import { canManagePos, GESTION_PAGES, isGestionPage, isSettingPage, managerViews, settingPagesFor } from '../src/utils/gestionMode';
 
 let fails = 0, n = 0;
@@ -32,5 +33,23 @@ ok(/useEffect\(\(\) => \{ if \(!canManagePos\(user\)\) setGestionOn\(false\); \}
 ok(/StoragePage/.test(gest) && /GestionGraphs/.test(gest) && /GestionSettings/.test(gest) && /<PosPage forceTab=/.test(gest), 'pages : Caisse/Ventes (PosPage), Produits (StoragePage), Graphiques, Réglages');
 ok(/isAdmin \? <GraphsMoney/.test(gg.replace(/\{isAdmin && <GraphsMoney/, 'isAdmin ? <GraphsMoney')) && /const grp[^\n]*isAdmin \? group : 'stock'/.test(gg), 'graphiques : le chef ne voit que Stock (Argent contient les salaires)');
 ok(/settingPagesFor\(user\)/.test(gs) && /data-gestion-back-site/.test(gs) && /data-gestion-logout/.test(gs), 'réglages : sous-menus selon le rôle, Retour au site, Déconnexion');
+
+// ---- serveur : le chef gestionnaire (même règle que le site, et seulement 4 collections) ----
+const srv = src('supabase/functions/df-api/index.ts');
+const rolesBlock = srv.slice(srv.indexOf('// ===== BEGIN ROLES'), srv.indexOf('// ===== END ROLES ====='));
+const S: any = new Function(`${transformSync(rolesBlock, { loader: 'ts' }).code}\nreturn { posCanManage, canMoneyCol, POS_COLS, MONEY_COLS, isMoneyRole };`)();
+const people: any[] = [];
+for (const role of ['admin', 'accountant', 'team_lead', 'employee', 'seller']) for (const can of [undefined, true, false, 'true']) for (const eo of [undefined, true]) people.push({ role, can_manage_pos: can, entry_only: eo });
+ok(people.every(u => S.posCanManage(u) === canManagePos(u)) && S.posCanManage(null) === false, `serveur = site (posCanManage = canManagePos) sur ${people.length} cas`);
+const chef = { role: 'team_lead', can_manage_pos: true }, plain = { role: 'team_lead' }, acc = { role: 'accountant' };
+ok(['products', 'stock', 'cash', 'clients'].every(c => S.canMoneyCol(chef, c)), 'serveur : le chef gestionnaire passe sur produits, stock, caisse, clients');
+ok(['suppliers', 'purchases', 'invoices', 'quotes', 'entries', 'securityLogs', 'users', 'settings'].every(c => !S.canMoneyCol(chef, c)), 'serveur : le chef gestionnaire ne passe JAMAIS sur fournisseurs, achats, factures, devis, écritures, journal, comptes, réglages');
+ok(S.MONEY_COLS.every((c: string) => !S.canMoneyCol(plain, c)) && S.MONEY_COLS.every((c: string) => S.canMoneyCol(acc, c)), 'serveur : un chef sans l\'autorisation n\'a rien ; le Comptable garde toutes les collections d\'argent');
+ok(/\(posCanManage\(me\) \|\| me\.role === "seller"/.test(srv) && /const posCanReturn = \(me: any\): boolean => posCanManage\(me\)/.test(srv) && /if \(!posCanManage\(me\)\) return posForbidden\(res\);\n  const b = req\.body;\n  if \(!b \|\| typeof b\.user_id/.test(srv), 'serveur : vendre, rendre et décider d\'un changement de stockage = responsable ou chef gestionnaire');
+ok(/wantMgr = admin \? \(rec as any\)\.can_manage_pos === true : \(existing as any\)\?\.can_manage_pos === true/.test(srv) && /wantMgr && \(toSave as any\)\.role === 'team_lead' && !isEntryOnly\(existing\)/.test(srv), 'serveur : « can_manage_pos » ne se donne que par le responsable, et seulement à un chef d\'équipe avec compte');
+ok(/\(!canReadCol\(me\.role, col\) && !\(posCanManage\(me\) && POS_COLS\.includes\(col\)\)\)/.test(srv), 'serveur : la lecture (state) ouvre ces 4 collections au chef gestionnaire et rien d\'autre');
+const emp = src('src/views/admin/EmployeesManagement.tsx');
+ok(/data-employee-can-manage/.test(emp) && /editingUser\.role === 'team_lead' && !\(editingUser as any\)\.entry_only \? \{ can_manage_pos: editCanManage \|\| undefined \}/.test(emp), 'fiche employé : interrupteur « Gestionnaire de Caisse » pour un chef d\'équipe seulement (le responsable a seul cette fiche)');
+ok(/!\(\(r\.view === 'pos' \|\| r\.view === 'storage'\) && canManagePos\(db\.currentUser\)\)/.test(app), 'site : « Retour au site » n\'arrive plus sur Caisse/Stockage (sinon l\'appli se rouvre seule)');
 console.log(fails ? `\n${fails} échec(s) sur ${n}` : `\nTout est bon (${n}/${n}).`);
 process.exit(fails ? 1 : 0);

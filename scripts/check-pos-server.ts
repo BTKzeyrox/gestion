@@ -11,7 +11,7 @@ const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.log(`ECH
 const src = fs.readFileSync('supabase/functions/df-api/index.ts', 'utf8');
 const sql = fs.readFileSync('supabase/migrations/20261129_create_df_sales.sql', 'utf8').replace(/^--.*$/gm, '');
 const grab = (a: string, b: string): string => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error(`bloc introuvable : ${a}`); return src.slice(i, j); };
-const block = grab('// ===== BEGIN POS', '// ===== END POS =====');
+const block = grab('// ===== BEGIN ROLES', '// ===== END ROLES =====') + grab('// ===== BEGIN POS', '// ===== END POS =====');
 const routes = grab('// ---------- Caisse (C8) : vendre, rendre, lister ----------', "// ---------- Journal d'audit : écriture");
 const js = transformSync(`${block}\n${routes}\nreturn { posCleanSale, posCleanReturn, posCleanExchange, posExchangeRoute, posErrorOf, posSellerProduct, posCanSell, posCanReturn, posSalesScope, posDelta, POS_ERRORS, posSaleRoute, posReturnRoute, posProductsRoute, posSalesRoute, posSoldAt, posSpaceRequestRoute, posSpaceDecisionRoute, posProductAddRoute, posUploadRoute };`.replace(/^return /m, 'export const __r = '), { loader: 'ts' }).code.replace('export const __r = ', 'return ');
 
@@ -246,7 +246,7 @@ for (const [action, fn, method] of [['pos-sale', 'posSaleRoute', 'POST'], ['pos-
 const authAt = src.indexOf('const me = await authenticate(req);'), routeAt = src.indexOf('action === "pos-sale"');
 ok(authAt > 0 && routeAt > authAt, 'les routes de la Caisse viennent après l\'identification de l\'utilisateur');
 const handler = (name: string): string => { const m = new RegExp(`async function ${name}\\([\\s\\S]*?\\n}\\n`).exec(src); if (!m) throw new Error(name); return m[0]; };
-ok(/^[^\n]*\n\s*if \(!posCanSell\(me\)\) return posForbidden\(res\);/.test(handler('posSaleRoute')) && /^[^\n]*\n\s*const admin = posCanReturn\(me\);\n\s*if \(!admin && !posCanSell\(me\)\) return res\.status\(403\)/.test(handler('posReturnRoute')) && /^[^\n]*\n\s*if \(!posCanSell\(me\)\) return posForbidden\(res\);\n\s*const admin = me\.role === "admin";/.test(handler('posExchangeRoute')) && /^[^\n]*\n\s*if \(!posCanSell\(me\)\) return posForbidden/.test(handler('posProductsRoute')), 'chaque route vérifie le droit en PREMIER');
+ok(/^[^\n]*\n\s*if \(!posCanSell\(me\)\) return posForbidden\(res\);/.test(handler('posSaleRoute')) && /^[^\n]*\n\s*const admin = posCanReturn\(me\);\n\s*if \(!admin && !posCanSell\(me\)\) return res\.status\(403\)/.test(handler('posReturnRoute')) && /^[^\n]*\n\s*if \(!posCanSell\(me\)\) return posForbidden\(res\);\n\s*const admin = posCanManage\(me\);/.test(handler('posExchangeRoute')) && /^[^\n]*\n\s*if \(!posCanSell\(me\)\) return posForbidden/.test(handler('posProductsRoute')), 'chaque route vérifie le droit en PREMIER');
 const allH = ['posSaleRoute', 'posReturnRoute'].map(handler).join('\n');
 ok(/p_date: (at \? at\.date : )?invTodayMada\(\)/.test(allH) && !/req\.body\??\.(date|total|price|by|amount)/.test(allH) && !/sell_price|buy_price/.test(handler('posSaleRoute')), 'la date vient du serveur ; total, prix et auteur ne viennent jamais du navigateur');
 ok(/can_sell/.test(src) && /const wantSell = admin \? \(rec as any\)\.can_sell === true : \(existing as any\)\?\.can_sell === true;/.test(src), 'can_sell : seul le responsable le change ; un employé ne se l\'accorde pas (sa valeur existante est gardée)');

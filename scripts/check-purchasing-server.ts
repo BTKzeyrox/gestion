@@ -238,7 +238,7 @@ const ordered = (lines = [L('p-1', 10, 500), L('p-2', 4, 1200)], extra: any = {}
   ok(order.indexOf('products') >= 0 && order.indexOf('products') < order.indexOf('purchases') && order.indexOf('purchases') > order.indexOf('stock'), 'ordre de traitement : les produits avant les bons de commande');
   ok(/suppliers: "df_suppliers"/.test(T) && /purchases: "df_purchase_orders"/.test(T), 'tables df_suppliers et df_purchase_orders déclarées');
   const syncFn = src.slice(src.indexOf('async function sync('));
-  const nonAdmin = syncFn.slice(syncFn.indexOf("if (!admin && ADMIN_ONLY_WRITE.includes(col) && !canWriteMoneyCol(me.role, col))"), syncFn.indexOf('for (const rec of upserts)'));
+  const nonAdmin = syncFn.slice(syncFn.indexOf("if (!admin && ADMIN_ONLY_WRITE.includes(col) && !canWriteMoneyCol(me.role, col) && !(posCanManage(me) && POS_COLS.includes(col)))"), syncFn.indexOf('for (const rec of upserts)'));
   ok(nonAdmin.includes("reason: 'forbidden'") && nonAdmin.includes('continue;'), 'sync : un employé ne peut rien écrire ni supprimer dans les collections réservées (dont fournisseurs et bons)');
   const stateFn = src.slice(src.indexOf('async function state('), src.indexOf('async function sync('));
   ok(stateFn.includes('!canReadCol(me.role, col)') && stateFn.includes('changed: []'), 'state : ces collections ne sont jamais envoyées à un employé');

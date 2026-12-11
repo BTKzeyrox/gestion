@@ -132,6 +132,7 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
   const [editTeam, setEditTeam] = useState('');
   const [editCanAdd, setEditCanAdd] = useState(false); // « Peut ajouter des produits » depuis la Caisse (le responsable autorise, vendeur par vendeur)
   const [editSellSpace, setEditSellSpace] = useState(''); // stockage qui vend (vide = pas de limite) : seul le responsable le choisit
+  const [editCanManage, setEditCanManage] = useState(false); // « Gestionnaire de Caisse » : seulement un chef d'équipe avec compte ; le responsable seul l'accorde
   const [editCanSell, setEditCanSell] = useState(false); // Caisse (C8) : « Peut vendre » (opérateur ou chef d'équipe avec compte)
   const [editPayMode, setEditPayMode] = useState(''); // M26.6 : '' = comme l'entreprise
   const [editPayRate, setEditPayRate] = useState('');
@@ -203,6 +204,7 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
     setEditShift(user.shift);
     setEditTeam(user.team || '');
     setEditCanSell(user.can_sell === true);
+    setEditCanManage(user.can_manage_pos === true);
     setEditSellSpace(user.sell_space || '');
     setEditCanAdd(user.can_add_products === true);
     setEditPayMode(user.pay_mode || '');
@@ -239,6 +241,7 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
       shift: editShift,
       team: cleanTeam(editTeam),
       ...((editingUser.role === 'employee' || editingUser.role === 'team_lead') && !(editingUser as any).entry_only ? { can_sell: editCanSell } : {}),
+      ...(editingUser.role === 'team_lead' && !(editingUser as any).entry_only ? { can_manage_pos: editCanManage || undefined } : {}),
       ...((editingUser.role === 'seller' || ((editingUser.role === 'employee' || editingUser.role === 'team_lead') && !(editingUser as any).entry_only)) ? { sell_space: editSellSpace || undefined, can_add_products: editCanAdd || undefined } : {}),
       performance_badge: editBadge,
       ...(WORK_SETTINGS_LIVE && editingUser.role === 'employee' ? { pay_mode: isPayMode(editPayMode) ? editPayMode : undefined, pay_rate_ar: payRateOk(editPayRate) ? Math.round(Number(editPayRate.replace(/[\s\u00a0]/g, '').replace(',', '.'))) : undefined } : {}),
@@ -666,6 +669,16 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
                 <input list="df-teams" value={editTeam} onChange={e => setEditTeam(e.target.value)} maxLength={40} placeholder="ex: Équipe Nord (vide = aucune)" className="w-full bg-[#141e2a] border border-slate-700 rounded-lg p-2 text-white" />
                 <datalist id="df-teams">{[...new Set(users.map(u => (u.team || '').trim()).filter(Boolean))].map(t => <option key={t} value={t} />)}</datalist>
               </div>
+              )}
+
+              {editingUser && editingUser.role === 'team_lead' && !(editingUser as any).entry_only && (
+              <label data-employee-can-manage className="flex items-start gap-2 rounded-lg border border-slate-700 bg-[#141e2a] p-2 cursor-pointer">
+                <input type="checkbox" checked={editCanManage} onChange={e => setEditCanManage(e.target.checked)} className="mt-0.5 w-5 h-5 shrink-0" />
+                <span>
+                  <span className="block text-slate-200 font-semibold">Gestionnaire de Caisse</span>
+                  <span className="block text-[11px] text-slate-400">Ce chef d'équipe entre dans la même application plein écran que toi : Caisse, Ventes, Produits, stock et Graphiques de stock. Il peut valider les changements de stockage et les produits ajoutés. Il ne voit ni les fournisseurs, ni les achats, ni les factures, ni les réglages.</span>
+                </span>
+              </label>
               )}
 
               {editingUser && (editingUser.role === 'employee' || editingUser.role === 'team_lead') && !(editingUser as any).entry_only && (

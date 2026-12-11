@@ -45,6 +45,10 @@ const isOperator = (role: unknown): boolean => roleOf(role) === "employee";
 const canReadCol = (role: unknown, col: string): boolean => role === "admin" || (role !== "seller" && (isMoneyRole(role) ? MONEY_COLS.includes(col) || !READ_ADMIN_COLS.includes(col) : !READ_ADMIN_COLS.includes(col)));
 const canWriteMoneyCol = (role: unknown, col: string): boolean => !MONEY_COLS.includes(col) || isMoneyRole(role);
 const seesClientPrice = (role: unknown): boolean => isMoneyRole(role);
+// Gestionnaire de Caisse : le responsable, ou un chef d'équipe que le responsable a autorisé (`can_manage_pos` sur sa fiche). COPIE EXACTE de `canManagePos` (src/utils/gestionMode.ts). Il reçoit seulement ces 4 collections : jamais fournisseurs, achats, factures, devis, écritures ni journal de sécurité.
+const POS_COLS: string[] = ["products", "stock", "cash", "clients"];
+const posCanManage = (me: any): boolean => !!me && me.entry_only !== true && (me.role === "admin" || (me.role === "team_lead" && me.can_manage_pos === true));
+const canMoneyCol = (me: any, col: string): boolean => (!!me && isMoneyRole(me.role) && MONEY_COLS.includes(col)) || (posCanManage(me) && POS_COLS.includes(col));
 const MONEY_ROUTES = ["invoice-issue", "invoice-cancel", "invoice-pay", "invoice-void-payment", "accounting-sync", "accounting-post"];
 const SELLER_ROUTES = ["state", "pos-products", "pos-sales", "pos-sale", "pos-plan", "pos-plan-save", "pos-return", "pos-exchange", "pos-space-request", "pos-product-add", "pos-upload", "logout"];
 const canRoute = (role: unknown, action: string): boolean => (role === "seller" ? SELLER_ROUTES.includes(action) : !MONEY_ROUTES.includes(action) || isMoneyRole(role));
@@ -645,9 +649,9 @@ const POS_MAX_AMOUNT = 1_000_000_000_000;
 const posRound2 = (n: number): number => Math.round(n * 100) / 100;
 const posIdOk = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(v);
 /** Qui peut vendre : le responsable, un Vendeur (rôle « seller »), ou un opérateur / chef d'équipe autorisé par lui (`can_sell`). Jamais un compte « suivi par saisie ». */
-const posCanSell = (me: any): boolean => !!me && me.entry_only !== true && (me.role === "admin" || me.role === "seller" || ((me.role === "employee" || me.role === "team_lead") && me.can_sell === true));
+const posCanSell = (me: any): boolean => !!me && me.entry_only !== true && (posCanManage(me) || me.role === "seller" || ((me.role === "employee" || me.role === "team_lead") && me.can_sell === true));
 /** Retour et annulation : le responsable seulement. */
-const posCanReturn = (me: any): boolean => !!me && me.role === "admin";
+const posCanReturn = (me: any): boolean => posCanManage(me);
 type PosLine = { product_id: string; qty: number; paid?: number }; // paid : prix payé par pièce (entier d'Ar), seulement quand le vendeur baisse le prix d'un article
 
 function posCleanLines(raw: unknown): { ok: true; lines: PosLine[] } | { ok: false; code: string } {
@@ -752,7 +756,7 @@ function posSellerProduct(p: any, qty: number): any {
 const posDelta = (m: any): number => (m && m.type === "out" ? -Math.abs(Number(m.qty) || 0) : m && m.type === "in" ? Math.abs(Number(m.qty) || 0) : Number(m && m.qty) || 0);
 /** Jour demandé pour la liste des ventes : le vendeur ne voit QUE le jour même et QUE ses ventes ; le responsable choisit le jour. */
 function posSalesScope(me: any, wanted: unknown, today: string): { date: string; onlyMine: boolean } | null {
-  if (me && me.role === "admin") { const d = typeof wanted === "string" && /^\d{4}-\d{2}-\d{2}$/.test(wanted) ? wanted : today; return { date: d, onlyMine: false }; }
+  if (posCanManage(me)) { const d = typeof wanted === "string" && /^\d{4}-\d{2}-\d{2}$/.test(wanted) ? wanted : today; return { date: d, onlyMine: false }; }
   if (posCanSell(me)) return { date: today, onlyMine: true };
   return null;
 }
@@ -3870,7 +3874,7 @@ async function state(req: any, res: any, me: any) {
   }
 
   for (const col of COLS) {
-    if (!canReadCol(me.role, col) || (col === 'sheets' && !admin && !isOperator(me.role))) { out[col] = { changed: [], ids: [] }; continue; } // Comptable et Chef d'équipe : aucun tableau // journal de sécurité et finances : jamais envoyés à un employé
+    if ((!canReadCol(me.role, col) && !(posCanManage(me) && POS_COLS.includes(col))) || (col === 'sheets' && !admin && !isOperator(me.role))) { out[col] = { changed: [], ids: [] }; continue; } // Comptable et Chef d'équipe : aucun tableau // journal de sécurité et finances : jamais envoyés à un employé
     if (col === 'groups') {
       const sinceMs = new Date(since).getTime();
       out[col] = { changed: myGroups.filter((r: any) => new Date(r.updated_at).getTime() >= sinceMs).map((r: any) => r.data), ids: myGroups.map((r: any) => r.id) };
@@ -4000,7 +4004,7 @@ async function sync(req: any, res: any, me: any) {
       continue;
     }
 
-    if (!admin && ADMIN_ONLY_WRITE.includes(col) && !canWriteMoneyCol(me.role, col)) {
+    if (!admin && ADMIN_ONLY_WRITE.includes(col) && !canWriteMoneyCol(me.role, col) && !(posCanManage(me) && POS_COLS.includes(col))) {
       // Finances : un employé ne peut rien écrire ni supprimer, quoi qu'il envoie
       for (const r of upserts) rejected.push({ col, id: String((r && r.id) || ''), reason: 'forbidden' });
       for (const id of deletes) rejected.push({ col, id: String(id), reason: 'forbidden' });
@@ -4059,7 +4063,7 @@ async function sync(req: any, res: any, me: any) {
         const v = col === 'messages' ? await checkMessage(rec, existing, me, admin, now) : await checkGroup(rec, existing, me, admin, now);
         if (!v.ok) { rejected.push({ col, id: rec.id, reason: (v as any).reason || 'forbidden' }); continue; }
         toSave = v.save;
-      } else if (!admin && !(isMoneyRole(me.role) && MONEY_COLS.includes(col))) {
+      } else if (!admin && !canMoneyCol(me, col)) {
         let ok = false;
         if (col === 'users') {
           ok = rec.id === me.id && !!existing;
@@ -4141,6 +4145,8 @@ async function sync(req: any, res: any, me: any) {
         if (spaceRole && typeof wantSpace === 'string' && /^[a-z0-9_-]{1,32}$/.test(wantSpace)) (toSave as any).sell_space = wantSpace; else delete (toSave as any).sell_space;
         const wantAdd = admin ? (rec as any).can_add_products === true : (existing as any)?.can_add_products === true; // « peut ajouter des produits » : le responsable seulement
         if (spaceRole && wantAdd) (toSave as any).can_add_products = true; else delete (toSave as any).can_add_products;
+        const wantMgr = admin ? (rec as any).can_manage_pos === true : (existing as any)?.can_manage_pos === true; // « Gestionnaire de Caisse » : le responsable seulement, et seulement pour un chef d'équipe avec compte
+        if (wantMgr && (toSave as any).role === 'team_lead' && !isEntryOnly(existing)) (toSave as any).can_manage_pos = true; else delete (toSave as any).can_manage_pos;
         if ((existing as any)?.space_request) (toSave as any).space_request = (existing as any).space_request; else delete (toSave as any).space_request;
       }
       if (col === 'users') { if (isEntryOnly(existing)) (toSave as any).entry_only = true; else delete (toSave as any).entry_only; } // M26.7 : le drapeau « suivi par saisie » ne se change que par la création
@@ -4262,7 +4268,7 @@ async function sync(req: any, res: any, me: any) {
       }
       if (col === 'posts' && toSave) toSave = stampPostTimes(existing, toSave, now); // heures des étapes : posées ici, jamais par le navigateur
       await sb.from(T[col]).upsert({ id: rec.id, data: toSave, updated_at: now });
-      if ((admin || isMoneyRole(me.role)) && existing) {
+      if ((admin || isMoneyRole(me.role) || canMoneyCol(me, col)) && existing) {
         // Journal d'audit : changement de tarif et de réglage (jamais bloquant ; seuls les noms de champs des Conditions sont notés, pas leurs valeurs)
         if (col === 'settings') {
           const tch = auditChanges(existing, toSave, AUDIT_TARIFF_KEYS);
@@ -4302,7 +4308,7 @@ async function sync(req: any, res: any, me: any) {
 
     const keepMove = new Map<string, boolean>(); // produit → « ses mouvements restent » (archivé, ou en train de l'être dans cet envoi)
     for (const id of deletes) {
-      if (col === 'stock' && (admin || isMoneyRole(me.role))) {
+      if (col === 'stock' && (admin || isMoneyRole(me.role) || canMoneyCol(me, col))) {
         // Le site efface aussi les mouvements d'un produit supprimé. Si le produit est archivé (déjà vendu), ses mouvements restent : ses retours et ses rapports en ont besoin.
         const { data: mrow } = await sb.from(T.stock).select('data').eq('id', id).maybeSingle();
         const pid = mrow && (mrow.data as any)?.product_id ? String((mrow.data as any).product_id) : '';
@@ -4325,8 +4331,8 @@ async function sync(req: any, res: any, me: any) {
         continue;
       }
       // Journal d'audit : le nom de ce qu'on supprime est lu AVANT (la ligne disparaît ensuite). Les messages ne sont pas notés.
-      const auditDel = (admin || isMoneyRole(me.role)) && col !== 'messages' ? (await sb.from(T[col]).select('data').eq('id', id).maybeSingle()).data : null;
-      if (!admin && !(isMoneyRole(me.role) && MONEY_COLS.includes(col))) {
+      const auditDel = (admin || isMoneyRole(me.role) || canMoneyCol(me, col)) && col !== 'messages' ? (await sb.from(T[col]).select('data').eq('id', id).maybeSingle()).data : null;
+      if (!admin && !canMoneyCol(me, col)) {
         let ok = false;
         if (col === 'posts') {
           const { data: row } = await sb.from(T.posts).select('data').eq('id', id).maybeSingle();
@@ -4527,7 +4533,7 @@ async function posAllRows(table: string): Promise<any[]> {
 /** Stockage du vendeur : fixé par le responsable (`sell_space` sur sa fiche). Vide = pas de limite (comme avant). Le responsable n'est jamais limité. */
 /** Quand il y a PLUSIEURS stockages, un vendeur est toujours limité à UN stockage : celui choisi par le responsable, sinon le principal (« main ») tant que le responsable n'a rien choisi. Un seul stockage = pas de limite. */
 async function posMySpace(me: any): Promise<string | null> {
-  if (!me || me.role === "admin") return null;
+  if (!me || posCanManage(me)) return null;
   const names = await posSpaceNames();
   if (names.length < 2) return null;
   const ok = (id: any) => typeof id === "string" && names.some((s) => s.id === id);
@@ -4547,7 +4553,7 @@ async function posSpaceOk(me: any, ids: string[]): Promise<boolean> {
   return want.every((id) => { const p = byId.get(id); return !p || posStorageOf(p) === mine; });
 }
 /** Ajouter des produits : le responsable l'autorise PAR VENDEUR (`can_add_products` sur la fiche). Le responsable le peut toujours. */
-const posCanAdd = (me: any): boolean => posCanSell(me) && (me.role === "admin" || me.can_add_products === true);
+const posCanAdd = (me: any): boolean => posCanSell(me) && (posCanManage(me) || me.can_add_products === true);
 /** Le vendeur autorisé crée un produit : nom, prix de vente, quantité de départ, photo, RIEN d'autre (prix d'achat 0, pas de catégorie). Il va dans SON stockage. Jamais d'écrasement d'un produit existant. */
 async function posProductAddRoute(req: any, res: any, me: any) {
   if (!posCanSell(me)) return posForbidden(res);
@@ -4590,7 +4596,7 @@ async function posUploadRoute(req: any, res: any, me: any) {
 }
 /** Le vendeur DEMANDE un autre stockage ; seul le responsable accepte (posSpaceDecisionRoute). Une seule demande à la fois par vendeur. */
 async function posSpaceRequestRoute(req: any, res: any, me: any) {
-  if (!posCanSell(me) || me.role === "admin") return posForbidden(res);
+  if (!posCanSell(me) || posCanManage(me)) return posForbidden(res);
   const to = req.body && req.body.to;
   if (typeof to !== "string" || !/^[a-z0-9_-]{1,32}$/.test(to)) return posFail(res, "bad_space");
   if (!(await posSpaceNames()).some((s) => s.id === to)) return posFail(res, "bad_space");
@@ -4603,7 +4609,7 @@ async function posSpaceRequestRoute(req: any, res: any, me: any) {
   return res.json({ ok: true, request: { to, at } });
 }
 async function posSpaceDecisionRoute(req: any, res: any, me: any) {
-  if (!me || me.role !== "admin") return posForbidden(res);
+  if (!posCanManage(me)) return posForbidden(res);
   const b = req.body;
   if (!b || typeof b.user_id !== "string" || typeof b.accept !== "boolean") return posFail(res, "bad_id");
   const row = await getUserRow(b.user_id);
@@ -4671,8 +4677,8 @@ async function posSaleRoute(req: any, res: any, me: any) {
     const extra = at ? { time: at.time, sold_at: at.iso, offline: true } : tooEarly ? { offline: true, late_clock: true } : null;
     if (extra) { const fixed = await posMarkOffline(data.sale, extra); if (fixed) data.sale = fixed; }
   }
-  if (data && data.duplicate && me.role !== "admin" && data.sale && data.sale.by !== me.id) return res.status(409).json({ error: "Cette vente appartient à quelqu'un d'autre.", code: "bad_id" });
-  const full = me.role === "admin" && !(data && data.duplicate);
+  if (data && data.duplicate && !posCanManage(me) && data.sale && data.sale.by !== me.id) return res.status(409).json({ error: "Cette vente appartient à quelqu'un d'autre.", code: "bad_id" });
+  const full = posCanManage(me) && !(data && data.duplicate);
   return res.json({ ok: true, duplicate: !!(data && data.duplicate), sale: data.sale, ...(full ? { moves: data.moves, cash: data.cash } : {}) });
 }
 /** Règle des retours et échanges du vendeur : le réglage « Retours par le vendeur », le plafond (Ar) et la durée (heures), lus à chaque fois (éteindre le réglage coupe tout de suite). */
@@ -4699,7 +4705,7 @@ async function posReturnRoute(req: any, res: any, me: any) {
 /** Échange : le retour de lignes choisies PUIS la nouvelle vente, dans la même transaction de la base (tout ou rien). Mêmes limites que le retour pour un vendeur. */
 async function posExchangeRoute(req: any, res: any, me: any) {
   if (!posCanSell(me)) return posForbidden(res);
-  const admin = me.role === "admin";
+  const admin = posCanManage(me);
   const rule = admin ? null : await posReturnRule();
   if (rule && !rule.on) return posFail(res, "seller_off");
   const v = posCleanExchange(req.body);

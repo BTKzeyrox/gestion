@@ -1,6 +1,7 @@
 // Application plein écran du GESTIONNAIRE (Caisse, ventes, produits et stock, graphiques, réglages) : règles pures, sans écran ni réseau.
 // Utilisé par : Root.tsx (choix de l'écran), App.tsx (les entrées « Caisse » et « Stockage » du site ouvrent cette appli), views/GestionApp.tsx. Contrôlé par : npm run check:gestion-app.
 // Qui entre : le responsable (admin), et UN chef d'équipe seulement si le responsable le lui a autorisé (`can_manage_pos`). Aucun autre rôle. `canManagePos` est la copie exacte de `posCanManage` du serveur (bloc POS de df-api).
+import type { User } from '../types';
 export interface ManagerUser { role?: unknown; can_manage_pos?: unknown; entry_only?: unknown }
 
 export const canManagePos = (u: ManagerUser | null | undefined): boolean => !!u && u.entry_only !== true && (u.role === 'admin' || (u.role === 'team_lead' && u.can_manage_pos === true));
@@ -32,3 +33,6 @@ export const readGestionPage = (): GestionPage => { const v = get(PAGE_KEY); ret
 export const writeGestionPage = (p: GestionPage): void => put(PAGE_KEY, p);
 export const readSettingPage = (): SettingPage => { const v = get(SUB_KEY); return isSettingPage(v) ? v : 'affichage'; };
 export const writeSettingPage = (p: SettingPage): void => put(SUB_KEY, p);
+
+/** Données de Caisse et de produits (produits, stock, caisse, clients) : le responsable, le Comptable, ou un chef d'équipe autorisé « Gestionnaire de Caisse ». Le serveur applique la même règle (POS_COLS / posCanManage dans df-api). */
+export const canUsePosData = (u: User | null | undefined): u is User => !!u && (u.role === 'admin' || u.role === 'accountant' || canManagePos(u));
