@@ -239,7 +239,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
                     <button type="button" aria-label={t('Modifier', 'Edit')} onClick={() => editProduct(p)} className="min-h-[44px] min-w-[44px] rounded-lg border border-slate-700 text-slate-300 flex items-center justify-center"><Pencil className="w-4 h-4" /></button>
                     {confirmId === p.id ? (
                       <>
-                        <button type="button" onClick={fb('delete', () => removeProduct(p.id))} className="min-h-[44px] px-3 rounded-lg bg-rose-700 text-white text-sm font-semibold">{t('Supprimer avec ses mouvements', 'Delete with its movements')}</button>
+                        <button type="button" onClick={fb('delete', () => removeProduct(p.id))} className="min-h-[44px] px-3 rounded-lg bg-rose-700 text-white text-sm font-semibold">{t('Supprimer (archivé s\'il a déjà été vendu)', 'Delete (archived if already sold)')}</button>
                         <button type="button" onClick={() => setConfirmId(null)} className="min-h-[44px] px-3 rounded-lg border border-slate-700 text-slate-200 text-sm">{t('Non', 'No')}</button>
                       </>
                     ) : (

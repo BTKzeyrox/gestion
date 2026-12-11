@@ -97,7 +97,7 @@ ok((S.checkMoveDraft({ product_id: 'p', type: 'out', qty: 2, date: '2026-10-20',
 const syncFn = /async function sync\([\s\S]*?\n}\n/.exec(src)?.[0] || '';
 ok(/products: "df_products"/.test(src) && /stock: "df_stock_moves"/.test(src), 'collections products et stock déclarées');
 ok(syncFn.indexOf("col === 'products'") > 0 && syncFn.includes('cleanProduct(') && syncFn.includes("col === 'stock'") && syncFn.includes('cleanStockMove('), 'sync : chaque produit et mouvement de l\'admin passe par son nettoyage');
-ok(/from\(T\.products\)\.select\('id'\)\.eq\('id', v\.save\.product_id\)/.test(syncFn), 'sync : un mouvement d\'un produit qui n\'existe pas est refusé');
+ok(/from\(T\.products\)\.select\('id, data'\)\.eq\('id', v\.save\.product_id\)/.test(syncFn) && /archived === true\) \{ rejected\.push\(\{ col, id: rec\.id, reason: 'product' \}\)/.test(syncFn), 'sync : un mouvement d\'un produit qui n\'existe pas (ou archivé) est refusé');
 ok(/if \(col === 'products'\) await sb\.from\(T\.stock\)\.delete\(\)\.eq\('data->>product_id', id\)/.test(syncFn), 'sync : supprimer un produit supprime ses mouvements');
 const gate = syncFn.indexOf('!admin && ADMIN_ONLY_WRITE.includes(col)');
 ok(gate > 0 && gate < syncFn.indexOf('for (const rec of upserts)'), 'sync : refus d\'un employé AVANT toute autre règle');

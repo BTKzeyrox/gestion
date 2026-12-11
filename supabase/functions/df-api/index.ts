@@ -465,6 +465,7 @@ function cleanProduct(rec: any, existing: any, meId: string, now: string): { ok:
       id: rec.id, name, photo_url: photo, code, favorite, storage_id: sid, category: String(rec.category || "").trim().slice(0, 40), unit: String(rec.unit || "").trim().slice(0, 16) || "unité",
       buy_price_ar: Math.round(buy), sell_price_ar: Math.round(sell), alert_threshold: round2s(thr),
       created_by: existing?.created_by || meId, created_at: existing?.created_at || now, updated_at: now,
+      ...(existing?.archived === true ? { archived: true, archived_at: existing.archived_at || now } : {}), // un produit archivé le reste : une ancienne copie du site ne le « désarchive » jamais
     },
   };
 }
@@ -628,6 +629,15 @@ function invoiceErrorOf(message: string): { status: number; error: string; max?:
 // ===== BEGIN POS (Caisse, étape C8 : la vente passe par une fonction SQL atomique ; ce bloc est contrôlé par scripts/check-pos-server.ts) =====
 // Mêmes règles que src/utils/pos.ts (un test les compare sur les mêmes cas) et que les fonctions SQL df_make_sale / df_return_sale (supabase/migrations/20261129_create_df_sales.sql).
 // Le serveur ne croit RIEN du navigateur sauf « quel produit, quelle quantité, combien reçu » : prix, total, monnaie, stock, date et numéro sont recalculés ici et dans la base.
+let ARCH_CACHE: { at: number; ids: string[] } | null = null;
+/** Produits ARCHIVÉS (supprimés mais déjà vendus : leurs ventes restent lisibles et un retour reste possible). Invisibles du site ; lecture gardée 5 secondes pour ne pas alourdir chaque synchro. */
+async function archivedProductIds(): Promise<string[]> {
+  if (ARCH_CACHE && Date.now() - ARCH_CACHE.at < 5000) return ARCH_CACHE.ids;
+  const { data, error } = await sb.from(T.products).select("id").eq("data->>archived", "true");
+  if (error) throw error;
+  ARCH_CACHE = { at: Date.now(), ids: (data || []).map((r: any) => String(r.id)) };
+  return ARCH_CACHE.ids;
+}
 const POS_SALES = "df_sales"; // JAMAIS dans T : ni la synchro ni state ne la lisent ni ne l'écrivent ; seulement les routes pos-* et les fonctions SQL
 const POS_MAX_LINES = 200;
 const POS_MAX_QTY = 1_000_000_000;
@@ -656,10 +666,11 @@ function posCleanLines(raw: unknown): { ok: true; lines: PosLine[] } | { ok: fal
 }
 /** Heure d'une vente faite SANS réseau (C14), envoyée plus tard : reprise seulement si elle est lisible, pas dans le futur (10 min de tolérance pour l'horloge de l'appareil) et pas plus vieille que 8 jours.
  *  Sinon `null` : on garde l'heure du serveur. `date` et `time` = jour et heure de Madagascar (UTC+3). Copie exacte de `soldAtInfo` de src/utils/posSeller.ts (contrôlée par scripts/check-pos-seller.tsx). */
-function posSoldAt(raw: unknown, nowMs: number): { iso: string; date: string; time: string } | null {
+function posSoldAt(raw: unknown, nowMs: number, floorMs?: number): { iso: string; date: string; time: string } | null {
   if (typeof raw !== "string" || raw.length < 20 || raw.length > 40) return null;
   const ms = Date.parse(raw);
   if (!Number.isFinite(ms) || ms > nowMs + 10 * 60_000 || ms < nowMs - 8 * 86_400_000) return null;
+  if (floorMs !== undefined && ms < floorMs - 5 * 60_000) return null; // plus ancienne que la dernière vente déjà écrite de ce vendeur : horloge du téléphone reculée, on garde l'heure du serveur
   const mada = new Date(ms + 3 * 3_600_000).toISOString();
   return { iso: new Date(ms).toISOString(), date: mada.slice(0, 10), time: mada.slice(11, 16) };
 }
@@ -3897,6 +3908,16 @@ async function state(req: any, res: any, me: any) {
         scope(sb.from(T[col]).select('id')),
       ]);
     }
+    if (col === 'products' || col === 'stock') { // produits archivés : invisibles du site, leurs mouvements aussi
+      const arch = await archivedProductIds();
+      if (arch.length) {
+        let hide: Set<string>;
+        if (col === 'products') hide = new Set(arch);
+        else { const { data: am } = await sb.from(T.stock).select('id').in('data->>product_id', arch); hide = new Set((am || []).map((r: any) => String(r.id))); }
+        changed = (changed || []).filter((r: any) => !hide.has(String(r.data && r.data.id)));
+        ids = (ids || []).filter((r: any) => !hide.has(String(r.id)));
+      }
+    }
     let recs = (changed || []).map((r: any) => r.data);
     if (col === 'users') recs = recs.map((u: any) => stripUser(u, me));
     if (col === 'news' && !admin) recs = recs.map((r: any) => viewNews(r, me)); // sondage : comptes et son vote seulement
@@ -4194,8 +4215,8 @@ async function sync(req: any, res: any, me: any) {
       if (col === 'stock') {
         const v = cleanStockMove(rec, existing, me.id, now);
         if (!v.ok) { rejected.push({ col, id: rec.id, reason: v.reason }); continue; }
-        const { data: prow } = await sb.from(T.products).select('id').eq('id', v.save.product_id).maybeSingle();
-        if (!prow) { rejected.push({ col, id: rec.id, reason: 'product' }); continue; } // mouvement d'un produit qui n'existe pas
+        const { data: prow } = await sb.from(T.products).select('id, data').eq('id', v.save.product_id).maybeSingle();
+        if (!prow || (prow.data as any)?.archived === true) { rejected.push({ col, id: rec.id, reason: 'product' }); continue; } // mouvement d'un produit qui n'existe pas
         if (v.save.supplier_id) { const { data: sr } = await sb.from(T.suppliers).select('id').eq('id', v.save.supplier_id).maybeSingle(); if (!sr) { rejected.push({ col, id: rec.id, reason: 'supplier' }); continue; } }
         if (v.save.po_id) { const { data: pr } = await sb.from(T.purchases).select('id').eq('id', v.save.po_id).maybeSingle(); if (!pr) { rejected.push({ col, id: rec.id, reason: 'po' }); continue; } }
         toSave = v.save;
@@ -4279,7 +4300,23 @@ async function sync(req: any, res: any, me: any) {
       if (!admin && col === 'posts' && OPEN_STATUS.includes(rec.status)) tookPost = true;
     }
 
+    const keepMove = new Map<string, boolean>(); // produit → « ses mouvements restent » (archivé, ou en train de l'être dans cet envoi)
     for (const id of deletes) {
+      if (col === 'stock' && (admin || isMoneyRole(me.role))) {
+        // Le site efface aussi les mouvements d'un produit supprimé. Si le produit est archivé (déjà vendu), ses mouvements restent : ses retours et ses rapports en ont besoin.
+        const { data: mrow } = await sb.from(T.stock).select('data').eq('id', id).maybeSingle();
+        const pid = mrow && (mrow.data as any)?.product_id ? String((mrow.data as any).product_id) : '';
+        if (pid) {
+          if (!keepMove.has(pid)) {
+            const { data: prow } = await sb.from(T.products).select('data').eq('id', pid).maybeSingle();
+            let keep = !!prow && (prow.data as any)?.archived === true;
+            const going = Array.isArray(changes.products?.deletes) && changes.products.deletes.map(String).includes(pid);
+            if (!keep && prow && going) { const { data: sold } = await sb.from(POS_SALES).select('id').filter('data->lines', 'cs', JSON.stringify([{ product_id: pid }])).limit(1); keep = !!(sold && sold.length); }
+            keepMove.set(pid, keep);
+          }
+          if (keepMove.get(pid)) continue;
+        }
+      }
       if (col === 'sheets') {
         // Tableaux : seul le propriétaire (opérateur) supprime ; l'admin lit seulement
         const { data: srow } = await sb.from(T.sheets).select('data').eq('id', id).maybeSingle();
@@ -4340,6 +4377,19 @@ async function sync(req: any, res: any, me: any) {
         // Un produit cité par un bon en cours (brouillon ou commandé) ne se supprime pas.
         const { data: inPo } = await sb.from(T.purchases).select('id').in('data->>status', ['draft', 'ordered']).filter('data->lines', 'cs', JSON.stringify([{ product_id: id }])).limit(1);
         if (inPo && inPo.length) { rejected.push({ col, id, reason: 'in_use' }); continue; }
+        // Un produit déjà VENDU ne s'efface pas (ses ventes, ses retours et ses rapports en ont besoin) : il est archivé, invisible du site, avec ses mouvements.
+        const { data: sold } = await sb.from(POS_SALES).select('id').filter('data->lines', 'cs', JSON.stringify([{ product_id: id }])).limit(1);
+        if (sold && sold.length) {
+          const { data: arow } = await sb.from(T.products).select('data').eq('id', id).maybeSingle();
+          if (arow && arow.data) {
+            const at = new Date().toISOString();
+            const up: any = await sb.from(T.products).update({ data: { ...(arow.data as any), archived: true, archived_at: at }, updated_at: at }).eq('id', id);
+            if (up && up.error) { rejected.push({ col, id, reason: 'internal' }); continue; }
+            ARCH_CACHE = null;
+            await auditLog(me, 'delete', { type: col, id, label: auditLabelOf((arow.data as any)) }, 'Archivé (produit déjà vendu : ventes et retours gardés)');
+          }
+          continue;
+        }
       }
       if (col === 'users') {
         const u = await getUserRow(id);
@@ -4515,7 +4565,7 @@ async function posProductAddRoute(req: any, res: any, me: any) {
   if (same) return same.created_by === me.id ? res.json({ ok: true, duplicate: true, id: same.id }) : posFail(res, "id_taken"); // même demande renvoyée après une coupure : rien de plus n'est écrit
   const sid = (await posMySpace(me)) || "main";
   const key = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
-  if (rows.some((p: any) => p && key(String(p.name || "")) === key(name) && posStorageOf(p) === sid)) return posFail(res, "name_taken");
+  if (rows.some((p: any) => p && p.archived !== true && key(String(p.name || "")) === key(name) && posStorageOf(p) === sid)) return posFail(res, "name_taken");
   const now = new Date().toISOString();
   const c = cleanProduct({ id: b.product_id, name, sell_price_ar: price, buy_price_ar: 0, photo_url: typeof b.photo_url === "string" ? b.photo_url : "", storage_id: sid }, null, me.id, now);
   if (!c.ok) return posFail(res, c.reason === "photo" ? "bad_photo" : "bad_name");
@@ -4584,21 +4634,42 @@ async function posDiscountRule(): Promise<{ on: boolean; max_pct: number; up_max
     return { on: pos.discounts === true, max_pct: pos.discount_free === true ? 100 : (pos.discount_max_pct || 20), up_max_pct: pos.price_up === true ? (pos.price_up_max_pct || 50) : null }; // up_max_pct : hausse maximale d'un prix en %, null = réglage éteint
   } catch { return { on: false, max_pct: 20, up_max_pct: null }; }
 }
+/** Instant de la dernière vente déjà écrite de ce vendeur (heure de la vente, ou d'écriture si elle a été faite en ligne). Une vente « hors ligne » ne peut pas être datée avant : sinon on ne croit pas l'horloge du téléphone. */
+async function posSellerFloor(me: any): Promise<number | undefined> {
+  const { data, error } = await sb.from(POS_SALES).select("data").eq("data->>by", me.id).order("updated_at", { ascending: false }).limit(5);
+  if (error || !Array.isArray(data)) return undefined;
+  let f = 0;
+  for (const r of data) { const d: any = r && r.data; const t = d ? Date.parse(String(d.sold_at || d.created_at || "")) : NaN; if (Number.isFinite(t) && t > f) f = t; }
+  return f > 0 ? f : undefined;
+}
+/** Écrit l'heure de la vente faite sans réseau APRÈS l'écriture atomique de la vente : deux essais, jamais bloquant (la vente est déjà écrite). Renvoie vrai si l'heure est bien écrite. */
+async function posMarkOffline(sale: any, extra: Record<string, unknown>): Promise<any | null> {
+  const fixed = { ...sale, ...extra };
+  for (let i = 0; i < 2; i++) {
+    const up: any = await sb.from(POS_SALES).update({ data: fixed }).eq("id", sale.id);
+    if (!up || !up.error) return fixed;
+  }
+  return null;
+}
 /** Vente : tout est recalculé ici et dans la base (prix, total, monnaie, stock, date, numéro). Le vendeur ne reçoit que sa vente ; le responsable reçoit aussi les écritures pour sa copie locale. */
 async function posSaleRoute(req: any, res: any, me: any) {
   if (!posCanSell(me)) return posForbidden(res);
   const v = posCleanSale(req.body);
   if (!v.ok) return posFail(res, v.code);
   if (!(await posSpaceOk(me, v.lines.map((l: any) => l.product_id)))) return posFail(res, "space"); // le vendeur ne vend que dans son stockage (même si le site est contourné)
-  const at = posSoldAt(req.body && req.body.sold_at, Date.now()); // vente faite sans réseau (C14) : le jour et l'heure de l'appareil, SEULEMENT s'ils sont plausibles ; sinon l'heure du serveur
+  const claimed = req.body && req.body.sold_at;
+  const floor = claimed ? await posSellerFloor(me) : undefined;
+  const at = posSoldAt(claimed, Date.now(), floor);
+  const tooEarly = !at && claimed && floor !== undefined && !!posSoldAt(claimed, Date.now()); // l'heure serait bonne, sauf qu'elle est avant la dernière vente du vendeur
+  // vente faite sans réseau (C14) : le jour et l'heure de l'appareil, SEULEMENT s'ils sont plausibles ; sinon l'heure du serveur
   const rule = await posDiscountRule();
   const { data, error } = await sb.rpc("df_make_sale", { p_sale_id: v.sale_id, p_date: at ? at.date : invTodayMada(), p_lines: v.lines, p_received: v.received, p_by: me.id, p_allow_below_zero: false, p_discount: v.discount, p_max_pct: rule.on ? rule.max_pct : null, p_max_up_pct: rule.up_max_pct });
   if (error) return posFail(res, error.message);
-  if (at && data && !data.duplicate && data.sale && typeof data.sale.id === "string") {
+  if (data && !data.duplicate && data.sale && typeof data.sale.id === "string") {
     // L'heure de la vente (la base écrit l'heure de la réception) et la marque « faite sans réseau », pour que le responsable la voie. Jamais bloquant : la vente est déjà écrite.
-    const fixed = { ...data.sale, time: at.time, sold_at: at.iso, offline: true };
-    const up: any = await sb.from(POS_SALES).update({ data: fixed }).eq("id", data.sale.id);
-    if (!up || !up.error) data.sale = fixed;
+    // Heure du téléphone refusée (trop ancienne, avant la dernière vente) : la vente garde l'heure du serveur et porte la marque `late_clock`.
+    const extra = at ? { time: at.time, sold_at: at.iso, offline: true } : tooEarly ? { offline: true, late_clock: true } : null;
+    if (extra) { const fixed = await posMarkOffline(data.sale, extra); if (fixed) data.sale = fixed; }
   }
   if (data && data.duplicate && me.role !== "admin" && data.sale && data.sale.by !== me.id) return res.status(409).json({ error: "Cette vente appartient à quelqu'un d'autre.", code: "bad_id" });
   const full = me.role === "admin" && !(data && data.duplicate);
@@ -4660,7 +4731,7 @@ async function posProductsRoute(_req: any, res: any, me: any) {
   const rr = await posReturnRule(); // idem pour les retours et échanges : permis ou non, plafond en Ar, durée en heures
   const mine = await posMySpace(me); // stockage du vendeur (choisi par le responsable, sinon le principal) : il ne reçoit que ses produits
   const rq = me.space_request && typeof me.space_request.to === "string" ? { to: me.space_request.to, at: String(me.space_request.at || "") } : null;
-  return res.json({ my_space: mine, space_request: rq, can_add: posCanAdd(me), products: products.filter((p: any) => p && p.id && Number(p.sell_price_ar) > 0 && (!mine || posStorageOf(p) === mine)).map((p: any) => posSellerProduct(p, q.get(String(p.id)) || 0)), discount: { on: rule.on, max_pct: rule.max_pct, ...(rule.up_max_pct ? { up_max_pct: rule.up_max_pct } : {}) }, spaces, returns: { on: rr.on, max_ar: rr.max_ar, hours: rr.hours } });
+  return res.json({ my_space: mine, space_request: rq, can_add: posCanAdd(me), products: products.filter((p: any) => p && p.id && p.archived !== true && Number(p.sell_price_ar) > 0 && (!mine || posStorageOf(p) === mine)).map((p: any) => posSellerProduct(p, q.get(String(p.id)) || 0)), discount: { on: rule.on, max_pct: rule.max_pct, ...(rule.up_max_pct ? { up_max_pct: rule.up_max_pct } : {}) }, spaces, returns: { on: rr.on, max_ar: rr.max_ar, hours: rr.hours } });
 }
 /** Ventes d'un jour : le vendeur voit les siennes, aujourd'hui seulement ; le responsable voit tout, le jour de son choix. */
 async function posSalesRoute(req: any, res: any, me: any) {
@@ -6618,7 +6689,7 @@ async function pushAlertsJob(nowMs: number, adminIds: string[]): Promise<{ group
   const settings: any = (st as any)?.data?.data || {};
   const spaces = cleanStockSpaces(settings.stock_spaces) || [{ id: 'main', name: 'Stockage 1' }];
   const d = (r: any) => r.data;
-  const plan = planAlertPush({ products: products.map(d), moves: moves.map(d), spaces, advances: advances.map(d), posts: posts.map(d), invoices: invoices.map(d), cash: cash.map(d) }, today, nowMs, (log || []).map((r: any) => String(r.id)), Array.isArray(settings.health_acks) ? settings.health_acks : []);
+  const plan = planAlertPush({ products: products.map(d).filter((p: any) => p && p.archived !== true), moves: moves.map(d), spaces, advances: advances.map(d), posts: posts.map(d), invoices: invoices.map(d), cash: cash.map(d) }, today, nowMs, (log || []).map((r: any) => String(r.id)), Array.isArray(settings.health_acks) ? settings.health_acks : []);
   const current = new Set(plan.current);
   const stale = (log || []).map((r: any) => String(r.id)).filter((id: string) => !current.has(id)); // l'élément va mieux : on oublie, il pourra repartir s'il retombe
   for (let i = 0; i < stale.length; i += 200) await sb.from(PUSH_LOG).delete().in('id', stale.slice(i, i + 200));

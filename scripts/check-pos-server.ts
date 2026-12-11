@@ -139,6 +139,11 @@ for (const [label, v] of [['dans le futur (+1 h)', hoursAgo(-1)], ['trop vieille
   reset(); r = res(); await R.posSaleRoute({ body: { ...body, sold_at: v } }, r, seller);
   ok(r.code === 200 && calls[0].args.p_date === '2026-11-29' && salesUpdates.length === 0 && r.body.sale.offline === undefined, `heure refusée (${label}) : la vente prend la date et l'heure du SERVEUR, rien n'est réécrit`);
 }
+// P4 : horloge du téléphone reculée = plus ancienne que la dernière vente déjà écrite du vendeur
+reset(); tables = { df_sales: [{ id: 'last', by: 's1', created_at: new Date(Date.now() - 3600_000).toISOString() }] }; r = res(); await R.posSaleRoute({ body: { ...body, sold_at: t5 } }, r, seller);
+ok(r.code === 200 && calls[0].args.p_date === '2026-11-29' && salesUpdates.length === 1 && salesUpdates[0].value.data.late_clock === true && salesUpdates[0].value.data.offline === true && salesUpdates[0].value.data.sold_at === undefined, 'heure du téléphone avant la dernière vente : refusée, la vente garde l\'heure du serveur et la marque « late_clock »');
+reset(); tables = { df_sales: [{ id: 'last', by: 's1', created_at: new Date(Date.now() - 8 * 3600_000).toISOString() }] }; r = res(); await R.posSaleRoute({ body: { ...body, sold_at: t5 } }, r, seller);
+ok(r.code === 200 && salesUpdates.length === 1 && salesUpdates[0].value.data.sold_at === t5 && salesUpdates[0].value.data.late_clock === undefined, 'heure du téléphone après la dernière vente : acceptée comme avant');
 reset(); rpcResult = { data: { sale: saleRow, duplicate: true }, error: null }; r = res(); await R.posSaleRoute({ body: { ...body, sold_at: t5 } }, r, seller);
 ok(r.code === 200 && r.body.duplicate === true && salesUpdates.length === 0, 'vente déjà enregistrée (renvoyée) : elle n\'est pas réécrite');
 reset(); r = res(); await R.posSaleRoute({ body }, r, seller);
