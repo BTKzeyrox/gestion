@@ -40,7 +40,7 @@ export const PosProductCard: React.FC<Props> = ({ product, qty, inCart, onAdd, o
   const fav = product.favorite === true;
   const showStar = fav || !!onToggleFavorite; // le responsable voit toujours l'étoile (pour marquer) ; les autres seulement si le produit est favori
   return (
-    <div className="relative h-full" data-pos-card>
+    <div className="relative isolate h-full" data-pos-card>
     <button
       type="button"
       onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } onAdd(); }}
@@ -52,6 +52,9 @@ export const PosProductCard: React.FC<Props> = ({ product, qty, inCart, onAdd, o
       aria-disabled={empty}
       title={dense > 0 ? `${product.name} · ${formatCurrencyAr(product.sell_price_ar)}` : undefined}
       data-pos-product={product.id}
+      data-pos-selected={inCart > 0 && !empty ? 'true' : undefined}
+      // Produit choisi : fond vert (en dégradé uni : le thème impose backgroundColor) + cadre épais (couleurs FIXES en ligne : le thème ne les ternit pas)
+      style={inCart > 0 && !empty ? { backgroundImage: 'linear-gradient(rgba(16,185,129,0.30), rgba(16,185,129,0.30))', borderColor: '#10b981', borderWidth: 2, boxShadow: '0 0 0 2px rgba(16,185,129,0.35)' } : undefined}
       aria-label={`${product.name}, ${formatCurrencyAr(product.sell_price_ar)}, ${empty ? t('épuisé', 'out of stock') : `${num(qty)} ${product.unit}`}${fav ? `, ${t('favori', 'favorite')}` : ''}${best ? `, ${t(BEST[best].frLong.toLowerCase(), BEST[best].enLong.toLowerCase())}` : ''}`}
       className={`relative w-full h-full text-left rounded-xl border ${dense === 2 ? 'p-0.5 gap-0.5 items-center justify-center' : dense === 1 ? 'p-1 gap-0.5' : 'p-2 gap-1'} min-h-[44px] flex flex-col active:scale-[0.98] transition ${empty ? 'border-slate-700 bg-slate-900/40 opacity-50' : inCart > 0 ? 'border-emerald-500 bg-emerald-900/20' : 'border-slate-700 bg-slate-900/60 hover:border-sky-500'}`}
     >

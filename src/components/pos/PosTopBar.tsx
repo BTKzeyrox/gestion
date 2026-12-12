@@ -42,7 +42,7 @@ export const PosTopBar: React.FC<Props> = ({ t, stickyClass, search, calcOpen, o
       <Calculator className="w-[30px] h-[30px]" strokeWidth={2.75} aria-hidden="true" /></button>
   );
   return (
-    <div className={`${stickyClass} z-10 -mx-1 px-1 py-1.5 space-y-1.5 bg-[#0b1220]`} data-pos-topbar>
+    <div className={`${stickyClass} z-20 -mx-1 px-1 py-1.5 space-y-1.5 bg-[#0b1220]`} data-pos-topbar>
       <div className="relative flex items-center gap-2">
         {menu}
         {search && <div className="flex items-center gap-2 flex-1 min-w-0">{search}{calc}{settings}</div>}
