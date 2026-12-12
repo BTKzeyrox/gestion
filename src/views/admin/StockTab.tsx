@@ -10,7 +10,7 @@ import { db } from '../../db/store';
 import { useLockBodyScroll } from '../../utils/useLockBodyScroll';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { todayMada } from '../../utils/stats';
-import { compressImageToDataUrl } from '../../utils/imageUtils';
+import { compressImageKeepRatio } from '../../utils/imageUtils';
 import { ALL_SPACES, sellValueOf, stockSellValue, withoutBuyPrice, categoryKey, categoryOptions, checkMoveDraft, cleanCategoryName, DEFAULT_STORAGE_ID, inSpace, productStorage, purchaseAmount, lotCost, lossNote, LOSS_REASONS, LOSS_REASONS_EN, type LossReason, runOutSoon, stockRows, stockValue } from '../../utils/stock';
 import { StockCategoriesDialog } from './StockCategoriesDialog';
 import { productNavId, STORAGE_FLASH_MS } from '../../utils/storageNav';
@@ -131,7 +131,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
     if (!file || !pEdit) return;
     setError(''); setPhotoBusy(true);
     try {
-      const small = await compressImageToDataUrl(file, 640);
+      const small = await compressImageKeepRatio(file, 900);
       const url = await db.uploadFile(small);
       if (!url) { setError(t('Photo non envoyée. Vérifie la connexion et réessaie.', 'Photo not sent. Check the connection and try again.')); return; }
       setPEdit(cur => cur ? { ...cur, photo: url } : cur);

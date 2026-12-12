@@ -8,7 +8,7 @@ import { groupDigits, ungroupDigits } from '../../utils/formatUtils';
 import { Camera, X } from 'lucide-react';
 import { db } from '../../db/store';
 import { SafeImage } from '../SafeImage';
-import { compressImageToDataUrl } from '../../utils/imageUtils';
+import { compressImageKeepRatio } from '../../utils/imageUtils';
 import { checkAddDraft, newProductId } from '../../utils/posSellerAdd';
 import { finePointer } from '../../utils/finePointer';
 import { useZoneGrid } from '../../utils/useZoneGrid';
@@ -38,7 +38,7 @@ export const PosSellerAddProduct: React.FC<{ spaceName?: string; storageId?: str
     if (!file) return;
     setError(''); setPhotoBusy(true);
     try {
-      const r = await db.posUpload(await compressImageToDataUrl(file, 640));
+      const r = await db.posUpload(await compressImageKeepRatio(file, 900));
       if (r.ok && r.url) setPhoto(r.url); else setError(r.error || t('Photo non envoyée. Vérifiez la connexion et réessayez.', 'Photo not sent. Check the connection and try again.'));
     } catch { setError(t('Image illisible.', 'Unreadable image.')); } finally { setPhotoBusy(false); }
   };
