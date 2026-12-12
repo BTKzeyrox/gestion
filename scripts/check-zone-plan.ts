@@ -102,6 +102,25 @@ ok(/\{zoneBarOn && <PosZoneBar /.test(page) && /useZoneGrid\(current\?\.id\)/.te
 ok(/isBlockedProduct\(grid, p\)\) \{ setMsg/.test(page) && /p && !isBlockedProduct\(grid, p\) \? apply\(cartAdd/.test(page) && /if \(!isBlockedProduct\(grid, h\.product\)\) setHoldId/.test(page), 'page de vente : un produit d\'une zone bloquée ne s\'ajoute pas au ticket (ajout, quantité tenue, « Entrée »)');
 ok(/onChange=\{id => \{ setZoneView\(id\); setQuery\(''\); \}\}/.test(page) && /setZoneView\(HOME_ID\)/.test(page), 'page de vente : toucher une zone vide la recherche ; changer de stockage revient dans « Accueil »');
 
+// ---- enregistrement du plan par le site (phase 4) ----
+const { db } = await import('../src/db/store');
+let sent: any = null; let reply: any = { ok: true, status: 200, data: { plan: { floors: [{ id: 'f' }], grid: zg }, version: 7, conflict: false } };
+(db as any).api = async (path: string, init?: any) => { sent = { path, body: init?.body ? JSON.parse(init.body) : null, method: init?.method }; return reply; };
+const rd = await db.posSellerZones('main');
+ok(sent.path === 'pos-plan?storage=main' && rd.ok && JSON.stringify(rd.grid) === JSON.stringify(zg) && rd.version === 7 && rd.floors.length === 1, 'lire : la grille, la version et les étages de l\'ancien plan sont repris tels quels');
+const sv = await db.posSellerZonesSave('main', zg, [{ id: 'f' }], 6);
+ok(sent.path === 'pos-plan-save' && sent.method === 'POST' && sent.body.storage_id === 'main' && sent.body.base_version === 6 && JSON.stringify(sent.body.plan.grid) === JSON.stringify(zg) && sent.body.plan.floors.length === 1 && sv.ok && !sv.conflict && sv.version === 7, 'enregistrer : la grille part AVEC la version de départ et les étages de l\'ancien plan (jamais effacés)');
+reply = { ok: true, status: 200, data: { plan: { floors: [], grid: Z.defaultGrid() }, version: 9, conflict: true } };
+ok((await db.posSellerZonesSave('main', zg, [], 6)).conflict === true && (await db.posSellerZonesSave('main', zg, [], 6)).version === 9, 'conflit : le site le sait et reprend la version du serveur');
+reply = { ok: false, status: 403, data: { code: 'forbidden' } };
+const refused = await db.posSellerZonesSave('main', zg, [], 6);
+ok(!refused.ok && refused.code === 'forbidden' && refused.version === 6, 'refus du serveur : rien n\'est cru, la version de départ reste');
+reply = { ok: true, status: 200, data: { nimporte: 'quoi' } };
+ok(!(await db.posSellerZonesSave('main', zg, [], 6)).ok && !(await db.posSellerZones('main')).ok, 'réponse qui n\'a pas la forme d\'un plan : refusée');
+const settingsFile = fs.readFileSync('src/components/pos/PosZonePlanEditor.tsx', 'utf8');
+ok(/PosZonePlanEditor storageId=\{current\?\.id \?\? null\}/.test(page) && /id: 'zones'/.test(page) && /setZoneView\(id\)/.test(page) && /posSellerZonesSave\(storageId, next, floors, version\)/.test(settingsFile) && /writeZoneCache\(storageId, r\.grid\)/.test(settingsFile), 'Réglages : l\'onglet « Zones » est branché sur la page de vente, enregistre par le serveur et prévient la page');
+ok(!/fetch\(/.test(settingsFile) && !/localStorage/.test(settingsFile), 'l\'éditeur ne parle jamais au réseau ni à la mémoire lui-même (il passe par le magasin et la copie de l\'appareil)');
+
 // ---- au hasard : toujours propre, et propre deux fois = propre une fois ----
 let seed = 777; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 let bad = 0;

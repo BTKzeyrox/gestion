@@ -217,6 +217,7 @@
     "test:sql:stock-plan": "npm i --no-save --no-audit --no-fund @electric-sql/pglite && node scripts/manual/stock-plan-sql-pg.mjs",
     "test:dom:stock-plan-sync": "npm i --no-save --no-audit --no-fund jsdom @electric-sql/pglite && node scripts/manual/run-dom.mjs stock-plan-sync-dom",
     "test:dom:stock-plan": "npm i --no-save --no-audit --no-fund jsdom && node scripts/manual/run-dom.mjs stock-plan-dom",
+    "test:dom:zone-plan": "npm i --no-save --no-audit --no-fund jsdom && node scripts/manual/run-dom.mjs zone-plan-dom",
     "test:dom:pos-calc": "npm i --no-save --no-audit --no-fund jsdom && node scripts/manual/run-dom.mjs pos-calc-dom",
     "test:dom:pos-page-perf": "npm i --no-save --no-audit --no-fund jsdom && node scripts/manual/run-dom.mjs pos-page-perf-dom",
     "test:dom:pos-fuzzy": "npm i --no-save --no-audit --no-fund jsdom && node scripts/manual/run-dom.mjs pos-fuzzy-dom",

@@ -349,11 +349,18 @@ export const stockMethods = defineMethods({
     return { ok: true, status: r.status, plan: cleanPlan(r.data.plan), version: cleanVersion(r.data.version) };
   },
   /** Grille de zones d'un stockage (plan de zones), lue par le SERVEUR (route pos-plan). Pas de grille enregistrée = la grille de départ (« Accueil » seule). Une réponse qui n'a pas la forme d'un plan est refusée. */
-  async posSellerZones(storageId: string): Promise<{ ok: boolean; status: number; grid: ZoneGrid; version: number }> {
+  async posSellerZones(storageId: string): Promise<{ ok: boolean; status: number; grid: ZoneGrid; floors: unknown[]; version: number }> {
     const r = await this.api(`pos-plan?storage=${encodeURIComponent(storageId)}`);
-    if (!r.ok) return { ok: false, status: r.status, grid: defaultGrid(), version: 0 };
-    if (!r.data || !r.data.plan || typeof r.data.plan !== 'object') return { ok: false, status: 502, grid: defaultGrid(), version: 0 };
-    return { ok: true, status: r.status, grid: cleanGrid(r.data.plan.grid), version: cleanVersion(r.data.version) };
+    if (!r.ok) return { ok: false, status: r.status, grid: defaultGrid(), floors: [], version: 0 };
+    if (!r.data || !r.data.plan || typeof r.data.plan !== 'object') return { ok: false, status: 502, grid: defaultGrid(), floors: [], version: 0 };
+    return { ok: true, status: r.status, grid: cleanGrid(r.data.plan.grid), floors: Array.isArray(r.data.plan.floors) ? r.data.plan.floors : [], version: cleanVersion(r.data.version) };
+  },
+  /** Enregistre la grille de zones en disant de quelle version on part. `floors` = les étages de l'ancien plan, renvoyés tels quels (on n'y touche pas). `conflict: true` = quelqu'un avait enregistré entre-temps : RIEN n'a été écrit, `grid` et `version` sont ceux du serveur. */
+  async posSellerZonesSave(storageId: string, grid: ZoneGrid, floors: unknown[], baseVersion: number): Promise<{ ok: boolean; status: number; conflict: boolean; grid: ZoneGrid; floors: unknown[]; version: number; code?: string }> {
+    const r = await this.api('pos-plan-save', { method: 'POST', body: JSON.stringify({ storage_id: storageId, plan: { floors, grid }, base_version: baseVersion }) });
+    if (!r.ok) return { ok: false, status: r.status, conflict: false, grid, floors, version: baseVersion, code: typeof r.data?.code === 'string' ? r.data.code : undefined };
+    if (!r.data || !r.data.plan || typeof r.data.plan !== 'object') return { ok: false, status: 502, conflict: false, grid, floors, version: baseVersion, code: 'bad_answer' };
+    return { ok: true, status: r.status, conflict: r.data.conflict === true, grid: cleanGrid(r.data.plan.grid), floors: Array.isArray(r.data.plan.floors) ? r.data.plan.floors : floors, version: cleanVersion(r.data.version) };
   },
   /** Enregistre le plan en disant de quelle version on part. `conflict: true` = quelqu'un avait enregistré entre-temps : RIEN n'a été écrit, `plan` et `version` sont ceux du serveur. */
   async posSellerPlanSave(storageId: string, plan: Plan, baseVersion: number): Promise<{ ok: boolean; status: number; conflict: boolean; plan: Plan; version: number; code?: string }> {

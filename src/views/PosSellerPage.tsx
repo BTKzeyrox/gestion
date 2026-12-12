@@ -38,6 +38,7 @@ import { posSaleFail, posSaleOk } from '../utils/posFeedback';
 import { StockPlan } from '../components/pos/StockPlan';
 import { useZoneGrid } from '../utils/useZoneGrid';
 import { PosZoneBar } from '../components/pos/PosZoneBar';
+import { PosZonePlanEditor } from '../components/pos/PosZonePlanEditor';
 import { useSwipe } from '../utils/useSwipe';
 import { FAV_VIEW, isBlockedProduct, productsInView, resolveView, showZoneBar, stepView, viewItems, zoneNameOf } from '../utils/zoneView';
 import { HOME_ID, zoneById } from '../utils/zonePlan';
@@ -323,6 +324,8 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
             </div>}
     </div></PosSettingsSection>
     </>) }] : []),
+    { id: 'zones', label: t('Zones', 'Zones'), node: <PosZonePlanEditor storageId={current?.id ?? null} storageName={current ? spaceNames[current.id] : undefined} products={products} t={t}
+      onOpenZone={id => { close(); setTab('sell'); setPlanOpen(false); setQuery(''); setZoneView(id); }} /> },
     { id: 'products', label: t('Produits', 'Products'), node: (<>
     <PosSettingsSection title={t('Produits et stock', 'Products and stock')}>
       {canAdd && <PosSettingsAction data="data-pos-add-open" onClick={() => { close(); setAddOpen(true); }}><Plus className="w-5 h-5" aria-hidden="true" />{t('Nouveau produit', 'New product')}</PosSettingsAction>}
