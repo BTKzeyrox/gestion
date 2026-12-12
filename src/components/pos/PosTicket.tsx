@@ -10,7 +10,7 @@ import { SafeImage } from '../SafeImage';
 import { tileOf } from '../../utils/posTile';
 
 interface Props {
-  heightClass?: string; // hauteur du ticket sur grand écran (il touche le bas de l'écran : le bloc Total / Encaisser / Annuler est collé en bas)
+  heightClass?: string; // hauteur du ticket sur grand écran (il touche le bas de l'écran : le bloc Total / Encaisser / Annuler est collé en bas) // svh (et non dvh) : la hauteur ne change pas quand la barre d'adresse du navigateur se cache pendant le défilement (sur tablette, le bloc Total / Encaisser « bougeait »)
   cart: Cart;
   products: Product[];
   total: number;
@@ -45,7 +45,7 @@ const QtyField: React.FC<{ qty: number; label: string; onCommit: (v: string) => 
   );
 };
 
-export const PosTicket: React.FC<Props> = ({ cart, products, total, count, busy, onStep, onSetQty, onRemove, onPay, onCancel, t, heightClass = 'lg:h-[calc(100dvh-var(--hdr,77px)-0.5rem)]' }) => {
+export const PosTicket: React.FC<Props> = ({ cart, products, total, count, busy, onStep, onSetQty, onRemove, onPay, onCancel, t, heightClass = 'lg:h-[calc(100svh-var(--hdr,77px)-0.5rem)]' }) => {
   const byId = new Map(products.map(p => [p.id, p]));
   return (
     <div className={`bg-[#0f1722] border rounded-xl border-slate-700 px-2.5 pt-2.5 pb-0 flex flex-col gap-2 min-h-0 flex-1 ${heightClass}`} data-pos-ticket>
