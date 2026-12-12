@@ -30,6 +30,8 @@ export interface PosSettingsTab { id: string; label: string; badge?: number | bo
 
 const TAB_KEY = 'df-pos-settings-tab';
 const readTab = () => { try { return localStorage.getItem(TAB_KEY) || ''; } catch { return ''; } };
+/** Fait ouvrir les Réglages sur cet onglet (ex. « zones » depuis un pincement sur la page de vente). */
+export const rememberSettingsTab = (id: string): void => { try { localStorage.setItem(TAB_KEY, id); } catch { /* sans mémoire : on ouvre l'onglet habituel */ } };
 
 interface Props {
   t: (fr: string, en: string) => string;

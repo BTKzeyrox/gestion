@@ -1,7 +1,7 @@
 // Caisse du vendeur : quelle zone est affichée, quels produits elle montre, et comment on passe d'une zone à l'autre. Règles pures, sans écran ni réseau.
 // La barre des noms de zones (« Favoris », puis chaque zone) n'apparaît que s'il y a au moins DEUX zones : avec « Accueil » seule, la page de vente reste comme avant.
 // Pendant une recherche, tous les produits sont cherchés (toutes zones) : on ne reste pas bloqué dans une zone. Utilisé par : views/PosSellerPage.tsx. Contrôlé par : npm run check:zone-plan.
-import { HOME_ID, sellableIn, zoneById, zoneFor, zonesInOrder, type ZoneGrid } from './zonePlan';
+import { HOME_ID, neighbor, sellableIn, zoneById, zoneFor, zonesInOrder, type ZoneDir, type ZoneGrid } from './zonePlan';
 
 export const FAV_VIEW = 'fav'; // « zone » spéciale : les produits favoris, de toutes les zones
 export interface ViewItem { id: string; kind: 'fav' | 'zone'; name: string; blocked: boolean }
@@ -36,3 +36,14 @@ export const zoneNameOf = (g: ZoneGrid, p: ZoneProduct): string => zoneById(g, z
 
 /** Produits à chercher : pendant une recherche, tous ; sinon ceux de la vue. */
 export const productsInView = <P extends ZoneProduct>(g: ZoneGrid, view: string, products: P[], searching: boolean): P[] => (searching ? products : products.filter(p => inView(g, view, p)));
+
+/** Glissement dans la grille : on va vers la zone voisine dans le sens demandé (l = gauche, r = droite, u = haut, d = bas du PLAN). Au bord, vers une case vide ou une zone bloquée : on reste.
+ *  « Favoris » reste avant la première zone : de Favoris, aller à droite = la première zone ; de la première zone, aller à gauche (sans voisine) = Favoris. */
+export function gridStep(g: ZoneGrid, view: string, dir: ZoneDir): string {
+  const v = resolveView(g, view);
+  const first = zonesInOrder(g)[0]?.id;
+  if (v === FAV_VIEW) return dir === 'r' && first ? first : v;
+  const next = neighbor(g, v, dir);
+  if (next) return next;
+  return dir === 'l' && v === first ? FAV_VIEW : v;
+}

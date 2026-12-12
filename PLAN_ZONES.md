@@ -30,3 +30,9 @@ Décidé avec BTK le 11/12/2026. L'ancien plan (étages, cubes, boîtes) est ret
 
 ## Contrôles
 `npm run check:zone-plan` (règles, vue de la Caisse, enregistrement par le site), `npm run check:stock-plan-server` (routes, nettoyage identique au site, SQL), `npm run check:stock-plan-sql`. Essai en faux navigateur : `npm run test:dom:zone-plan`.
+
+## Glissement en grille et pincement (page de vente du vendeur)
+- Glisser à gauche ou à droite suit la **grille** : la zone voisine dans le sens du doigt, comme sur le plan (`gridStep` dans `src/utils/zoneView.ts`). Au bord, vers une case vide ou une zone bloquée : on reste. « Favoris » reste avant la première zone.
+- Le glissement vers le haut ou le bas n'est pas pris : il serait confondu avec le défilement de la liste des produits. Pour aller en haut ou en bas du plan : la barre des zones, ou le plan.
+- **Pincer à deux doigts** (ou pincement du pavé tactile = molette + Ctrl) ouvre le plan des zones (Réglages → Zones) ; toucher une zone l'ouvre (`src/utils/usePinchPlan.ts`). Actif seulement sur la page du Vendeur et seulement quand le stockage a au moins deux zones.
+- Contrôlé par : `npm run check:zone-plan`.

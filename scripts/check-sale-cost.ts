@@ -34,6 +34,6 @@ if (b.ok) {
   const s5 = soldProducts(listSales([...mv, ...old]), [P(1500)], day, day);
   t(s5[0].cost === 3000 + 3000, 'deux ventes du même produit : 3×1000 + 2×1500');
 }
-t(!buildSale({ cart: [{ product_id: 'a', qty: 1 }], products: [P(0)], qty, date: day, no: 'V-20261209-003', received: 10000 }).ok || (buildSale({ cart: [{ product_id: 'a', qty: 1 }], products: [P(0)], qty, date: day, no: 'V-20261209-003', received: 10000 } as any).moves?.[0].cost_ar === undefined), 'sans prix d\'achat : pas de coût écrit');
+t(!buildSale({ cart: [{ product_id: 'a', qty: 1 }], products: [P(0)], qty, date: day, no: 'V-20261209-003', received: 10000 }).ok || ((buildSale({ cart: [{ product_id: 'a', qty: 1 }], products: [P(0)], qty, date: day, no: 'V-20261209-003', received: 10000 }) as any).moves?.[0]?.cost_ar === undefined), 'sans prix d\'achat : pas de coût écrit');
 t(!checkMoveDraft({ product_id: 'a', type: 'in', qty: 1, date: day, cost_ar: 500 } as any).ok || (checkMoveDraft({ product_id: 'a', type: 'in', qty: 1, date: day, cost_ar: 500 } as any) as any).clean.cost_ar === undefined, 'une entrée ne porte pas de coût de vente');
 console.log(`${ok} OK, ${bad} KO`); if (bad) process.exit(1);

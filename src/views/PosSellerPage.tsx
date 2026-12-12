@@ -16,7 +16,7 @@ import { showToast } from '../components/ToastHost';
 import { PosProductCard } from '../components/pos/PosProductCard';
 import { PosHoldQuantity } from '../components/pos/PosHoldQuantity';
 import { PosSettingsButton, PosTopBar } from '../components/pos/PosTopBar';
-import { PosSettingsAction, PosSettingsPage, PosSettingsSection, type PosSettingsTab } from '../components/pos/PosSettingsPage';
+import { PosSettingsAction, PosSettingsPage, PosSettingsSection, rememberSettingsTab, type PosSettingsTab } from '../components/pos/PosSettingsPage';
 import { type PosSort, type PosSortKey } from '../utils/posSort';
 import { densityOf, gridClass, type PosCols } from '../utils/posCols';
 import { loadPosCols, loadPosSort, loadPosSpace, savePosCols, savePosSort, savePosSpace } from '../utils/posDevice'; // réglages d'affichage seulement ; jamais de stockage local dans cette page
@@ -39,7 +39,8 @@ import { useZoneGrid } from '../utils/useZoneGrid';
 import { PosZoneBar } from '../components/pos/PosZoneBar';
 import { PosZonePlanEditor } from '../components/pos/PosZonePlanEditor';
 import { useSwipe } from '../utils/useSwipe';
-import { FAV_VIEW, isBlockedProduct, productsInView, resolveView, showZoneBar, stepView, viewItems, zoneNameOf } from '../utils/zoneView';
+import { FAV_VIEW, gridStep, isBlockedProduct, productsInView, resolveView, showZoneBar, viewItems, zoneNameOf } from '../utils/zoneView';
+import { usePinchPlan } from '../utils/usePinchPlan';
 import { HOME_ID, zoneById } from '../utils/zonePlan';
 import { cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type Cart } from '../utils/pos';
 import { cleanSellerProducts, createSaleIdKeeper, sellerAsProducts, sellerErrorText, sellerReceiptText, sellerInSpace, sellerQty, sellerSpaces, type SellerProduct, type SellerSale } from '../utils/posSeller';
@@ -124,7 +125,9 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const searching = query.trim() !== '';
   const zoneProducts = useMemo(() => (zoneBarOn ? productsInView(grid, view, products, searching) : products), [zoneBarOn, grid, view, products, searching]); // en recherche : tous les produits, toutes zones
   const hits = useMemo(() => searchProducts(zoneProducts, qty, query, 60, sort), [zoneProducts, qty, query, sort]);
-  const swipe = useSwipe(dir => setZoneView(stepView(grid, view, dir === 'left' ? 1 : -1))); // glisser à gauche = zone suivante, à droite = précédente
+  const pinch = usePinchPlan(() => { if (fullscreen && zoneBarOn) { rememberSettingsTab('zones'); setSettingsOpen(true); } }); // pincer = le plan des zones (Réglages → Zones) ; toucher une zone l'ouvre
+  const swipeOnly = useSwipe(dir => { if (!pinch.recent()) setZoneView(gridStep(grid, view, dir === 'left' ? 'r' : 'l')); }); // glisser à gauche = la zone à DROITE dans le plan, à droite = celle de gauche ; au bord on reste
+  const swipe = { ...swipeOnly, ...pinch.bind };
   const blockedView = zoneBarOn && !searching && view !== FAV_VIEW && zoneById(grid, view)?.status === 'blocked';
   const total = cartTotal(cart, products);
   const count = cartCount(cart);

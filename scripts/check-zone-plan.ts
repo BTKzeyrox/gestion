@@ -136,5 +136,23 @@ for (let i = 0; i < 3000; i++) {
 }
 ok(bad === 0, 'au hasard (3000 suites de 25 actions) : « Accueil » existe toujours, une zone = une case, aucune zone perdue, grille propre');
 
+// ---- Caisse : glissement en grille et pincement ----
+{
+  const P = await import('../src/utils/usePinchPlan');
+  const mk = (id: string) => ({ id, name: id, color: Z.ZONE_COLORS[0], status: 'active' as const });
+  const ids9 = ['a', 'b', 'c', 'd', 'home', 'f', 'g', 'h', 'i'];
+  const g9 = Z.cleanGrid({ cols: 3, rows: 3, slots: ids9, zones: ids9.map(mk) });
+  ok(g9.zones.length === 9 && g9.cols === 3 && g9.rows === 3, 'grille 3 × 3 : neuf zones gardées');
+  ok(V.gridStep(g9, 'home', 'r') === 'f' && V.gridStep(g9, 'home', 'l') === 'd' && V.gridStep(g9, 'home', 'u') === 'b' && V.gridStep(g9, 'home', 'd') === 'h', 'glisser en grille : de la zone du centre, chaque sens mène à la voisine du plan');
+  ok(V.gridStep(g9, 'c', 'r') === 'c' && V.gridStep(g9, 'i', 'd') === 'i' && V.gridStep(g9, 'c', 'u') === 'c', 'glisser en grille : au bord du plan on reste');
+  ok(V.gridStep(g9, 'a', 'l') === V.FAV_VIEW && V.gridStep(g9, V.FAV_VIEW, 'r') === 'a' && V.gridStep(g9, V.FAV_VIEW, 'l') === V.FAV_VIEW && V.gridStep(g9, V.FAV_VIEW, 'd') === V.FAV_VIEW, 'glisser en grille : « Favoris » se trouve avant la première zone');
+  const gb = Z.setBlocked(g9, 'f', true);
+  ok(V.gridStep(gb, 'home', 'r') === 'home' && V.gridStep(gb, 'c', 'd') === 'c', 'glisser en grille : une zone bloquée ne s\'ouvre pas, on reste devant');
+  ok(V.gridStep(g9, 'zone-disparue', 'r') === 'f', 'glisser en grille : une vue qui n\'existe plus repart d\'« Accueil »');
+  ok(P.pinchIn(100, 70) && P.pinchIn(100, 75) && !P.pinchIn(100, 80) && !P.pinchIn(100, 130) && !P.pinchIn(0, 10), 'pincement : les doigts doivent se rapprocher d\'au moins 25 %');
+  const page = (await import('node:fs')).readFileSync('src/views/PosSellerPage.tsx', 'utf8');
+  ok(/usePinchPlan\(/.test(page) && /rememberSettingsTab\('zones'\)/.test(page) && /gridStep\(grid, view/.test(page) && /\.\.\.pinch\.bind/.test(page), 'page de vente : le pincement ouvre le plan des zones et le glissement suit la grille');
+}
+
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 if (fails) process.exit(1);
