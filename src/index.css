@@ -1319,6 +1319,11 @@ html.theme-light [data-topbar-gap] { background: var(--gp-page); }
 .hq-side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: .5rem; }
 .hq-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
 .hq-key { min-height: 46px; }
+/* Téléphone en hauteur : la photo passe AU-DESSUS, sur toute la largeur et en grand (une photo longue n'est plus écrasée dans une bande étroite ; elle reste entière, jamais coupée). */
+@media (max-width: 639px) and (orientation: portrait) {
+  .hq-sheet { flex-direction: column; }
+  .hq-photo { flex: 0 0 auto; width: 100%; height: 44svh; min-height: 12rem; align-self: auto; }
+}
 @media (min-width: 640px) and (orientation: portrait) {
   .hq-wrap { align-items: center; padding: 1rem; }
   .hq-sheet { max-width: 680px; border-radius: 1.5rem; }
