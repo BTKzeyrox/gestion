@@ -36,3 +36,8 @@ Décidé avec BTK le 11/12/2026. L'ancien plan (étages, cubes, boîtes) est ret
 - Le glissement vers le haut ou le bas n'est pas pris : il serait confondu avec le défilement de la liste des produits. Pour aller en haut ou en bas du plan : la barre des zones, ou le plan.
 - **Pincer à deux doigts** (ou pincement du pavé tactile = molette + Ctrl) ouvre le plan des zones (Réglages → Zones) ; toucher une zone l'ouvre (`src/utils/usePinchPlan.ts`). Actif seulement sur la page du Vendeur et seulement quand le stockage a au moins deux zones.
 - Contrôlé par : `npm run check:zone-plan`.
+
+## Caisse du responsable (admin)
+- La Caisse du responsable (`views/admin/PosPage.tsx`) a les mêmes zones que celle du Vendeur, pour le stockage qui vend : barre des zones, glissement en grille, pincement (ou pincement du pavé tactile), et un bouton « Plan » qui ouvre le plan en plein écran (le même éditeur que Réglages → Zones du Vendeur : le responsable peut y créer, déplacer, bloquer ou supprimer des zones).
+- « Accueil » seule (aucune autre zone) = la Caisse reste comme avant. Une zone bloquée : ses produits ne se vendent pas. En recherche : tous les produits, toutes zones.
+- Contrôlé par : `npm run check:zone-plan`.

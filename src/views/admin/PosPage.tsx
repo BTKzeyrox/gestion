@@ -38,6 +38,13 @@ import { cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, create
 import { inSpace, quantities } from '../../utils/stock';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { tap } from '../../utils/haptic';
+import { useZoneGrid } from '../../utils/useZoneGrid';
+import { PosZoneBar } from '../../components/pos/PosZoneBar';
+import { PosZonePlanEditor } from '../../components/pos/PosZonePlanEditor';
+import { useSwipe } from '../../utils/useSwipe';
+import { usePinchPlan } from '../../utils/usePinchPlan';
+import { FAV_VIEW, gridStep, isBlockedProduct, productsInView, resolveView, showZoneBar, viewItems, zoneNameOf } from '../../utils/zoneView';
+import { HOME_ID, zoneById } from '../../utils/zonePlan';
 
 const SPACE_KEY = 'df_pos_space'; // le stockage qui vend, gardé sur l'appareil
 const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
@@ -87,7 +94,19 @@ export const PosPage: React.FC<{ forceTab?: { tab: 'sell' | 'sales' | 'credits';
   const { products, moves } = inSpace(db.getProducts(), db.getStockMoves(), current.id);
   const qty = useMemo(() => quantities(products, moves), [products, moves]);
   const best = useMemo(() => bestSellers(listSales(moves), products, todayMada()), [products, moves]); // « plus vendu » de la semaine et du mois (C13 / P3), du stockage qui vend, retours déduits
-  const hits = useMemo(() => searchProducts(products, qty, query, 60, sort, { week: best.weekAmount, month: best.monthAmount }), [products, qty, query, sort, best]);
+  // Zones du stockage qui vend (plan : Réglages → Zones du vendeur, ou le bouton « Plan ») : « Accueil » seule = la Caisse reste comme avant.
+  const grid = useZoneGrid(current.id);
+  const [zoneView, setZoneView] = useState<string>(HOME_ID); // zone affichée (ou « Favoris »)
+  const [planOpen, setPlanOpen] = useState(false); // le plan des zones, en plein écran
+  const view = resolveView(grid, zoneView);
+  const zoneBarOn = showZoneBar(grid);
+  const searching = query.trim() !== '';
+  const zoneProducts = useMemo(() => (zoneBarOn ? productsInView(grid, view, products, searching) : products), [zoneBarOn, grid, view, products, searching]); // en recherche : tous les produits, toutes zones
+  const hits = useMemo(() => searchProducts(zoneProducts, qty, query, 60, sort, { week: best.weekAmount, month: best.monthAmount }), [zoneProducts, qty, query, sort, best]);
+  const blockedView = zoneBarOn && !searching && view !== FAV_VIEW && zoneById(grid, view)?.status === 'blocked';
+  const pinch = usePinchPlan(() => { if (zoneBarOn) setPlanOpen(true); }); // pincer = le plan des zones
+  const swipeOnly = useSwipe(dir => { if (!pinch.recent()) setZoneView(gridStep(grid, view, dir === 'left' ? 'r' : 'l')); }); // glisser = la zone voisine du plan
+  const swipe = { ...swipeOnly, ...pinch.bind };
   const total = cartTotal(cart, products);
   const count = cartCount(cart);
   const inCart = (id: string): number => cart.find(x => x.product_id === id)?.qty ?? 0;
@@ -101,7 +120,7 @@ export const PosPage: React.FC<{ forceTab?: { tab: 'sell' | 'sales' | 'credits';
       title: t('Changer de stockage ?', 'Change storage?'),
       message: t(`La Caisse va afficher les produits de « ${next.name} ». Le ticket doit être vide.`, `The register will show products from “${next.name}”. The ticket must be empty.`),
       confirmLabel: t('Changer de stockage', 'Change storage'),
-      onConfirm: () => { setSpaceId(id); try { localStorage.setItem(SPACE_KEY, id); } catch { /* stockage indisponible */ } setQuery(''); },
+      onConfirm: () => { setSpaceId(id); try { localStorage.setItem(SPACE_KEY, id); } catch { /* stockage indisponible */ } setQuery(''); setZoneView(HOME_ID); },
     });
   };
 
@@ -114,12 +133,13 @@ export const PosPage: React.FC<{ forceTab?: { tab: 'sell' | 'sales' | 'credits';
   };
   const add = (id: string) => {
     const p = products.find(x => x.id === id); if (!p) return;
+    if (isBlockedProduct(grid, p)) { setMsg(t(`« ${p.name} » est dans une zone bloquée : il ne se vend pas.`, `“${p.name}” is in a blocked zone: it cannot be sold.`)); return; }
     if ((qty.get(id) ?? 0) <= 0) { setMsg(t(`« ${p.name} » est épuisé.`, `“${p.name}” is out of stock.`)); return; }
     if (apply(cartAdd(cart, p, 1), p.name)) tap('light');
   };
   const addHeldQuantity = (id: string, value: string): boolean => {
     const p = products.find(x => x.id === id);
-    return p ? apply(cartAdd(cart, p, value), p.name) : false;
+    return p && !isBlockedProduct(grid, p) ? apply(cartAdd(cart, p, value), p.name) : false;
   };
   const step = (id: string, d: 1 | -1) => { const p = products.find(x => x.id === id); if (p) apply(cartStep(cart, p, d), p.name); };
   const setQty = (id: string, v: string): boolean => { const p = products.find(x => x.id === id); return p ? apply(cartSetQty(cart, p, v), p.name) : false; };
@@ -243,7 +263,11 @@ export const PosPage: React.FC<{ forceTab?: { tab: 'sell' | 'sales' | 'credits';
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-4 lg:items-stretch lg:overflow-hidden lg:h-[calc(100svh-3rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]" data-pos-split>
         <section className="space-y-3 min-w-0 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
           {topBar(true)}
+          {zoneBarOn && <div className="flex items-center gap-2"><div className="min-w-0 flex-1"><PosZoneBar items={viewItems(grid, t('Favoris', 'Favorites'))} value={searching ? '' : view} onChange={id => { setZoneView(id); setQuery(''); }} t={t} /></div>
+            <button type="button" onClick={() => setPlanOpen(true)} data-pos-zone-plan className="shrink-0 min-h-[44px] px-3 rounded-xl border border-slate-600 text-sm font-semibold text-slate-100">{t('Plan', 'Plan')}</button></div>}
+          {blockedView && <p role="status" className="text-sm text-amber-300" data-pos-zone-blocked>{t('Zone bloquée : ses produits ne se vendent pas.', 'Blocked zone: its products cannot be sold.')}</p>}
           {msg && <p role="alert" className="text-sm text-amber-300">{msg}</p>}
+          <div className="touch-pan-y min-h-[40vh]" data-pos-zone-area {...(zoneBarOn && !searching ? swipe : {})}>
           {products.length === 0 ? (
             <p className="text-sm text-slate-400 py-8 text-center">{t('Aucun produit dans ce stockage. Ajoutez-en dans Stockage > Produits.', 'No product in this storage. Add some in Storage > Products.')}</p>
           ) : hits.length === 0 ? (
@@ -251,12 +275,13 @@ export const PosPage: React.FC<{ forceTab?: { tab: 'sell' | 'sales' | 'credits';
           ) : (
             <>
               {hits.every(h => h.fuzzy) && <p role="status" className="text-xs text-amber-300 pb-2" data-pos-fuzzy-note>{t('Résultats proches de votre recherche (faute de frappe ?). Touchez le bon produit.', 'Results close to your search (typo?). Tap the right product.')}</p>}
-            <div className={gridClass(cols)} data-pos-grid>
+            <div className={`${gridClass(cols)}${blockedView ? ' opacity-60' : ''}`} data-pos-grid>
               {/* Ancienne forme conservée dans le contrôle de compatibilité : onToggleFavorite={() => db.setProductFavorite(h.product.id, h.product.favorite !== true)} */}
-              {hits.map(h => <PosProductCard key={h.product.id} dense={densityOf(cols)} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} onHold={() => setHoldId(h.product.id)} t={t} belowZero={belowZero} best={bestKind(best, h.product.id)} onToggleFavorite={() => { if (favoriteSaving !== h.product.id) void toggleFavorite(h.product.id, h.product.favorite !== true); }} />)}
+              {hits.map(h => <PosProductCard key={h.product.id} dense={densityOf(cols)} product={h.product} qty={h.qty} inCart={inCart(h.product.id)} onAdd={() => add(h.product.id)} onHold={() => { if (!isBlockedProduct(grid, h.product)) setHoldId(h.product.id); }} place={zoneBarOn && (searching || view === FAV_VIEW) ? zoneNameOf(grid, h.product) : undefined} t={t} belowZero={belowZero} best={bestKind(best, h.product.id)} onToggleFavorite={() => { if (favoriteSaving !== h.product.id) void toggleFavorite(h.product.id, h.product.favorite !== true); }} />)}
             </div>
             </>
           )}
+          </div>
         </section>
         <aside className="hidden lg:flex lg:flex-col lg:min-h-0" data-pos-aside>{ticket}</aside>
       </div>
@@ -300,6 +325,12 @@ export const PosPage: React.FC<{ forceTab?: { tab: 'sell' | 'sales' | 'credits';
       })()}
       {holdId && products.find(p => p.id === holdId) && <PosHoldQuantity product={products.find(p => p.id === holdId)!} stock={qty.get(holdId) ?? 0} inCart={inCart(holdId)} onAdd={value => addHeldQuantity(holdId, value)} onClose={() => setHoldId(null)} t={t} />}
       <PosFlash t={t} />
+      {planOpen && <div className="fixed inset-0 z-50 bg-slate-950 overflow-y-auto p-4" role="dialog" aria-label={t('Plan des zones', 'Zone plan')} data-pos-zone-plan-sheet>
+        <div className="max-w-3xl mx-auto space-y-3">
+          <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold text-white">{t('Plan des zones', 'Zone plan')}</h2><button type="button" onClick={() => setPlanOpen(false)} className="min-h-[44px] px-4 rounded-xl border border-slate-600 text-slate-100 font-semibold">{t('Fermer', 'Close')}</button></div>
+          <PosZonePlanEditor storageId={current.id} storageName={current.name} products={products} t={t} onOpenZone={id => { setPlanOpen(false); setQuery(''); setZoneView(id); }} />
+        </div>
+      </div>}
       {paying && <PosPaySheet upPct={posSet.price_up === true ? (posSet.price_up_max_pct ?? DEFAULT_UP_PCT) : undefined} lines={cart.flatMap(l => { const pr = products.find(x => x.id === l.product_id); return pr ? [{ product_id: l.product_id, name: pr.name, qty: l.qty, price: pr.sell_price_ar }] : []; })} methods={posSet.payments === true} creditOn={posSet.client_link === true} clients={db.getClients().filter(c => c.active !== false).sort((a, b) => a.name.localeCompare(b.name))} discountOn={posSet.discounts === true} maxPct={posSet.discount_free === true ? 100 : (posSet.discount_max_pct ?? DEFAULT_MAX_PCT)} round50={posSet.round_50 === true} total={total} busy={busy} error={payError} onClose={() => setPaying(false)} onConfirm={confirmSale} t={t} />}
       </>
       )}

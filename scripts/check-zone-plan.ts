@@ -153,6 +153,9 @@ ok(bad === 0, 'au hasard (3000 suites de 25 actions) : « Accueil » existe touj
   const page = (await import('node:fs')).readFileSync('src/views/PosSellerPage.tsx', 'utf8');
   const api = (await import('node:fs')).readFileSync('supabase/functions/df-api/index.ts', 'utf8');
   ok(/query: \{[^}]*storage: url\.searchParams\.get\("storage"\)/.test(api) && /req\.query && req\.query\.storage/.test(api), 'serveur : le paramètre ?storage= de la route pos-plan arrive bien à la route (sinon 400 « Demande invalide » et aucune grille)');
+  const admin = (await import('node:fs')).readFileSync('src/views/admin/PosPage.tsx', 'utf8');
+  ok(/useZoneGrid\(current\.id\)/.test(admin) && /\{zoneBarOn && <div[^\n]*<PosZoneBar /.test(admin) && /\.\.\.\(zoneBarOn && !searching \? swipe : \{\}\)/.test(admin) && /gridStep\(grid, view/.test(admin) && /usePinchPlan\(/.test(admin) && /<PosZonePlanEditor storageId=\{current\.id\}/.test(admin), 'Caisse du responsable : barre des zones, glissement en grille, pincement et plan');
+  ok((admin.match(/isBlockedProduct\(grid, /g) || []).length >= 3 && /zoneProducts, qty, query/.test(admin), 'Caisse du responsable : une zone bloquée ne se vend pas, la recherche regarde toutes les zones');
   ok(/usePinchPlan\(/.test(page) && /rememberSettingsTab\('zones'\)/.test(page) && /gridStep\(grid, view/.test(page) && /\.\.\.pinch\.bind/.test(page), 'page de vente : le pincement ouvre le plan des zones et le glissement suit la grille');
 }
 

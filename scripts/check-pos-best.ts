@@ -100,7 +100,7 @@ const page = fs.readFileSync('src/views/admin/PosPage.tsx', 'utf8');
 const card = fs.readFileSync('src/components/pos/PosProductCard.tsx', 'utf8');
 const bar = fs.readFileSync('src/components/pos/PosSortBar.tsx', 'utf8');
 ok(/bestSellers\(listSales\(moves\), products, todayMada\(\)\)/.test(page), 'PosPage : plus vendu calculé avec les ventes du stockage qui vend et la date du jour (Madagascar)');
-ok(/searchProducts\(products, qty, query, 60, sort, \{ week: best\.weekAmount, month: best\.monthAmount \}\)/.test(page), 'PosPage : les montants vont à la recherche (tri « Plus vendus »)');
+ok(/searchProducts\((?:products|zoneProducts), qty, query, 60, sort, \{ week: best\.weekAmount, month: best\.monthAmount \}\)/.test(page), 'PosPage : les montants vont à la recherche (tri « Plus vendus »)');
 ok(/best=\{bestKind\(best, h\.product\.id\)\}/.test(page), 'PosPage : le badge est donné à chaque carte');
 ok(/data-pos-best=\{best\}/.test(card) && /Trophy/.test(card) && /truncate/.test(card) && /title=\{t\(BEST\[best\]\.frLong/.test(card), 'carte : badge avec trophée, texte coupé proprement si la carte est étroite, explication complète au survol');
 ok(/Le plus vendu de la semaine/.test(card) && /Best seller of the week/.test(card) && /Le plus vendu du mois/.test(card) && /Best seller of the month/.test(card), 'carte : textes FR et EN');
