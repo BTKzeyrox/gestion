@@ -7,6 +7,7 @@ import { formatCurrencyAr } from '../../utils/formatUtils';
 import type { Product } from '../../types';
 import { SafeImage } from '../SafeImage';
 import { tileOf } from '../../utils/posTile';
+import { isPhone } from '../../utils/isPhone';
 
 interface Props {
   product: Product;
@@ -28,6 +29,7 @@ export const PosHoldQuantity: React.FC<Props> = ({ product, stock, inCart, onAdd
     return () => window.removeEventListener('keydown', onKey, true);
   }, [big]);
   const decimal = allowsDecimal(product.unit);
+  const phone = isPhone(); // téléphone : un vrai champ + le clavier chiffres du téléphone (pas de pavé à l'écran)
   const parsed = useMemo(() => cleanQty(product, value), [product, value]);
   const nextQty = parsed === null ? null : inCart + parsed;
   const add = () => { if (parsed !== null && onAdd(value)) onClose(); };
@@ -48,13 +50,15 @@ export const PosHoldQuantity: React.FC<Props> = ({ product, stock, inCart, onAdd
             <button type="button" onClick={onClose} aria-label={t('Fermer', 'Close')} className="min-h-[44px] min-w-[44px] -mt-1 -mr-1 flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>
           </div>
           <div className="hq-value rounded-xl border border-slate-700 bg-slate-900/70 p-2 text-center">
-            <div className="text-3xl font-extrabold text-white min-h-[40px]" data-pos-hold-value>{value || '0'}</div>
+            {phone
+              ? <input autoFocus value={value} inputMode={decimal ? 'decimal' : 'numeric'} placeholder="0" aria-label={t('Quantité', 'Quantity')} data-pos-hold-input onChange={e => setValue(decimal ? e.target.value.replace(/[^0-9,]/g, '').replace(/,(?=.*,)/g, '') : e.target.value.replace(/[^0-9]/g, ''))} onKeyDown={e => { if (e.key === 'Enter' && parsed !== null) add(); }} className="w-full text-center text-3xl font-extrabold text-white min-h-[48px] rounded-lg border border-slate-600 bg-slate-900/60" />
+              : <div className="text-3xl font-extrabold text-white min-h-[40px]" data-pos-hold-value>{value || '0'}</div>}
             <div className="text-xs text-slate-400">{t(`Stock : ${stock} ${product.unit} · Déjà dans le ticket : ${inCart}`, `Stock: ${stock} ${product.unit} · Already in ticket: ${inCart}`)}</div>
             <div className="text-xs text-emerald-300">{nextQty === null ? t('Saisissez une quantité valide', 'Enter a valid quantity') : t(`Après ajout : ${nextQty} · Ligne : ${formatCurrencyAr(lineTotal(nextQty, product.sell_price_ar))}`, `After adding: ${nextQty} · Line: ${formatCurrencyAr(lineTotal(nextQty, product.sell_price_ar))}`)}</div>
           </div>
-          <div className="hq-keys" data-pos-hold-keypad>
+          {!phone && <div className="hq-keys" data-pos-hold-keypad>
             {['1','2','3','4','5','6','7','8','9', ...(decimal ? [','] : []),'0','⌫'].map(key => <button key={key} type="button" onClick={() => press(key)} className="hq-key rounded-xl border border-slate-600 bg-slate-900 text-xl font-bold text-white active:scale-95" aria-label={key === '⌫' ? t('Effacer le dernier chiffre', 'Delete last digit') : key}>{key === '⌫' ? <Delete className="mx-auto w-5 h-5" /> : key}</button>)}
-          </div>
+          </div>}
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={onClose} className="min-h-[48px] rounded-xl border border-slate-600 text-slate-200 font-semibold">{t('Annuler', 'Cancel')}</button>
             <button type="button" disabled={parsed === null} onClick={add} className="min-h-[48px] rounded-xl bg-emerald-600 text-white font-bold disabled:bg-slate-700 disabled:text-slate-400" data-pos-hold-add>{t('Ajouter', 'Add')}</button>

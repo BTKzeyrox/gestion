@@ -743,6 +743,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `invoiceDoc.ts` | Facture, avoir et reçu imprimables (A4), même méthode que le bulletin de paie : page claire isolée, tout échappé, « Imprimer » puis « Enregistrer en PDF ». |
 | `invoiceStats.ts` | Chiffres de facturation pour Finances, Statistiques et le rapport du mois (module 2, M2.8). Pur : sans écran, sans serveur. Contrôlé par `npm run check:invoice-stats`. |
 | `invoices.ts` | Facturation : règles pures (sans écran, sans serveur). Utilisées par l'écran « Facturation » et par `npm run check:invoices`. |
+| `isPhone.ts` | Vrai sur un TÉLÉPHONE (écran étroit, ou paysage très bas avec le doigt) ; faux sur tablette et ordinateur. |
 | `keyboard.ts` | Clavier virtuel ouvert ? (iPhone : la vue visible rétrécit et la page est poussée vers le haut) |
 | `lazyRetry.ts` | Pages chargées à la demande : si le fichier de la page arrive vide ou échoue (réseau lent, iPhone, site mis à jour), |
 | `leaves.ts` | Congés et absences (module 5, M5.2) : règles pures, sans écran ni serveur. |
@@ -908,6 +909,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `useOfflineStatus.ts` | Petits « crochets » React pour le mode hors ligne (module 13, M13.6) : savoir si on est hors ligne, et suivre ce qui n'est pas encore envoyé |
 | `usePasteImages.ts` | Écoute le collage d'images sur toute la page tant que `enabled` est vrai (écrans sans champ de texte, comme la fenêtre des photos de début de mission). |
 | `usePerformance.ts` | Performance des salariés (module 3, M3.3) : branche les règles pures (performanceScore.ts) sur les données du site. |
+| `usePinchPlan.ts` | Pincer à deux doigts (ou pincement du pavé tactile = molette + Ctrl) sur la page de vente : ouvre le PLAN des zones (Réglages → Zones), où un toucher sur une zone l'ouvre. |
 | `useSellerOffline.ts` | Caisse du vendeur HORS LIGNE (C14) : branche la file des ventes (règles : utils/posSellerOffline.ts) sur la page. Garde la file sur l'appareil par utils/posSellerDevice.ts (la page ne touche JAMAIS le stockage local). |
 | `useSwipe.ts` | Glissement horizontal d'un doigt (ou d'une souris) sur un élément : gauche ou droite. Le défilement vertical reste celui du navigateur (mettre `touch-pan-y` sur l'élément). |
 | `useZoneGrid.ts` | Lit la grille de zones d'un stockage (route pos-plan). Une copie est gardée sur l'appareil : sans réseau, la dernière grille connue sert encore (les produits restent dans leurs zones). Jamais de copie = la grille de départ (« Accueil » seule), donc rien ne change à l'écran. |

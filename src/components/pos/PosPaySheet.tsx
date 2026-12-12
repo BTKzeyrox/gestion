@@ -9,6 +9,7 @@ import { parseAmount } from '../../utils/finance';
 import { cleanRef, PAY_LABEL, PAY_REF_MAX, splitPay, type PayMethod, type SalePay } from '../../utils/posPay';
 import { computeDiscount, manualCap, type DiscountInput } from '../../utils/posDiscount';
 import { PosNumPad } from './PosNumPad';
+import { isPhone } from '../../utils/isPhone';
 import { PosCalculator } from './PosCalculator';
 import { finePointer } from '../../utils/finePointer';
 import { formatCurrencyAr, groupDigits, ungroupDigits } from '../../utils/formatUtils';
@@ -24,6 +25,7 @@ export const PosPaySheet: React.FC<Props> = ({ upPct, lines = [], total, busy, e
   const [target, setTarget] = useState<string>('received'); // 'price' | 'received' | 'mobile' | 'card' | 'item:<produit>' // champ rempli par le pavé de chiffres
   const ref = useRef<HTMLInputElement>(null);
   useLockBodyScroll(true);
+  const phone = isPhone();
   useEffect(() => { if (finePointer()) ref.current?.focus(); }, []); // tablette : pas de clavier tout seul (les montants ronds suffisent) ; ordinateur : le curseur se place seul
   // C9 : moyens de paiement (réglage « Moyens de paiement », éteint au départ : seule la case Espèces existe alors, comme avant)
   const [method, setMethod] = useState<PayMethod | 'credit'>('cash'); // « credit » = vente à crédit (réglage « Vente à crédit (client lié) », C9-crédit) : rien n'est encaissé maintenant
@@ -71,7 +73,7 @@ export const PosPaySheet: React.FC<Props> = ({ upPct, lines = [], total, busy, e
     if ((base + k).length > 12) return;
     set(base + k);
   };
-  const padOn = showCash || method === 'mixed' || discountOn;
+  const padOn = (showCash || method === 'mixed' || discountOn) && !phone; // téléphone : pas de clavier à l'écran, le clavier chiffres du téléphone
   const ring = (f: string) => (padOn && target === f ? 'ring-2 ring-emerald-500' : '');
   // Couleurs en style direct (le thème de l'application remplace les couleurs Tailwind) : orange = prix du client, vert = reçu, vert plein = exact
   const box = (c: string, bg: string, on: boolean): React.CSSProperties => ({ border: `3px solid ${c}`, background: bg, borderRadius: 16, padding: '8px 12px', boxShadow: on ? `0 0 0 4px ${c}80` : 'none' });
@@ -109,7 +111,7 @@ export const PosPaySheet: React.FC<Props> = ({ upPct, lines = [], total, busy, e
                         <div className="truncate" style={{ color: '#0f172a', fontWeight: 800, fontSize: 15 }}>{l.name}{l.qty !== 1 ? ` ×${l.qty}` : ''}</div>
                         <div style={{ color: '#475569', fontSize: 12 }}>{t('Prix normal', 'Normal price')} {formatCurrencyAr(l.price)}{low ? ` · −${formatCurrencyAr(lineTotal(l.qty, l.price) - lineTotal(l.qty, pdv!))}` : ''}{high ? ` · +${formatCurrencyAr(lineTotal(l.qty, pdv!) - lineTotal(l.qty, l.price))}` : ''}{bad && upPct ? ` · ${t('max', 'max')} ${formatCurrencyAr(upMax(l))}` : ''}</div>
                       </div>
-                      <input value={groupDigits(pv[l.product_id] ?? '')} onChange={e => setPv(o => ({ ...o, [l.product_id]: ungroupDigits(e.target.value) }))} onFocus={() => setTarget(id)} inputMode="none" placeholder={groupDigits(String(l.price))} aria-label={`${t('Prix payé', 'Price paid')} : ${l.name}`} data-pos-item-input
+                      <input value={groupDigits(pv[l.product_id] ?? '')} onChange={e => setPv(o => ({ ...o, [l.product_id]: ungroupDigits(e.target.value) }))} onFocus={() => setTarget(id)} inputMode={phone ? 'numeric' : 'none'} placeholder={groupDigits(String(l.price))} aria-label={`${t('Prix payé', 'Price paid')} : ${l.name}`} data-pos-item-input
                         className="!border-0 !shadow-none !bg-transparent !ring-0 !p-0 !text-[28px] !leading-tight !font-extrabold !text-right" style={{ width: '8.5rem', color: high ? '#1d4ed8' : low ? '#9a5b00' : '#0f172a' }} />
                     </div>
                   );
@@ -117,7 +119,7 @@ export const PosPaySheet: React.FC<Props> = ({ upPct, lines = [], total, busy, e
               </div>
             ) : (
             <label className="block" style={box('#f59e0b', '#fff1cc', padOn && target === 'price')}><span style={{ color: '#9a5b00', fontWeight: 800, fontSize: 13 }}>{t('PRIX PAYÉ PAR LE CLIENT (si on discute)', 'PRICE PAID BY THE CUSTOMER (if haggling)')}</span>
-              <input value={groupDigits(dVal)} onChange={e => setDVal(ungroupDigits(e.target.value))} onFocus={() => setTarget('price')} inputMode="none" placeholder={groupDigits(String(total))} aria-label={t('Prix payé par le client', 'Price paid by the customer')} data-pos-discount-input className="!border-0 !shadow-none !bg-transparent !ring-0 !p-0 !text-[36px] !leading-tight !font-extrabold" style={bigInput(64, 34, '#7a3e00')} />
+              <input value={groupDigits(dVal)} onChange={e => setDVal(ungroupDigits(e.target.value))} onFocus={() => setTarget('price')} inputMode={phone ? 'numeric' : 'none'} placeholder={groupDigits(String(total))} aria-label={t('Prix payé par le client', 'Price paid by the customer')} data-pos-discount-input className="!border-0 !shadow-none !bg-transparent !ring-0 !p-0 !text-[36px] !leading-tight !font-extrabold" style={bigInput(64, 34, '#7a3e00')} />
             </label>
             )}
             {!dr.ok && <p role="alert" className="text-xs text-red-300" data-pos-discount-error>{dr.error === 'cap' ? t(`Prix trop bas : au moins ${formatCurrencyAr(total - manualCap(total, maxPct))} (remise max ${maxPct} %).`, `Price too low: at least ${formatCurrencyAr(total - manualCap(total, maxPct))} (max discount ${maxPct} %).`) : dr.error === 'total' ? t('Il doit rester quelque chose à payer.', 'Something must be left to pay.') : t(`Entre un prix au plus égal à ${formatCurrencyAr(total)}.`, `Enter a price of at most ${formatCurrencyAr(total)}.`)}</p>}
@@ -144,8 +146,8 @@ export const PosPaySheet: React.FC<Props> = ({ upPct, lines = [], total, busy, e
         {method === 'mixed' && (
           <div className="space-y-2" data-pos-mixed>
             <div className="grid grid-cols-2 gap-2">
-              <label className="block"><span className="text-xs text-slate-300">{t('Mobile money (Ar)', 'Mobile money (Ar)')}</span><input value={groupDigits(mobile)} onChange={e => setMobile(ungroupDigits(e.target.value))} onFocus={() => setTarget('mobile')} inputMode="none" placeholder="0" data-pos-mixed-mobile className={`mt-1 w-full min-h-[48px] ${ring('mobile')} rounded-xl bg-white/5 border border-slate-600 px-3 text-lg font-bold text-white`} /></label>
-              <label className="block"><span className="text-xs text-slate-300">{t('Carte (Ar)', 'Card (Ar)')}</span><input value={groupDigits(card)} onChange={e => setCard(ungroupDigits(e.target.value))} onFocus={() => setTarget('card')} inputMode="none" placeholder="0" data-pos-mixed-card className={`mt-1 w-full min-h-[48px] ${ring('card')} rounded-xl bg-white/5 border border-slate-600 px-3 text-lg font-bold text-white`} /></label>
+              <label className="block"><span className="text-xs text-slate-300">{t('Mobile money (Ar)', 'Mobile money (Ar)')}</span><input value={groupDigits(mobile)} onChange={e => setMobile(ungroupDigits(e.target.value))} onFocus={() => setTarget('mobile')} inputMode={phone ? 'numeric' : 'none'} placeholder="0" data-pos-mixed-mobile className={`mt-1 w-full min-h-[48px] ${ring('mobile')} rounded-xl bg-white/5 border border-slate-600 px-3 text-lg font-bold text-white`} /></label>
+              <label className="block"><span className="text-xs text-slate-300">{t('Carte (Ar)', 'Card (Ar)')}</span><input value={groupDigits(card)} onChange={e => setCard(ungroupDigits(e.target.value))} onFocus={() => setTarget('card')} inputMode={phone ? 'numeric' : 'none'} placeholder="0" data-pos-mixed-card className={`mt-1 w-full min-h-[48px] ${ring('card')} rounded-xl bg-white/5 border border-slate-600 px-3 text-lg font-bold text-white`} /></label>
             </div>
             <div className={`text-sm text-center ${sp.ok ? 'text-slate-300' : 'text-red-300'}`} role="status" data-pos-mixed-rest>{sp.ok ? `${t('Reste en espèces', 'Remaining in cash')} : ${formatCurrencyAr(cashDue)}` : t('Mobile money + carte dépassent le total.', 'Mobile money + card exceed the total.')}</div>
           </div>
@@ -159,7 +161,7 @@ export const PosPaySheet: React.FC<Props> = ({ upPct, lines = [], total, busy, e
         {showCash && (<>
         <label className="block" style={box('#16a34a', '#d9f7e3', padOn && target === 'received')}>
           <span style={{ color: '#0f6b35', fontWeight: 800, fontSize: 15 }}>{t('REÇU (ESPÈCES)', 'RECEIVED (CASH)')}</span>
-          <input ref={ref} value={groupDigits(received)} onChange={e => setReceived(ungroupDigits(e.target.value))} onFocus={() => setTarget('received')} inputMode="none" placeholder="0" className="!border-0 !shadow-none !bg-transparent !ring-0 !p-0 !text-[48px] !leading-tight !font-extrabold" aria-label={t('Montant reçu', 'Amount received')} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); confirm(); } }} style={bigInput(76, 46, '#0b3d1e')} />
+          <input ref={ref} value={groupDigits(received)} onChange={e => setReceived(ungroupDigits(e.target.value))} onFocus={() => setTarget('received')} inputMode={phone ? 'numeric' : 'none'} placeholder="0" className="!border-0 !shadow-none !bg-transparent !ring-0 !p-0 !text-[48px] !leading-tight !font-extrabold" aria-label={t('Montant reçu', 'Amount received')} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); confirm(); } }} style={bigInput(76, 46, '#0b3d1e')} />
         </label>
         {quickAmounts.includes(cashDue) && (
           <button type="button" onClick={() => setReceived(String(cashDue))} aria-label={`${t('Montant exact', 'Exact amount')} ${cashDue.toLocaleString('fr-FR')} Ar`} data-pos-exact

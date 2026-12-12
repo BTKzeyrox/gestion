@@ -10,6 +10,7 @@ import { SafeImage } from '../SafeImage';
 import { tileOf } from '../../utils/posTile';
 
 interface Props {
+  compact?: boolean; // téléphone (tiroir) : lignes sur une seule rangée et pied serré, pour que le ticket tienne sur une page sans défiler
   heightClass?: string; // hauteur du ticket sur grand écran (il touche le bas de l'écran : le bloc Total / Encaisser / Annuler est collé en bas) // svh (et non dvh) : la hauteur ne change pas quand la barre d'adresse du navigateur se cache pendant le défilement (sur tablette, le bloc Total / Encaisser « bougeait »)
   cart: Cart;
   products: Product[];
@@ -40,13 +41,14 @@ const QtyField: React.FC<{ qty: number; label: string; onCommit: (v: string) => 
       onChange={e => setText(e.target.value)}
       onBlur={commit}
       onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); if (e.key === 'Enter') e.currentTarget.blur(); }}
-      className="w-14 min-h-[36px] text-center rounded-lg border border-slate-700 bg-slate-900/60 text-white text-sm font-semibold"
+      className="w-12 min-h-[36px] text-center rounded-lg border border-slate-700 bg-slate-900/60 text-white text-sm font-semibold"
     />
   );
 };
 
-export const PosTicket: React.FC<Props> = ({ cart, products, total, count, busy, onStep, onSetQty, onRemove, onPay, onCancel, t, heightClass = 'lg:h-[calc(100svh-var(--hdr,77px)-0.5rem)]' }) => {
+export const PosTicket: React.FC<Props> = ({ cart, products, total, count, busy, onStep, onSetQty, onRemove, onPay, onCancel, t, compact = false, heightClass = 'lg:h-[calc(100svh-var(--hdr,77px)-0.5rem)]' }) => {
   const byId = new Map(products.map(p => [p.id, p]));
+  const sq = 'min-h-[40px] min-w-[40px] rounded-lg border border-slate-600 text-white flex items-center justify-center active:scale-95';
   return (
     <div className={`bg-[#0f1722] border rounded-xl border-slate-700 px-2.5 pt-2.5 pb-0 flex flex-col gap-2 min-h-0 flex-1 ${heightClass}`} data-pos-ticket>
       <div className="flex items-center gap-2 shrink-0">
@@ -61,6 +63,21 @@ export const PosTicket: React.FC<Props> = ({ cart, products, total, count, busy,
           {cart.map(l => {
             const p = byId.get(l.product_id);
             if (!p) return null;
+            if (compact) return (
+              <li key={l.product_id} className="rounded-lg border border-slate-700 bg-slate-900/50 p-1 flex items-center gap-1.5" data-pos-line data-pos-line-compact>
+                <div className="w-8 h-8 shrink-0 rounded-md overflow-hidden bg-slate-800 flex items-center justify-center" data-pos-line-img>
+                  {p.photo_url ? <SafeImage src={p.photo_url} alt="" className="w-full h-full object-cover" loading="lazy" /> : <span className={`text-base font-extrabold ${tileOf(p.name).tone}`} aria-hidden="true" data-pos-line-tile>{tileOf(p.name).letter}</span>}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[13px] font-semibold text-white truncate">{p.name}</div>
+                  <div className="text-[11px] text-slate-400 truncate">{formatCurrencyAr(lineTotal(l.qty, p.sell_price_ar))}</div>
+                </div>
+                <button type="button" onClick={() => onStep(p.id, -1)} aria-label={`${t('Moins', 'Less')} ${p.name}`} className={sq}><Minus className="w-4 h-4" /></button>
+                <QtyField qty={l.qty} label={`${t('Quantité', 'Quantity')} ${p.name}`} onCommit={v => onSetQty(p.id, v)} />
+                <button type="button" onClick={() => onStep(p.id, 1)} aria-label={`${t('Plus', 'More')} ${p.name}`} className={sq}><Plus className="w-4 h-4" /></button>
+                <button type="button" onClick={() => onRemove(p.id)} aria-label={`${t('Retirer', 'Remove')} ${p.name}`} className="min-h-[40px] min-w-[36px] flex items-center justify-center rounded-lg text-red-300"><X className="w-4 h-4" /></button>
+              </li>
+            );
             return (
               <li key={l.product_id} className="rounded-lg border border-slate-700 bg-slate-900/50 p-1.5 space-y-1">
                 <div className="flex items-start gap-2">
@@ -84,6 +101,15 @@ export const PosTicket: React.FC<Props> = ({ cart, products, total, count, busy,
           })}
         </ul>
       )}
+      {compact ? (
+        <div className="shrink-0 space-y-1.5 bg-[#0f1722] border-t border-slate-700 pt-2" style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }} data-pos-ticket-foot>
+          <div className="flex items-center gap-2">
+            <div className="min-w-0"><div className="text-[11px] text-slate-300 leading-none">{t('Total', 'Total')}</div><div className="text-xl font-extrabold text-white leading-tight" data-pos-total>{formatCurrencyAr(total)}</div></div>
+            <button type="button" disabled={cart.length === 0 || busy} onClick={onPay} className="ml-auto flex-1 min-h-[48px] rounded-xl bg-emerald-600 disabled:bg-slate-700 disabled:text-slate-400 text-white text-base font-bold active:scale-[0.99]">{t('Encaisser', 'Charge')}</button>
+          </div>
+          <button type="button" disabled={cart.length === 0 || busy} onClick={onCancel} className="w-full min-h-[36px] rounded-lg border border-red-500/60 text-red-300 disabled:opacity-40 text-xs font-semibold">{t('Annuler la vente en cours', 'Cancel current sale')}</button>
+        </div>
+      ) : (
       <div className="shrink-0 space-y-2 bg-[#0f1722] border-t border-slate-700 pt-2" style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }} data-pos-ticket-foot>
         <div className="flex items-end justify-between">
           <span className="text-sm text-slate-300">{t('Total', 'Total')}</span>
@@ -92,6 +118,7 @@ export const PosTicket: React.FC<Props> = ({ cart, products, total, count, busy,
         <button type="button" disabled={cart.length === 0 || busy} onClick={onPay} className="w-full min-h-[48px] rounded-xl bg-emerald-600 disabled:bg-slate-700 disabled:text-slate-400 text-white text-base font-bold active:scale-[0.99]">{t('Encaisser', 'Charge')}</button>
         <button type="button" disabled={cart.length === 0 || busy} onClick={onCancel} className="w-full min-h-[40px] rounded-xl border border-red-500/60 text-red-300 disabled:opacity-40 text-sm font-semibold">{t('Annuler la vente en cours', 'Cancel current sale')}</button>
         </div>
+      )}
     </div>
   );
 };
