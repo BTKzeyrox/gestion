@@ -185,7 +185,7 @@ export const PosPage: React.FC<{ forceTab?: { tab: 'sell' | 'sales' | 'credits';
     else if (e.key === 'Escape') setQuery('');
   };
 
-  const ticket = <PosTicket cart={cart} products={products} total={total} count={count} busy={busy} onStep={step} onSetQty={setQty} onRemove={remove} onPay={() => { setPayError(''); setPaying(true); }} onCancel={cancelSale} t={t} />;
+  const ticket = <PosTicket heightClass="lg:min-h-0" cart={cart} products={products} total={total} count={count} busy={busy} onStep={step} onSetQty={setQty} onRemove={remove} onPay={() => { setPayError(''); setPaying(true); }} onCancel={cancelSale} t={t} />;
 
   const repeatSale = (sale: { lines: { product_id: string; qty: number }[] }) => {
     const applyRepeat = () => {
@@ -216,7 +216,7 @@ export const PosPage: React.FC<{ forceTab?: { tab: 'sell' | 'sales' | 'credits';
           </div>
   );
   const topBar = (withSearch: boolean) => (
-    <PosTopBar t={t} stickyClass="sticky top-[calc(var(--hdr,65px)+0.5rem)]" menu={menu} settings={<PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} view={products.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols } : undefined} help={t('Tapez le nom du produit, touchez-le, encaissez en espèces. Le stock et l\'argent se mettent à jour tout seuls.', 'Type the product name, tap it, take cash. Stock and money update by themselves.')} />} calcOpen={calcOpen} onCalc={() => { setCalcOpen(v => (tab === 'sell' ? !v : true)); setTab('sell'); }}
+    <PosTopBar t={t} stickyClass="sticky top-0" menu={menu} settings={<PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} view={products.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols } : undefined} help={t('Tapez le nom du produit, touchez-le, encaissez en espèces. Le stock et l\'argent se mettent à jour tout seuls.', 'Type the product name, tap it, take cash. Stock and money update by themselves.')} />} calcOpen={calcOpen} onCalc={() => { setCalcOpen(v => (tab === 'sell' ? !v : true)); setTab('sell'); }}
       search={withSearch ? searchBox : undefined}
       chips={spaces.length > 1 ? <div className="shrink-0 flex items-center gap-1.5" role="group" aria-label={t('Stockage qui vend', 'Selling storage')}>{spaces.map(s => <button key={s.id} type="button" aria-pressed={current.id === s.id} disabled={cart.length > 0 && current.id !== s.id} title={cart.length > 0 ? t('Videz le ticket pour changer de stockage', 'Empty the ticket to change storage') : undefined} onClick={() => pickSpace(s.id)} className={`min-h-[40px] px-3 shrink-0 rounded-xl text-sm font-semibold border disabled:opacity-40 ${current.id === s.id ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-300'}`}>{s.name}</button>)}</div> : undefined}
       view={withSearch && products.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols } : undefined}
@@ -239,8 +239,8 @@ export const PosPage: React.FC<{ forceTab?: { tab: 'sell' | 'sales' | 'credits';
         </div>
       )}
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-4 items-start">
-        <section className="space-y-3 min-w-0">
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-4 lg:items-stretch lg:overflow-hidden lg:h-[calc(100svh-3rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]" data-pos-split>
+        <section className="space-y-3 min-w-0 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
           {topBar(true)}
           {msg && <p role="alert" className="text-sm text-amber-300">{msg}</p>}
           {products.length === 0 ? (
@@ -257,7 +257,7 @@ export const PosPage: React.FC<{ forceTab?: { tab: 'sell' | 'sales' | 'credits';
             </>
           )}
         </section>
-        <aside className="hidden lg:block lg:sticky lg:top-[calc(var(--hdr,77px)+0.5rem)]" data-pos-aside>{ticket}</aside>
+        <aside className="hidden lg:flex lg:flex-col lg:min-h-0" data-pos-aside>{ticket}</aside>
       </div>
 
       {/* Téléphone : total toujours visible et gros bouton « Encaisser » ; toucher la barre ouvre le ticket complet */}

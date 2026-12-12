@@ -249,7 +249,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
     else if (e.key === 'Escape') setQuery('');
   };
 
-  const ticket = <PosTicket heightClass={fullscreen ? 'lg:h-[calc(100svh-0.5rem)]' : 'lg:h-[calc(100svh-var(--hdr,65px)-0.5rem)]'} cart={cart} products={products} total={total} count={count} busy={busy} onStep={step} onSetQty={setQty} onRemove={remove} onPay={() => { setPayError(''); setPaying(true); }} onCancel={cancelSale} t={t} />;
+  const ticket = <PosTicket heightClass={fullscreen ? 'lg:min-h-0' : 'lg:h-[calc(100svh-var(--hdr,65px)-0.5rem)]'} cart={cart} products={products} total={total} count={count} busy={busy} onStep={step} onSetQty={setQty} onRemove={remove} onPay={() => { setPayError(''); setPaying(true); }} onCancel={cancelSale} t={t} />;
   const repeatSale = (sale: { lines: { product_id: string; qty: number }[] }) => {
     const applyRepeat = () => {
       const result = rebuildCart(sale, products, qty, false);
@@ -361,8 +361,8 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
       {tab === 'sales' ? (
         <PosSellerSales topBar={topBar(false)} sales={allSales} state={salesState} onReload={() => void loadSales()} onRepeat={repeatSale} onShare={s => void shareReceipt(s)} rule={returnRule} onReturn={(sale, mode) => setRetSheet({ sale, mode })} t={t} />
       ) : (
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(300px,22vw,360px)] lg:gap-5 items-start" data-pos-seller-split>
-          <section className="space-y-3 min-w-0">
+        <div className={`lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(300px,22vw,360px)] lg:gap-5 ${fullscreen ? 'lg:items-stretch lg:overflow-hidden lg:h-[calc(100svh-3rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]' : 'items-start'}`} data-pos-seller-split>
+          <section className={`space-y-3 min-w-0 ${fullscreen ? 'lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain' : ''}`}>
             {topBar(true)}
             {planOpen && <StockPlan plan={plan} onChange={sp.setPlan} products={planProducts} query={query} litIds={litIds} chipsHost={wide ? chipsHost : null} onClose={() => setPlanOpen(false)} sync={sp.sync} notice={sp.notice} onRetry={sp.retry} onDismissNotice={sp.dismissNotice} t={t} />}
             {!planOpen && (<>
@@ -388,7 +388,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
             </div>
             </>)}
           </section>
-          {planOpen ? <aside ref={setChipsHost} className="hidden lg:block lg:sticky lg:top-2" data-pos-plan-side /> : <aside className="hidden lg:block lg:sticky lg:top-2">{ticket}</aside>}
+          {planOpen ? <aside ref={setChipsHost} className={`hidden lg:block ${fullscreen ? 'lg:min-h-0 lg:overflow-y-auto' : 'lg:sticky lg:top-2'}`} data-pos-plan-side /> : <aside className={`hidden lg:flex lg:flex-col ${fullscreen ? 'lg:min-h-0' : 'lg:block lg:sticky lg:top-2'}`} data-pos-aside>{ticket}</aside>}
         </div>
       )}
 
