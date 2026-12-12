@@ -60,20 +60,20 @@ export const GestionApp: React.FC = () => {
   return (
     <div data-gestion-app style={{ '--hdr': `${posShown ? 0 : HEADER}px` } as React.CSSProperties} className={`df-bg-app min-h-screen font-sans ${isLight ? 'text-slate-900' : 'text-slate-100'}`}>
       {!posShown && (
-        <header className="fixed top-0 inset-x-0 z-30 border-b border-slate-700 bg-[#0b1220] text-slate-100 flex items-center gap-2 px-2 sm:px-3" style={{ height: HEADER, paddingTop: 'env(safe-area-inset-top)' }} data-gestion-header>
+        <header className="fixed top-0 inset-x-0 z-30 border-b border-slate-700 bg-[#0b1220] text-slate-100 flex items-center gap-2 px-2 sm:px-3 lg:px-6" style={{ height: HEADER, paddingTop: 'env(safe-area-inset-top)' }} data-gestion-header>
           {menuButton}
           <h1 className="text-sm sm:text-base font-bold truncate flex-1" data-gestion-title>{current?.label || t('Gestion de la Caisse', 'Register management')}<span className="hidden sm:inline text-xs font-normal text-slate-400"> · {user?.name || ''}</span></h1>
         </header>
       )}
       <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)} title={t('Gestion de la Caisse', 'Register management')} items={items} closeLabel={t('Fermer le menu', 'Close the menu')} logoutLabel={t('Déconnexion', 'Log out')} onLogout={logout} />
-      <main className="pb-4" style={{ paddingTop: posShown ? 'calc(env(safe-area-inset-top) + 0.5rem)' : HEADER }} data-gestion-main>
+      <main className="pb-4" style={{ paddingTop: posShown ? 'calc(env(safe-area-inset-top) + 0.75rem)' : HEADER }} data-gestion-main>
         <ActingBar />
         <ErrorBoundary scope="page" key={page}>
           <Suspense fallback={<div className="p-6 text-sm text-slate-400">{t('Chargement…', 'Loading…')}</div>}>
             {seen.has('caisse') || seen.has('ventes') ? <div hidden={!posShown} data-gestion-page="caisse" className="px-1 sm:px-2"><PosPage forceTab={forceTab} menu={menuButton} /></div> : null}
-            {seen.has('produits') && <div hidden={page !== 'produits'} data-gestion-page="produits"><StoragePage /></div>}
-            {page === 'graphiques' && <div data-gestion-page="graphiques"><GestionGraphs /></div>}
-            {page === 'reglages' && <div data-gestion-page="reglages"><GestionSettings /></div>}
+            {seen.has('produits') && <div hidden={page !== 'produits'} data-gestion-page="produits" className="lg:max-w-6xl lg:mx-auto lg:px-6 lg:pt-4"><StoragePage /></div>}
+            {page === 'graphiques' && <div data-gestion-page="graphiques" className="lg:max-w-6xl lg:mx-auto lg:px-6 lg:pt-4"><GestionGraphs /></div>}
+            {page === 'reglages' && <div data-gestion-page="reglages" className="lg:max-w-6xl lg:mx-auto lg:px-6 lg:pt-4"><GestionSettings /></div>}
           </Suspense>
         </ErrorBoundary>
       </main>
