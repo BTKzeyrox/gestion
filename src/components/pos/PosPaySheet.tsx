@@ -82,7 +82,7 @@ export const PosPaySheet: React.FC<Props> = ({ upPct, lines = [], total, busy, e
   const tabs: (PayMethod | 'credit')[] = [...(methods ? ['cash', 'mobile', 'card', 'mixed'] as PayMethod[] : ['cash' as PayMethod]), ...(creditOn ? ['credit' as const] : [])];
   return createPortal(
     <div className="fixed inset-0 z-[100] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={t('Paiement en espèces', 'Cash payment')} onClick={() => { if (!busy) onClose(); }}>
-      <div className={`w-full sm:max-w-[min(96vw,66rem)] bg-[#0f1722] border border-slate-700 rounded-t-2xl sm:rounded-2xl flex flex-col ${phone ? 'p-2 gap-1.5 max-h-[100svh]' : 'p-3 gap-2 max-h-[100dvh]'} overflow-hidden`} onClick={e => e.stopPropagation()} data-pos-pay data-pos-pay-phone={phone ? '' : undefined}>
+      <div className={`w-full sm:max-w-[min(96vw,66rem)] bg-[#0f1722] border border-slate-700 rounded-t-2xl sm:rounded-2xl flex flex-col ${phone ? 'p-2 gap-1.5 h-[100svh] !rounded-none' : 'p-3 gap-2 max-h-[100dvh]'} overflow-hidden`} onClick={e => e.stopPropagation()} data-pos-pay data-pos-pay-phone={phone ? '' : undefined}>
         <div className="text-center shrink-0 border-b border-slate-700 pb-1" data-pos-pay-head>
           <div className="text-xs text-slate-400">{t('Total à payer', 'Total to pay')}</div>
           <div className={`${phone ? 'text-3xl' : 'text-4xl'} font-extrabold text-white leading-tight`} data-pos-pay-total>{formatCurrencyAr(net)}</div>
@@ -175,7 +175,7 @@ export const PosPaySheet: React.FC<Props> = ({ upPct, lines = [], total, busy, e
           <p className={`text-xs text-slate-400 mb-1 ${phone ? 'hidden' : ''}`}>{t('Touchez le montant total que le client donne, pas chaque billet.', 'Tap the total amount the customer gives, not each note.')}</p>
           <div className={`grid ${phone ? 'grid-cols-3 gap-1.5' : 'grid-cols-2 gap-2'}`}>
             {quickAmounts.filter(a => a !== cashDue).map(amount => (
-              <button key={amount} type="button" onClick={() => setReceived(String(amount))} aria-label={`${t('Montant reçu', 'Amount received')} ${amount.toLocaleString('fr-FR')} Ar`} data-pos-quick-amount={amount} className={`${phone ? 'min-h-[40px] px-1' : 'min-h-[44px]'} rounded-lg border border-slate-600 text-white text-sm font-semibold active:scale-95`}>{t('Recevoir', 'Receive')} ({amount.toLocaleString('fr-FR')} Ar)</button>
+              <button key={amount} type="button" onClick={() => setReceived(String(amount))} aria-label={`${t('Montant reçu', 'Amount received')} ${amount.toLocaleString('fr-FR')} Ar`} data-pos-quick-amount={amount} className={`${phone ? 'min-h-[40px] px-1' : 'min-h-[44px]'} rounded-lg border border-slate-600 text-white text-sm font-semibold active:scale-95`}>{phone ? `${amount.toLocaleString('fr-FR')} Ar` : <>{t('Recevoir', 'Receive')} ({amount.toLocaleString('fr-FR')} Ar)</>}</button>
             ))}
             <button type="button" onClick={() => setReceived('')} data-pos-clear className={`${phone ? 'min-h-[40px]' : 'min-h-[44px]'} rounded-lg border border-slate-600 text-slate-200 text-sm font-semibold active:scale-95`}>{t('Effacer', 'Clear')}</button>
           </div>
