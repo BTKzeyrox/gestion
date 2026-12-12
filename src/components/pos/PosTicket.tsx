@@ -50,7 +50,7 @@ export const PosTicket: React.FC<Props> = ({ cart, products, total, count, busy,
   const byId = new Map(products.map(p => [p.id, p]));
   const sq = 'min-h-[40px] min-w-[40px] rounded-lg border border-slate-600 text-white flex items-center justify-center active:scale-95';
   return (
-    <div className={`bg-[#0f1722] border rounded-xl border-slate-700 px-2.5 pt-2.5 pb-0 flex flex-col gap-2 min-h-0 flex-1 ${heightClass}`} data-pos-ticket>
+    <div className={`bg-[#0f1722] border rounded-xl border-slate-700 px-2.5 pt-2.5 pb-0 flex flex-col gap-2 ${compact ? '' : `min-h-0 flex-1 ${heightClass}`}`} data-pos-ticket>
       <div className="flex items-center gap-2 shrink-0">
         <ShoppingCart className="w-5 h-5 text-emerald-300" aria-hidden="true" />
         <h2 className="text-base font-bold text-white">{t('Ticket', 'Ticket')}</h2>
@@ -59,7 +59,7 @@ export const PosTicket: React.FC<Props> = ({ cart, products, total, count, busy,
       {cart.length === 0 ? (
         <div className="flex-1 min-h-[6rem] flex items-center justify-center px-4" data-pos-empty><p className="text-sm text-slate-400 text-center">{t('Le ticket est vide. Cherchez un produit et touchez-le.', 'The ticket is empty. Search for a product and tap it.')}</p></div>
       ) : (
-        <ul className="space-y-1.5 min-h-0 flex-1 overflow-y-auto overscroll-contain" data-pos-lines>
+        <ul className={compact ? 'space-y-1.5 overflow-y-auto overscroll-contain max-h-[calc(92svh-250px)]' : 'space-y-1.5 min-h-0 flex-1 overflow-y-auto overscroll-contain'} data-pos-lines>
           {cart.map(l => {
             const p = byId.get(l.product_id);
             if (!p) return null;
