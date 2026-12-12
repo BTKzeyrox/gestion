@@ -1,8 +1,7 @@
-// Contrôle du serveur du plan du stock (B3) : le VRAI code du bloc STOCKPLAN (routes pos-plan et pos-plan-save) est extrait de df-api et joué avec une fausse base (aucun réseau).
-// Il compare aussi le nettoyage du serveur (`planClean`) à celui du site (`cleanPlan`, utils/stockPlan.ts) sur des milliers de plans au hasard, et les fonctions appelées à la migration SQL. Lancer : npm run check:stock-plan-server
+// Contrôle du serveur du plan de zones (routes pos-plan et pos-plan-save) : le VRAI code du bloc STOCKPLAN est extrait de df-api et joué avec une fausse base (aucun réseau).
+// Plan de zones : la grille est nettoyée comme sur le site (`gridClean` = `cleanGrid`, utils/zonePlan.ts, 4000 cas au hasard) ; les étages de l'ancien plan ne sont plus gardés. Il vérifie aussi les fonctions appelées à la migration SQL. Lancer : npm run check:stock-plan-server
 import fs from 'node:fs';
 import { transformSync } from 'esbuild';
-import * as P from '../src/utils/stockPlan';
 import * as R from '../src/utils/roles';
 
 let fails = 0, n = 0;
@@ -37,23 +36,11 @@ const sv = () => calls.find(c => c.fn === 'df_save_stock_plan'); // l'enregistre
 const canon = (v: unknown): unknown => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v as object).sort().map(k => [k, canon((v as any)[k])])) : v);
 const J = (v: unknown) => JSON.stringify(canon(v));
 
-// ---------- 1) Même nettoyage que le site ----------
+// ---------- 1) Les étages de l'ancien plan ne sont plus gardés ----------
 let seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 const pick = <T,>(a: T[]): T => a[Math.floor(rnd() * a.length)];
-const junk = (): unknown => pick([null, undefined, 5, -3, 1.5, 'x', '', true, [], {}, NaN, Infinity, 'a'.repeat(100), [1, 2], { a: 1 }]);
-const num = (): unknown => rnd() < 0.8 ? Math.floor(rnd() * 20) - 2 : rnd() < 0.5 ? rnd() * 20 : junk();
-const idv = (): unknown => rnd() < 0.85 ? 'id' + Math.floor(rnd() * 8) : junk();
-const cubeR = (): unknown => rnd() < 0.1 ? junk() : { id: idv(), label: rnd() < 0.8 ? pick(['  A  1 ', 'Rayon', '', 'x'.repeat(50)]) : junk(), x: num(), y: num(), w: rnd() < 0.7 ? Math.floor(rnd() * 5) + 1 : num(), h: rnd() < 0.7 ? Math.floor(rnd() * 5) + 1 : num(), shape: rnd() < 0.7 ? pick([...P.SHAPE_ORDER, 'zzz']) : junk(), color: rnd() < 0.7 ? pick([...P.COLORS, 'red']) : junk(), products: rnd() < 0.8 ? Array.from({ length: Math.floor(rnd() * 5) }, () => rnd() < 0.8 ? 'p' + Math.floor(rnd() * 6) : junk()) : junk() };
-const floorR = (): unknown => rnd() < 0.1 ? junk() : { id: idv(), name: rnd() < 0.8 ? pick(['Étage 1', ' x  y ', '', 'z'.repeat(40)]) : junk(), cubes: rnd() < 0.9 ? Array.from({ length: Math.floor(rnd() * 12) }, cubeR) : junk() };
-const planR = (): unknown => rnd() < 0.05 ? junk() : { floors: rnd() < 0.95 ? Array.from({ length: Math.floor(rnd() * 15) }, floorR) : junk() };
-let same = 0, diff: unknown = null;
-for (let i = 0; i < 4000; i++) { const raw = planR(); const a = J(S.planClean(raw)), b = J(P.cleanPlan(raw)); if (a === b) same++; else if (!diff) diff = { raw, a, b }; }
-ok(same === 4000, `nettoyage du serveur = nettoyage du site sur 4000 plans au hasard (${same}/4000 identiques)` + (diff ? ` ; premier écart : ${JSON.stringify(diff).slice(0, 300)}` : ''));
-const big = { floors: Array.from({ length: 30 }, (_, f) => ({ id: 'f' + f, name: 'E' + f, cubes: Array.from({ length: 80 }, (_, c) => ({ id: `c${f}-${c}`, label: '', x: c % 16, y: Math.floor(c / 16), w: 1, h: 1, shape: 'small', color: P.COLORS[0], products: [] })) })) };
-const bigC = S.planClean(big);
-ok(bigC.floors.length === P.MAX_FLOORS && bigC.floors.every((f: any) => f.cubes.length <= P.MAX_CUBES) && J(bigC) === J(P.cleanPlan(big)), `limites : ${P.MAX_FLOORS} étages et ${P.MAX_CUBES} cubes par étage, comme le site`);
-const ov = S.planClean({ floors: [{ id: 'f', name: 'x', cubes: [{ id: 'a', x: 0, y: 0, w: 3, h: 3, products: ['p1', 'p2'] }, { id: 'b', x: 2, y: 2, w: 3, h: 3, products: [] }, { id: 'c', x: 15, y: 9, w: 3, h: 3, products: ['p1'] }, { id: 'd', x: 5, y: 0, w: 2, h: 2, products: ['p1', 'p3'] }] }] });
-ok(ov.floors[0].cubes.map((c: any) => c.id).join() === 'a,d' && ov.floors[0].cubes[1].products.join() === 'p3', 'cubes qui se chevauchent ou sortent de l\'étage écartés ; un produit déjà rangé reste dans son premier cube');
+const junkIn: unknown[] = [null, undefined, 5, 'x', [], {}, { floors: 'x' }, { floors: [{ id: 'f', name: 'Haut', cubes: [{ id: 'c', x: 0, y: 0, w: 2, h: 2, products: ['p1'] }] }] }];
+ok(junkIn.every(x => J(S.planClean(x)) === J({ floors: [] })), 'les étages de l\'ancien plan (étages, cubes, boîtes) ne sont plus gardés : le serveur renvoie et écrit toujours « floors: [] »');
 
 // ---------- 2) Qui peut y toucher ----------
 for (const [who, me, allowed] of [['vendeur', seller, true], ['responsable', admin, true], ['employé autorisé à vendre', canSellEmp, true], ['employé sans droit de vendre', plain, false], ['employé « saisie seule »', entryOnly, false], ['personne', null, false]] as const) {
@@ -63,12 +50,12 @@ for (const [who, me, allowed] of [['vendeur', seller, true], ['responsable', adm
 }
 
 // ---------- 3) Lire ----------
-reset(); rpcResult = { data: { plan: { floors: [{ id: 'f', name: 'Haut', cubes: [{ id: 'c', label: 'A', x: 0, y: 0, w: 2, h: 2, shape: 'small', color: P.COLORS[0], products: ['p1'] }] }] }, version: 4 }, error: null };
+reset(); rpcResult = { data: { plan: { floors: [], grid: { cols: 2, rows: 1, slots: ['home', null], zones: [{ id: 'home', name: 'Accueil', color: '#F4D35E', status: 'active' }] } }, version: 4 }, error: null };
 let r = res(); await S.posPlanRoute({ query: { storage: 'main' } }, r, seller);
-ok(r.code === 200 && r.body.version === 4 && r.body.plan.floors[0].cubes[0].products[0] === 'p1' && calls.length === 1 && calls[0].fn === 'df_get_stock_plan' && calls[0].args.p_storage_id === 'main' && Object.keys(calls[0].args).join() === 'p_storage_id', 'lire : demande df_get_stock_plan pour CE stockage, renvoie le plan et sa version');
-reset(); rpcResult = { data: { plan: { floors: [{ id: 'f', name: 'x', cubes: [{ id: 'a', x: 0, y: 0, w: 3, h: 3 }, { id: 'b', x: 1, y: 1, w: 3, h: 3 }] }] }, version: 2 }, error: null };
+ok(r.code === 200 && r.body.version === 4 && r.body.plan.grid.cols === 2 && r.body.plan.grid.zones[0].id === 'home' && calls.length === 1 && calls[0].fn === 'df_get_stock_plan' && calls[0].args.p_storage_id === 'main' && Object.keys(calls[0].args).join() === 'p_storage_id', 'lire : demande df_get_stock_plan pour CE stockage, renvoie le plan et sa version');
+reset(); rpcResult = { data: { plan: { floors: [{ id: 'f', name: 'x', cubes: [] }], grid: { cols: 99, rows: 0, slots: 'x', zones: 'y' } }, version: 2 }, error: null };
 r = res(); await S.posPlanRoute({ query: { storage: 'main' } }, r, seller);
-ok(r.body.plan.floors[0].cubes.length === 1, 'lire : même un plan abîmé dans la base est nettoyé avant d\'être envoyé');
+ok(r.body.plan.floors.length === 0 && r.body.plan.grid.cols === 6 && r.body.plan.grid.rows === 1 && r.body.plan.grid.zones.length === 1 && r.body.plan.grid.zones[0].id === 'home', 'lire : même un plan abîmé dans la base est nettoyé avant d\'être envoyé');
 reset(); rpcResult = { data: { plan: 'n\'importe quoi', version: 'x' }, error: null };
 r = res(); await S.posPlanRoute({ query: { storage: 'main' } }, r, seller);
 ok(r.code === 200 && r.body.version === 0 && r.body.plan.floors.length === 0, 'lire : réponse de la base incompréhensible = plan vide version 0, jamais de plantage');
@@ -80,7 +67,7 @@ r = res(); await S.posPlanRoute({ query: { storage: 'main' } }, r, seller);
 ok(r.code === 500 && !JSON.stringify(r.body).includes('10.0.0.1') && r.body.code === 'error', 'lire : erreur technique de la base = message clair, jamais le texte technique');
 
 // ---------- 4) Enregistrer ----------
-const good = { floors: [{ id: 'f', name: 'Haut', cubes: [{ id: 'c', label: 'A', x: 0, y: 0, w: 2, h: 2, shape: 'small', color: P.COLORS[0], products: ['p1'] }] }] };
+const good = { floors: [] as unknown[] };
 reset(); rpcResult = { data: { conflict: false, version: 5, plan: good }, error: null };
 r = res(); await S.posPlanSaveRoute({ body: { storage_id: 'main', plan: good, base_version: 4 } }, r, seller);
 ok(r.code === 200 && r.body.ok === true && r.body.conflict === false && r.body.version === 5 && !!sv() && sv()!.args.p_storage_id === 'main' && sv()!.args.p_base_version === 4 && sv()!.args.p_by === 's1' && J(sv()!.args.p_plan) === J(good), 'enregistrer : appelle df_save_stock_plan avec le stockage, la version de départ et l\'AUTEUR (le compte, pas ce que dit le navigateur)');
@@ -91,9 +78,9 @@ reset(); rpcResult = { data: { conflict: true, version: 9, plan: { floors: [] } 
 r = res(); await S.posPlanSaveRoute({ body: { storage_id: 'main', plan: good, base_version: 2 } }, r, seller);
 ok(r.code === 200 && r.body.conflict === true && r.body.version === 9 && r.body.plan.floors.length === 0, 'enregistrer : version périmée = « conflict » avec le plan du serveur (la base n\'a rien écrit)');
 reset(); rpcResult = { data: { conflict: false, version: 2, plan: good }, error: null };
-const dirty = { floors: [{ id: 'f', name: 'x', cubes: [{ id: 'a', x: 0, y: 0, w: 3, h: 3, products: ['p1'] }, { id: 'b', x: 1, y: 1, w: 3, h: 3, products: ['p1'] }] }, 5] };
+const dirty = { floors: [{ id: 'f', name: 'x', cubes: [{ id: 'a', x: 0, y: 0, w: 3, h: 3, products: ['p1'] }] }, 5] };
 r = res(); await S.posPlanSaveRoute({ body: { storage_id: 'main', plan: dirty, base_version: 1 } }, r, seller);
-ok(!!sv() && sv()!.args.p_plan.floors.length === 1 && sv()!.args.p_plan.floors[0].cubes.length === 1, 'enregistrer : le plan est NETTOYÉ avant d\'aller à la base (le navigateur n\'est pas cru)');
+ok(!!sv() && sv()!.args.p_plan.floors.length === 0, 'enregistrer : le plan est NETTOYÉ avant d\'aller à la base (les étages de l\'ancien plan ne sont plus écrits ; le navigateur n\'est pas cru)');
 // refus
 const refus: [string, any, number, string][] = [
   ['corps vide', null, 400, 'bad_storage'], ['corps texte', 'x', 400, 'bad_storage'], ['sans stockage', { plan: good, base_version: 0 }, 400, 'bad_storage'], ['stockage avec espace', { storage_id: 'a b', plan: good, base_version: 0 }, 400, 'bad_storage'],
@@ -132,7 +119,7 @@ ok(/rpc\("df_get_stock_plan", \{ p_storage_id: id \}\)/.test(plan) && /rpc\("df_
 ok(/create or replace function public\.df_get_stock_plan\(p_storage_id text\)/.test(sql) && /create or replace function public\.df_save_stock_plan\(p_storage_id text, p_plan jsonb, p_base_version integer, p_by text default ''\)/.test(sql), 'ces noms d\'arguments existent dans la migration SQL');
 const sqlErrs = [...sql.matchAll(/raise exception '(\w+)'/g)].map(m => m[1]);
 ok(sqlErrs.length > 0 && sqlErrs.every(e => e in S.PLAN_ERRORS), `toutes les erreurs de la base sont traduites par le serveur (${[...new Set(sqlErrs)].join(', ')})`);
-ok(/PLAN_MAX_FLOORS = 12\b/.test(plan) && /PLAN_MAX_CUBES = 60\b/.test(plan) && P.MAX_FLOORS === 12 && P.MAX_CUBES === 60 && /PLAN_MAX_CHARS = 300000/.test(plan) && /length\(p_plan::text\) > 300000/.test(sql), 'mêmes limites partout : site, serveur, base (12 étages, 60 cubes, 300 000 caractères)');
+ok(/PLAN_MAX_CHARS = 300000/.test(plan) && /length\(p_plan::text\) > 300000/.test(sql), 'même limite de taille pour le serveur et la base (300 000 caractères)');
 ok(!/sell_price|buy_price|\bprice\b|\bqty\b|received|total/i.test(plan.replace(/\/\/.*$/gm, '')), 'le bloc ne lit ni n\'écrit aucun prix, stock ni montant');
 
 

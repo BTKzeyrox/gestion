@@ -1,0 +1,32 @@
+# Plan de zones de la Caisse (remplace l'ancien « plan du stock »)
+
+Décidé avec BTK le 11/12/2026. L'ancien plan (étages, cubes, boîtes) est retiré (phase 5).
+
+## En deux mots
+- Un **plan par stockage** : une grille de zones (6 colonnes × 6 lignes au plus, 36 zones au plus). Chaque zone a un nom, une couleur, une place, et peut être **bloquée**.
+- Chaque produit est dans **une zone** : champ `zone_id` sur le produit. Un produit **sans zone** (ou dont la zone n'existe plus) est dans **« Accueil »**.
+- **« Accueil »** existe toujours : elle ne se supprime pas et ne se bloque pas.
+- Le plan ne contient **jamais** un produit, un prix, un stock ni un montant : seulement la grille.
+
+## Où c'est
+| Quoi | Fichier |
+|---|---|
+| Règles (grille, zones, lignes, colonnes, bloquer, supprimer) | `src/utils/zonePlan.ts` |
+| Vue de la Caisse (zone affichée, Favoris, glisser, zone bloquée) | `src/utils/zoneView.ts`, `src/utils/useSwipe.ts` |
+| Lire la grille + copie sur l'appareil | `src/utils/useZoneGrid.ts` |
+| Barre des noms de zones (page de vente) | `src/components/pos/PosZoneBar.tsx` |
+| Réglages → Zones : vue plan et modification | `src/components/pos/PosZonePlanEditor.tsx` |
+| Champ « Zone » d'un produit | `src/components/ZonePicker.tsx` (fiche produit du site, « Nouveau produit » de la Caisse) |
+| Serveur : routes `pos-plan` et `pos-plan-save`, `gridClean`, `cleanProduct` (zone_id) | `supabase/functions/df-api/index.ts` (bloc STOCKPLAN) |
+| Base : table `df_stock_plans` (clé `grid` dans le plan) et ses deux fonctions | `supabase/migrations/20261207_create_df_stock_plans.sql` (rien à changer : la base garde la clé `grid` telle quelle) |
+
+## Règles à connaître
+- **Enregistrement** : chaque changement part tout de suite au serveur avec la version de départ. Si quelqu'un a enregistré entre-temps : `conflict`, rien n'est écrit, le site montre la version du serveur.
+- **Sans réseau** : la dernière grille connue (copie sur l'appareil) sert pour la Caisse ; on ne peut modifier le plan qu'avec le réseau.
+- **Zone bloquée** : grisée, cadenas, ses produits ne s'ajoutent pas au ticket. Ce blocage est contrôlé sur l'écran de la Caisse (pas par le serveur).
+- **Supprimer une zone** : ses produits reviennent dans « Accueil » (rien n'est effacé, rien n'est écrit sur eux).
+- **Lignes et colonnes** : on n'enlève que la dernière ligne ou colonne, et seulement si elle est vide.
+- La base exige encore la clé `floors` (tableau) dans le plan : le site et le serveur l'écrivent toujours vide.
+
+## Contrôles
+`npm run check:zone-plan` (règles, vue de la Caisse, enregistrement par le site), `npm run check:stock-plan-server` (routes, nettoyage identique au site, SQL), `npm run check:stock-plan-sql`. Essai en faux navigateur : `npm run test:dom:zone-plan`.

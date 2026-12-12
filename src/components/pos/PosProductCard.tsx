@@ -1,5 +1,5 @@
 // Caisse : carte d'un produit (un toucher = l'ajoute au panier). Utilisé par : views/admin/PosPage.tsx. Plan : TODO_CAISSE.md (C2).
-// Pour modifier : nom, photo, prix de vente, stock restant (rouge si bas, grisé et marqué « Épuisé » si zéro), emplacement dans le plan du stock (`place`, seulement pour le vendeur ; vide = rien d'affiché). Les règles de recherche et de panier sont dans utils/pos.ts.
+// Pour modifier : nom, photo, prix de vente, stock restant (rouge si bas, grisé et marqué « Épuisé » si zéro), nom de la zone (`place`, seulement pour le vendeur ; vide = rien d'affiché). Les règles de recherche et de panier sont dans utils/pos.ts.
 import React, { useRef } from 'react';
 import { Star, Trophy } from 'lucide-react';
 import { SafeImage } from '../SafeImage';

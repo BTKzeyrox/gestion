@@ -18,7 +18,6 @@ const ctl = 'min-h-[44px] px-3 rounded-xl border border-slate-600 bg-slate-900/6
 
 export const PosZonePlanEditor: React.FC<{ storageId: string | null; storageName?: string; products: { id: string; zone_id?: string }[]; onOpenZone: (zoneId: string) => void; t: T }> = ({ storageId, storageName, products, onOpenZone, t }) => {
   const [grid, setGrid] = useState<ZoneGrid>(() => (storageId ? readZoneCache(storageId) : defaultGrid()));
-  const [floors, setFloors] = useState<unknown[]>([]);
   const [version, setVersion] = useState(0);
   const [loaded, setLoaded] = useState<'loading' | 'ready' | 'offline'>('loading');
   const [mode, setMode] = useState<'view' | 'edit'>('view');
@@ -39,7 +38,7 @@ export const PosZonePlanEditor: React.FC<{ storageId: string | null; storageName
     setGrid(readZoneCache(storageId));
     void db.posSellerZones(storageId).then(r => {
       if (!on) return;
-      if (r.ok) { setGrid(r.grid); setFloors(r.floors); setVersion(r.version); setLoaded('ready'); writeZoneCache(storageId, r.grid); } else setLoaded('offline');
+      if (r.ok) { setGrid(r.grid); setVersion(r.version); setLoaded('ready'); writeZoneCache(storageId, r.grid); } else setLoaded('offline');
     }).catch(() => { if (on) setLoaded('offline'); });
     return () => { on = false; };
   }, [storageId]);
@@ -53,11 +52,11 @@ export const PosZonePlanEditor: React.FC<{ storageId: string | null; storageName
     setBusy(true); setMsg('');
     const before = grid; setGrid(next);
     let r: Awaited<ReturnType<typeof db.posSellerZonesSave>>;
-    try { r = await db.posSellerZonesSave(storageId, next, floors, version); } catch { r = { ok: false, status: 0, conflict: false, grid: before, floors, version }; }
+    try { r = await db.posSellerZonesSave(storageId, next, version); } catch { r = { ok: false, status: 0, conflict: false, grid: before, version }; }
     if (!live.current) return r.ok && !r.conflict;
     setBusy(false);
     if (!r.ok) { setGrid(before); setMsg(t('Pas enregistré (réseau ou droits) : rien n\'a changé.', 'Not saved (network or rights): nothing changed.')); return false; }
-    setGrid(r.grid); setFloors(r.floors); setVersion(r.version); writeZoneCache(storageId, r.grid);
+    setGrid(r.grid); setVersion(r.version); writeZoneCache(storageId, r.grid);
     if (r.conflict) { setMsg(t('Le plan avait été modifié ailleurs : voici la version à jour. Refais ton changement.', 'The plan was changed elsewhere: here is the latest version. Redo your change.')); return false; }
     return true;
   };

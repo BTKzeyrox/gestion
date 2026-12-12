@@ -1,4 +1,4 @@
-// Caisse : page « Réglages » (bouton engrenage). Elle reçoit tout ce qui ne sert pas à chaque vente : thème, stockage, plan du stock, tri et colonnes, actualiser, déconnexion, aide.
+// Caisse : page « Réglages » (bouton engrenage). Elle reçoit tout ce qui ne sert pas à chaque vente : thème, stockage, zones (vue plan et plan de zones), tri et colonnes, actualiser, déconnexion, aide.
 // Utilisé par : PosTopBar.tsx (PosSettingsButton), donc par views/admin/PosPage.tsx et views/PosSellerPage.tsx. Le ticket en cours reste intact : cette page se pose PAR-DESSUS la caisse.
 // Pour modifier : ajoute une <PosSettingsSection> dans « extra » de la page de caisse ; le tri/colonnes viennent de PosSortBar et PosColsPicker.
 import React, { useEffect, useState } from 'react';

@@ -1,8 +1,8 @@
-// Contrôle de la migration SQL du plan du stock (partie B1, base de données) : lecture du fichier, sans réseau. Les essais « en vrai » (versions, conflit, refus, droits, sauvegarde et restauration)
+// Contrôle de la migration SQL des plans (table df_stock_plans et ses deux fonctions) (partie B1, base de données) : lecture du fichier, sans réseau. Les essais « en vrai » (versions, conflit, refus, droits, sauvegarde et restauration)
 // se jouent dans un vrai Postgres avec `npm run test:sql:stock-plan` ; ce contrôle garde les règles écrites dans le fichier : AJOUT SEULEMENT, retour en arrière, sécurité, mêmes limites que le site.
 // Lancer : npm run check:stock-plan-sql
 import fs from 'node:fs';
-import { MAX_CUBES, MAX_FLOORS } from '../src/utils/stockPlan';
+const MAX_FLOORS = 12, MAX_CUBES = 60; // limites de la base (la migration garde ces garde-fous, même si l'ancien plan n'est plus utilisé)
 
 let fails = 0, n = 0;
 const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.log(`ECHEC ${m}`); } else console.log(`OK    ${m}`); };
@@ -39,8 +39,8 @@ ok(/update public\.df_stock_plans set data = p_plan[^;]*where id = p_storage_id;
 
 // refus écrits, et mêmes limites que le site (src/utils/stockPlan.ts)
 for (const e of ['bad_storage', 'bad_version', 'bad_plan', 'plan_too_big', 'too_many_floors', 'too_many_cubes']) ok(new RegExp(`raise exception '${e}'`).test(body), `refus écrit : ${e}`);
-ok(new RegExp(`jsonb_array_length\\(p_plan -> 'floors'\\) > ${MAX_FLOORS}\\b`).test(body), `${MAX_FLOORS} étages au plus : la même limite que le site (MAX_FLOORS)`);
-ok(new RegExp(`jsonb_array_length\\(f -> 'cubes'\\) > ${MAX_CUBES}\\b`).test(body), `${MAX_CUBES} cubes au plus par étage : la même limite que le site (MAX_CUBES)`);
+ok(new RegExp(`jsonb_array_length\\(p_plan -> 'floors'\\) > ${MAX_FLOORS}\\b`).test(body), `${MAX_FLOORS} étages au plus : limite de la base`);
+ok(new RegExp(`jsonb_array_length\\(f -> 'cubes'\\) > ${MAX_CUBES}\\b`).test(body), `${MAX_CUBES} cubes au plus par étage : limite de la base`);
 ok(/length\(p_plan::text\) > 300000/.test(body), 'plan de plus de 300 000 caractères refusé');
 ok((body.match(/\^\[A-Za-z0-9_\.-\]\{1,80\}\$/g) || []).length === 3, 'l\'identifiant du stockage suit la règle des identifiants du serveur (lettres, chiffres, _ . -, 80 au plus) : dans la table, à la lecture et à l\'enregistrement');
 ok(/left\(coalesce\(p_by, ''\), 80\)/.test(body), 'le nom de l\'auteur est coupé à 80 lettres');

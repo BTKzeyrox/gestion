@@ -1,5 +1,5 @@
 // Barre fixe du haut de la Caisse : rangée 1 = recherche + calculatrice ; rangée 2 (défile à l'horizontale) = Favoris, onglets (et stockage du responsable). Le reste (tri, colonnes, thème…) est dans la page Réglages (PosSettingsPage).
-// Utilisé par : views/admin/PosPage.tsx et views/PosSellerPage.tsx. Les boutons rares (Actualiser, Déconnexion, Plan du stock…) sont dans la page Réglages.
+// Utilisé par : views/admin/PosPage.tsx et views/PosSellerPage.tsx. Les boutons rares (Actualiser, Déconnexion, Zones…) sont dans la page Réglages.
 // Pour modifier : le tri garde la règle de utils/posSort.ts ; le tri en liste et le choix des colonnes sont dans la page Réglages.
 import React, { useState } from 'react';
 import { Calculator, Settings, Star } from 'lucide-react';

@@ -27,7 +27,7 @@ export const canWriteMoneyCol = (role: unknown, col: string): boolean => !MONEY_
 export const seesClientPrice = (role: unknown): boolean => isMoneyRole(role);
 /** Routes (hors collections) réservées à l'admin et au Comptable. */
 export const MONEY_ROUTES = ['invoice-issue', 'invoice-cancel', 'invoice-pay', 'invoice-void-payment', 'accounting-sync', 'accounting-post'];
-/** Routes du Vendeur : lire sa fiche (`state`), les produits et ses ventes de la Caisse, vendre, rendre ou échanger, ranger le plan du stock (`pos-plan`, `pos-plan-save`) (`pos-return`, `pos-exchange` : le serveur les refuse tant que le réglage « Retours par le vendeur » est éteint, et limite à SES ventes, raison, plafond, durée), se déconnecter. RIEN d'autre : le serveur refuse (403) tout le reste à ce rôle. */
+/** Routes du Vendeur : lire sa fiche (`state`), les produits et ses ventes de la Caisse, vendre, rendre ou échanger, lire et modifier le plan de zones (`pos-plan`, `pos-plan-save`) (`pos-return`, `pos-exchange` : le serveur les refuse tant que le réglage « Retours par le vendeur » est éteint, et limite à SES ventes, raison, plafond, durée), se déconnecter. RIEN d'autre : le serveur refuse (403) tout le reste à ce rôle. */
 export const SELLER_ROUTES = ['state', 'pos-products', 'pos-sales', 'pos-sale', 'pos-plan', 'pos-plan-save', 'pos-return', 'pos-exchange', 'pos-space-request', 'pos-product-add', 'pos-upload', 'logout'];
 export const canRoute = (role: unknown, action: string): boolean => (role === 'seller' ? SELLER_ROUTES.includes(action) : !MONEY_ROUTES.includes(action) || isMoneyRole(role));
 /** Nom d'équipe : texte court, sans retour à la ligne ; vide = pas d'équipe. */

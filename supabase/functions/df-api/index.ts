@@ -4754,47 +4754,15 @@ async function posSalesRoute(req: any, res: any, me: any) {
 }
 
 
-// ===== BEGIN STOCKPLAN (plan du stock du vendeur, partie B3 : routes pos-plan et pos-plan-save ; ce bloc est contrôlé par scripts/check-stock-plan-server.ts) =====
-// Le plan = des étages, des cubes et des boîtes (place, forme, couleur, nom) et des identifiants de produits. JAMAIS un prix, un stock ni un montant. Table df_stock_plans et fonctions SQL : supabase/migrations/20261207_create_df_stock_plans.sql.
-// `planClean` est la COPIE de `cleanPlan` de src/utils/stockPlan.ts : les deux sont comparées sur des milliers de cas au hasard par check:stock-plan-server. Le serveur ne croit RIEN du navigateur : il nettoie le plan avant de l'écrire.
+// ===== BEGIN STOCKPLAN (plan de zones du vendeur : routes pos-plan et pos-plan-save ; ce bloc est contrôlé par scripts/check-stock-plan-server.ts) =====
+// Le plan = une grille de zones (`grid`) : des noms, des couleurs, des places. JAMAIS un produit, un prix, un stock ni un montant (la zone d'un produit est écrite sur le produit : `zone_id`). Table df_stock_plans et fonctions SQL : supabase/migrations/20261207_create_df_stock_plans.sql.
+// L'ancien plan « étages, cubes, boîtes » n'existe plus : `floors` est toujours vide (la base exige encore la clé, un tableau). Le serveur ne croit RIEN du navigateur : il nettoie la grille avant de l'écrire.
 // df_stock_plans n'est JAMAIS dans T : ni la synchro ni state ne la lisent ni ne l'écrivent ; seulement ces deux routes et les fonctions SQL.
-const PLAN_COLS = 16, PLAN_ROWS = 10, PLAN_MAX_FLOORS = 12, PLAN_MAX_CUBES = 60, PLAN_MAX_PRODUCTS = 100, PLAN_MAX_NAME = 24, PLAN_MAX_SIDE = 8, PLAN_MAX_CHARS = 300000;
-const PLAN_SHAPES = ["small", "square", "wide", "tall", "big"];
-const PLAN_COLORS = ["#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#a855f7", "#ec4899", "#64748b", "#14b8a6"];
+const PLAN_MAX_CHARS = 300000;
 const planFin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
-const planText = (s: unknown): string => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, PLAN_MAX_NAME) : "");
-type PlanRect = { x: number; y: number; w: number; h: number };
-const planOverlaps = (a: PlanRect, b: PlanRect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-const planInBounds = (r: PlanRect): boolean => r.x >= 0 && r.y >= 0 && r.w >= 1 && r.h >= 1 && r.x + r.w <= PLAN_COLS && r.y + r.h <= PLAN_ROWS;
-const planFits = (cubes: PlanRect[], r: PlanRect): boolean => planInBounds(r) && !cubes.some(c => planOverlaps(c, r));
-/** Remet un plan en état sûr : tout ce qui est faux est ignoré ; un cube hors de l'étage ou qui en touche un autre est écarté ; limites respectées ; un produit n'a qu'UN emplacement. Ne plante jamais. */
-function planClean(raw: unknown): { floors: any[] } {
-  const floorsRaw = raw && typeof raw === "object" && Array.isArray((raw as any).floors) ? (raw as any).floors : [];
-  const floors: any[] = [];
-  const seenFloor = new Set<string>(), seenCube = new Set<string>();
-  for (const fr of floorsRaw) {
-    if (floors.length >= PLAN_MAX_FLOORS) break;
-    if (!fr || typeof fr !== "object") continue;
-    if (typeof fr.id !== "string" || !fr.id || seenFloor.has(fr.id)) continue;
-    seenFloor.add(fr.id);
-    const floor: any = { id: fr.id, name: planText(fr.name), cubes: [] };
-    for (const c of Array.isArray(fr.cubes) ? fr.cubes : []) {
-      if (floor.cubes.length >= PLAN_MAX_CUBES) break;
-      if (!c || typeof c !== "object") continue;
-      if (typeof c.id !== "string" || !c.id || seenCube.has(c.id)) continue;
-      if (!planFin(c.x) || !planFin(c.y) || !planFin(c.w) || !planFin(c.h)) continue;
-      const rect = { x: Math.round(c.x), y: Math.round(c.y), w: Math.round(c.w), h: Math.round(c.h) };
-      if (rect.w > PLAN_MAX_SIDE || rect.h > PLAN_MAX_SIDE || !planFits(floor.cubes, rect)) continue;
-      seenCube.add(c.id);
-      const prods = Array.isArray(c.products) ? [...new Set(c.products.filter((x: unknown): x is string => typeof x === "string" && x.length > 0 && x.length <= 80))].slice(0, PLAN_MAX_PRODUCTS) : [];
-      floor.cubes.push({ id: c.id, label: planText(c.label), ...rect, shape: PLAN_SHAPES.includes(c.shape) ? c.shape : "square", color: typeof c.color === "string" && PLAN_COLORS.includes(c.color) ? c.color : PLAN_COLORS[0], products: prods });
-    }
-    floors.push(floor);
-  }
-  const placed = new Set<string>();
-  for (const f of floors) for (const c of f.cubes) c.products = c.products.filter((x: string) => (placed.has(x) ? false : (placed.add(x), true)));
-  return { floors };
-}
+/** Les étages de l'ancien plan ne sont plus gardés : toujours un tableau vide. */
+function planClean(_raw: unknown): { floors: any[] } { return { floors: [] }; }
+
 // ----- Plan de zones (phase 1) : `gridClean` est la COPIE de `cleanGrid` de src/utils/zonePlan.ts (comparées au hasard par check:stock-plan-server). Le plan garde `floors` (ancien plan, retiré en phase 5) et `grid` (les zones). -----
 const GRID_HOME = "home", GRID_HOME_NAME = "Accueil", GRID_MAX_SIDE = 6, GRID_MAX_ZONES = 36, GRID_MAX_NAME = 24;
 const GRID_COLORS = ["#F4D35E", "#C8B6FF", "#FF8FA3", "#8ECAE6", "#FFB86B", "#B7E4C7", "#1B2A49", "#6D2E46"];

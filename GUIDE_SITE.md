@@ -244,13 +244,13 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
   - Plus vendu : un badge « Top sem. » ou « Top mois » marque le produit le plus vendu des 7 ou 30 derniers jours (argent net, retours déduits, 2 produits vendus au moins). Tri « Plus vendus 7 j / 30 j ».
   - Favoris : l'étoile de la carte (ou la case de la fiche Stockage) marque un produit favori, vu par tous (vendeur compris). Tri « Favoris » = favoris d'abord. Seul le responsable marque.
   - Recherche : une faute ou la même prononciation suffit (« sukre » = Sucre, « sez » = chaisse), dès 3 lettres ; les exacts d'abord. « Entrée » n'ajoute jamais un résultat proche : touchez la carte.
-  - Plan du stock (vendeur) : le bouton « Plan du stock » ouvre, dans la Caisse, un plan par stockage : des étages (12 au plus) avec des cubes et des boîtes que le vendeur crée et supprime.
-  - Plan du stock : le vendeur renomme et DÉPLACE chaque cube (doigt, souris, flèches du clavier ; Maj = 3 cases), change sa forme, sa taille et sa couleur.
-  - Plan du stock : deux cubes ne se chevauchent jamais et un cube ne sort jamais de l'étage ; poser sur un autre cube = il revient (contour rouge pendant le glissement).
-  - Plan du stock : un produit n'a qu'UN emplacement (le ranger ailleurs le déplace). La carte écrit « 📍 Étage · Cube » ; chercher un produit allume son cube.
-  - Plan du stock : supprimer un cube ou un étage ne touche jamais les produits. Aucun prix, stock ni montant n'est écrit dans le plan.
-  - Plan du stock : partagé entre tous les appareils par le serveur (un plan par stockage). Une copie reste sur l'appareil : le plan s'ouvre sans réseau et un changement fait hors ligne repart au retour.
-  - Plan du stock : si deux appareils enregistrent en même temps, personne n'écrase l'autre : le plan du serveur s'affiche et un message le dit. Le vendeur refait alors son dernier changement.
+  - Plan de zones (vendeur) : un plan par stockage, fait de zones (grille de 6 × 6 au plus). Réglages → Zones : « Vue plan » montre toute la grille ; « Modifier le plan » ajoute ou enlève une ligne ou une colonne, crée, déplace, renomme, colore, bloque ou supprime une zone.
+  - Plan de zones : « Accueil » existe toujours, ne se supprime pas et ne se bloque pas. Un produit sans zone est dans « Accueil ». Supprimer une zone remet ses produits dans « Accueil » : rien n'est effacé.
+  - Plan de zones : chaque produit est dans UNE zone, choisie dans « Zone » à l'ajout (fiche produit du site ou « Nouveau produit » de la Caisse). Le champ n'apparaît que s'il y a au moins deux zones.
+  - Caisse : avec au moins deux zones, une barre « Favoris » puis le nom de chaque zone apparaît sous la barre du haut. Un toucher ouvre la zone ; glisser à gauche ou à droite change de zone ; la recherche cherche dans toutes les zones et écrit le nom de la zone sur la carte.
+  - Plan de zones : une zone bloquée est grisée, marquée d'un cadenas, et ses produits ne s'ajoutent pas au ticket (contrôle sur l'écran de la Caisse).
+  - Plan de zones : partagé entre tous les appareils par le serveur (un plan par stockage). Une copie reste sur l'appareil : les zones s'affichent sans réseau, mais on ne les modifie qu'avec le réseau.
+  - Plan de zones : si deux appareils modifient en même temps, personne n'écrase l'autre : le plan du serveur s'affiche et un message le dit. Aucun prix, stock ni montant n'est écrit dans le plan.
 - **Chiffres et formules** :
   - Total d'une vente : Somme des lignes ; chaque ligne = quantité × prix de vente, arrondie à l'Ar.
   - À rendre : Montant reçu − total (refusé si le reçu est plus petit).
@@ -884,9 +884,6 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `stats.ts` | Règles pures (sans écran, sans serveur) des périodes jour, semaine, mois, année et des chiffres de la page Statistiques. |
 | `statsNav.ts` | Onglet de la page Statistiques gardé d'une visite à l'autre (et réglable depuis l'accueil : un clic sur une alerte ouvre le bon onglet). |
 | `stock.ts` | Stock : règles pures (sans écran, sans serveur). Utilisées par l'onglet « Stock » et par le contrôle `npm run check:stock`. |
-| `stockPlan.ts` | Plan du stock du vendeur : règles pures (étages, cubes, boîtes, produit → cube), sans écran, sans réseau, sans stockage. Plan : PLAN_STOCK_EMPLACEMENTS.md. |
-| `stockPlanDevice.ts` | Plan du stock du vendeur gardé SUR L'APPAREIL (copie du plan partagé) : l'unique porte d'accès au stockage local pour ce plan (clé `df_stock_plan`, un élément par stockage). |
-| `stockPlanSync.ts` | Plan du stock du vendeur, partie B3 : règles PURES de la synchronisation entre l'appareil et le serveur (sans écran, sans réseau, sans stockage). |
 | `storageNav.ts` | « Va exactement au bon endroit du Stockage » : une alerte ou une notification dit QUEL stockage, QUEL filtre et QUEL produit. |
 | `stories.ts` | Stories (24 h) des Actualités : type, couleurs de fond, durée d'une story et regroupement par auteur. |
 | `swRules.ts` | Règles du service worker « l'appli s'ouvre sans réseau » (module 13, M13.4). Pures, sans navigateur. |
@@ -912,7 +909,6 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `usePasteImages.ts` | Écoute le collage d'images sur toute la page tant que `enabled` est vrai (écrans sans champ de texte, comme la fenêtre des photos de début de mission). |
 | `usePerformance.ts` | Performance des salariés (module 3, M3.3) : branche les règles pures (performanceScore.ts) sur les données du site. |
 | `useSellerOffline.ts` | Caisse du vendeur HORS LIGNE (C14) : branche la file des ventes (règles : utils/posSellerOffline.ts) sur la page. Garde la file sur l'appareil par utils/posSellerDevice.ts (la page ne touche JAMAIS le stockage local). |
-| `useStockPlan.ts` | Plan du stock du vendeur : garde le plan du stockage choisi, le PARTAGE par le serveur (routes pos-plan et pos-plan-save, table df_stock_plans) et en garde une copie sur l'appareil (par stockPlanDevice, seule porte vers le stockage local). |
 | `useSwipe.ts` | Glissement horizontal d'un doigt (ou d'une souris) sur un élément : gauche ou droite. Le défilement vertical reste celui du navigateur (mettre `touch-pan-y` sur l'élément). |
 | `useZoneGrid.ts` | Lit la grille de zones d'un stockage (route pos-plan). Une copie est gardée sur l'appareil : sans réseau, la dernière grille connue sert encore (les produits restent dans leurs zones). Jamais de copie = la grille de départ (« Accueil » seule), donc rien ne change à l'écran. |
 | `viewportWidth.ts` | Largeur de l'écran en pixels du site, fiable APRÈS une rotation (téléphone ou tablette). |
@@ -1433,10 +1429,9 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:pos-cash` | Contrôle du paiement en ESPÈCES de la Caisse : les vraies coupures de l'Ariary qui s'additionnent, le « reçu » et le « à rendre » seulement. Reprend les exemples de BTK. |
 | `npm run check:pos-calc` | Contrôle de la calculatrice de la Caisse : résultat EN DIRECT (sans « = »), un seul champ fusionné (plus de ligne vide), historique EFFACÉ après 1 h (règles + magasin avec horloge et minuterie simulées). |
 | `npm run check:pos-calc-keys` | Calculatrice de la Caisse : touches du clavier d'ordinateur (chiffres, opérations, Entrée, Retour arrière). Lancer : npm run check:pos-calc-keys |
-| `npm run check:stock-plan-server` | Contrôle du serveur du plan du stock (B3) : le VRAI code du bloc STOCKPLAN (routes pos-plan et pos-plan-save) est extrait de df-api et joué avec une fausse base (aucun réseau). |
+| `npm run check:stock-plan-server` | Contrôle du serveur du plan de zones (routes pos-plan et pos-plan-save) : le VRAI code du bloc STOCKPLAN est extrait de df-api et joué avec une fausse base (aucun réseau). |
 | `npm run check:zone-plan` | Contrôle du plan de zones (phase 1) : règles pures de src/utils/zonePlan.ts (grille, zones, lignes, colonnes, bloquer, supprimer, « Accueil »), sans réseau. Lancer : npm run check:zone-plan |
-| `npm run check:stock-plan-sql` | Contrôle de la migration SQL du plan du stock (partie B1, base de données) : lecture du fichier, sans réseau. Les essais « en vrai » (versions, conflit, refus, droits, sauvegarde et restauration) |
-| `npm run check:stock-plan` | Contrôle du plan du stock du vendeur (étages, cubes, boîtes), sans réseau : règles pures (utils/stockPlan.ts), écran (FR et EN), branchement dans la page vendeur. |
+| `npm run check:stock-plan-sql` | Contrôle de la migration SQL des plans (table df_stock_plans et ses deux fonctions) (partie B1, base de données) : lecture du fichier, sans réseau. Les essais « en vrai » (versions, conflit, refus, droits, sauvegarde et restauration) |
 | `npm run check:pos-float` | Contrôle de la calculatrice DÉPLAÇABLE (panneau flottant de la Caisse) : règles de position, rendu, câblage. Le glissement réel (souris, doigt, clavier) est dans scripts/manual/pos-float-dom.tsx (npm run test:dom:pos-float). |
 | `npm run check:gestion-app` | Contrôle de l'application PLEIN ÉCRAN du gestionnaire : qui entre, pages, sous-menus, câblage dans le site. L'essai sur navigateur réel est fait à la main (scratch). |
 | `npm run check:pos-sales` | Essai de l'onglet « Ventes du jour » de la Caisse (C4), sans écran réel ni réseau : retour, annulation, clôture, rôles, retour en arrière, aides pures, FR et EN. |

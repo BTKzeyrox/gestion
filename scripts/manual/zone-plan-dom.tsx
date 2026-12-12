@@ -15,13 +15,13 @@ localStorage.clear();
 
 // ---- faux serveur ----
 let srvGrid: ZoneGrid = defaultGrid(), srvVersion = 0, online = true, saves = 0;
-(db as any).posSellerZones = async () => (online ? { ok: true, status: 200, grid: srvGrid, floors: [], version: srvVersion } : { ok: false, status: 0, grid: defaultGrid(), floors: [], version: 0 });
-(db as any).posSellerZonesSave = async (_s: string, grid: ZoneGrid, floors: unknown[], base: number) => {
-  if (!online) return { ok: false, status: 0, conflict: false, grid, floors, version: base };
+(db as any).posSellerZones = async () => (online ? { ok: true, status: 200, grid: srvGrid, version: srvVersion } : { ok: false, status: 0, grid: defaultGrid(), version: 0 });
+(db as any).posSellerZonesSave = async (_s: string, grid: ZoneGrid, base: number) => {
+  if (!online) return { ok: false, status: 0, conflict: false, grid, version: base };
   saves++;
-  if (base !== srvVersion) return { ok: true, status: 200, conflict: true, grid: srvGrid, floors, version: srvVersion };
+  if (base !== srvVersion) return { ok: true, status: 200, conflict: true, grid: srvGrid, version: srvVersion };
   srvGrid = cleanGrid(grid); srvVersion++;
-  return { ok: true, status: 200, conflict: false, grid: srvGrid, floors, version: srvVersion };
+  return { ok: true, status: 200, conflict: false, grid: srvGrid, version: srvVersion };
 };
 
 const opened: string[] = [];

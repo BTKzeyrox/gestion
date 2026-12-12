@@ -2,6 +2,7 @@
 // Une grille de zones plein écran ; chaque produit est rangé dans UNE zone (champ `zone_id` du produit, phase 2). Un produit sans zone, ou dont la zone n'existe plus, est dans « Accueil ».
 // La zone « Accueil » (id `home`) existe toujours : elle ne se supprime pas et ne se bloque pas. Le plan ne contient JAMAIS un produit, un prix ni un stock : seulement la grille.
 // Le serveur (df-api, bloc STOCKPLAN) a la COPIE exacte de `cleanGrid` (`gridClean`) : les deux sont comparées sur des milliers de cas au hasard par check:stock-plan-server.
+// Remplace l'ancien « plan du stock » (étages, cubes, boîtes), retiré.
 
 export const HOME_ID = 'home';
 export const ZONE_MAX_SIDE = 6; // 6 lignes et 6 colonnes au plus
@@ -24,6 +25,9 @@ const idOk = (s: unknown): s is string => typeof s === 'string' && /^[A-Za-z0-9_
 
 /** Identifiant de zone d'un produit : le texte valide, sinon vide (= « Accueil »). « home » n'est jamais écrit : « Accueil » = pas de zone. Même règle que le serveur (cleanProduct). */
 export const cleanZoneId = (v: unknown): string => (idOk(v) && v !== HOME_ID ? v : '');
+
+/** Version d'un plan envoyée par le serveur : un entier de 0 à 1 000 000 000, sinon 0. */
+export const cleanVersion = (v: unknown): number => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 1_000_000_000 ? (v as number) : 0);
 
 export const defaultGrid = (): ZoneGrid => ({ cols: 1, rows: 1, slots: [HOME_ID], zones: [{ id: HOME_ID, name: HOME_NAME, color: ZONE_COLORS[0], status: 'active' }] });
 

@@ -104,21 +104,21 @@ ok(/onChange=\{id => \{ setZoneView\(id\); setQuery\(''\); \}\}/.test(page) && /
 
 // ---- enregistrement du plan par le site (phase 4) ----
 const { db } = await import('../src/db/store');
-let sent: any = null; let reply: any = { ok: true, status: 200, data: { plan: { floors: [{ id: 'f' }], grid: zg }, version: 7, conflict: false } };
+let sent: any = null; let reply: any = { ok: true, status: 200, data: { plan: { floors: [], grid: zg }, version: 7, conflict: false } };
 (db as any).api = async (path: string, init?: any) => { sent = { path, body: init?.body ? JSON.parse(init.body) : null, method: init?.method }; return reply; };
 const rd = await db.posSellerZones('main');
-ok(sent.path === 'pos-plan?storage=main' && rd.ok && JSON.stringify(rd.grid) === JSON.stringify(zg) && rd.version === 7 && rd.floors.length === 1, 'lire : la grille, la version et les étages de l\'ancien plan sont repris tels quels');
-const sv = await db.posSellerZonesSave('main', zg, [{ id: 'f' }], 6);
-ok(sent.path === 'pos-plan-save' && sent.method === 'POST' && sent.body.storage_id === 'main' && sent.body.base_version === 6 && JSON.stringify(sent.body.plan.grid) === JSON.stringify(zg) && sent.body.plan.floors.length === 1 && sv.ok && !sv.conflict && sv.version === 7, 'enregistrer : la grille part AVEC la version de départ et les étages de l\'ancien plan (jamais effacés)');
+ok(sent.path === 'pos-plan?storage=main' && rd.ok && JSON.stringify(rd.grid) === JSON.stringify(zg) && rd.version === 7, 'lire : la grille et la version sont reprises telles quelles');
+const sv = await db.posSellerZonesSave('main', zg, 6);
+ok(sent.path === 'pos-plan-save' && sent.method === 'POST' && sent.body.storage_id === 'main' && sent.body.base_version === 6 && JSON.stringify(sent.body.plan.grid) === JSON.stringify(zg) && sent.body.plan.floors.length === 0 && sv.ok && !sv.conflict && sv.version === 7, 'enregistrer : la grille part AVEC la version de départ (et « floors: [] », que la base exige encore)');
 reply = { ok: true, status: 200, data: { plan: { floors: [], grid: Z.defaultGrid() }, version: 9, conflict: true } };
-ok((await db.posSellerZonesSave('main', zg, [], 6)).conflict === true && (await db.posSellerZonesSave('main', zg, [], 6)).version === 9, 'conflit : le site le sait et reprend la version du serveur');
+ok((await db.posSellerZonesSave('main', zg, 6)).conflict === true && (await db.posSellerZonesSave('main', zg, 6)).version === 9, 'conflit : le site le sait et reprend la version du serveur');
 reply = { ok: false, status: 403, data: { code: 'forbidden' } };
-const refused = await db.posSellerZonesSave('main', zg, [], 6);
+const refused = await db.posSellerZonesSave('main', zg, 6);
 ok(!refused.ok && refused.code === 'forbidden' && refused.version === 6, 'refus du serveur : rien n\'est cru, la version de départ reste');
 reply = { ok: true, status: 200, data: { nimporte: 'quoi' } };
-ok(!(await db.posSellerZonesSave('main', zg, [], 6)).ok && !(await db.posSellerZones('main')).ok, 'réponse qui n\'a pas la forme d\'un plan : refusée');
+ok(!(await db.posSellerZonesSave('main', zg, 6)).ok && !(await db.posSellerZones('main')).ok, 'réponse qui n\'a pas la forme d\'un plan : refusée');
 const settingsFile = fs.readFileSync('src/components/pos/PosZonePlanEditor.tsx', 'utf8');
-ok(/PosZonePlanEditor storageId=\{current\?\.id \?\? null\}/.test(page) && /id: 'zones'/.test(page) && /setZoneView\(id\)/.test(page) && /posSellerZonesSave\(storageId, next, floors, version\)/.test(settingsFile) && /writeZoneCache\(storageId, r\.grid\)/.test(settingsFile), 'Réglages : l\'onglet « Zones » est branché sur la page de vente, enregistre par le serveur et prévient la page');
+ok(/PosZonePlanEditor storageId=\{current\?\.id \?\? null\}/.test(page) && /id: 'zones'/.test(page) && /setZoneView\(id\)/.test(page) && /posSellerZonesSave\(storageId, next, version\)/.test(settingsFile) && /writeZoneCache\(storageId, r\.grid\)/.test(settingsFile), 'Réglages : l\'onglet « Zones » est branché sur la page de vente, enregistre par le serveur et prévient la page');
 ok(!/fetch\(/.test(settingsFile) && !/localStorage/.test(settingsFile), 'l\'éditeur ne parle jamais au réseau ni à la mémoire lui-même (il passe par le magasin et la copie de l\'appareil)');
 
 // ---- au hasard : toujours propre, et propre deux fois = propre une fois ----

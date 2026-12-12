@@ -11,9 +11,7 @@ import { computeDiscount, DEFAULT_MAX_PCT, DEFAULT_UP_PCT, totalCap, type Discou
 import { cleanSellerProducts, cleanSpaceNames, cleanSellerSales, sellerSaleBody, type SellerProduct, type SellerSale } from '../../utils/posSeller';
 import { cleanReturnRule, exchangeBody, returnBody, type ReturnRule } from '../../utils/posSellerReturn';
 import { refundMethodFor } from '../../utils/posClosing';
-import { cleanPlan, emptyPlan, type Plan } from '../../utils/stockPlan';
-import { cleanVersion } from '../../utils/stockPlanSync';
-import { cleanGrid, cleanZoneId, defaultGrid, type ZoneGrid } from '../../utils/zonePlan';
+import { cleanGrid, cleanVersion, cleanZoneId, defaultGrid, type ZoneGrid } from '../../utils/zonePlan';
 import type { PayMethod, PayParts, SalePay } from '../../utils/posPay';
 import { buildClientPayment, buildPayment, clientDebts, creditSales, paymentsOf, refundsOf, type ClientDebt, type CreditSale } from '../../utils/posCredit';
 import { todayMada } from '../../utils/stats';
@@ -341,33 +339,19 @@ export const stockMethods = defineMethods({
     if (!sale) return { ok: false, status: 502, code: 'bad_answer' };
     return { ok: true, status: r.status, duplicate: r.data?.duplicate === true, sale, change: sale.change };
   },
-  /** Plan du stock d'un stockage (étages, cubes, produits rangés), partagé entre les appareils : lu par le SERVEUR (route pos-plan). Une réponse qui n'a pas la forme d'un plan est refusée ; le plan est toujours nettoyé. */
-  async posSellerPlan(storageId: string): Promise<{ ok: boolean; status: number; plan: Plan; version: number }> {
-    const r = await this.api(`pos-plan?storage=${encodeURIComponent(storageId)}`);
-    if (!r.ok) return { ok: false, status: r.status, plan: emptyPlan(), version: 0 };
-    if (!r.data || !r.data.plan || !Array.isArray(r.data.plan.floors)) return { ok: false, status: 502, plan: emptyPlan(), version: 0 };
-    return { ok: true, status: r.status, plan: cleanPlan(r.data.plan), version: cleanVersion(r.data.version) };
-  },
   /** Grille de zones d'un stockage (plan de zones), lue par le SERVEUR (route pos-plan). Pas de grille enregistrée = la grille de départ (« Accueil » seule). Une réponse qui n'a pas la forme d'un plan est refusée. */
-  async posSellerZones(storageId: string): Promise<{ ok: boolean; status: number; grid: ZoneGrid; floors: unknown[]; version: number }> {
+  async posSellerZones(storageId: string): Promise<{ ok: boolean; status: number; grid: ZoneGrid; version: number }> {
     const r = await this.api(`pos-plan?storage=${encodeURIComponent(storageId)}`);
-    if (!r.ok) return { ok: false, status: r.status, grid: defaultGrid(), floors: [], version: 0 };
-    if (!r.data || !r.data.plan || typeof r.data.plan !== 'object') return { ok: false, status: 502, grid: defaultGrid(), floors: [], version: 0 };
-    return { ok: true, status: r.status, grid: cleanGrid(r.data.plan.grid), floors: Array.isArray(r.data.plan.floors) ? r.data.plan.floors : [], version: cleanVersion(r.data.version) };
+    if (!r.ok) return { ok: false, status: r.status, grid: defaultGrid(), version: 0 };
+    if (!r.data || !r.data.plan || typeof r.data.plan !== 'object') return { ok: false, status: 502, grid: defaultGrid(), version: 0 };
+    return { ok: true, status: r.status, grid: cleanGrid(r.data.plan.grid), version: cleanVersion(r.data.version) };
   },
-  /** Enregistre la grille de zones en disant de quelle version on part. `floors` = les étages de l'ancien plan, renvoyés tels quels (on n'y touche pas). `conflict: true` = quelqu'un avait enregistré entre-temps : RIEN n'a été écrit, `grid` et `version` sont ceux du serveur. */
-  async posSellerZonesSave(storageId: string, grid: ZoneGrid, floors: unknown[], baseVersion: number): Promise<{ ok: boolean; status: number; conflict: boolean; grid: ZoneGrid; floors: unknown[]; version: number; code?: string }> {
-    const r = await this.api('pos-plan-save', { method: 'POST', body: JSON.stringify({ storage_id: storageId, plan: { floors, grid }, base_version: baseVersion }) });
-    if (!r.ok) return { ok: false, status: r.status, conflict: false, grid, floors, version: baseVersion, code: typeof r.data?.code === 'string' ? r.data.code : undefined };
-    if (!r.data || !r.data.plan || typeof r.data.plan !== 'object') return { ok: false, status: 502, conflict: false, grid, floors, version: baseVersion, code: 'bad_answer' };
-    return { ok: true, status: r.status, conflict: r.data.conflict === true, grid: cleanGrid(r.data.plan.grid), floors: Array.isArray(r.data.plan.floors) ? r.data.plan.floors : floors, version: cleanVersion(r.data.version) };
-  },
-  /** Enregistre le plan en disant de quelle version on part. `conflict: true` = quelqu'un avait enregistré entre-temps : RIEN n'a été écrit, `plan` et `version` sont ceux du serveur. */
-  async posSellerPlanSave(storageId: string, plan: Plan, baseVersion: number): Promise<{ ok: boolean; status: number; conflict: boolean; plan: Plan; version: number; code?: string }> {
-    const r = await this.api('pos-plan-save', { method: 'POST', body: JSON.stringify({ storage_id: storageId, plan, base_version: baseVersion }) });
-    if (!r.ok) return { ok: false, status: r.status, conflict: false, plan, version: baseVersion, code: typeof r.data?.code === 'string' ? r.data.code : undefined };
-    if (!r.data || !r.data.plan || !Array.isArray(r.data.plan.floors)) return { ok: false, status: 502, conflict: false, plan, version: baseVersion, code: 'bad_answer' };
-    return { ok: true, status: r.status, conflict: r.data.conflict === true, plan: cleanPlan(r.data.plan), version: cleanVersion(r.data.version) };
+  /** Enregistre la grille de zones en disant de quelle version on part (la base exige encore la clé `floors` : toujours vide). `conflict: true` = quelqu'un avait enregistré entre-temps : RIEN n'a été écrit, `grid` et `version` sont ceux du serveur. */
+  async posSellerZonesSave(storageId: string, grid: ZoneGrid, baseVersion: number): Promise<{ ok: boolean; status: number; conflict: boolean; grid: ZoneGrid; version: number; code?: string }> {
+    const r = await this.api('pos-plan-save', { method: 'POST', body: JSON.stringify({ storage_id: storageId, plan: { floors: [], grid }, base_version: baseVersion }) });
+    if (!r.ok) return { ok: false, status: r.status, conflict: false, grid, version: baseVersion, code: typeof r.data?.code === 'string' ? r.data.code : undefined };
+    if (!r.data || !r.data.plan || typeof r.data.plan !== 'object') return { ok: false, status: 502, conflict: false, grid, version: baseVersion, code: 'bad_answer' };
+    return { ok: true, status: r.status, conflict: r.data.conflict === true, grid: cleanGrid(r.data.plan.grid), version: cleanVersion(r.data.version) };
   },
   /** Retour de lignes choisies d'UNE vente du vendeur (route `pos-return`). `returnId` identifie le retour : renvoyé après une coupure, il ne s'écrit qu'une fois. Le serveur refuse hors limites (réglage, sa vente, raison, plafond, durée). */
   async posSellerReturn(returnId: string, saleId: string, picks: { product_id: string; qty: number }[], reason: string, restock: boolean): Promise<{ ok: boolean; status: number; code?: string; error?: string; duplicate?: boolean; amount?: number }> {
