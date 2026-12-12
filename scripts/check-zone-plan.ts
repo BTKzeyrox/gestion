@@ -151,6 +151,8 @@ ok(bad === 0, 'au hasard (3000 suites de 25 actions) : « Accueil » existe touj
   ok(V.gridStep(g9, 'zone-disparue', 'r') === 'f', 'glisser en grille : une vue qui n\'existe plus repart d\'« Accueil »');
   ok(P.pinchIn(100, 70) && P.pinchIn(100, 75) && !P.pinchIn(100, 80) && !P.pinchIn(100, 130) && !P.pinchIn(0, 10), 'pincement : les doigts doivent se rapprocher d\'au moins 25 %');
   const page = (await import('node:fs')).readFileSync('src/views/PosSellerPage.tsx', 'utf8');
+  const api = (await import('node:fs')).readFileSync('supabase/functions/df-api/index.ts', 'utf8');
+  ok(/query: \{[^}]*storage: url\.searchParams\.get\("storage"\)/.test(api) && /req\.query && req\.query\.storage/.test(api), 'serveur : le paramètre ?storage= de la route pos-plan arrive bien à la route (sinon 400 « Demande invalide » et aucune grille)');
   ok(/usePinchPlan\(/.test(page) && /rememberSettingsTab\('zones'\)/.test(page) && /gridStep\(grid, view/.test(page) && /\.\.\.pinch\.bind/.test(page), 'page de vente : le pincement ouvre le plan des zones et le glissement suit la grille');
 }
 

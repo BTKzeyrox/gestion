@@ -7356,7 +7356,7 @@ Deno.serve(async (request: Request) => {
   const req: any = {
     method: request.method,
     body,
-    query: { since: url.searchParams.get("since") || "", day: url.searchParams.get("day") || "", status: url.searchParams.get("status") || "" },
+    query: { since: url.searchParams.get("since") || "", day: url.searchParams.get("day") || "", status: url.searchParams.get("status") || "", storage: url.searchParams.get("storage") || "" }, // `storage` : sans lui, pos-plan répondait toujours « Demande invalide » (400)
     headers: {
       authorization: request.headers.get("authorization") || "",
       ip: (request.headers.get("x-forwarded-for") || "").split(",")[0].trim(),
