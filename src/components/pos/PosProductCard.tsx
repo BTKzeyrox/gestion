@@ -26,6 +26,7 @@ export const PosProductCard: React.FC<Props> = ({ product, qty, inCart, onAdd, o
   const suppressClick = useRef(false);
   const clearHold = (cancel = false) => { if (timer.current) { clearTimeout(timer.current); timer.current = null; } if (cancel) hold.current = holdCancel(hold.current); };
   const pointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return; // clic droit : géré par onContextMenu (pas de maintien)
     if (hold.current.phase !== 'idle') { clearHold(true); return; }
     hold.current = holdDown({ pointerId: e.pointerId, x: e.clientX, y: e.clientY });
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* capture non disponible */ }
@@ -33,6 +34,8 @@ export const PosProductCard: React.FC<Props> = ({ product, qty, inCart, onAdd, o
   };
   const pointerMove = (e: React.PointerEvent<HTMLButtonElement>) => { const next = holdMove({ pointerId: e.pointerId, x: e.clientX, y: e.clientY }, hold.current); if (next.phase === 'moved') clearHold(); hold.current = next; };
   const pointerUp = (e: React.PointerEvent<HTMLButtonElement>) => { const wasLong = hold.current.phase === 'long'; clearHold(); hold.current = holdUp(e.pointerId, hold.current); if (wasLong) suppressClick.current = true; };
+  // Clic droit (souris) = comme maintenir : ouvre la fenêtre Quantité (le menu du navigateur ne s'ouvre pas). Au doigt, l'appui long a déjà ouvert la fenêtre : on ne la rouvre pas.
+  const contextMenu = (e: React.MouseEvent<HTMLButtonElement>) => { e.preventDefault(); if (hold.current.phase === 'long') return; clearHold(true); tap('light'); onHold?.(); };
   const keyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => { if (e.shiftKey && e.key === 'Enter') { e.preventDefault(); suppressClick.current = true; tap('light'); onHold?.(); } };
   const empty = qty <= 0 && !belowZero; // réglage « Vendre sous zéro » (C6) : un produit à 0 reste vendable
   const low = !empty && product.alert_threshold > 0 && qty <= product.alert_threshold;
@@ -49,6 +52,7 @@ export const PosProductCard: React.FC<Props> = ({ product, qty, inCart, onAdd, o
       onPointerUp={pointerUp}
       onPointerCancel={() => { clearHold(true); }}
       onKeyDown={keyDown}
+      onContextMenu={contextMenu}
       aria-disabled={empty}
       title={dense > 0 ? `${product.name} · ${formatCurrencyAr(product.sell_price_ar)}` : undefined}
       data-pos-product={product.id}
