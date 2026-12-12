@@ -2,7 +2,7 @@
 // Utilisé par : views/admin/PosPage.tsx. Plan : TODO_CAISSE.md (C2). Pour modifier : l'affichage seulement ; la monnaie et les montants ronds viennent de utils/pos.ts.
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Calculator } from 'lucide-react';
+import { ArrowLeft, Calculator } from 'lucide-react';
 import { changeDue, lineTotal, type CalcState } from '../../utils/pos';
 import { cashStatus, quickCashAmounts } from '../../utils/posCash';
 import { parseAmount } from '../../utils/finance';
@@ -82,13 +82,13 @@ export const PosPaySheet: React.FC<Props> = ({ upPct, lines = [], total, busy, e
   const tabs: (PayMethod | 'credit')[] = [...(methods ? ['cash', 'mobile', 'card', 'mixed'] as PayMethod[] : ['cash' as PayMethod]), ...(creditOn ? ['credit' as const] : [])];
   return createPortal(
     <div className="fixed inset-0 z-[100] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={t('Paiement en espèces', 'Cash payment')} onClick={() => { if (!busy) onClose(); }}>
-      <div className={`w-full sm:max-w-[min(96vw,66rem)] bg-[#0f1722] border border-slate-700 rounded-t-2xl sm:rounded-2xl ${phone ? 'p-2 space-y-1.5 max-h-[100svh]' : 'p-3 space-y-2 max-h-[100dvh]'} overflow-y-auto`} onClick={e => e.stopPropagation()} data-pos-pay data-pos-pay-phone={phone ? '' : undefined}>
-        <div className="text-center">
+      <div className={`w-full sm:max-w-[min(96vw,66rem)] bg-[#0f1722] border border-slate-700 rounded-t-2xl sm:rounded-2xl flex flex-col ${phone ? 'p-2 gap-1.5 max-h-[100svh]' : 'p-3 gap-2 max-h-[100dvh]'} overflow-hidden`} onClick={e => e.stopPropagation()} data-pos-pay data-pos-pay-phone={phone ? '' : undefined}>
+        <div className="text-center shrink-0 border-b border-slate-700 pb-1" data-pos-pay-head>
           <div className="text-xs text-slate-400">{t('Total à payer', 'Total to pay')}</div>
           <div className={`${phone ? 'text-3xl' : 'text-4xl'} font-extrabold text-white leading-tight`} data-pos-pay-total>{formatCurrencyAr(net)}</div>
           {dr.ok && (dr.discount > 0 || (mode === 'items' && itemUp > 0)) && <div className="text-xs text-slate-400" data-pos-pay-discount>{t('Prix', 'Price')} {formatCurrencyAr(total)}{dr.manual > 0 ? ` · ${t('remise', 'discount')} −${formatCurrencyAr(dr.manual)} (${String(pct).replace('.', ',')} %)` : ''}{dr.rounding > 0 ? ` · ${t('arrondi', 'rounding')} −${formatCurrencyAr(dr.rounding)}` : ''}{mode === 'items' && itemUp > 0 ? ` · ${t('hausse', 'increase')} +${formatCurrencyAr(itemUp)}` : ''}</div>}
         </div>
-        <div className={`grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_14rem] ${phone ? 'gap-1.5' : 'gap-3'} items-start`}>
+        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_14rem] ${phone ? 'gap-1.5' : 'gap-3'} items-start`}>
         <div className={`${phone ? 'space-y-1.5' : 'space-y-3'} min-w-0`}>
         {discountOn && (
           <div className="space-y-1" data-pos-discount>
@@ -192,10 +192,10 @@ export const PosPaySheet: React.FC<Props> = ({ upPct, lines = [], total, busy, e
         </div>
         {padOn && <div><PosNumPad onKey={padKey} t={t} /></div>}
         </div>
-        {error && <p role="alert" className="text-sm text-red-300 text-center">{error}</p>}
-        <div className={`grid ${phone ? 'grid-cols-[2fr_1fr]' : ''} md:grid-cols-[2fr_1fr] gap-2`}>
+        {error && <p role="alert" className="shrink-0 text-sm text-red-300 text-center">{error}</p>}
+        <div className={`shrink-0 grid ${phone ? 'grid-cols-[2fr_1fr]' : ''} md:grid-cols-[2fr_1fr] gap-2 border-t border-slate-700 pt-2`} style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} data-pos-pay-foot>
         <button type="button" disabled={!canValidate} onClick={confirm} className={`w-full ${phone ? 'min-h-[52px]' : 'min-h-[60px]'} md:min-h-[64px] rounded-xl bg-emerald-600 disabled:bg-slate-700 disabled:text-slate-400 text-white text-lg font-bold active:scale-[0.99]`}>{busy ? t('Enregistrement…', 'Saving…') : t('Valider la vente', 'Confirm sale')}</button>
-        <button type="button" disabled={busy} onClick={onClose} className="w-full min-h-[44px] rounded-xl border border-slate-600 text-slate-200 text-xs sm:text-sm">{t('Retour au ticket', 'Back to ticket')}</button>
+        <button type="button" disabled={busy} onClick={onClose} style={{ borderColor: '#d97706', color: '#7c4a03', borderWidth: 2, background: '#fff7e6' }} className="w-full min-h-[44px] rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1 active:scale-95" data-pos-back><ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />{t('Retour au ticket', 'Back to ticket')}</button>
         </div>
       </div>
     </div>,
