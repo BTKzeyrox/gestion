@@ -912,6 +912,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `usePinchPlan.ts` | Pincer à deux doigts (ou pincement du pavé tactile = molette + Ctrl) sur la page de vente : ouvre le PLAN des zones (Réglages → Zones), où un toucher sur une zone l'ouvre. |
 | `useSellerOffline.ts` | Caisse du vendeur HORS LIGNE (C14) : branche la file des ventes (règles : utils/posSellerOffline.ts) sur la page. Garde la file sur l'appareil par utils/posSellerDevice.ts (la page ne touche JAMAIS le stockage local). |
 | `useSwipe.ts` | Glissement horizontal d'un doigt (ou d'une souris) sur un élément : gauche ou droite. Le défilement vertical reste celui du navigateur (mettre `touch-pan-y` sur l'élément). |
+| `useVisualViewport.ts` | Zone VISIBLE de l'écran (au-dessus du clavier sur téléphone) : sa hauteur et son décalage du haut. Sert aux fenêtres de saisie (ex. « Nouveau produit » de la Caisse) pour s'afficher en haut, |
 | `useZoneGrid.ts` | Lit la grille de zones d'un stockage (route pos-plan). Une copie est gardée sur l'appareil : sans réseau, la dernière grille connue sert encore (les produits restent dans leurs zones). Jamais de copie = la grille de départ (« Accueil » seule), donc rien ne change à l'écran. |
 | `viewportWidth.ts` | Largeur de l'écran en pixels du site, fiable APRÈS une rotation (téléphone ou tablette). |
 | `workChecks.ts` | Contrôles du travail saisi (module 26, M26.8) : boîtes déclarées contre entrées en Stock, boîtes par heure, régularité. Règles pures, sans écran, sans serveur. |

@@ -1,6 +1,7 @@
 // Caisse du vendeur : fenêtre « Nouveau produit » (seulement si le responsable l'a autorisé sur sa fiche). 4 champs : photo, nom, quantité, prix de vente.
 // « Enregistrer » ferme ; « Enregistrer et ajouter un autre » vide les champs et remet le curseur sur le nom. Entrée passe au champ suivant ; Entrée dans la quantité = ajouter un autre.
 // Le produit va dans le stockage du vendeur (le serveur décide). Sans réseau : on le dit, les champs sont gardés. Même demande renvoyée = un seul produit (identifiant gardé).
+// Téléphone : la fenêtre s'affiche EN HAUT, dans la zone que le clavier n'atteint pas (utils/useVisualViewport.ts) ; les boutons restent en bas de cette zone ; le clavier ne s'ouvre JAMAIS tout seul (seulement au toucher d'un champ).
 // Utilisé par : views/PosSellerPage.tsx. Règles pures : utils/posSellerAdd.ts. Contrôlé par : npm run check:pos-seller. FR/EN avec t(fr, en).
 import React, { useRef, useState } from 'react';
 import { groupDigits, ungroupDigits } from '../../utils/formatUtils';
@@ -11,11 +12,13 @@ import { compressImageToDataUrl } from '../../utils/imageUtils';
 import { checkAddDraft, newProductId } from '../../utils/posSellerAdd';
 import { finePointer } from '../../utils/finePointer';
 import { useZoneGrid } from '../../utils/useZoneGrid';
+import { useVisualViewportBox } from '../../utils/useVisualViewport';
 import { ZonePicker } from '../ZonePicker';
 
 type T = (fr: string, en: string) => string;
 
 export const PosSellerAddProduct: React.FC<{ spaceName?: string; storageId?: string | null; onAdded: () => void; onClose: () => void; t: T }> = ({ spaceName, storageId, onAdded, onClose, t }) => {
+  const box = useVisualViewportBox(); // zone visible au-dessus du clavier
   const grid = useZoneGrid(storageId || 'main'); // les zones du stockage du vendeur ; hors ligne : « Accueil » seule, le choix reste caché
   const [zone, setZone] = useState(''); // vide = « Accueil »
   const [name, setName] = useState('');
@@ -46,7 +49,9 @@ export const PosSellerAddProduct: React.FC<{ spaceName?: string; storageId?: str
     const v = checkAddDraft({ name, price, qty });
     if (!v.ok) {
       setError(v.error === 'name' ? t('Écrivez le nom du produit.', 'Write the product name.') : v.error === 'price' ? t('Le prix de vente doit être un nombre entier, plus grand que 0.', 'The selling price must be a whole number above 0.') : t('La quantité doit être un nombre entier.', 'The quantity must be a whole number.'));
-      (v.error === 'name' ? nameRef : v.error === 'price' ? priceRef : qtyRef).current?.focus();
+      const bad = (v.error === 'name' ? nameRef : v.error === 'price' ? priceRef : qtyRef).current;
+      if (finePointer()) bad?.focus(); // ordinateur : le curseur va dans le champ ; téléphone : on le montre SANS ouvrir le clavier
+      else bad?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
       return;
     }
     setBusy(true);
@@ -66,8 +71,9 @@ export const PosSellerAddProduct: React.FC<{ spaceName?: string; storageId?: str
   const field = 'w-full min-h-[48px] rounded-lg border border-slate-600 bg-slate-900 px-3 text-base text-white';
 
   return (
-    <div className="fixed inset-0 z-[120] bg-black/70 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={t('Nouveau produit', 'New product')} data-pos-add-product>
-      <div className="w-full sm:max-w-md max-h-[94dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-slate-700 bg-[#0b1220] p-4 text-slate-100 shadow-2xl space-y-3">
+    <div className="fixed left-0 right-0 z-[120] box-border bg-black/70 flex items-start sm:items-center justify-center" style={{ top: box.top, height: box.height, paddingTop: 'env(safe-area-inset-top, 0px)' }} role="dialog" aria-modal="true" aria-label={t('Nouveau produit', 'New product')} data-pos-add-product>
+      <div className="w-full sm:max-w-md max-h-full min-h-0 flex flex-col rounded-b-3xl sm:rounded-3xl border border-slate-700 bg-[#0b1220] text-slate-100 shadow-2xl" data-pos-add-sheet>
+       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 space-y-3" data-pos-add-scroll onFocusCapture={e => { const el = e.target as HTMLElement; setTimeout(() => el.scrollIntoView?.({ block: 'center', behavior: 'smooth' }), 300); }}>
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1"><h2 className="text-lg font-bold">{t('Nouveau produit', 'New product')}</h2>{spaceName && <p className="text-xs text-slate-400">{t('Ajouté dans', 'Added to')} « {spaceName} »</p>}</div>
           <button type="button" onClick={onClose} aria-label={t('Fermer', 'Close')} className="min-h-[44px] min-w-[44px] -mt-1 -mr-1 flex items-center justify-center text-slate-300" data-pos-add-close><X className="w-5 h-5" /></button>
@@ -100,8 +106,9 @@ export const PosSellerAddProduct: React.FC<{ spaceName?: string; storageId?: str
 
         {error && <p role="alert" className="text-sm text-red-300" data-pos-add-error>{error}</p>}
         {done && !error && <p role="status" className="text-sm text-emerald-300" data-pos-add-done>{done}</p>}
+       </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="shrink-0 grid grid-cols-2 gap-2 border-t border-slate-700 p-3 rounded-b-3xl bg-[#0b1220]" data-pos-add-footer>
           <button type="button" onClick={() => void save(false)} disabled={busy || photoBusy} className="min-h-[48px] rounded-xl bg-emerald-600 text-white font-bold disabled:opacity-50" data-pos-add-save>{busy ? t('Envoi…', 'Sending…') : t('Enregistrer', 'Save')}</button>
           <button type="button" onClick={() => void save(true)} disabled={busy || photoBusy} className="min-h-[48px] rounded-xl border border-emerald-500 text-emerald-100 font-semibold disabled:opacity-50" data-pos-add-another>{t('Enregistrer et ajouter un autre', 'Save and add another')}</button>
         </div>
