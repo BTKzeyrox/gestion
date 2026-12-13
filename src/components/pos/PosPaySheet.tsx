@@ -1,5 +1,6 @@
 // Caisse : fenêtre de paiement en espèces (total, « Reçu » au clavier numérique, montants ronds, « À rendre » en gros, gros bouton vert « Valider la vente »).
 // Utilisé par : views/admin/PosPage.tsx. Plan : TODO_CAISSE.md (C2). Pour modifier : l'affichage seulement ; la monnaie et les montants ronds viennent de utils/pos.ts.
+import { useBackClose } from '../../utils/useBackClose';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Calculator } from 'lucide-react';
@@ -25,6 +26,7 @@ export const PosPaySheet: React.FC<Props> = ({ upPct, lines = [], total, busy, e
   const [target, setTarget] = useState<string>('received'); // 'price' | 'received' | 'mobile' | 'card' | 'item:<produit>' // champ rempli par le pavé de chiffres
   const ref = useRef<HTMLInputElement>(null);
   useLockBodyScroll(true);
+  useBackClose(true, () => { if (!busy) onClose(); }); // « Retour » du téléphone = retour au ticket
   const phone = isPhone();
   useEffect(() => { if (finePointer()) ref.current?.focus(); }, []); // tablette : pas de clavier tout seul (les montants ronds suffisent) ; ordinateur : le curseur se place seul
   // C9 : moyens de paiement (réglage « Moyens de paiement », éteint au départ : seule la case Espèces existe alors, comme avant)

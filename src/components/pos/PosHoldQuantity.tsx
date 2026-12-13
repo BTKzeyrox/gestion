@@ -1,5 +1,6 @@
 // Caisse : fenêtre d'appui long sur un produit = la LIGNE DU TICKET de ce produit. Photo en grand EN HAUT (un toucher = plein écran), le nom (crayon = renommer), puis la quantité avec − et + (ou tapée) et ✕ = retirer du ticket.
 // Chaque changement met le ticket à jour tout de suite (pas de bouton « Ajouter »). Utilisé par les deux Caisses (views/admin/PosPage.tsx, views/PosSellerPage.tsx). Règles de quantité : utils/pos.ts. Renommer : db.renameProduct (responsable / chef-gestionnaire).
+import { useBackClose } from '../../utils/useBackClose';
 import React, { useEffect, useState } from 'react';
 import { Minus, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { allowsDecimal, lineTotal } from '../../utils/pos';
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export const PosHoldQuantity: React.FC<Props> = ({ product, stock, inCart, onStep, onSetQty, onRemove, onRename, onClose, t }) => {
+  useBackClose(true, onClose); // « Retour » du téléphone ferme la fenêtre
   const [big, setBig] = useState(false); // photo en plein écran
   const [editName, setEditName] = useState(false);
   const [name, setName] = useState(product.name);

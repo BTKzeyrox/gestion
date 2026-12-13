@@ -2,6 +2,7 @@
 // Utilisé par : App.tsx (entrée « Caisse » du groupe Stock). Plan : TODO_CAISSE.md (C2). Contrôlé par : npm run check:pos et npm run check:pos-page.
 // Pour modifier : les règles (recherche, panier, total, monnaie, stock, écritures) sont dans utils/pos.ts ; la vente s'écrit avec db.sellCart (db/parts/stock.ts).
 // Un seul stockage vend à la fois (choix en haut, gardé sur l'appareil, bloqué tant que le ticket n'est pas vide). Responsable seulement ; textes FR/EN avec t(fr, en).
+import { useBackClose } from '../../utils/useBackClose';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Calculator, CheckCircle2, Search, X } from 'lucide-react';
 import { db } from '../../db/store';
@@ -81,6 +82,8 @@ export const PosPage: React.FC<{ forceTab?: { tab: 'sell' | 'sales' | 'credits';
   }, []);
   const [calcOpen, setCalcOpen] = useState(false); // la calculatrice se masque / s'affiche ; son état reste quand on la masque
   const [holdId, setHoldId] = useState<string | null>(null);
+  useBackClose(drawer, () => setDrawer(false)); // « Retour » du téléphone : chaque fenêtre ouverte se ferme avant de quitter le site
+  useBackClose(receiptOpen, () => setReceiptOpen(false));
   useEffect(() => () => calcSession.reset(), []); // quitter la Caisse remet la calculatrice à 0 (comme avant) ; son état vit hors de la page (utils/posCalcSession.ts)
   const searchRef = useRef<HTMLInputElement>(null);
   const lock = useMemo(() => createSaleLock(), []);
@@ -97,6 +100,7 @@ export const PosPage: React.FC<{ forceTab?: { tab: 'sell' | 'sales' | 'credits';
   const grid = useZoneGrid(current.id);
   const [zoneView, setZoneView] = useState<string>(HOME_ID); // zone affichée (ou « Favoris »)
   const [planOpen, setPlanOpen] = useState(false); // le plan des zones, en plein écran
+  useBackClose(planOpen, () => setPlanOpen(false));
   const view = resolveView(grid, zoneView);
   const zoneBarOn = showZoneBar(grid);
   const searching = query.trim() !== '';

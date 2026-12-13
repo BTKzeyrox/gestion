@@ -1,6 +1,7 @@
 // Application PLEIN ÉCRAN du gestionnaire : Caisse, Ventes, Produits et stock, Graphiques, Réglages (avec sous-menus). Séparée du site : pas de menu du site, pas de messagerie, pas de visite guidée.
 // Utilisé par : Root.tsx (quand `canManagePos` et le mode plein écran est allumé : bouton « Caisse » du site). Règles pures : utils/gestionMode.ts. Contrôlé par : npm run check:gestion-app.
 // Menu : un bouton « trois barres » ouvre un panneau (components/SideMenu.tsx) avec les 5 pages et « Déconnexion » en bas. La Caisse reste montée quand on change de page : le ticket en cours n'est jamais perdu. Sur Caisse et Ventes, le bouton est sur la même ligne que la recherche et la calculatrice (pas d'en-tête, comme la Caisse du vendeur) ; les autres pages ont un petit en-tête. « Retour au site » est dans le menu (et dans Réglages › Compte).
+import { useBackClose } from '../utils/useBackClose';
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { BarChart3, ArrowLeft, Package, Receipt, Settings, ShoppingCart } from 'lucide-react';
 import { SideMenu, SideMenuButton } from '../components/SideMenu';
@@ -49,6 +50,7 @@ export const GestionApp: React.FC = () => {
   const pending = db.getUsers().filter(u => u.space_request).length; // demandes de changement de stockage à valider (page Produits)
   const posShown = page === 'caisse' || page === 'ventes';
   const [menuOpen, setMenuOpen] = useState(false);
+  useBackClose(page !== 'caisse', () => go('caisse')); // « Retour » du téléphone : Produits / Graphiques / Réglages / Ventes → la Caisse (et seulement ensuite on quitte)
   const pageItems = NAV.map(x => ({ id: x.id, label: l === 'en' ? x.en : x.fr, icon: x.icon, on: page === x.id, badge: x.id === 'produits' ? pending : 0, onClick: () => go(x.id) }));
   const items = [...pageItems, { id: 'back', label: t('Retour au site', 'Back to the site'), icon: ArrowLeft, onClick: () => setGestionOn(false) }];
   const current = pageItems.find(x => x.id === page);

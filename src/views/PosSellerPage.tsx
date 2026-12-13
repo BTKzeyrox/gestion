@@ -5,6 +5,7 @@
 // et « Mes ventes » liste ses ventes d'aujourd'hui (`pos-sales`). SANS RÉSEAU (C14) : la vente est gardée sur l'appareil (file, utils/useSellerOffline.ts) avec son identifiant et l'heure, puis part toute seule au retour du réseau ;
 // le serveur ne l'écrit qu'UNE fois. La liste des produits vient alors de l'appareil, le stock affiché = dernier stock connu − ventes en attente. Ce que le serveur refuse va dans « À revoir ». La page ne touche jamais le stockage local.
 // Les règles sont dans utils/posSeller.ts et utils/pos.ts ; les composants (carte produit, ticket, paiement, calculatrice) sont ceux de la Caisse du responsable. FR/EN avec t(fr, en).
+import { useBackClose } from '../utils/useBackClose';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Calculator, LogOut, Plus, Receipt, RefreshCw, Search, Settings, ShoppingCart, X } from 'lucide-react';
 import { SideMenu, SideMenuButton, type SideItem } from '../components/SideMenu';
@@ -90,6 +91,10 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const [holdId, setHoldId] = useState<string | null>(null);
   const [returnRule, setReturnRule] = useState<ReturnRule>(DEFAULT_RETURN_RULE); // donné par le serveur avec la liste des produits : retours et échanges permis ou non, plafond en Ar, durée en heures
   const [retSheet, setRetSheet] = useState<{ sale: SellerSale; mode: 'return' | 'exchange' } | null>(null);
+  useBackClose(drawer, () => setDrawer(false)); // « Retour » du téléphone : chaque fenêtre ouverte se ferme avant de quitter le site
+  useBackClose(settingsOpen, () => setSettingsOpen(false));
+  useBackClose(retSheet !== null, () => setRetSheet(null));
+  useBackClose(tab === 'sales', () => setTab('sell'));
   const updateReady = useSyncExternalStore(onUpdateAvailable, hasUpdatePending, () => false); // le vendeur n'a pas d'en-tête : le bouton « Mettre à jour » est dans la page
   useEffect(() => () => calcSession.reset(), []); // quitter la Caisse remet la calculatrice à 0 ; son état vit hors de la page (utils/posCalcSession.ts) : appuyer sur une touche ne redessine plus la page
   const searchRef = useRef<HTMLInputElement>(null);
@@ -111,6 +116,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const [askBusy, setAskBusy] = useState(false);
   const [canAdd, setCanAdd] = useState(false); // le responsable autorise ce vendeur à ajouter des produits
   const [addOpen, setAddOpen] = useState(false);
+  useBackClose(addOpen, () => setAddOpen(false));
   const spaces = useMemo(() => sellerSpaces(list, spaceNames), [list, spaceNames]);
   const current = spaces.find(s => s.id === (mySpace ?? spaceId)) ?? spaces[0]; // inconnu ou disparu = le premier
   const shown = useMemo(() => (current ? sellerInSpace(list, current.id) : list), [list, current]);

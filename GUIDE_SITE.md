@@ -901,6 +901,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `unsentCopy.ts` | Filet de sécurité des textes envoyés SANS réseau et SANS copie protégée (BTK, 2026-11-12) : un responsable qui n'a pas créé son code de coffre n'a rien de gardé sur l'appareil ; |
 | `updateBusy.ts` | La personne est-elle occupée ? (règle pure, sans réseau) : à l'ouverture du site, la mise à jour automatique n'a lieu que si c'est faux. En cours d'utilisation, rien n'est rechargé : c'est le bouton « Mettre à jour » de l'en-tête. |
 | `updateWatcher.ts` | Mise à jour du site : le site lit /version.json (toutes les 2 minutes, au retour sur la page, au retour du réseau). |
+| `useBackClose.ts` | Bouton « Retour » du téléphone (et du navigateur) : il FERME la fenêtre / le menu / la page ouverts au lieu de quitter le site ou l'application. |
 | `useChatUnread.ts` | Hook React qui donne le nombre de messages non lus (pastille rouge de la messagerie) ; lit le store et les notifications. |
 | `useDraft.ts` | Branche un champ de texte sur les brouillons (utils/drafts.ts) : remet le texte gardé à l'ouverture (ou au changement de champ), le garde 1 s après la dernière frappe et en quittant l'application. |
 | `useKeepBottom.ts` | Garde le dernier message visible quand le clavier s'ouvre (BTK 2026-11-05 : « quand je tape, le clavier s'ouvre et le message remonte, il est coupé »). |

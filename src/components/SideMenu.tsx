@@ -1,6 +1,7 @@
 // (11/12) Publié sur Vercel : relancé par un 2e commit car le premier n'avait pas déclenché de déploiement.
 // Menu latéral des appli plein écran (gestionnaire et vendeur) : un bouton « trois barres » ouvre un panneau à gauche ; on touche une rubrique, le panneau se ferme et la page de cette rubrique s'ouvre. « Déconnexion » est tout en bas du panneau.
 // Utilisé par : views/GestionApp.tsx et views/PosSellerPage.tsx (mode plein écran). Pour modifier : ajouter une rubrique = une entrée dans `items`. Contrôlé par : npm run check:gestion-app.
+import { useBackClose } from '../utils/useBackClose';
 import React, { useEffect } from 'react';
 import { LogOut, Menu, X } from 'lucide-react';
 
@@ -12,6 +13,7 @@ export const SideMenuButton: React.FC<{ onClick: () => void; label: string; open
 );
 
 export const SideMenu: React.FC<{ open: boolean; onClose: () => void; title: string; items: SideItem[]; closeLabel: string; logoutLabel: string; onLogout: () => void; top?: React.ReactNode }> = ({ open, onClose, title, items, closeLabel, logoutLabel, onLogout, top }) => {
+  useBackClose(open, onClose);
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
