@@ -2,6 +2,7 @@ import { softReload, isPickingFile } from './utils/softReload';
 // Coque de l'application : choisit l'écran à afficher selon le rôle (responsable, comptable, chef d'équipe, employé) et la page active.
 // Utilisé par : main.tsx.
 // Pour modifier : les pages sont chargées à la demande (lazy) en haut du fichier ; ajouter une page = un lazy() puis une branche dans le bloc de pages de son rôle.
+import { useBackClose } from './utils/useBackClose';
 import { lazyRetry } from './utils/lazyRetry';
 import { clearAllDrafts } from './utils/drafts';
 import { installEnterNext } from './utils/enterNext';
@@ -141,6 +142,8 @@ export default function App() {
   const swipePreload = useRef<(t: SwipeBack) => Promise<void>>(() => Promise.resolve()); // prépare la page d'arrivée (voir utils/pagePreload.ts)
   const swipePrepared = useRef<Promise<void>>(Promise.resolve());
   const viewHistory = useRef<string[]>([]);
+  // Bouton « Retour » du téléphone : mène à la page d'avant (même chemin que le glissement), puis seulement à la fin quitte le site
+  useBackClose(isReady && !!currentUser, () => { const t = swipeBackFn.current(); if (t.kind === 'none') { try { window.history.back(); } catch { /* rien */ } } else swipeDo.current(t); }, activeView);
   const previousView = useRef(activeView);
   const skipViewHistory = useRef(false);
   useEffect(() => {
@@ -414,6 +417,13 @@ export default function App() {
     shifts: [],
     attendance: [],
   });
+  // « Retour » du téléphone ferme d'abord la fenêtre ouverte (menu, aide, signalement, fiche employé, photo, détail du jour)
+  useBackClose(isMobileSidebarOpen, () => setIsMobileSidebarOpen(false));
+  useBackClose(helpOpen, () => setHelpOpen(false));
+  useBackClose(showReport, () => setShowReport(false));
+  useBackClose(cvModalUser !== null, () => setCvModalUser(null));
+  useBackClose(lightboxParams.isOpen, () => setLightboxParams(p => ({ ...p, isOpen: false })));
+  useBackClose(dayDetailsState.isOpen, () => setDayDetailsState(p => ({ ...p, isOpen: false })));
 
 
   useEffect(() => {

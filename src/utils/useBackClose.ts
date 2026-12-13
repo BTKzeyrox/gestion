@@ -24,8 +24,8 @@ const install = () => {
   });
 };
 
-/** `open` vrai = une entrée d'historique existe ; « Retour » appelle `onClose`. */
-export function useBackClose(open: boolean, onClose: () => void): void {
+/** `open` vrai = une entrée d'historique existe ; « Retour » appelle `onClose`. Si `key` change, une entrée neuve est ajoutée (utile quand « Retour » doit pouvoir se répéter : page après page). */
+export function useBackClose(open: boolean, onClose: () => void, key: string | number = ''): void {
   const ref = useRef(onClose);
   ref.current = onClose;
   useEffect(() => {
@@ -43,5 +43,5 @@ export function useBackClose(open: boolean, onClose: () => void): void {
       ignore++;
       try { window.history.back(); } catch { ignore--; }
     };
-  }, [open]);
+  }, [open, key]); // `key` change (ex. la page affichée change) : l'entrée est renouvelée
 }
