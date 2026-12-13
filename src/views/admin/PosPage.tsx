@@ -39,11 +39,10 @@ import { inSpace, quantities } from '../../utils/stock';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { tap } from '../../utils/haptic';
 import { useZoneGrid } from '../../utils/useZoneGrid';
-import { PosZoneBar } from '../../components/pos/PosZoneBar';
 import { PosZonePlanEditor } from '../../components/pos/PosZonePlanEditor';
 import { useSwipe } from '../../utils/useSwipe';
 import { usePinchPlan } from '../../utils/usePinchPlan';
-import { FAV_VIEW, gridStep, isBlockedProduct, productsInView, resolveView, showZoneBar, viewItems, zoneNameOf } from '../../utils/zoneView';
+import { FAV_VIEW, gridStep, isBlockedProduct, productsInView, resolveView, showZoneBar, zoneNameOf } from '../../utils/zoneView';
 import { HOME_ID, zoneById } from '../../utils/zonePlan';
 
 const SPACE_KEY = 'df_pos_space'; // le stockage qui vend, gardé sur l'appareil
@@ -239,6 +238,7 @@ export const PosPage: React.FC<{ forceTab?: { tab: 'sell' | 'sales' | 'credits';
   const topBar = (withSearch: boolean) => (
     <PosTopBar t={t} stickyClass="sticky top-0" menu={menu} settings={menu ? undefined : <PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} view={products.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols } : undefined} help={t('Tapez le nom du produit, touchez-le, encaissez en espèces. Le stock et l\'argent se mettent à jour tout seuls.', 'Type the product name, tap it, take cash. Stock and money update by themselves.')} />} calcOpen={calcOpen} onCalc={() => { setCalcOpen(v => (tab === 'sell' ? !v : true)); setTab('sell'); }}
       search={withSearch ? searchBox : undefined}
+      onPlan={zoneBarOn ? () => setPlanOpen(true) : undefined}
       chips={spaces.length > 1 ? <div className="shrink-0 flex items-center gap-1.5" role="group" aria-label={t('Stockage qui vend', 'Selling storage')}>{spaces.map(s => <button key={s.id} type="button" aria-pressed={current.id === s.id} disabled={cart.length > 0 && current.id !== s.id} title={cart.length > 0 ? t('Videz le ticket pour changer de stockage', 'Empty the ticket to change storage') : undefined} onClick={() => pickSpace(s.id)} className={`min-h-[40px] px-3 shrink-0 rounded-xl text-sm font-semibold border disabled:opacity-40 ${current.id === s.id ? 'bg-sky-700 border-sky-500 text-white' : 'bg-slate-900/60 border-slate-700 text-slate-300'}`}>{s.name}</button>)}</div> : undefined}
       view={withSearch && products.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols } : undefined}
       tabs={[{ id: 'sell', label: `${t('Vente', 'Sale')}${cart.length > 0 ? ` (${num(count)})` : ''}` }, { id: 'sales', label: t('Ventes', 'Sales') }, ...(posSet.client_link === true ? [{ id: 'credits', label: t('Crédits', 'Credits') }] : [])]}
@@ -263,8 +263,6 @@ export const PosPage: React.FC<{ forceTab?: { tab: 'sell' | 'sales' | 'credits';
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-4 lg:items-stretch lg:overflow-hidden lg:h-[calc(100svh-3rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]" data-pos-split>
         <section className="space-y-3 min-w-0 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
           {topBar(true)}
-          {zoneBarOn && <div className="flex items-center gap-2"><div className="min-w-0 flex-1"><PosZoneBar items={viewItems(grid, t('Favoris', 'Favorites'))} value={searching ? '' : view} onChange={id => { setZoneView(id); setQuery(''); }} t={t} /></div>
-            <button type="button" onClick={() => setPlanOpen(true)} data-pos-zone-plan className="shrink-0 min-h-[44px] px-3 rounded-xl border border-slate-600 text-sm font-semibold text-slate-100">{t('Plan', 'Plan')}</button></div>}
           {blockedView && <p role="status" className="text-sm text-amber-300" data-pos-zone-blocked>{t('Zone bloquée : ses produits ne se vendent pas.', 'Blocked zone: its products cannot be sold.')}</p>}
           {msg && <p role="alert" className="text-sm text-amber-300">{msg}</p>}
           <div className="touch-pan-y min-h-[40vh]" data-pos-zone-area {...(zoneBarOn && !searching ? swipe : {})}>

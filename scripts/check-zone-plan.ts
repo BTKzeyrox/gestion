@@ -98,9 +98,9 @@ ok(W.swipeOf(-80, 10, 200) === 'left' && W.swipeOf(90, -20, 300) === 'right' && 
 // ---- la page de vente est bien branchée (lecture du code) ----
 const fs = await import('node:fs');
 const page = fs.readFileSync('src/views/PosSellerPage.tsx', 'utf8');
-ok(/\{zoneBarOn && <PosZoneBar /.test(page) && /useZoneGrid\(current\?\.id\)/.test(page) && /\.\.\.\(zoneBarOn && !searching \? swipe : \{\}\)/.test(page), 'page de vente : barre des zones et glissement seulement quand il y a au moins deux zones (sinon la page est comme avant)');
+ok(/onPlan=\{fullscreen && zoneBarOn \? openPlan : undefined\}/.test(page) && !/<PosZoneBar/.test(page) && /useZoneGrid\(current\?\.id\)/.test(page) && /\.\.\.\(zoneBarOn && !searching \? swipe : \{\}\)/.test(page), 'page de vente : bouton « Vue plan » du header et glissement seulement quand il y a au moins deux zones (sinon la page est comme avant)');
 ok(/isBlockedProduct\(grid, p\)\) \{ setMsg/.test(page) && /p && !isBlockedProduct\(grid, p\) \? apply\(cartAdd/.test(page) && /if \(!isBlockedProduct\(grid, h\.product\)\) setHoldId/.test(page), 'page de vente : un produit d\'une zone bloquée ne s\'ajoute pas au ticket (ajout, quantité tenue, « Entrée »)');
-ok(/onChange=\{id => \{ setZoneView\(id\); setQuery\(''\); \}\}/.test(page) && /setZoneView\(HOME_ID\)/.test(page), 'page de vente : toucher une zone vide la recherche ; changer de stockage revient dans « Accueil »');
+ok(/onOpenZone=\{id => \{ close\(\); setTab\('sell'\); setQuery\(''\); setZoneView\(id\); \}\}/.test(page) && /setZoneView\(HOME_ID\)/.test(page), 'page de vente : toucher une zone dans le plan vide la recherche ; changer de stockage revient dans « Accueil »');
 
 // ---- enregistrement du plan par le site (phase 4) ----
 const { db } = await import('../src/db/store');
@@ -145,7 +145,7 @@ ok(bad === 0, 'au hasard (3000 suites de 25 actions) : « Accueil » existe touj
   ok(g9.zones.length === 9 && g9.cols === 3 && g9.rows === 3, 'grille 3 × 3 : neuf zones gardées');
   ok(V.gridStep(g9, 'home', 'r') === 'f' && V.gridStep(g9, 'home', 'l') === 'd' && V.gridStep(g9, 'home', 'u') === 'b' && V.gridStep(g9, 'home', 'd') === 'h', 'glisser en grille : de la zone du centre, chaque sens mène à la voisine du plan');
   ok(V.gridStep(g9, 'c', 'r') === 'c' && V.gridStep(g9, 'i', 'd') === 'i' && V.gridStep(g9, 'c', 'u') === 'c', 'glisser en grille : au bord du plan on reste');
-  ok(V.gridStep(g9, 'a', 'l') === V.FAV_VIEW && V.gridStep(g9, V.FAV_VIEW, 'r') === 'a' && V.gridStep(g9, V.FAV_VIEW, 'l') === V.FAV_VIEW && V.gridStep(g9, V.FAV_VIEW, 'd') === V.FAV_VIEW, 'glisser en grille : « Favoris » se trouve avant la première zone');
+  ok(V.gridStep(g9, 'a', 'l') === 'a' && V.gridStep(g9, V.FAV_VIEW, 'r') === 'a' && V.gridStep(g9, V.FAV_VIEW, 'l') === V.FAV_VIEW, 'glisser en grille : à gauche de la première zone on reste (plus de « Favoris » dans la barre : le header a déjà le sien)');
   const gb = Z.setBlocked(g9, 'f', true);
   ok(V.gridStep(gb, 'home', 'r') === 'home' && V.gridStep(gb, 'c', 'd') === 'c', 'glisser en grille : une zone bloquée ne s\'ouvre pas, on reste devant');
   ok(V.gridStep(g9, 'zone-disparue', 'r') === 'f', 'glisser en grille : une vue qui n\'existe plus repart d\'« Accueil »');
@@ -154,7 +154,7 @@ ok(bad === 0, 'au hasard (3000 suites de 25 actions) : « Accueil » existe touj
   const api = (await import('node:fs')).readFileSync('supabase/functions/df-api/index.ts', 'utf8');
   ok(/query: \{[^}]*storage: url\.searchParams\.get\("storage"\)/.test(api) && /req\.query && req\.query\.storage/.test(api), 'serveur : le paramètre ?storage= de la route pos-plan arrive bien à la route (sinon 400 « Demande invalide » et aucune grille)');
   const admin = (await import('node:fs')).readFileSync('src/views/admin/PosPage.tsx', 'utf8');
-  ok(/useZoneGrid\(current\.id\)/.test(admin) && /\{zoneBarOn && <div[^\n]*<PosZoneBar /.test(admin) && /\.\.\.\(zoneBarOn && !searching \? swipe : \{\}\)/.test(admin) && /gridStep\(grid, view/.test(admin) && /usePinchPlan\(/.test(admin) && /<PosZonePlanEditor storageId=\{current\.id\}/.test(admin), 'Caisse du responsable : barre des zones, glissement en grille, pincement et plan');
+  ok(/useZoneGrid\(current\.id\)/.test(admin) && /onPlan=\{zoneBarOn \? \(\) => setPlanOpen\(true\) : undefined\}/.test(admin) && !/<PosZoneBar/.test(admin) && /\.\.\.\(zoneBarOn && !searching \? swipe : \{\}\)/.test(admin) && /gridStep\(grid, view/.test(admin) && /usePinchPlan\(/.test(admin) && /<PosZonePlanEditor storageId=\{current\.id\}/.test(admin), 'Caisse du responsable : bouton « Vue plan » du header, glissement en grille, pincement et plan');
   ok((admin.match(/isBlockedProduct\(grid, /g) || []).length >= 3 && /zoneProducts, qty, query/.test(admin), 'Caisse du responsable : une zone bloquée ne se vend pas, la recherche regarde toutes les zones');
   ok(/usePinchPlan\(/.test(page) && /rememberSettingsTab\('zones'\)/.test(page) && /gridStep\(grid, view/.test(page) && /\.\.\.pinch\.bind/.test(page), 'page de vente : le pincement ouvre le plan des zones et le glissement suit la grille');
 }

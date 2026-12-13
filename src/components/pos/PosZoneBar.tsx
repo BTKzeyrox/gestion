@@ -1,5 +1,5 @@
 // Barre des noms de zones de la Caisse du vendeur : « Favoris », puis chaque zone (ordre du plan). Un toucher ouvre la zone. Une zone bloquée est marquée d'un cadenas.
-// Utilisé par : views/PosSellerPage.tsx. Règles : utils/zoneView.ts. Contrôlé par : npm run check:zone-plan.
+// N'est plus affichée (BTK, 2026-12-13) : elle doublait le bouton « Favoris » du header et montrait les numéros de zones. On navigue en glissant, en pinçant, ou avec « Vue plan » (header). Gardée au cas où. Règles : utils/zoneView.ts. Contrôlé par : npm run check:zone-plan.
 import React from 'react';
 import { Lock, Star } from 'lucide-react';
 import type { ViewItem } from '../../utils/zoneView';

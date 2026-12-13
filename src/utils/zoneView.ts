@@ -38,12 +38,12 @@ export const zoneNameOf = (g: ZoneGrid, p: ZoneProduct): string => zoneById(g, z
 export const productsInView = <P extends ZoneProduct>(g: ZoneGrid, view: string, products: P[], searching: boolean): P[] => (searching ? products : products.filter(p => inView(g, view, p)));
 
 /** Glissement dans la grille : on va vers la zone voisine dans le sens demandé (l = gauche, r = droite, u = haut, d = bas du PLAN). Au bord, vers une case vide ou une zone bloquée : on reste.
- *  « Favoris » reste avant la première zone : de Favoris, aller à droite = la première zone ; de la première zone, aller à gauche (sans voisine) = Favoris. */
+ *  « Favoris » n'est plus dans la barre (le header de la Caisse a déjà son bouton Favoris) : à gauche de la première zone, on reste. */
 export function gridStep(g: ZoneGrid, view: string, dir: ZoneDir): string {
   const v = resolveView(g, view);
   const first = zonesInOrder(g)[0]?.id;
   if (v === FAV_VIEW) return dir === 'r' && first ? first : v;
   const next = neighbor(g, v, dir);
   if (next) return next;
-  return dir === 'l' && v === first ? FAV_VIEW : v;
+  return v;
 }

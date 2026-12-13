@@ -45,3 +45,8 @@ Décidé avec BTK le 11/12/2026. L'ancien plan (étages, cubes, boîtes) est ret
 ## Pincement sur mobile : événements tactiles
 - Le pincement lit les événements **tactiles** (`touchstart`/`touchmove`), pas les événements « pointeur ». Sur mobile, dès que deux doigts bougent un peu en vertical, le navigateur croit à un défilement et envoie `pointercancel` : le geste était perdu avant d'être détecté. Les événements tactiles, eux, continuent d'arriver.
 - Contrôlé par : `npm run test:dom:pinch-plan` (essai manuel, jsdom) et `npm run check:zone-plan`.
+
+## Header : « Vue plan » à la place de la barre des zones (2026-12-13)
+- La barre « Favoris · 1 · 2 … » est retirée des deux Caisses : elle doublait le bouton « Favoris » du header et montrait les numéros de zones. On passe d'une zone à l'autre en glissant ou en pinçant ; le header (`PosTopBar`, prop `onPlan`) a un bouton « Vue plan » entre la calculatrice et l'engrenage, visible seulement s'il y a au moins deux zones.
+- Vendeur : « Vue plan » ouvre Réglages → Zones. Responsable : le plan en plein écran. Toucher une zone l'ouvre.
+- À gauche de la première zone on reste (plus de « Favoris » avant elle). `PosZoneBar` est gardé mais n'est plus affiché.

@@ -2,7 +2,7 @@
 // Utilisé par : views/admin/PosPage.tsx et views/PosSellerPage.tsx. Les boutons rares (Actualiser, Déconnexion, Zones…) sont dans la page Réglages.
 // Pour modifier : le tri garde la règle de utils/posSort.ts ; le tri en liste et le choix des colonnes sont dans la page Réglages.
 import React, { useState } from 'react';
-import { Calculator, Settings, Star } from 'lucide-react';
+import { Calculator, LayoutGrid, Settings, Star } from 'lucide-react';
 import { PosSettingsPage, type PosView, type PosSettingsTab } from './PosSettingsPage';
 import { toggleSortKey } from '../../utils/posSort';
 
@@ -14,6 +14,7 @@ interface Props {
   calcOpen: boolean; onCalc: () => void;
   menu?: React.ReactNode;              // plein écran : le bouton « trois barres » (menu latéral), tout à gauche de la rangée 1
   settings?: React.ReactNode;          // l'engrenage (page Réglages), à côté de la recherche et de la calculatrice
+  onPlan?: () => void;                 // « Vue plan » : le plan des zones (seulement s'il y a au moins deux zones), entre la calculatrice et l'engrenage
   chips?: React.ReactNode;             // stockages (responsable, s'il y en a plusieurs)
   view?: PosView;
   tabs: PosBarTab[]; tab: string; onTab: (id: string) => void; tabsExtra?: Record<string, string>;
@@ -32,7 +33,7 @@ export const PosSettingsButton: React.FC<{ t: (fr: string, en: string) => string
   </div>;
 };
 
-export const PosTopBar: React.FC<Props> = ({ t, stickyClass, search, calcOpen, onCalc, menu, settings, chips, view, tabs, tab, onTab, tabsExtra }) => {
+export const PosTopBar: React.FC<Props> = ({ t, stickyClass, search, calcOpen, onCalc, menu, settings, onPlan, chips, view, tabs, tab, onTab, tabsExtra }) => {
   const fav = !!view && view.sort.some(x => x.key === 'favorite');
   const calc = (
     <button type="button" aria-pressed={calcOpen} aria-label={t('Calculatrice', 'Calculator')} onClick={onCalc} data-pos-calc-toggle
@@ -41,12 +42,17 @@ export const PosTopBar: React.FC<Props> = ({ t, stickyClass, search, calcOpen, o
       className="shrink-0 min-h-[56px] min-w-[56px] rounded-xl flex items-center justify-center cursor-pointer active:scale-95">
       <Calculator className="w-[30px] h-[30px]" strokeWidth={2.75} aria-hidden="true" /></button>
   );
+  const planBtn = onPlan && (
+    <button type="button" onClick={onPlan} aria-label={t('Vue plan', 'Plan view')} title={t('Vue plan', 'Plan view')} data-pos-plan-view
+      className="shrink-0 min-h-[44px] px-3 rounded-xl border border-slate-600 bg-[#0f1722] text-slate-100 text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer">
+      <LayoutGrid className="w-5 h-5" aria-hidden="true" /><span className="hidden min-[420px]:inline">{t('Vue plan', 'Plan view')}</span></button>
+  );
   return (
     <div className={`${stickyClass} z-20 -mx-1 px-1 py-1.5 lg:mx-0 lg:px-3 lg:py-2 lg:rounded-xl space-y-1.5 bg-[#0b1220]`} data-pos-topbar>
       <div className="relative flex items-center gap-2">
         {menu}
-        {search && <div className="flex items-center gap-2 flex-1 min-w-0">{search}{calc}{settings}</div>}
-        {!search && <>{calc}{settings}</>}
+        {search && <div className="flex items-center gap-2 flex-1 min-w-0">{search}{calc}{planBtn}{settings}</div>}
+        {!search && <>{calc}{planBtn}{settings}</>}
       </div>
       <div className="flex items-center gap-2 overflow-x-auto flex-nowrap pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-pos-topbar-row2>
         {chips}

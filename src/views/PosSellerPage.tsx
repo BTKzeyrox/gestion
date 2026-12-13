@@ -36,10 +36,9 @@ import { PosSoundToggle } from '../components/pos/PosSoundToggle';
 import { PosFlash } from '../components/pos/PosFlash';
 import { posSaleFail, posSaleOk } from '../utils/posFeedback';
 import { useZoneGrid } from '../utils/useZoneGrid';
-import { PosZoneBar } from '../components/pos/PosZoneBar';
 import { PosZonePlanEditor } from '../components/pos/PosZonePlanEditor';
 import { useSwipe } from '../utils/useSwipe';
-import { FAV_VIEW, gridStep, isBlockedProduct, productsInView, resolveView, showZoneBar, viewItems, zoneNameOf } from '../utils/zoneView';
+import { FAV_VIEW, gridStep, isBlockedProduct, productsInView, resolveView, showZoneBar, zoneNameOf } from '../utils/zoneView';
 import { usePinchPlan } from '../utils/usePinchPlan';
 import { HOME_ID, zoneById } from '../utils/zonePlan';
 import { cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type Cart } from '../utils/pos';
@@ -125,7 +124,8 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const searching = query.trim() !== '';
   const zoneProducts = useMemo(() => (zoneBarOn ? productsInView(grid, view, products, searching) : products), [zoneBarOn, grid, view, products, searching]); // en recherche : tous les produits, toutes zones
   const hits = useMemo(() => searchProducts(zoneProducts, qty, query, 60, sort), [zoneProducts, qty, query, sort]);
-  const pinch = usePinchPlan(() => { if (fullscreen && zoneBarOn) { rememberSettingsTab('zones'); setSettingsOpen(true); } }); // pincer = le plan des zones (Réglages → Zones) ; toucher une zone l'ouvre
+  const openPlan = () => { if (fullscreen && zoneBarOn) { rememberSettingsTab('zones'); setSettingsOpen(true); } }; // le plan des zones (Réglages → Zones) ; toucher une zone l'ouvre
+  const pinch = usePinchPlan(openPlan); // pincer = le plan ; le header a aussi le bouton « Vue plan »
   const swipeOnly = useSwipe(dir => { if (!pinch.recent()) setZoneView(gridStep(grid, view, dir === 'left' ? 'r' : 'l')); }); // glisser à gauche = la zone à DROITE dans le plan, à droite = celle de gauche ; au bord on reste
   const swipe = { ...swipeOnly, ...pinch.bind };
   const blockedView = zoneBarOn && !searching && view !== FAV_VIEW && zoneById(grid, view)?.status === 'blocked';
@@ -286,6 +286,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
     <PosTopBar t={t} stickyClass={fullscreen ? 'sticky top-0' : 'sticky top-[calc(var(--hdr,65px)+0.5rem)]'} calcOpen={calcOpen} onCalc={() => setCalcOpen(v => !v)} menu={fullscreen ? <SideMenuButton onClick={() => setMenuOpen(true)} open={menuOpen} label={t('Ouvrir le menu', 'Open the menu')} /> : undefined}
       settings={fullscreen ? undefined : <>{canAdd && <button type="button" onClick={() => setAddOpen(true)} data-pos-add-top className="shrink-0 min-h-[44px] px-3 rounded-xl bg-emerald-600 text-white text-sm font-bold flex items-center gap-1"><Plus className="w-5 h-5" aria-hidden="true" />{t('Produit', 'Product')}</button>}<PosSettingsButton t={t} theme={theme} onToggleTheme={toggleTheme} view={settingsView} help={helpText} who={fullscreen ? userName : undefined} tabs={settingsTabs} /></>}
       search={withSearch ? searchBox : undefined}
+      onPlan={fullscreen && zoneBarOn ? openPlan : undefined}
       view={withSearch && shown.length > 1 ? { sort, onSort: setSort, cols, onCols: setCols, hide: ['week', 'month'] } : undefined}
       tabs={fullscreen ? [] : [{ id: 'sell', label: t('Vente', 'Sale') }, { id: 'sales', label: t('Mes ventes', 'My sales') }]} tab={tab} onTab={id => setTab(id as typeof tab)} />
   );
@@ -355,7 +356,6 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
           <section className={`space-y-3 min-w-0 ${fullscreen ? 'lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain' : ''}`}>
             {topBar(true)}
             <>
-            {zoneBarOn && <PosZoneBar items={viewItems(grid, t('Favoris', 'Favorites'))} value={searching ? '' : view} onChange={id => { setZoneView(id); setQuery(''); }} t={t} />}
             {blockedView && <p role="status" className="text-sm text-amber-300" data-pos-zone-blocked>{t('Zone bloquée : ses produits ne se vendent pas.', 'Blocked zone: its products cannot be sold.')}</p>}
             {msg && <p role="alert" className="text-sm text-amber-300">{msg}</p>}
             {loadError && <p role="alert" className="text-sm text-amber-300" data-pos-seller-error>{loadError}</p>}
