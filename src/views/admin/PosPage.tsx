@@ -321,7 +321,7 @@ export const PosPage: React.FC<{ forceTab?: { tab: 'sell' | 'sales' | 'credits';
         const shop = { name: id.name, address: id.address, phone: id.phone, tax_id: readCompany(db.getSettings().company).legal.tax_id };
         return <PosReceiptSheet receipt={buildReceipt(sale, db.getProducts(), shop, t('Produit supprimé', 'Deleted product'), done.credit ? undefined : { received: done.received, change: done.change }, done.pay, done.credit ? { client: db.getClients().find(c => c.id === done.credit)?.name || '', balance: db.getCreditSales().find(c => c.no === done.no)?.balance ?? done.total } : undefined)} lang={l} onClose={() => setReceiptOpen(false)} t={t} />;
       })()}
-      {holdId && products.find(p => p.id === holdId) && <PosHoldQuantity product={products.find(p => p.id === holdId)!} stock={qty.get(holdId) ?? 0} inCart={inCart(holdId)} onAdd={value => addHeldQuantity(holdId, value)} onClose={() => setHoldId(null)} t={t} />}
+      {holdId && products.find(p => p.id === holdId) && <PosHoldQuantity product={products.find(p => p.id === holdId)!} stock={qty.get(holdId) ?? 0} inCart={inCart(holdId)} onStep={d => step(holdId, d)} onSetQty={v => setQty(holdId, v)} onRemove={() => remove(holdId)} onRename={name => db.renameProduct(holdId, name).success} onClose={() => setHoldId(null)} t={t} />}
       <PosFlash t={t} />
       {planOpen && <div className="fixed inset-0 z-50 bg-slate-950 overflow-y-auto p-4" role="dialog" aria-label={t('Plan des zones', 'Zone plan')} data-pos-zone-plan-sheet>
         <div className="max-w-3xl mx-auto space-y-3">

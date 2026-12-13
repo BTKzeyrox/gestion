@@ -113,6 +113,17 @@ export const stockMethods = defineMethods({
     return { success: true };
   },
 
+  /** Renomme un produit (fenêtre d'appui long de la Caisse). Le nouveau nom est valable pour tout le monde. Responsable ou chef-gestionnaire seulement. */
+  renameProduct(id: string, name: string): { success: boolean; error?: string } {
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
+    const clean = String(name || '').trim().slice(0, 80);
+    if (!clean) return { success: false, error: 'name' };
+    if (!this.products.some(x => x.id === id)) return { success: false, error: 'missing' };
+    this.products = this.products.map(x => x.id === id ? { ...x, name: clean, updated_at: new Date().toISOString() } : x);
+    this.notify();
+    return { success: true };
+  },
+
   /** Marque ou démarque un produit favori de la Caisse (C13 / P4). Partagé : tout le monde voit le même favori. Responsable seulement. */
   setProductFavorite(id: string, favorite: boolean): { success: boolean; error?: string } {
     if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };

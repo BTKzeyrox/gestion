@@ -1346,6 +1346,14 @@ html.theme-light [data-topbar-gap] { background: var(--gp-page); }
   .hq-value > div:first-child { min-height: 32px; font-size: 1.5rem; line-height: 2rem; }
 }
 
+/* Fenêtre d'appui long = ligne du ticket : photo EN HAUT (entière), quantité EN BAS, sur tous les écrans (sauf téléphone couché, trop bas : photo à gauche). */
+.hq-sheet.hq-col { flex-direction: column; max-width: 34rem; max-height: 96dvh; }
+.hq-sheet.hq-col .hq-photo { flex: 0 0 auto; width: 100%; height: 42dvh; min-height: 11rem; align-self: auto; }
+@media (orientation: landscape) and (max-height: 540px) {
+  .hq-sheet.hq-col { flex-direction: row; max-width: none; }
+  .hq-sheet.hq-col .hq-photo { flex: 0 0 45%; width: auto; height: auto; }
+}
+
 /* Caisse : animation « vente validée » (coche qui grossit puis s'efface) et « vente refusée » (croix qui tremble) */
 @keyframes posflashok { 0% { transform: scale(0.3); opacity: 0; } 30% { transform: scale(1.12); opacity: 1; } 50% { transform: scale(1); } 85% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.05); opacity: 0; } }
 @keyframes posflashfail { 0% { transform: scale(0.6); opacity: 0; } 15% { transform: scale(1) translateX(0); opacity: 1; } 25% { transform: translateX(-16px); } 38% { transform: translateX(14px); } 52% { transform: translateX(-10px); } 66% { transform: translateX(8px); } 80% { transform: translateX(0); opacity: 1; } 100% { opacity: 0; } }

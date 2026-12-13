@@ -26,7 +26,7 @@ const seller = fs.readFileSync('src/views/PosSellerPage.tsx', 'utf8');
 ok(/onPointerDown=\{pointerDown\}/.test(card) && /onPointerMove=\{pointerMove\}/.test(card) && /onPointerCancel/.test(card), 'carte : appui, mouvement et annulation pointer branchés');
 ok(/e\.shiftKey && e\.key === 'Enter'/.test(card) && /suppressClick/.test(card), 'carte : Maj+Entrée accessible et pas de double-ajout');
 ok(/HOLD_MS|setTimeout/.test(card) && /tap\('light'\)/.test(card), 'carte : une minuterie et vibration à l’ouverture du long');
-ok(/allowsDecimal/.test(dialog) && /data-pos-hold-keypad/.test(dialog) && /data-pos-hold-add/.test(dialog), 'clavier : décimales selon l’unité, grosses touches et Ajouter');
+ok(/allowsDecimal/.test(dialog) && /data-pos-hold-minus/.test(dialog) && /data-pos-hold-plus/.test(dialog) && /data-pos-hold-remove/.test(dialog) && /data-pos-hold-rename/.test(dialog) && /onStep/.test(admin) && /onSetQty/.test(seller), 'appui long = ligne du ticket : − / + / quantité tapée, retirer, renommer (décimales selon l’unité)');
 ok(/PosHoldQuantity/.test(admin) && /onHold=\{\(\) => setHoldId/.test(admin), 'responsable : clavier et appui long branchés');
 ok(/PosHoldQuantity/.test(seller) && /onHold=\{\(\) => setHoldId/.test(seller), 'vendeur : clavier et appui long branchés');
 
