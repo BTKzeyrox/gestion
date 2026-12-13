@@ -179,7 +179,7 @@ ok(!sr.ok && sr.code === 'bad_answer', 'réponse du serveur illisible : échec, 
   ok(/data-pos-hold-tile/.test(hq) && /tile\.letter/.test(hq), 'appui long : sans photo, grande pastille avec la première lettre');
   ok(/data-pos-hold-fullscreen/.test(hq) && /e\.key === 'Escape'/.test(hq) && /e\.stopPropagation\(\); setBig\(false\)/.test(hq), 'appui long : toucher la photo = plein écran ; un toucher ou Échap ferme la photo seulement (pas la fenêtre Quantité)');
   const css = fs.readFileSync('src/index.css', 'utf8');
-  ok(hq.indexOf('data-pos-hold-photo') < hq.indexOf('data-pos-hold-keypad') && hq.indexOf('className="hq-photo') < hq.indexOf('className="hq-side"'), 'appui long : la photo est à GAUCHE (avant) et les chiffres à DROITE (après)');
+  ok(hq.indexOf('data-pos-hold-photo') < hq.indexOf('data-pos-hold-qty') && hq.indexOf('className="hq-photo') < hq.indexOf('className="hq-side"'), 'appui long : la photo est EN HAUT (avant) et la quantité EN BAS (après)');
   ok(/\.hq-sheet \{ display: flex;/.test(css) && /flex: 0 0 40%/.test(css), 'appui long : téléphone en hauteur : photo à gauche (40 %) sur tablette ; sur téléphone en hauteur : photo en grand au-dessus, entière');
   ok(/min-width: 640px\) and \(orientation: portrait\)[\s\S]*?max-width: 680px/.test(css), 'appui long : tablette en hauteur : fenêtre centrée de 680 px, photo 50 %');
   ok(/min-width: 640px\) and \(orientation: landscape\) and \(min-height: 541px\)[\s\S]*?max-width: 980px[\s\S]*?flex-basis: 55%/.test(css), 'appui long : tablette couchée et grand écran : fenêtre de 980 px, photo 55 %');
