@@ -6,7 +6,7 @@ import type { Product } from '../types';
 import { cartTotal, changeDue, lineTotal, type Cart } from './pos';
 import { DEFAULT_STORAGE_ID, productStorage } from './stock';
 
-import { cleanZoneId } from './zonePlan';
+import { cleanOrder, cleanZoneId } from './zonePlan';
 
 export interface SellerUser { role?: unknown; can_sell?: unknown; entry_only?: unknown }
 
@@ -20,7 +20,7 @@ export const isSeller = (u: SellerUser | null | undefined): boolean => !!u && u.
 export const sellerViews = (u: SellerUser | null | undefined): string[] => (isSeller(u) ? ['pos'] : []);
 
 /** Un produit tel que le serveur le donne au vendeur : seulement ce qui sert à vendre (jamais de prix d'achat ni de fournisseur). */
-export interface SellerProduct { id: string; name: string; category: string; unit: string; sell_price_ar: number; photo_url: string; storage_id: string; alert_threshold: number; qty: number; favorite: boolean; zone_id?: string }
+export interface SellerProduct { id: string; name: string; category: string; unit: string; sell_price_ar: number; photo_url: string; storage_id: string; alert_threshold: number; qty: number; favorite: boolean; zone_id?: string; zone_order?: number }
 
 /** Lecture prudente de la réponse de `pos-products` : tout ce qui n'est pas du bon type est ignoré ou remis à une valeur sûre. Jamais NaN. */
 export function cleanSellerProducts(raw: unknown): SellerProduct[] {
@@ -36,14 +36,14 @@ export function cleanSellerProducts(raw: unknown): SellerProduct[] {
       unit: typeof (p as any).unit === 'string' && (p as any).unit ? (p as any).unit : 'unité', sell_price_ar: price,
       photo_url: typeof (p as any).photo_url === 'string' ? (p as any).photo_url : '', storage_id: typeof (p as any).storage_id === 'string' ? (p as any).storage_id : '',
       alert_threshold: Math.max(0, num((p as any).alert_threshold)), qty: Math.round(num((p as any).qty) * 100) / 100,
-      favorite: (p as any).favorite === true, zone_id: cleanZoneId((p as any).zone_id),
+      favorite: (p as any).favorite === true, zone_id: cleanZoneId((p as any).zone_id), zone_order: cleanOrder((p as any).zone_order),
     });
   }
   return out;
 }
 /** Les mêmes produits dans la forme que les composants de la Caisse attendent (prix d'achat à 0 : le vendeur ne le connaît pas). */
 export const sellerAsProducts = (list: SellerProduct[]): Product[] =>
-  list.map(p => ({ id: p.id, name: p.name, category: p.category, unit: p.unit, buy_price_ar: 0, sell_price_ar: p.sell_price_ar, alert_threshold: p.alert_threshold, photo_url: p.photo_url, storage_id: p.storage_id, favorite: p.favorite, zone_id: p.zone_id || undefined }));
+  list.map(p => ({ id: p.id, name: p.name, category: p.category, unit: p.unit, buy_price_ar: 0, sell_price_ar: p.sell_price_ar, alert_threshold: p.alert_threshold, photo_url: p.photo_url, storage_id: p.storage_id, favorite: p.favorite, zone_id: p.zone_id || undefined, zone_order: p.zone_order || undefined }));
 /** Les stockages qu'un vendeur voit : ceux de ses produits (« main » d'abord, puis les autres), nommés avec les vrais noms reçus du serveur (« Stockage 1, 2… » à défaut). Un seul = pas de choix à faire. */
 export function sellerSpaces(list: SellerProduct[], names: Record<string, string> = {}): { id: string; name: string }[] {
   const ids = [...new Set(list.map(productStorage))].sort((a, b) => (a === DEFAULT_STORAGE_ID ? -1 : b === DEFAULT_STORAGE_ID ? 1 : a.localeCompare(b)));

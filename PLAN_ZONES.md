@@ -50,3 +50,10 @@ Décidé avec BTK le 11/12/2026. L'ancien plan (étages, cubes, boîtes) est ret
 - La barre « Favoris · 1 · 2 … » est retirée des deux Caisses : elle doublait le bouton « Favoris » du header et montrait les numéros de zones. On passe d'une zone à l'autre en glissant ou en pinçant ; le header (`PosTopBar`, prop `onPlan`) a un bouton « Vue plan » entre la calculatrice et l'engrenage, visible seulement s'il y a au moins deux zones.
 - Vendeur : « Vue plan » ouvre Réglages → Zones. Responsable : le plan en plein écran. Toucher une zone l'ouvre.
 - À gauche de la première zone on reste (plus de « Favoris » avant elle). `PosZoneBar` est gardé mais n'est plus affiché.
+
+## Numéros et déplacement des produits (phase A, 2026-12-13)
+- **Numéro d'une zone** (`order`, 1 à 9999, facultatif, écrit sur la zone dans le plan) : sert aux **listes** de zones (`zonesByNumber` : les numérotées d'abord, puis l'ordre du plan). Le glissement entre zones suit toujours la **grille** (la place), pas le numéro.
+- **Numéro d'un produit dans sa zone** (`zone_order`, 1 à 9999, facultatif, écrit sur le produit) : le 1 s'affiche en premier (`sortInZone` : les numérotés d'abord, puis par nom). Déplacer un produit garde son numéro.
+- **Route `pos-zone-assign`** (POST, vendeur, responsable, opérateur autorisé) : `{ storage_id, items: [{ product_id, zone_id?, order? }] }`, 1 à 50 produits, **tout ou rien**. `zone_id` vide, `null` ou `home` = enlever la zone ; `order` `null` ou `0` = enlever le numéro ; clé absente = ne pas toucher. Le serveur ne change que `zone_id` et `zone_order` (jamais un prix, un stock ou un nom), refuse une zone qui n'est pas dans le plan du stockage, un produit archivé ou inconnu, un produit d'un autre stockage (un vendeur est limité au sien). Nettoyage de la demande : `cleanAssign` (site) = `posAssignClean` (serveur), comparés au hasard.
+- Rien d'écrit dans le plan lors d'un déplacement de produit : seulement sur les produits. Pas de ligne dans le journal (audit).
+- Les écrans (Réglages → Zones : liste des produits, numéros, sélection multiple ; champ « Ordre » du site) viennent aux phases B et C.

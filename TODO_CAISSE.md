@@ -437,3 +437,8 @@ Choix par défaut : zone bloquée = visible, grisée, ses produits ne se vendent
 - [x] Le clavier ne s'ouvre jamais tout seul sur téléphone : ni à l'ouverture, ni après une erreur (le champ en erreur est montré sans curseur) ni après « Enregistrer et ajouter un autre ». Ordinateur avec souris : comme avant.
 - Contrôles : `check:pos-seller` 156 ; essai en faux navigateur avec faux clavier : `npm run test:dom:add-product` (15). Pas encore essayé sur un vrai téléphone.
 - [x] En ligne : site (Vercel, commit `b55cd69`, « Deployment has completed »). Serveur : aucun changement de ma part ; `df-api` en ligne = v25 (commit `d0a5eed`, correctif de l'autre compte : le paramètre `?storage=` arrive enfin à `pos-plan`), qui contient déjà tout le code serveur de ce dépôt.
+
+## Numéros et déplacement des produits dans les zones (demande de BTK, 13/12/2026)
+- [x] **Phase A — le fond (invisible)** : numéro de zone (`order`, copie exacte serveur/site), numéro de produit (`zone_order`, gardé si l'envoi n'en parle pas), règles de tri (`zonesByNumber`, `sortInZone`), route serveur `pos-zone-assign` (1 à 50 produits, tout ou rien, ne change que la zone et le numéro, vendeur limité à son stockage), méthode du magasin `db.posZoneAssign`. Contrôles : `check:zone-plan` 86, `check:pos-server` 207, `check:stock` 168, `check:stock-plan-server` 68.
+- [ ] Phase B — Réglages → Zones : numéro de zone, liste des produits de la zone (numéro + zone), sélection multiple, la page de vente suit l'ordre.
+- [ ] Phase C — champ « Ordre » dans la fiche produit du site, même tri dans la Caisse du responsable.

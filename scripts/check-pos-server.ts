@@ -13,7 +13,7 @@ const sql = fs.readFileSync('supabase/migrations/20261129_create_df_sales.sql', 
 const grab = (a: string, b: string): string => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error(`bloc introuvable : ${a}`); return src.slice(i, j); };
 const block = grab('// ===== BEGIN ROLES', '// ===== END ROLES =====') + grab('// ===== BEGIN POS', '// ===== END POS =====');
 const routes = grab('// ---------- Caisse (C8) : vendre, rendre, lister ----------', "// ---------- Journal d'audit : écriture");
-const js = transformSync(`${block}\n${routes}\nreturn { posCleanSale, posCleanReturn, posCleanExchange, posExchangeRoute, posErrorOf, posSellerProduct, posCanSell, posCanReturn, posSalesScope, posDelta, POS_ERRORS, posSaleRoute, posReturnRoute, posProductsRoute, posSalesRoute, posSoldAt, posSpaceRequestRoute, posSpaceDecisionRoute, posProductAddRoute, posUploadRoute };`.replace(/^return /m, 'export const __r = '), { loader: 'ts' }).code.replace('export const __r = ', 'return ');
+const js = transformSync(`${block}\n${routes}\nreturn { posCleanSale, posCleanReturn, posCleanExchange, posExchangeRoute, posErrorOf, posSellerProduct, posCanSell, posCanReturn, posSalesScope, posDelta, POS_ERRORS, posSaleRoute, posReturnRoute, posProductsRoute, posSalesRoute, posSoldAt, posSpaceRequestRoute, posSpaceDecisionRoute, posProductAddRoute, posZoneAssignRoute, posAssignClean, posUploadRoute };`.replace(/^return /m, 'export const __r = '), { loader: 'ts' }).code.replace('export const __r = ', 'return ');
 
 // ---- fausse base ----
 interface Call { fn: string; args: any }
@@ -33,7 +33,7 @@ const sb = {
     const chain: any = {
       select: () => chain, in: async (_k: string, ids: string[]) => ({ data: rows.filter((d: any) => ids.includes(d.id)).map((d: any) => ({ id: d.id, data: d })), error: null }), eq: (k: string, v: string) => { if (table === 'df_sales') salesEq.push([k, v]); if (salesUpdates.length && salesUpdates[salesUpdates.length - 1].id === undefined) salesUpdates[salesUpdates.length - 1].id = v; return chain; }, order: () => chain,
       update: (value: any) => { salesUpdates.push({ table, value }); return chain; },
-      upsert: async (v: any) => { upserts.push({ table, value: v }); const arr = (tables[table] = tables[table] || []); const i = arr.findIndex((x: any) => x.id === v.id); if (i >= 0) arr[i] = v.data; else arr.push(v.data); return { error: null }; },
+      upsert: async (v0: any) => { for (const v of Array.isArray(v0) ? v0 : [v0]) { upserts.push({ table, value: v }); const arr = (tables[table] = tables[table] || []); const i = arr.findIndex((x: any) => x.id === v.id); if (i >= 0) arr[i] = v.data; else arr.push(v.data); } return { error: null }; },
       range: async (a: number, b: number) => ({ data: rows.slice(a, b + 1).map((d: any) => ({ id: d.id, data: d })), error: null }),
       limit: async () => ({ data: rows.map((d: any) => ({ data: d })), error: null }),
       maybeSingle: async () => ({ data: table === 'df_settings' && rows[0] ? { data: rows[0] } : null, error: null }),
@@ -105,7 +105,7 @@ ok(JSON.stringify(sc(seller, '2026-11-20', '2026-11-29')) === '{"date":"2026-11-
 // ---------- 5) Ce que le vendeur reçoit d'un produit ----------
 const full = { id: 'p1', name: 'Lait', category: 'Épicerie', unit: 'boîte', sell_price_ar: 3500.4, buy_price_ar: 2000, supplier_id: 'sup-1', photo_url: 'https://x/y.jpg', storage_id: 'st1', alert_threshold: 3, notes: 'marge 40 %', created_by: 'a1', secret: 'x' };
 const sp = R.posSellerProduct(full, 18.004);
-ok(Object.keys(sp).sort().join() === 'alert_threshold,category,favorite,id,name,photo_url,qty,sell_price_ar,storage_id,unit,zone_id', 'le vendeur reçoit seulement : nom, catégorie, unité, prix de vente, photo, stockage, seuil, stock, favori, zone (liste blanche)');
+ok(Object.keys(sp).sort().join() === 'alert_threshold,category,favorite,id,name,photo_url,qty,sell_price_ar,storage_id,unit,zone_id,zone_order', 'le vendeur reçoit seulement : nom, catégorie, unité, prix de vente, photo, stockage, seuil, stock, favori, zone (liste blanche)');
 ok(sp.zone_id === '' && R.posSellerProduct({ ...full, zone_id: 'zabc' }, 1).zone_id === 'zabc' && [5, null, {}, []].every(v => R.posSellerProduct({ ...full, zone_id: v }, 1).zone_id === ''), 'zone : le vendeur reçoit la zone du produit (texte), vide = « Accueil » ; tout autre type = vide');
 ok(sp.favorite === false && R.posSellerProduct({ ...full, favorite: true }, 1).favorite === true && ['oui', 1, 'true', null, {}, []].every(v => R.posSellerProduct({ ...full, favorite: v }, 1).favorite === false), 'favori (C13 / P5) : le vendeur reçoit un vrai booléen ; seul true compte, tout le reste = pas favori');
 ok(!JSON.stringify(sp).includes('2000') && !JSON.stringify(sp).includes('sup-1') && !JSON.stringify(sp).includes('marge') && sp.sell_price_ar === 3500 && sp.qty === 18, 'jamais de prix d\'achat, de fournisseur ni de notes ; prix arrondi, stock à 2 décimales');
@@ -308,6 +308,55 @@ ok(parseSaleNote('Vente V-20261129-001 · prix 3500')?.price === 3500, 'les note
   const adder = { id: 's1', role: 'employee', can_sell: true, can_add_products: true, sell_space: 's2' };
   const addBody = (o: any = {}) => ({ body: { product_id: 'pv-1', name: '  Savon   neuf ', sell_price_ar: 2500, qty: 12, photo_url: '', ...o } });
   const addTables = () => ({ ...spaceTables(), df_stock_moves: [] as any[] });
+  // ---- déplacer et numéroter des produits dans les zones (phase A) ----
+  const Zp = await import('../src/utils/zonePlan');
+  const zr = (() => { let sd = 99; return () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296; })();
+  const zpick = <T,>(a: T[]): T => a[Math.floor(zr() * a.length)];
+  let zsame = 0, zdiff: any = null;
+  for (let i = 0; i < 3000; i++) {
+    const raw = zr() < .1 ? zpick<unknown>([null, 5, 'x', {}, []]) : Array.from({ length: zpick([0, 1, 1, 2, 3, 51, 52]) }, (_, k) => (zr() < .1 ? zpick<unknown>([null, 3, 'a']) : { product_id: zr() < .15 ? zpick<unknown>(['', 5, 'a b', 'x'.repeat(81), 'p1']) : `p${zr() < .3 ? 1 : k}`, ...(zr() < .6 ? { zone_id: zpick<unknown>([undefined, null, '', 'home', 'zb', 'a b', 5, 'z'.repeat(41)]) } : {}), ...(zr() < .6 ? { order: zpick<unknown>([undefined, null, 0, 1, 9999, 10000, 2.5, '3', -1, NaN]) } : {}) }));
+    const a = JSON.stringify(R.posAssignClean(raw)), b = JSON.stringify(Zp.cleanAssign(raw));
+    if (a === b) zsame++; else if (!zdiff) zdiff = { raw, a, b };
+  }
+  ok(zsame === 3000, `déplacer/numéroter : le nettoyage du serveur est EXACTEMENT celui du site sur 3000 demandes au hasard${zdiff ? ' (écart : ' + JSON.stringify(zdiff).slice(0, 300) + ')' : ''}`);
+  const zgrid = { cols: 3, rows: 1, slots: ['home', 'zb', 'zc'], zones: [{ id: 'home', name: 'Accueil' }, { id: 'zb', name: 'Cave' }, { id: 'zc', name: 'Fond' }] };
+  const zTables = () => ({ ...spaceTables(), df_products: [
+    { id: 'p1', name: 'A', sell_price_ar: 1000, buy_price_ar: 400, unit: 'unité', storage_id: 's2', updated_at: '2020-01-01T00:00:00.000Z' },
+    { id: 'p2', name: 'B', sell_price_ar: 700, unit: 'unité', storage_id: 's2', zone_id: 'zb', zone_order: 3 },
+    { id: 'p3', name: 'C', sell_price_ar: 500, unit: 'unité' },
+    { id: 'p5', name: 'E', sell_price_ar: 100, unit: 'unité', storage_id: 's2', archived: true },
+  ] });
+  const zReq = (items: any[], o: any = {}) => ({ body: { storage_id: 's2', items, ...o } });
+  const zRun = async (items: any[], me: any = adder, o: any = {}) => { reset(); tables = zTables(); rpcResult = { data: { plan: { floors: [], grid: zgrid }, version: 1 }, error: null }; r = res(); await R.posZoneAssignRoute(zReq(items, o), r, me); return r; };
+  const zProd = (id: string) => tables.df_products.find((x: any) => x.id === id);
+  await zRun([{ product_id: 'p1', zone_id: 'zb', order: 2 }, { product_id: 'p2', zone_id: 'zc' }]);
+  ok(r.code === 200 && r.body.count === 2 && zProd('p1').zone_id === 'zb' && zProd('p1').zone_order === 2 && zProd('p2').zone_id === 'zc' && zProd('p2').zone_order === 3, 'déplacer : la zone et le numéro sont écrits ; un produit déplacé garde son numéro');
+  ok(zProd('p1').name === 'A' && zProd('p1').sell_price_ar === 1000 && zProd('p1').buy_price_ar === 400 && zProd('p1').storage_id === 's2' && zProd('p1').updated_at !== '2020-01-01T00:00:00.000Z', 'déplacer : rien d\'autre ne change (nom, prix de vente, prix d\'achat, stockage) ; la date de modification est mise à jour (les autres appareils le voient)');
+  await zRun([{ product_id: 'p2', zone_id: 'home', order: 0 }]);
+  ok(r.code === 200 && !('zone_id' in zProd('p2')) && !('zone_order' in zProd('p2')) && !calls.some(c => c.fn === 'df_get_stock_plan'), '« Accueil » et numéro 0 : la zone et le numéro sont enlevés (sans lire le plan : aucune zone nommée)');
+  await zRun([{ product_id: 'p2', order: 7 }]);
+  ok(r.code === 200 && zProd('p2').zone_id === 'zb' && zProd('p2').zone_order === 7, 'numéroter seulement : la zone ne bouge pas');
+  await zRun([{ product_id: 'p1', zone_id: 'zz' }]);
+  ok(r.code === 422 && r.body.code === 'bad_zone' && upserts.length === 0, 'zone qui n\'est pas dans le plan : refusée, rien n\'est écrit');
+  await zRun([{ product_id: 'p1', zone_id: 'zb' }, { product_id: 'p3', zone_id: 'zb' }]);
+  ok(r.code === 403 && r.body.code === 'space' && upserts.length === 0 && !('zone_id' in zProd('p1')), 'un produit d\'un AUTRE stockage : tout est refusé, même le produit permis (tout ou rien)');
+  await zRun([{ product_id: 'p5', zone_id: 'zb' }]); const a5 = r.code + r.body.code;
+  await zRun([{ product_id: 'inconnu', zone_id: 'zb' }]);
+  ok(a5 === '404no_product' && r.code === 404 && r.body.code === 'no_product' && upserts.length === 0, 'produit archivé ou inconnu : refusé');
+  await zRun([{ product_id: 'p1', order: 10000 }]); const o1 = r.body.code; await zRun([{ product_id: 'p1', order: 2.5 }]); const o2 = r.body.code;
+  ok(o1 === 'bad_order' && o2 === 'bad_order' && r.code === 422 && upserts.length === 0, 'numéro hors de 1 à 9999 ou décimal : refusé');
+  await zRun([]); const e1 = r.body.code; await zRun([{ product_id: 'p1' }]); const e2 = r.body.code; await zRun([{ product_id: 'p1', order: 1 }, { product_id: 'p1', order: 2 }]); const e3 = r.body.code;
+  await zRun(Array.from({ length: 51 }, (_, i) => ({ product_id: `p${i}`, order: 1 })));
+  ok(e1 === 'bad_items' && e2 === 'bad_items' && e3 === 'bad_items' && r.code === 422 && r.body.code === 'too_many' && upserts.length === 0, 'demande vide, sans zone ni numéro, avec un produit deux fois, ou de plus de 50 produits : refusée');
+  await zRun([{ product_id: 'p1', zone_id: 'zb' }], adder, { storage_id: 'main' });
+  ok(r.code === 403 && r.body.code === 'space' && upserts.length === 0, 'un vendeur limité à un stockage ne peut pas viser un autre stockage');
+  await zRun([{ product_id: 'p1', zone_id: 'zb' }], plain);
+  ok(r.code === 403 && r.body.code === 'forbidden' && upserts.length === 0, 'quelqu\'un qui ne vend pas : refusé');
+  await zRun([{ product_id: 'p3', zone_id: 'zb' }], { id: 'a1', role: 'admin' }, { storage_id: 'main' });
+  ok(r.code === 200 && zProd('p3').zone_id === 'zb', 'le responsable choisit le stockage et peut déplacer les produits de n\'importe lequel');
+  reset(); tables = zTables(); rpcResult = { data: null, error: { message: 'boom' } }; r = res(); await R.posZoneAssignRoute(zReq([{ product_id: 'p1', zone_id: 'zb' }]), r, adder);
+  ok(r.code === 500 && upserts.length === 0, 'plan illisible : erreur franche, rien n\'est écrit');
+  ok(src.includes('if (action === "pos-zone-assign" && req.method === "POST") return await posZoneAssignRoute(req, res, me);'), 'la route pos-zone-assign est branchée dans df-api (POST)');
   reset(); tables = addTables(); r = res(); await R.posProductAddRoute(addBody(), r, adder);
   const pu = upserts.find(u => u.table === 'df_products'), mu = upserts.find(u => u.table === 'df_stock_moves');
   ok(r.code === 200 && !!pu && pu.value.data.name === 'Savon neuf' && pu.value.data.sell_price_ar === 2500 && pu.value.data.buy_price_ar === 0 && pu.value.data.storage_id === 's2' && pu.value.data.created_by === 's1', 'ajout : nom propre, prix de vente, prix d\'achat 0, dans le stockage du vendeur');

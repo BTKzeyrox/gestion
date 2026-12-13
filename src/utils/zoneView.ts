@@ -1,11 +1,11 @@
 // Caisse du vendeur : quelle zone est affichée, quels produits elle montre, et comment on passe d'une zone à l'autre. Règles pures, sans écran ni réseau.
 // La barre des noms de zones (« Favoris », puis chaque zone) n'apparaît que s'il y a au moins DEUX zones : avec « Accueil » seule, la page de vente reste comme avant.
 // Pendant une recherche, tous les produits sont cherchés (toutes zones) : on ne reste pas bloqué dans une zone. Utilisé par : views/PosSellerPage.tsx. Contrôlé par : npm run check:zone-plan.
-import { HOME_ID, neighbor, sellableIn, zoneById, zoneFor, zonesInOrder, type ZoneDir, type ZoneGrid } from './zonePlan';
+import { HOME_ID, cleanOrder, neighbor, sellableIn, zoneById, zoneFor, zonesInOrder, type ZoneDir, type ZoneGrid } from './zonePlan';
 
 export const FAV_VIEW = 'fav'; // « zone » spéciale : les produits favoris, de toutes les zones
 export interface ViewItem { id: string; kind: 'fav' | 'zone'; name: string; blocked: boolean }
-export interface ZoneProduct { id: string; zone_id?: string; favorite?: boolean }
+export interface ZoneProduct { id: string; zone_id?: string; favorite?: boolean; zone_order?: number; name?: string }
 
 /** La barre des zones se montre seulement avec au moins deux zones. */
 export const showZoneBar = (g: ZoneGrid): boolean => zonesInOrder(g).length > 1;
@@ -47,3 +47,8 @@ export function gridStep(g: ZoneGrid, view: string, dir: ZoneDir): string {
   if (next) return next;
   return v;
 }
+
+/** Ordre des produits d'une zone : les numérotés d'abord (1, 2, 3…), puis les autres par nom ; à numéro égal, par nom. */
+export const compareInZone = (a: ZoneProduct, b: ZoneProduct): number =>
+  (cleanOrder(a.zone_order) || 1e9) - (cleanOrder(b.zone_order) || 1e9) || String(a.name ?? '').localeCompare(String(b.name ?? ''), 'fr');
+export const sortInZone = <P extends ZoneProduct>(products: P[]): P[] => [...products].sort(compareInZone);

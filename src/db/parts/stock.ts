@@ -11,7 +11,7 @@ import { computeDiscount, DEFAULT_MAX_PCT, DEFAULT_UP_PCT, totalCap, type Discou
 import { cleanSellerProducts, cleanSpaceNames, cleanSellerSales, sellerSaleBody, type SellerProduct, type SellerSale } from '../../utils/posSeller';
 import { cleanReturnRule, exchangeBody, returnBody, type ReturnRule } from '../../utils/posSellerReturn';
 import { refundMethodFor } from '../../utils/posClosing';
-import { cleanGrid, cleanVersion, cleanZoneId, defaultGrid, type ZoneGrid } from '../../utils/zonePlan';
+import { cleanGrid, cleanOrder, cleanVersion, cleanZoneId, defaultGrid, type ZoneGrid } from '../../utils/zonePlan';
 import type { PayMethod, PayParts, SalePay } from '../../utils/posPay';
 import { buildClientPayment, buildPayment, clientDebts, creditSales, paymentsOf, refundsOf, type ClientDebt, type CreditSale } from '../../utils/posCredit';
 import { todayMada } from '../../utils/stats';
@@ -94,7 +94,8 @@ export const stockMethods = defineMethods({
     const spaces = this.getStockSpaces();
     const storage_id = spaces.some(s => s.id === d.storage_id) ? (d.storage_id as string) : spaces[0].id; // un stockage inconnu = le premier
     const zone = cleanZoneId(d.zone_id); // zone du plan de zones (vide = « Accueil »)
-    this.products = [{ id, ...v.clean, storage_id, ...(zone ? { zone_id: zone } : {}), created_by: this.currentUser.id, created_at: now, updated_at: now }, ...this.products];
+    const zoneOrder = cleanOrder(d.zone_order); // numéro dans la zone (0 = aucun)
+    this.products = [{ id, ...v.clean, storage_id, ...(zone ? { zone_id: zone } : {}), ...(zoneOrder ? { zone_order: zoneOrder } : {}), created_by: this.currentUser.id, created_at: now, updated_at: now }, ...this.products];
     this.notify();
     return { success: true, id };
   },
@@ -107,7 +108,7 @@ export const stockMethods = defineMethods({
     if (codeTaken(this.products, v.clean.code, id)) return { success: false, error: 'code_exists' };
     // Favori (C13 / P4) : un brouillon qui n'en parle pas (ancien écran, import…) ne le remet jamais à zéro.
     // Zone : un brouillon qui n'en parle pas garde celle du produit ; vide = retour dans « Accueil » (la clé est enlevée).
-    this.products = this.products.map(x => { if (x.id !== id) return x; const { zone_id: oldZone, ...rest } = x; const zone = d.zone_id === undefined ? (oldZone ?? '') : cleanZoneId(d.zone_id); return { ...rest, ...v.clean, ...(zone ? { zone_id: zone } : {}), favorite: d.favorite === undefined ? x.favorite === true : v.clean.favorite, updated_at: new Date().toISOString() }; });
+    this.products = this.products.map(x => { if (x.id !== id) return x; const { zone_id: oldZone, zone_order: oldOrder, ...rest } = x; const zone = d.zone_id === undefined ? (oldZone ?? '') : cleanZoneId(d.zone_id); const zoneOrder = d.zone_order === undefined ? cleanOrder(oldOrder) : cleanOrder(d.zone_order); return { ...rest, ...v.clean, ...(zone ? { zone_id: zone } : {}), ...(zoneOrder ? { zone_order: zoneOrder } : {}), favorite: d.favorite === undefined ? x.favorite === true : v.clean.favorite, updated_at: new Date().toISOString() }; });
     this.notify();
     return { success: true };
   },
@@ -345,6 +346,12 @@ export const stockMethods = defineMethods({
     if (!r.ok) return { ok: false, status: r.status, grid: defaultGrid(), version: 0 };
     if (!r.data || !r.data.plan || typeof r.data.plan !== 'object') return { ok: false, status: 502, grid: defaultGrid(), version: 0 };
     return { ok: true, status: r.status, grid: cleanGrid(r.data.plan.grid), version: cleanVersion(r.data.version) };
+  },
+  /** Déplace des produits dans une zone et/ou leur donne un numéro dans la zone (1 à 50 produits à la fois). Le serveur ne change QUE la zone et le numéro, jamais un prix, un stock ou un nom. Tout ou rien : une erreur = rien n'est changé. */
+  async posZoneAssign(storageId: string, items: { product_id: string; zone_id?: string | null; order?: number | null }[]): Promise<{ ok: boolean; status: number; count: number; code?: string; error?: string }> {
+    const r = await this.api('pos-zone-assign', { method: 'POST', body: JSON.stringify({ storage_id: storageId, items }) });
+    if (!r.ok) return { ok: false, status: r.status, count: 0, code: typeof r.data?.code === 'string' ? r.data.code : undefined, error: typeof r.data?.error === 'string' ? r.data.error : undefined };
+    return { ok: true, status: r.status, count: Number.isInteger(r.data?.count) ? r.data.count : 0 };
   },
   /** Enregistre la grille de zones en disant de quelle version on part (la base exige encore la clé `floors` : toujours vide). `conflict: true` = quelqu'un avait enregistré entre-temps : RIEN n'a été écrit, `grid` et `version` sont ceux du serveur. */
   async posSellerZonesSave(storageId: string, grid: ZoneGrid, baseVersion: number): Promise<{ ok: boolean; status: number; conflict: boolean; grid: ZoneGrid; version: number; code?: string }> {

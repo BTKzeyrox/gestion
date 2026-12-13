@@ -76,7 +76,7 @@ ok(Z.cleanGrid({ cols: 2, rows: 1, slots: ['x y', '../a'], zones: [{ id: 'x y', 
 ok(Z.cleanZoneId('zcave') === 'zcave' && Z.cleanZoneId('home') === '' && Z.cleanZoneId('') === '' && [5, null, undefined, {}, 'a b', '../x', 'x'.repeat(41)].every(v => Z.cleanZoneId(v) === ''), 'identifiant de zone d\'un produit : valide = gardé ; vide, « home » ou faux = vide (« Accueil »)');
 const P = await import('../src/utils/posSeller');
 const sp = P.cleanSellerProducts([{ id: 'p1', name: 'A', sell_price_ar: 100, zone_id: 'zcave' }, { id: 'p2', name: 'B', sell_price_ar: 100 }, { id: 'p3', name: 'C', sell_price_ar: 100, zone_id: 5 }]);
-ok(sp[0].zone_id === 'zcave' && sp[1].zone_id === '' && sp[2].zone_id === '', 'Caisse : la zone du produit est lue avec prudence (texte valide, sinon vide)');
+ok(sp[0].zone_id === 'zcave' && sp[1].zone_id === '' && sp[2].zone_id === '' && sp.every(x => x.zone_order === 0), 'Caisse : la zone du produit est lue avec prudence (texte valide, sinon vide)');
 
 // ---- Caisse : vue par zone (phase 3) ----
 const V = await import('../src/utils/zoneView');
@@ -110,6 +110,12 @@ const rd = await db.posSellerZones('main');
 ok(sent.path === 'pos-plan?storage=main' && rd.ok && JSON.stringify(rd.grid) === JSON.stringify(zg) && rd.version === 7, 'lire : la grille et la version sont reprises telles quelles');
 const sv = await db.posSellerZonesSave('main', zg, 6);
 ok(sent.path === 'pos-plan-save' && sent.method === 'POST' && sent.body.storage_id === 'main' && sent.body.base_version === 6 && JSON.stringify(sent.body.plan.grid) === JSON.stringify(zg) && sent.body.plan.floors.length === 0 && sv.ok && !sv.conflict && sv.version === 7, 'enregistrer : la grille part AVEC la version de départ (et « floors: [] », que la base exige encore)');
+reply = { ok: true, status: 200, data: { ok: true, count: 2 } };
+const asg = await db.posZoneAssign('s2', [{ product_id: 'p1', zone_id: 'zb', order: 2 }, { product_id: 'p2', order: null }]);
+ok(sent.path === 'pos-zone-assign' && sent.method === 'POST' && sent.body.storage_id === 's2' && sent.body.items.length === 2 && sent.body.items[0].zone_id === 'zb' && asg.ok && asg.count === 2, 'déplacer/numéroter : la demande part au serveur avec le stockage et les produits ; le nombre de produits changés revient');
+reply = { ok: false, status: 422, data: { code: 'bad_zone', error: 'Cette zone n\'existe pas dans le plan.' } };
+const asgBad = await db.posZoneAssign('s2', [{ product_id: 'p1', zone_id: 'zz' }]);
+ok(!asgBad.ok && asgBad.code === 'bad_zone' && asgBad.count === 0 && /plan/.test(asgBad.error || ''), 'déplacer/numéroter : un refus du serveur donne son code et son message (rien n\'est cru)');
 reply = { ok: true, status: 200, data: { plan: { floors: [], grid: Z.defaultGrid() }, version: 9, conflict: true } };
 ok((await db.posSellerZonesSave('main', zg, 6)).conflict === true && (await db.posSellerZonesSave('main', zg, 6)).version === 9, 'conflit : le site le sait et reprend la version du serveur');
 reply = { ok: false, status: 403, data: { code: 'forbidden' } };
@@ -120,6 +126,19 @@ ok(!(await db.posSellerZonesSave('main', zg, 6)).ok && !(await db.posSellerZones
 const settingsFile = fs.readFileSync('src/components/pos/PosZonePlanEditor.tsx', 'utf8');
 ok(/PosZonePlanEditor storageId=\{current\?\.id \?\? null\}/.test(page) && /id: 'zones'/.test(page) && /setZoneView\(id\)/.test(page) && /posSellerZonesSave\(storageId, next, version\)/.test(settingsFile) && /writeZoneCache\(storageId, r\.grid\)/.test(settingsFile), 'Réglages : l\'onglet « Zones » est branché sur la page de vente, enregistre par le serveur et prévient la page');
 ok(!/fetch\(/.test(settingsFile) && !/localStorage/.test(settingsFile), 'l\'éditeur ne parle jamais au réseau ni à la mémoire lui-même (il passe par le magasin et la copie de l\'appareil)');
+
+// ---- numéros des zones et des produits (phase A) ----
+ok([1, 7, 9999].every(v => Z.cleanOrder(v) === v) && [0, -1, 10000, 2.5, '3', null, undefined, NaN, Infinity, {}].every(v => Z.cleanOrder(v) === 0), 'numéro : un entier de 1 à 9999, sinon 0 (pas de numéro)');
+const og = Z.cleanGrid({ cols: 3, rows: 1, slots: ['home', 'a', 'b'], zones: [{ id: 'home', name: 'Accueil', order: 3 }, { id: 'a', name: 'A', order: 1 }, { id: 'b', name: 'B', order: 10000 }] });
+ok(og.zones.find(z => z.id === 'home')!.order === 3 && og.zones.find(z => z.id === 'a')!.order === 1 && !('order' in og.zones.find(z => z.id === 'b')!) && JSON.stringify(Z.cleanGrid(og)) === JSON.stringify(og), 'zone : le numéro valide est gardé, un faux est ignoré (la clé n\'existe pas), nettoyer deux fois = une fois');
+ok(Z.zonesInOrder(og).map(z => z.id).join() === 'home,a,b' && Z.zonesByNumber(og).map(z => z.id).join() === 'a,home,b', 'zones par numéro : les numérotées d\'abord (1, 3), puis les autres ; « zonesInOrder » (ordre de lecture du plan) ne change pas');
+ok(Z.zonesByNumber(Z.defaultGrid()).map(z => z.id).join() === 'home' && Z.zonesByNumber(Z.cleanGrid({ cols: 3, rows: 1, slots: ['home', 'a', 'b'], zones: [{ id: 'home' }, { id: 'a', order: 2 }, { id: 'b', order: 2 }] })).map(z => z.id).join() === 'a,b,home', 'zones par numéro : même numéro = ordre du plan ; sans numéro = après');
+const so = Z.setZoneOrder(og, 'b', 2);
+ok(so.zones.find(z => z.id === 'b')!.order === 2 && !('order' in Z.setZoneOrder(so, 'b', 0).zones.find(z => z.id === 'b')!) && !('order' in Z.setZoneOrder(so, 'b', 'x').zones.find(z => z.id === 'b')!) && Z.setZoneOrder(og, 'inconnue', 5) === og, 'changer le numéro d\'une zone ; 0 ou faux l\'enlève ; zone inconnue = rien');
+const ps = [{ id: 'a', name: 'Zèbre' }, { id: 'b', name: 'Abricot', zone_order: 2 }, { id: 'c', name: 'Mangue', zone_order: 1 }, { id: 'd', name: 'Banane' }, { id: 'e', name: 'Citron', zone_order: 2 }, { id: 'f', name: 'Figue', zone_order: 10000 }];
+ok(V.sortInZone(ps).map(p => p.id).join('') === 'cbedfa' && ps[0].id === 'a', 'produits d\'une zone : les numérotés d\'abord (1, 2, 2), à numéro égal par nom ; les autres par nom (« é » inclus) ; la liste d\'origine n\'est pas changée');
+ok(JSON.stringify(Z.cleanAssign([{ product_id: 'p1', zone_id: 'zb', order: 2 }, { product_id: 'p2', zone_id: 'home' }, { product_id: 'p3', order: null }, { product_id: 'p4', zone_id: null }])) === JSON.stringify({ ok: true, items: [{ id: 'p1', zone: 'zb', order: 2 }, { id: 'p2', zone: '' }, { id: 'p3', order: 0 }, { id: 'p4', zone: '' }] }), 'déplacer/numéroter : une zone, un numéro, ou les deux ; « home » ou vide = enlever la zone ; null ou 0 = enlever le numéro');
+ok([[], null, 'x', [{ product_id: 'p1' }], [{ product_id: 'p1', order: 10000 }], [{ product_id: 'a b', order: 1 }], [{ product_id: 'p1', order: 1 }, { product_id: 'p1', order: 2 }], [{ product_id: 'p1', zone_id: 'a b' }]].every(x => !(Z.cleanAssign(x) as any).ok) && (Z.cleanAssign(Array.from({ length: 51 }, (_, i) => ({ product_id: 'p' + i, order: 1 }))) as any).code === 'too_many' && (Z.cleanAssign([{ product_id: 'p1', order: 0.5 }]) as any).code === 'bad_order', 'déplacer/numéroter : demande vide, sans zone ni numéro, faux numéro, faux produit, doublon ou plus de 50 produits = refusée');
 
 // ---- au hasard : toujours propre, et propre deux fois = propre une fois ----
 let seed = 777; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;

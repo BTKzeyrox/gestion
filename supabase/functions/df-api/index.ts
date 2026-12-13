@@ -50,7 +50,7 @@ const POS_COLS: string[] = ["products", "stock", "cash", "clients"];
 const posCanManage = (me: any): boolean => !!me && me.entry_only !== true && (me.role === "admin" || (me.role === "team_lead" && me.can_manage_pos === true));
 const canMoneyCol = (me: any, col: string): boolean => (!!me && isMoneyRole(me.role) && MONEY_COLS.includes(col)) || (posCanManage(me) && POS_COLS.includes(col));
 const MONEY_ROUTES = ["invoice-issue", "invoice-cancel", "invoice-pay", "invoice-void-payment", "accounting-sync", "accounting-post"];
-const SELLER_ROUTES = ["state", "pos-products", "pos-sales", "pos-sale", "pos-plan", "pos-plan-save", "pos-return", "pos-exchange", "pos-space-request", "pos-product-add", "pos-upload", "logout"];
+const SELLER_ROUTES = ["state", "pos-products", "pos-sales", "pos-sale", "pos-plan", "pos-plan-save", "pos-zone-assign", "pos-return", "pos-exchange", "pos-space-request", "pos-product-add", "pos-upload", "logout"];
 const canRoute = (role: unknown, action: string): boolean => (role === "seller" ? SELLER_ROUTES.includes(action) : !MONEY_ROUTES.includes(action) || isMoneyRole(role));
 const cleanTeam = (v: unknown): string => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
 const sameTeam = (a: any, b: any): boolean => { const x = cleanTeam(a && a.team).toLowerCase(), y = cleanTeam(b && b.team).toLowerCase(); return !!x && x === y; };
@@ -465,10 +465,13 @@ function cleanProduct(rec: any, existing: any, meId: string, now: string): { ok:
   const favorite = rec.favorite === undefined || rec.favorite === null ? existing?.favorite === true : rec.favorite === true;
   // Zone du plan de zones : l'envoi n'en parle pas (ancienne version du site) = on garde la zone déjà enregistrée ; une zone valide = elle ; vide ou fausse = « Accueil » (pas de zone). Une zone inconnue du plan est de toute façon dans « Accueil ».
   const zone = rec.zone_id === undefined || rec.zone_id === null ? (typeof existing?.zone_id === "string" ? existing.zone_id : "") : typeof rec.zone_id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(rec.zone_id) && rec.zone_id !== "home" ? rec.zone_id : "";
+  // Numéro du produit dans sa zone (1 à 9999) : même logique que la zone — absent de l'envoi = on garde celui qui est enregistré ; valide = lui ; vide, 0 ou faux = pas de numéro.
+  const ordOk = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 9999;
+  const zoneOrder = rec.zone_order === undefined || rec.zone_order === null ? (ordOk(existing?.zone_order) ? existing.zone_order : 0) : ordOk(rec.zone_order) ? rec.zone_order : 0;
   return {
     ok: true,
     save: {
-      id: rec.id, name, photo_url: photo, code, favorite, storage_id: sid, ...(zone ? { zone_id: zone } : {}), category: String(rec.category || "").trim().slice(0, 40), unit: String(rec.unit || "").trim().slice(0, 16) || "unité",
+      id: rec.id, name, photo_url: photo, code, favorite, storage_id: sid, ...(zone ? { zone_id: zone } : {}), ...(zoneOrder ? { zone_order: zoneOrder } : {}), category: String(rec.category || "").trim().slice(0, 40), unit: String(rec.unit || "").trim().slice(0, 16) || "unité",
       buy_price_ar: Math.round(buy), sell_price_ar: Math.round(sell), alert_threshold: round2s(thr),
       created_by: existing?.created_by || meId, created_at: existing?.created_at || now, updated_at: now,
       ...(existing?.archived === true ? { archived: true, archived_at: existing.archived_at || now } : {}), // un produit archivé le reste : une ancienne copie du site ne le « désarchive » jamais
@@ -728,6 +731,7 @@ const POS_ERRORS: Record<string, [number, string]> = {
   total: [422, "Le total de la vente doit être supérieur à 0."], short: [409, "Le montant reçu est plus petit que le total."],
   sale_missing: [404, "Vente introuvable."], sale: [422, "Une ligne du retour n'est pas dans cette vente."],
   qty: [422, "On ne peut pas rendre plus que le reste retournable."], already: [409, "Il n'y a plus rien à rendre sur cette vente."],
+  bad_items: [400, "Liste de produits invalide."], too_many: [422, "50 produits au plus à la fois."], bad_zone: [422, "Cette zone n'existe pas dans le plan."], bad_order: [422, "Le numéro doit être un nombre entier de 1 à 9999."], no_product: [404, "Un produit n'existe plus."],
   add_off: [403, "Le responsable ne vous a pas autorisé à ajouter des produits."], bad_name: [400, "Écrivez le nom du produit."], bad_price: [400, "Le prix de vente doit être un nombre entier d'Ar, plus grand que 0."], bad_photo: [400, "Photo refusée (image JPG, PNG ou WebP, pas trop lourde)."], name_taken: [409, "Un produit porte déjà ce nom dans votre stockage."], id_taken: [409, "Demande invalide."], space: [403, "Ce produit n'est pas dans votre stockage. Demandez au responsable de le changer."], bad_space: [400, "Stockage inconnu."], same_space: [409, "Vous vendez déjà sur ce stockage."], no_request: [404, "Cette demande n'existe plus."], not_yours: [403, "Cette vente a été faite par quelqu'un d'autre."], reason: [400, "Dis pourquoi (au moins 3 lettres)."], too_old: [422, "Trop tard pour cette vente : demande au responsable."],
   over_limit: [422, "Montant trop grand : demande au responsable."], seller_off: [403, "Les retours et échanges par le vendeur ne sont pas permis."],
 };
@@ -754,6 +758,7 @@ function posSellerProduct(p: any, qty: number): any {
     storage_id: typeof p.storage_id === "string" ? p.storage_id : "", alert_threshold: Number(p.alert_threshold) || 0, qty: posRound2(qty),
     favorite: p.favorite === true, // favori de la Caisse (C13 / P5) : partagé, rien de secret ; seul le vrai booléen true compte
     zone_id: typeof p.zone_id === "string" ? p.zone_id : "", // zone du plan de zones (vide = « Accueil »), rien de secret
+    zone_order: typeof p.zone_order === "number" && Number.isInteger(p.zone_order) && p.zone_order >= 1 && p.zone_order <= 9999 ? p.zone_order : 0, // numéro dans la zone (0 = aucun)
   };
 }
 const posDelta = (m: any): number => (m && m.type === "out" ? -Math.abs(Number(m.qty) || 0) : m && m.type === "in" ? Math.abs(Number(m.qty) || 0) : Number(m && m.qty) || 0);
@@ -4589,6 +4594,71 @@ async function posProductAddRoute(req: any, res: any, me: any) {
   await auditLog(me, "pos_product_add", { type: "products", id: b.product_id, label: name }, `Produit ajouté depuis la Caisse : ${name}, ${price} Ar, quantité ${qty}`);
   return res.json({ ok: true, duplicate: false, id: b.product_id });
 }
+
+/** Nettoie la demande « mets ces produits dans cette zone, avec ce numéro » : 1 à 50 produits, chacun avec une zone, un numéro, ou les deux ; jamais deux fois le même produit. COPIE EXACTE de `cleanAssign` (src/utils/zonePlan.ts), comparée au hasard par check:pos-server. Ne dit rien de l'existence de la zone ou du produit : la route le vérifie. */
+function posAssignClean(raw: unknown): { ok: true; items: { id: string; zone?: string; order?: number }[] } | { ok: false; code: string } {
+  const ordOk = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 9999;
+  if (!Array.isArray(raw) || raw.length === 0) return { ok: false, code: "bad_items" };
+  if (raw.length > 50) return { ok: false, code: "too_many" };
+  const seen = new Set<string>(); const items: { id: string; zone?: string; order?: number }[] = [];
+  for (const r of raw as any[]) {
+    if (!r || typeof r !== "object" || !posIdOk(r.product_id) || seen.has(r.product_id)) return { ok: false, code: "bad_items" };
+    seen.add(r.product_id);
+    const it: { id: string; zone?: string; order?: number } = { id: r.product_id };
+    if (r.zone_id !== undefined) {
+      if (r.zone_id === null || r.zone_id === "" || r.zone_id === "home") it.zone = "";
+      else if (typeof r.zone_id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(r.zone_id)) it.zone = r.zone_id;
+      else return { ok: false, code: "bad_items" };
+    }
+    if (r.order !== undefined) {
+      if (r.order === null || r.order === 0) it.order = 0;
+      else if (ordOk(r.order)) it.order = r.order;
+      else return { ok: false, code: "bad_order" };
+    }
+    if (it.zone === undefined && it.order === undefined) return { ok: false, code: "bad_items" };
+    items.push(it);
+  }
+  return { ok: true, items };
+}
+/** Déplacer des produits dans une zone et/ou leur donner un numéro dans la zone (tous ceux qui peuvent vendre : vendeur, responsable, opérateur autorisé).
+ *  Le serveur ne change QUE `zone_id` et `zone_order`, jamais un prix, un stock ou un nom. Tout ou rien (une seule écriture). Un vendeur ne touche que les produits de SON stockage ;
+ *  la zone doit exister dans le plan de ce stockage (« Accueil » = enlever la zone) ; un produit archivé ou inconnu = refus. */
+async function posZoneAssignRoute(req: any, res: any, me: any) {
+  if (!posCanSell(me)) return posForbidden(res);
+  const b = req.body;
+  if (!b || typeof b !== "object") return posFail(res, "bad_items");
+  const mine = await posMySpace(me);
+  const asked = typeof b.storage_id === "string" && b.storage_id ? b.storage_id : "";
+  if (asked && !posIdOk(asked)) return posFail(res, "bad_items");
+  if (mine && asked && asked !== mine) return posFail(res, "space");
+  const sid = mine || asked || "main";
+  const c = posAssignClean(b.items);
+  if (!c.ok) return posFail(res, c.code);
+  if (c.items.some((i) => i.zone)) { // une zone nommée doit exister dans le plan de ce stockage
+    const cur: any = await sb.rpc("df_get_stock_plan", { p_storage_id: sid });
+    if (cur && cur.error) return posFail(res, "internal");
+    const zs = cur && cur.data && cur.data.plan && cur.data.plan.grid ? cur.data.plan.grid.zones : null;
+    const known = new Set<string>((Array.isArray(zs) ? zs : []).filter((z: any) => z && typeof z.id === "string").map((z: any) => z.id));
+    if (c.items.some((i) => i.zone && !known.has(i.zone))) return posFail(res, "bad_zone");
+  }
+  const { data, error } = await sb.from(T.products).select("id, data").in("id", c.items.map((i) => i.id));
+  if (error) return posFail(res, "internal");
+  const byId = new Map<string, any>((data || []).map((r: any) => [String(r.id), r.data]));
+  const now = new Date().toISOString();
+  const rows: any[] = [];
+  for (const it of c.items) {
+    const p = byId.get(it.id);
+    if (!p || p.archived === true) return posFail(res, "no_product");
+    if (posStorageOf(p) !== sid) return posFail(res, "space");
+    const next: any = { ...p, updated_at: now };
+    if (it.zone !== undefined) { if (it.zone) next.zone_id = it.zone; else delete next.zone_id; }
+    if (it.order !== undefined) { if (it.order) next.zone_order = it.order; else delete next.zone_order; }
+    rows.push({ id: it.id, data: next, updated_at: now });
+  }
+  const up: any = await sb.from(T.products).upsert(rows);
+  if (up && up.error) return posFail(res, "internal");
+  return res.json({ ok: true, count: rows.length });
+}
 /** Photo d'un produit ajouté par le vendeur : image seulement, taille limitée ; même envoi que le reste du site. */
 async function posUploadRoute(req: any, res: any, me: any) {
   if (!posCanSell(me)) return posForbidden(res);
@@ -4768,6 +4838,7 @@ const GRID_HOME = "home", GRID_HOME_NAME = "Accueil", GRID_MAX_SIDE = 6, GRID_MA
 const GRID_COLORS = ["#F4D35E", "#C8B6FF", "#FF8FA3", "#8ECAE6", "#FFB86B", "#B7E4C7", "#1B2A49", "#6D2E46"];
 const gridSide = (n: unknown, fallback: number): number => (planFin(n) ? Math.min(Math.max(Math.round(n), 1), GRID_MAX_SIDE) : fallback);
 const gridText = (s: unknown): string => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, GRID_MAX_NAME) : "");
+const gridOrderOk = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 9999;
 const gridIdOk = (s: unknown): s is string => typeof s === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(s);
 function gridClean(raw: unknown): { cols: number; rows: number; slots: (string | null)[]; zones: any[] } {
   const r: any = raw && typeof raw === "object" ? raw : {};
@@ -4775,7 +4846,8 @@ function gridClean(raw: unknown): { cols: number; rows: number; slots: (string |
   const known = new Map<string, any>();
   for (const z of Array.isArray(r.zones) ? r.zones : []) {
     if (!z || typeof z !== "object" || !gridIdOk(z.id) || known.has(z.id) || known.size >= GRID_MAX_ZONES) continue;
-    known.set(z.id, { id: z.id, name: gridText(z.name) || (z.id === GRID_HOME ? GRID_HOME_NAME : "Zone"), color: typeof z.color === "string" && GRID_COLORS.includes(z.color) ? z.color : GRID_COLORS[0], status: z.status === "blocked" && z.id !== GRID_HOME ? "blocked" : "active" });
+    const order = gridOrderOk(z.order) ? z.order : 0;
+    known.set(z.id, { id: z.id, name: gridText(z.name) || (z.id === GRID_HOME ? GRID_HOME_NAME : "Zone"), color: typeof z.color === "string" && GRID_COLORS.includes(z.color) ? z.color : GRID_COLORS[0], status: z.status === "blocked" && z.id !== GRID_HOME ? "blocked" : "active", ...(order ? { order } : {}) });
   }
   let slots: (string | null)[] = [];
   const rawSlots: unknown[] = Array.isArray(r.slots) ? r.slots : [];
@@ -7465,6 +7537,7 @@ Deno.serve(async (request: Request) => {
     if (action === "pos-sales" && req.method === "GET") return await posSalesRoute(req, res, me);
     if (action === "pos-plan" && req.method === "GET") return await posPlanRoute(req, res, me);
     if (action === "pos-plan-save" && req.method === "POST") return await posPlanSaveRoute(req, res, me);
+    if (action === "pos-zone-assign" && req.method === "POST") return await posZoneAssignRoute(req, res, me);
     if (action === "pos-sale" && req.method === "POST") return await posSaleRoute(req, res, me);
     if (action === "pos-space-request" && req.method === "POST") return await posSpaceRequestRoute(req, res, me);
     if (action === "pos-product-add" && req.method === "POST") return await posProductAddRoute(req, res, me);

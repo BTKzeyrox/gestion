@@ -166,12 +166,20 @@ ok(db.updateProduct(pid, { name: 'Essai 2', unit: 'kg', buy_price: 1200 }).succe
 // C7 : code produit côté site (même règle que le serveur, unique, majuscules ignorées)
 ok(S.cleanProductCode(' ab12 ') === 'ab12' && S.cleanProductCode('') === '' && S.cleanProductCode(undefined) === '' && S.cleanProductCode('a b') === null && S.cleanProductCode('x'.repeat(33)) === null && S.cleanProductCode(5) === null, 'site : cleanProductCode = même règle que le serveur');
 ok((S.checkProductDraft({ name: 'X', code: 'a b' }) as any).error === 'code', 'site : code invalide refusé avec l\'erreur « code »');
+// ---- numéro du produit dans sa zone (phase A) ----
+ok(zp({ zone_order: 3 }).zone_order === 3 && zp({ zone_order: 9999 }).zone_order === 9999 && !('zone_order' in zp({})), 'numéro dans la zone : un entier de 1 à 9999 est gardé ; rien envoyé et rien d\'enregistré = aucun numéro');
+ok(['x', 0, -2, 10000, 2.5, '3', {}, NaN].every(v => !('zone_order' in zp({ zone_order: v }))) && !('zone_order' in zp({ zone_order: 0 }, { zone_order: 4 })), 'numéro dans la zone : faux, 0 ou hors limites = aucun numéro (enlève aussi l\'ancien)');
+ok(zp({}, { zone_order: 4 }).zone_order === 4 && zp({ zone_order: null }, { zone_order: 4 }).zone_order === 4 && zp({ zone_order: 6 }, { zone_order: 4 }).zone_order === 6 && !('zone_order' in zp({}, { zone_order: 99999 })), 'numéro dans la zone : un envoi qui n\'en parle pas (ancienne version du site) garde le numéro enregistré (s\'il est valide)');
 // ---- zone du plan de zones (phase 2) : site ----
 const zA = db.addProduct({ name: 'Zone A', zone_id: 'zcave' }), zB = db.addProduct({ name: 'Zone B' }), zC = db.addProduct({ name: 'Zone C', zone_id: 'home' }), zD = db.addProduct({ name: 'Zone D', zone_id: '../x' });
 const zOf = (id?: string) => db.getProducts().find(x => x.id === id)?.zone_id;
 ok(zOf(zA.id) === 'zcave' && zOf(zB.id) === undefined && zOf(zC.id) === undefined && zOf(zD.id) === undefined && !('zone_id' in db.getProducts().find(x => x.id === zB.id)!), 'zone : à l\'ajout, la zone valide est gardée ; sans zone, « home » ou fausse = aucune zone (« Accueil »)');
 ok(db.updateProduct(zA.id!, { name: 'Zone A2' }).success && zOf(zA.id) === 'zcave', 'zone : une modification qui n\'en parle pas garde la zone du produit');
 ok(db.updateProduct(zA.id!, { name: 'Zone A2', zone_id: 'zb' }).success && zOf(zA.id) === 'zb', 'zone : une autre zone remplace l\'ancienne');
+const zN = db.addProduct({ name: 'Zone N', zone_id: 'zcave', zone_order: 4 }), zN2 = db.addProduct({ name: 'Zone N2', zone_order: 0 });
+const nOf = (id?: string) => db.getProducts().find(x => x.id === id)?.zone_order;
+ok(nOf(zN.id) === 4 && nOf(zN2.id) === undefined && !('zone_order' in db.getProducts().find(x => x.id === zN2.id)!), 'numéro dans la zone : à l\'ajout, un numéro valide est gardé ; 0 ou rien = aucune clé');
+ok(db.updateProduct(zN.id!, { name: 'Zone N' }).success && nOf(zN.id) === 4 && db.updateProduct(zN.id!, { name: 'Zone N', zone_order: 9 }).success && nOf(zN.id) === 9 && db.updateProduct(zN.id!, { name: 'Zone N', zone_order: 0 }).success && nOf(zN.id) === undefined, 'numéro dans la zone : une modification qui n\'en parle pas le garde ; un autre numéro le remplace ; 0 l\'enlève');
 ok(db.updateProduct(zA.id!, { name: 'Zone A2', zone_id: '' }).success && zOf(zA.id) === undefined && !('zone_id' in db.getProducts().find(x => x.id === zA.id)!), 'zone : vide = retour dans « Accueil » (la clé est enlevée)');
 const c1 = db.addProduct({ name: 'Avec code', code: ' ZX-9 ' });
 ok(c1.success && db.getProducts().find(p => p.id === c1.id)?.code === 'ZX-9', 'site : produit créé avec son code (espaces retirés)');

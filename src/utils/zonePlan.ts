@@ -12,9 +12,13 @@ export const ZONE_COLORS = ['#F4D35E', '#C8B6FF', '#FF8FA3', '#8ECAE6', '#FFB86B
 export const HOME_NAME = 'Accueil';
 
 export type ZoneStatus = 'active' | 'blocked';
-export interface Zone { id: string; name: string; color: string; status: ZoneStatus }
+export interface Zone { id: string; name: string; color: string; status: ZoneStatus; order?: number } // `order` : numéro de la zone (1 à 9999), facultatif
 export interface ZoneGrid { cols: number; rows: number; slots: (string | null)[]; zones: Zone[] }
 export type ZoneDir = 'l' | 'r' | 'u' | 'd';
+
+export const ORDER_MAX = 9999;
+/** Numéro d'ordre (zone ou produit) : un entier de 1 à 9999, sinon 0 (= pas de numéro). Même règle que le serveur. */
+export const cleanOrder = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= ORDER_MAX ? v : 0);
 
 const fin = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 const clampSide = (n: unknown, fallback: number): number => (fin(n) ? Math.min(Math.max(Math.round(n), 1), ZONE_MAX_SIDE) : fallback);
@@ -38,11 +42,13 @@ export function cleanGrid(raw: unknown): ZoneGrid {
   const known = new Map<string, Zone>();
   for (const z of Array.isArray(r.zones) ? r.zones : []) {
     if (!z || typeof z !== 'object' || !idOk(z.id) || known.has(z.id) || known.size >= ZONE_MAX_ZONES) continue;
+    const order = cleanOrder(z.order);
     known.set(z.id, {
       id: z.id,
       name: clean(z.name) || (z.id === HOME_ID ? HOME_NAME : 'Zone'),
       color: typeof z.color === 'string' && ZONE_COLORS.includes(z.color) ? z.color : ZONE_COLORS[0],
       status: z.status === 'blocked' && z.id !== HOME_ID ? 'blocked' : 'active',
+      ...(order ? { order } : {}),
     });
   }
   let slots: (string | null)[] = [];
@@ -71,6 +77,8 @@ export const slotOf = (g: ZoneGrid, id: string): number => g.slots.indexOf(id);
 export const posOf = (g: ZoneGrid, i: number): { col: number; row: number } => ({ col: i % g.cols, row: Math.floor(i / g.cols) });
 /** Les zones dans l'ordre de lecture (de gauche à droite, de haut en bas) : pour la rangée des noms de zones. */
 export const zonesInOrder = (g: ZoneGrid): Zone[] => g.slots.filter((id): id is string => id !== null).map(id => zoneById(g, id) as Zone);
+/** Les zones par NUMÉRO : les numérotées d'abord (du plus petit au plus grand), puis les autres ; à numéro égal ou sans numéro, l'ordre de lecture du plan. Pour les listes (choix de la zone d'un produit, plan). */
+export const zonesByNumber = (g: ZoneGrid): Zone[] => zonesInOrder(g).map((z, i) => ({ z, i })).sort((a, b) => (a.z.order || 1e9) - (b.z.order || 1e9) || a.i - b.i).map(x => x.z);
 /** La zone où se trouve un produit : la sienne si elle existe, sinon « Accueil ». */
 export const zoneFor = (g: ZoneGrid, zoneId: unknown): string => (typeof zoneId === 'string' && zoneById(g, zoneId) ? zoneId : HOME_ID);
 /** Un produit se vend-il ? Pas s'il est dans une zone bloquée. */
@@ -130,6 +138,12 @@ export function moveZone(g: ZoneGrid, id: string, toSlot: number): ZoneGrid {
   return { ...g, slots };
 }
 export const renameZone = (g: ZoneGrid, id: string, name: string): ZoneGrid => (zoneById(g, id) ? { ...g, zones: g.zones.map(z => (z.id === id ? { ...z, name: typing(name) } : z)) } : g);
+/** Numéro d'une zone : 1 à 9999 ; 0, vide ou faux = pas de numéro (la clé est enlevée). */
+export const setZoneOrder = (g: ZoneGrid, id: string, order: unknown): ZoneGrid => {
+  if (!zoneById(g, id)) return g;
+  const o = cleanOrder(order);
+  return { ...g, zones: g.zones.map(z => { if (z.id !== id) return z; const { order: _old, ...rest } = z; return o ? { ...rest, order: o } : rest; }) };
+};
 export const recolorZone = (g: ZoneGrid, id: string, color: string): ZoneGrid => (zoneById(g, id) && ZONE_COLORS.includes(color) ? { ...g, zones: g.zones.map(z => (z.id === id ? { ...z, color } : z)) } : g);
 /** Bloquer ou débloquer. « Accueil » ne se bloque jamais. */
 export const setBlocked = (g: ZoneGrid, id: string, blocked: boolean): ZoneGrid => (id === HOME_ID || !zoneById(g, id) ? g : { ...g, zones: g.zones.map(z => (z.id === id ? { ...z, status: blocked ? 'blocked' : 'active' } : z)) });
@@ -140,3 +154,34 @@ export function removeZone(g: ZoneGrid, id: string): ZoneGrid | null {
 }
 /** Nom à écrire quand un nom est vide (fin de frappe) : « Accueil » pour la page principale, sinon « Zone ». */
 export const finishName = (g: ZoneGrid, id: string): ZoneGrid => (zoneById(g, id) ? { ...g, zones: g.zones.map(z => (z.id === id ? { ...z, name: clean(z.name) || (id === HOME_ID ? HOME_NAME : 'Zone') } : z)) } : g);
+
+// ---------- déplacer et numéroter des produits (route serveur pos-zone-assign) ----------
+export const ASSIGN_MAX = 50;
+export interface AssignItem { id: string; zone?: string; order?: number } // zone : '' = « Accueil » ; order : 0 = enlever le numéro ; clé absente = ne pas toucher
+export type AssignResult = { ok: true; items: AssignItem[] } | { ok: false; code: 'bad_items' | 'too_many' | 'bad_order' };
+const productIdOk = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_.-]{1,80}$/.test(v);
+/** Nettoie la demande « mets ces produits dans cette zone, avec ce numéro » : 1 à 50 produits, chacun avec une zone, un numéro, ou les deux ; jamais deux fois le même produit.
+ *  Ne dit RIEN de l'existence de la zone ou du produit : c'est le serveur qui le vérifie. Copie exacte côté serveur (`posAssignClean`), comparée au hasard par check:pos-server. */
+export function cleanAssign(raw: unknown): AssignResult {
+  if (!Array.isArray(raw) || raw.length === 0) return { ok: false, code: 'bad_items' };
+  if (raw.length > ASSIGN_MAX) return { ok: false, code: 'too_many' };
+  const seen = new Set<string>(); const items: AssignItem[] = [];
+  for (const r of raw as any[]) {
+    if (!r || typeof r !== 'object' || !productIdOk(r.product_id) || seen.has(r.product_id)) return { ok: false, code: 'bad_items' };
+    seen.add(r.product_id);
+    const it: AssignItem = { id: r.product_id };
+    if (r.zone_id !== undefined) {
+      if (r.zone_id === null || r.zone_id === '' || r.zone_id === HOME_ID) it.zone = '';
+      else if (idOk(r.zone_id)) it.zone = r.zone_id;
+      else return { ok: false, code: 'bad_items' };
+    }
+    if (r.order !== undefined) {
+      if (r.order === null || r.order === 0) it.order = 0;
+      else if (cleanOrder(r.order)) it.order = r.order as number;
+      else return { ok: false, code: 'bad_order' };
+    }
+    if (it.zone === undefined && it.order === undefined) return { ok: false, code: 'bad_items' };
+    items.push(it);
+  }
+  return { ok: true, items };
+}

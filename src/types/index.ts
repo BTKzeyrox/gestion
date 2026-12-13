@@ -512,6 +512,7 @@ export interface Product {
   code?: string; // code produit (code-barres, référence) : 32 caractères au plus, sans espace ; vide = pas de code (C7)
   storage_id?: string; // stockage où se trouve le produit (absent = le premier stockage) ; un produit n'est que dans un stockage
   zone_id?: string; // zone du plan de zones où se trouve le produit (absent ou inconnue = « Accueil ») ; voir utils/zonePlan.ts
+  zone_order?: number; // numéro du produit DANS sa zone (1 à 9999) : le 1 s'affiche en premier ; absent = après les numérotés, par nom
   created_by?: string;
   created_at?: string;
   updated_at?: string;
