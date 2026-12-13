@@ -56,9 +56,9 @@ export const PosHoldQuantity: React.FC<Props> = ({ product, stock, inCart, onSte
                   <button type="button" onClick={saveName} className="min-h-[44px] px-3 rounded-lg bg-emerald-600 text-white text-sm font-bold" data-pos-hold-name-save>{t('OK', 'OK')}</button>
                 </div>
               ) : (
-                <div className="flex items-center gap-1.5">
-                  <h2 className="text-lg font-bold truncate" data-pos-hold-name>{product.name}</h2>
-                  {onRename && <button type="button" onClick={() => { setName(product.name); setEditName(true); }} aria-label={t('Renommer le produit', 'Rename the product')} data-pos-hold-rename className="min-h-[36px] px-2 rounded-lg border border-slate-600 flex items-center gap-1 text-xs font-semibold text-slate-200 shrink-0"><Pencil className="w-3.5 h-3.5" />{t('Renommer', 'Rename')}</button>}
+                <div className="flex items-center gap-2 min-w-0">
+                  <h2 className="text-lg font-bold truncate min-w-0" data-pos-hold-name>{product.name}</h2>
+                  {onRename && <button type="button" onClick={() => { setName(product.name); setEditName(true); }} aria-label={t('Renommer le produit', 'Rename the product')} data-pos-hold-rename className="min-h-[36px] min-w-[36px] rounded-lg border border-slate-600 flex items-center justify-center text-slate-200 shrink-0"><Pencil className="w-4 h-4" /></button>}
                 </div>
               )}
               <p className="text-sm text-slate-300">{formatCurrencyAr(product.sell_price_ar)} / {product.unit} · {t(`Stock : ${stock}`, `Stock: ${stock}`)}</p>
