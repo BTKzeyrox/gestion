@@ -9,6 +9,7 @@ import { ALL_SPACES, DEFAULT_STORAGE_ID } from '../utils/stock';
 import { visibleCards, type GraphFilter } from '../utils/graphsPage';
 import { GraphsMoney } from './admin/graphs/GraphsMoney';
 import { GraphsStock } from './admin/graphs/GraphsStock';
+import { GraphFoldContext } from './admin/graphs/GraphCard';
 
 const GRANS: StatsGranularity[] = ['week', 'month', 'year'];
 const GRAN_LABEL: Record<string, { fr: string; en: string }> = { week: { fr: 'Semaine', en: 'Week' }, month: { fr: 'Mois', en: 'Month' }, year: { fr: 'Année', en: 'Year' } };
@@ -36,6 +37,13 @@ export const GestionGraphs: React.FC = () => {
   const atPresent = today >= range.start && today <= range.end || ranges.isFuture;
   const filters: GraphFilter[] = grp === 'all' ? ['money', 'stock'] : [grp];
   const ids = new Set(filters.flatMap(f => visibleCards(f).map(c => c.id))), show = (id: string) => ids.has(id);
+  // Cartes pliables : au départ seules les 3 plus utiles sont ouvertes (argent reçu et dépensé, ventes par jour, bénéfice et pertes) ; le choix est gardé sur l'appareil
+  const DEFAULT_OPEN = ['flow', 'salesperday', 'profitloss'];
+  const [openIds, setOpenIds] = useState<string[]>(() => { try { const v = JSON.parse(localStorage.getItem('df_gestion_graph_open') || 'null'); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : DEFAULT_OPEN; } catch { return DEFAULT_OPEN; } });
+  const saveOpen = (next: string[]) => { setOpenIds(next); write('df_gestion_graph_open', JSON.stringify(next)); };
+  const allIds = [...ids];
+  const fold = { open: (id: string) => openIds.includes(id), toggle: (id: string) => saveOpen(openIds.includes(id) ? openIds.filter(x => x !== id) : [...openIds, id]) };
+  const allOpen = allIds.length > 0 && allIds.every(id => openIds.includes(id));
   const GROUPS: { id: 'all' | 'money' | 'stock'; fr: string; en: string }[] = [{ id: 'all', fr: 'Tout', en: 'All' }, { id: 'money', fr: 'Argent', en: 'Money' }, { id: 'stock', fr: 'Stock', en: 'Stock' }];
   return (
     <div className="max-w-7xl mx-auto px-2 sm:px-3 py-3 space-y-3" data-gestion-graphs>
@@ -63,10 +71,15 @@ export const GestionGraphs: React.FC = () => {
           </label>
         )}
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-stretch">
+      <div className="flex justify-end">
+        <button type="button" onClick={() => saveOpen(allOpen ? [] : allIds)} data-graph-fold-all className="min-h-[40px] px-3 rounded-lg border border-slate-700 bg-slate-900/60 text-slate-200 text-sm font-semibold">{allOpen ? t('Tout fermer', 'Close all') : t('Tout ouvrir', 'Open all')}</button>
+      </div>
+      <GraphFoldContext.Provider value={fold}>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
         {isAdmin && <GraphsMoney g={g} range={range} anchor={anchor} today={today} lang={l} show={show} />}
         <GraphsStock range={range} today={today} lang={l} spaceId={spaceId} show={show} />
       </div>
+      </GraphFoldContext.Provider>
     </div>
   );
 };
