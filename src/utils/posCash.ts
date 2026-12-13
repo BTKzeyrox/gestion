@@ -15,7 +15,9 @@ export function quickCashAmounts(due: number): number[] {
   const total = Math.max(0, Math.round(Number(due) || 0));
   if (total <= 0) return [];
   const steps = total < 5000 ? [2000, 5000, 10000] : [5000, 10000, 20000];
-  return [...new Set([total, ...steps.map(step => Math.ceil(total / step) * step)])]
+  // Total « rond » (5 000, 10 000…) : le client ajoute souvent une petite pièce pour faciliter la monnaie (5 000 → 6 000), en plus du billet suivant.
+  const extra = total >= 5000 && total % 5000 === 0 ? [total + 1000] : [];
+  return [...new Set([total, ...extra, ...steps.map(step => Math.ceil(total / step) * step)])]
     .filter(x => x >= total && x <= MAX_AMOUNT)
     .slice(0, 4);
 }

@@ -59,6 +59,7 @@ ok(agree, 'cashStatus (ce qu\'on voit) et changeDue (ce qui valide la vente) son
 ok(JSON.stringify(quickCashAmounts(7500)) === '[7500,10000,20000]', '7 500 : Exact, 10 000 et 20 000 proposés');
 ok(JSON.stringify(quickCashAmounts(1700)) === '[1700,2000,5000,10000]', '1 700 : Exact, 2 000, 5 000 et 10 000 proposés');
 ok(JSON.stringify(quickCashAmounts(23000)) === '[23000,25000,30000,40000]', '23 000 : montants totaux composables proposés');
+ok(JSON.stringify(quickCashAmounts(5000)) === '[5000,6000,10000,20000]', '5 000 : Exact, 6 000, 10 000 et 20 000 proposés');
 ok(quickCashAmounts(0).length === 0 && quickCashAmounts(-1).length === 0, 'total nul ou négatif : aucun montant rapide');
 
 // --- câblage dans la fenêtre de paiement ---
