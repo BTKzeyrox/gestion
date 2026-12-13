@@ -58,7 +58,7 @@ export const PosHoldQuantity: React.FC<Props> = ({ product, stock, inCart, onSte
               ) : (
                 <div className="flex items-center gap-1.5">
                   <h2 className="text-lg font-bold truncate" data-pos-hold-name>{product.name}</h2>
-                  {onRename && <button type="button" onClick={() => { setName(product.name); setEditName(true); }} aria-label={t('Renommer le produit', 'Rename the product')} data-pos-hold-rename className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-300"><Pencil className="w-4 h-4" /></button>}
+                  {onRename && <button type="button" onClick={() => { setName(product.name); setEditName(true); }} aria-label={t('Renommer le produit', 'Rename the product')} data-pos-hold-rename className="min-h-[36px] px-2 rounded-lg border border-slate-600 flex items-center gap-1 text-xs font-semibold text-slate-200 shrink-0"><Pencil className="w-3.5 h-3.5" />{t('Renommer', 'Rename')}</button>}
                 </div>
               )}
               <p className="text-sm text-slate-300">{formatCurrencyAr(product.sell_price_ar)} / {product.unit} · {t(`Stock : ${stock}`, `Stock: ${stock}`)}</p>
