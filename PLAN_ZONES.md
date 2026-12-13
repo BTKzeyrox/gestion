@@ -41,3 +41,7 @@ Décidé avec BTK le 11/12/2026. L'ancien plan (étages, cubes, boîtes) est ret
 - La Caisse du responsable (`views/admin/PosPage.tsx`) a les mêmes zones que celle du Vendeur, pour le stockage qui vend : barre des zones, glissement en grille, pincement (ou pincement du pavé tactile), et un bouton « Plan » qui ouvre le plan en plein écran (le même éditeur que Réglages → Zones du Vendeur : le responsable peut y créer, déplacer, bloquer ou supprimer des zones).
 - « Accueil » seule (aucune autre zone) = la Caisse reste comme avant. Une zone bloquée : ses produits ne se vendent pas. En recherche : tous les produits, toutes zones.
 - Contrôlé par : `npm run check:zone-plan`.
+
+## Pincement sur mobile : événements tactiles
+- Le pincement lit les événements **tactiles** (`touchstart`/`touchmove`), pas les événements « pointeur ». Sur mobile, dès que deux doigts bougent un peu en vertical, le navigateur croit à un défilement et envoie `pointercancel` : le geste était perdu avant d'être détecté. Les événements tactiles, eux, continuent d'arriver.
+- Contrôlé par : `npm run test:dom:pinch-plan` (essai manuel, jsdom) et `npm run check:zone-plan`.

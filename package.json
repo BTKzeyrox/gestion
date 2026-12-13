@@ -350,7 +350,8 @@
     "check:poll-kinds": "npx --yes tsx scripts/check-poll-kinds.ts",
     "check:assistant-mission": "npx --yes tsx scripts/check-assistant-mission.ts",
     "check:assistant-extras": "npx --yes tsx scripts/check-assistant-extras.ts",
-    "check:poll": "npx --yes tsx scripts/check-poll.ts"
+    "check:poll": "npx --yes tsx scripts/check-poll.ts",
+    "test:dom:pinch-plan": "npm i --no-save --no-audit --no-fund jsdom && node scripts/manual/run-dom.mjs pinch-plan-dom"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
