@@ -6,7 +6,7 @@ import { db } from '../db/store';
 import { useApp } from '../context/AppContext';
 import { todayMada } from '../utils/stats';
 import { formatCurrencyAr } from '../utils/formatUtils';
-import { productRoutine, readMuted, toggleMuted, type RoutineRow } from '../utils/productRoutine';
+import { DEFAULT_CFG, productRoutine, readCfg, readMuted, toggleMuted, writeCfg, type RoutineCfg, type RoutineRow } from '../utils/productRoutine';
 
 const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
 
@@ -17,8 +17,9 @@ export const GestionAnalyse: React.FC = () => {
   const [, force] = useState(0);
   useEffect(() => db.subscribe(() => force(n => n + 1)), []);
   const [muted, setMuted] = useState<Set<string>>(readMuted);
+  const [cfg, setCfg] = useState<RoutineCfg>(readCfg);
   const today = todayMada();
-  const rows = useMemo(() => productRoutine(db.getProducts(), db.getStockMoves(), today), [db.getProducts(), db.getStockMoves(), today]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = useMemo(() => productRoutine(db.getProducts(), db.getStockMoves(), today, cfg), [db.getProducts(), db.getStockMoves(), today, cfg]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = rows.filter(r => !muted.has(r.product.id));
   const restock = live.filter(r => r.restock).sort((a, b) => (a.stockDays ?? -1) - (b.stockDays ?? -1));
   const stars = live.filter(r => r.cls === 'star' && !r.restock);
@@ -56,6 +57,19 @@ export const GestionAnalyse: React.FC = () => {
       <Section id="stars" tone="text-emerald-300" title={t('Stars (se vendent vite)', 'Stars (sell fast)')} help={t('Une vente au moins toutes les semaines.', 'At least one sale every week.')} list={stars} info={r => `${rhythm(r)} · ${since(r)}`} />
       <Section id="rare" tone="text-sky-300" title={t('Vendent rarement (normal)', 'Sell rarely (normal)')} help={t('Une vente tous les mois ou plus, dans leur rythme : pas d\'alerte.', 'A sale every month or more, within their pace: no alert.')} list={rare} info={r => `${rhythm(r)} · ${since(r)}`} />
       <Section id="watch" tone="text-slate-200" title={t('Nouveaux / à surveiller', 'New / to watch')} help={t('Pas assez de ventes pour juger. Aucune alerte avant 4 mois sans vente.', 'Not enough sales to judge. No alert before 4 months without a sale.')} list={watch} info={r => since(r)} />
+      <details className="bg-[#0f1722] border rounded-xl border-slate-700" data-routine-settings>
+        <summary className="px-3 py-3 min-h-[44px] text-sm font-bold text-white cursor-pointer">{t('Réglages de l\'analyse', 'Analysis settings')}</summary>
+        <div className="px-3 pb-3 space-y-3">
+          <p className="text-xs text-slate-400">{t('Gardés sur cet appareil. Plus le chiffre est grand, moins il y a d\'alertes.', 'Kept on this device. The bigger the number, the fewer alerts.')}</p>
+          {([['lateFactor', t('« En retard » après … fois le rythme habituel', '“Late” after … times the usual pace'), 0.5], ['lateMin', t('Jamais « en retard » avant … jours', 'Never “late” before … days'), 1], ['restockDays', t('« À racheter » sous … jours de stock', '“To restock” under … days of stock'), 1]] as [keyof RoutineCfg, string, number][]).map(([k, label, step]) => (
+            <label key={k} className="flex items-center gap-3 text-sm text-slate-200">
+              <span className="flex-1">{label}</span>
+              <input type="number" inputMode="decimal" step={step} value={cfg[k]} data-routine-cfg={k} onChange={e => setCfg(writeCfg({ ...cfg, [k]: Number(e.target.value) }))} className="w-20 min-h-[44px] rounded-lg border border-slate-600 bg-slate-900/70 text-white text-center" />
+            </label>
+          ))}
+          <button type="button" onClick={() => setCfg(writeCfg({ ...DEFAULT_CFG }))} className="min-h-[44px] px-3 rounded-lg border border-slate-600 text-slate-200 text-sm">{t('Remettre les valeurs de départ', 'Reset to defaults')}</button>
+        </div>
+      </details>
       {ignored.length > 0 && <Section id="ignored" tone="text-slate-400" title={t('Alertes coupées', 'Alerts off')} help={t('Touche la cloche pour réactiver.', 'Tap the bell to turn back on.')} list={ignored} info={r => since(r)} />}
     </div>
   );

@@ -55,7 +55,10 @@ export const GestionApp: React.FC = () => {
   useEffect(() => { if (!canManagePos(user)) setGestionOn(false); }, [user]); // le droit a été retiré (ou déconnexion) : retour au site
   const pending = db.getUsers().filter(u => u.space_request).length; // demandes de changement de stockage à valider (page Produits)
   const muted = readMuted();
-  const routineTodo = productRoutine(db.getProducts(), db.getStockMoves(), todayMada()).filter(r => !muted.has(r.product.id) && (r.restock || r.cls === 'late')).length; // pastille du menu : produits à racheter ou en retard
+  const routineRows = productRoutine(db.getProducts(), db.getStockMoves(), todayMada()).filter(r => !muted.has(r.product.id));
+  const nRestock = routineRows.filter(r => r.restock).length, nLate = routineRows.filter(r => r.cls === 'late').length, routineTodo = nRestock + nLate;
+  const dayKey = todayMada();
+  const [bannerOff, setBannerOff] = useState(() => { try { return localStorage.getItem('df_routine_banner') === dayKey; } catch { return false; } }); // fermée = cachée jusqu'à demain // pastille du menu : produits à racheter ou en retard
   const posShown = page === 'caisse' || page === 'ventes';
   const [menuOpen, setMenuOpen] = useState(false);
   useBackClose(page !== 'caisse', () => go('caisse')); // « Retour » du téléphone : Produits / Graphiques / Réglages / Ventes → la Caisse (et seulement ensuite on quitte)
@@ -77,6 +80,12 @@ export const GestionApp: React.FC = () => {
       )}
       <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)} title={t('Gestion de la Caisse', 'Register management')} items={items} closeLabel={t('Fermer le menu', 'Close the menu')} logoutLabel={t('Déconnexion', 'Log out')} onLogout={logout} />
       <main className="pb-4" style={{ paddingTop: posShown ? 'calc(env(safe-area-inset-top) + 0.75rem)' : HEADER }} data-gestion-main>
+        {routineTodo > 0 && !bannerOff && !posShown && page !== 'analyse' && (
+          <div className="mx-2 sm:mx-3 lg:max-w-6xl lg:mx-auto lg:px-6 mb-2 rounded-xl border border-amber-600/60 bg-amber-900/30 text-amber-100 px-3 py-2 flex items-center gap-2" role="status" data-routine-banner>
+            <button type="button" onClick={() => go('analyse')} className="flex-1 min-h-[44px] text-left text-sm font-semibold">{nRestock > 0 ? t(`À racheter : ${nRestock}`, `To restock: ${nRestock}`) : ''}{nRestock > 0 && nLate > 0 ? ' · ' : ''}{nLate > 0 ? t(`En retard : ${nLate}`, `Late: ${nLate}`) : ''} <span className="underline font-normal">{t('Voir l\'analyse', 'See the analysis')}</span></button>
+            <button type="button" aria-label={t('Fermer jusqu\'à demain', 'Close until tomorrow')} onClick={() => { try { localStorage.setItem('df_routine_banner', dayKey); } catch { /* pas gardé */ } setBannerOff(true); }} className="min-h-[44px] min-w-[44px] text-amber-200 text-lg">×</button>
+          </div>
+        )}
         <ActingBar />
         <ErrorBoundary scope="page" key={page}>
           <Suspense fallback={<div className="p-6 text-sm text-slate-400">{t('Chargement…', 'Loading…')}</div>}>

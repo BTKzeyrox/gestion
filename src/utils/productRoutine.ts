@@ -24,7 +24,21 @@ export const NEW_DAYS = 14;            // produit « nouveau » : pas encore jug
 
 const median = (a: number[]): number => { const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
-export function productRoutine(products: Product[], moves: StockMove[], today: string): RoutineRow[] {
+// Seuils réglables (page Analyse). Gardés sur l'appareil, comme « ne plus alerter » : pas de serveur.
+export interface RoutineCfg { lateFactor: number; lateMin: number; restockDays: number }
+export const DEFAULT_CFG: RoutineCfg = { lateFactor: RHYTHM_LATE_FACTOR, lateMin: LATE_MIN_DAYS, restockDays: RESTOCK_DAYS };
+const CFG_KEY = 'df_routine_cfg';
+const clamp = (v: unknown, lo: number, hi: number, d: number): number => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+export function readCfg(): RoutineCfg {
+  try { const v = JSON.parse(localStorage.getItem(CFG_KEY) || 'null') || {}; return { lateFactor: clamp(v.lateFactor, 1.5, 6, DEFAULT_CFG.lateFactor), lateMin: clamp(v.lateMin, 7, 365, DEFAULT_CFG.lateMin), restockDays: clamp(v.restockDays, 1, 60, DEFAULT_CFG.restockDays) }; } catch { return { ...DEFAULT_CFG }; }
+}
+export function writeCfg(c: RoutineCfg): RoutineCfg {
+  const clean = { lateFactor: clamp(c.lateFactor, 1.5, 6, DEFAULT_CFG.lateFactor), lateMin: clamp(c.lateMin, 7, 365, DEFAULT_CFG.lateMin), restockDays: clamp(c.restockDays, 1, 60, DEFAULT_CFG.restockDays) };
+  try { localStorage.setItem(CFG_KEY, JSON.stringify(clean)); } catch { /* pas gardé */ }
+  return clean;
+}
+
+export function productRoutine(products: Product[], moves: StockMove[], today: string, cfg: RoutineCfg = readCfg()): RoutineRow[] {
   const qty = quantities(products, moves);
   const from = new Date(Date.parse(`${today}T00:00:00Z`) - 365 * 86400000).toISOString().slice(0, 10);
   const days = new Map<string, Map<string, number>>(); // produit → jour → quantité vendue
@@ -51,7 +65,7 @@ export function productRoutine(products: Product[], moves: StockMove[], today: s
     let cls: RoutineClass;
     if (age < NEW_DAYS && list.length < 2) cls = 'new';
     else if (rhythm === null) cls = since !== null || list.length ? 'watch' : (age > WATCH_MONTHS_DAYS && q > 0 ? 'late' : 'watch');
-    else if ((since as number) > Math.max(LATE_MIN_DAYS, RHYTHM_LATE_FACTOR * rhythm)) cls = 'late';
+    else if ((since as number) > Math.max(cfg.lateMin, cfg.lateFactor * rhythm)) cls = 'late';
     else if (rhythm > 30) cls = 'rare';
     else if (rhythm <= 7) cls = 'star';
     else cls = 'regular';
@@ -61,7 +75,7 @@ export function productRoutine(products: Product[], moves: StockMove[], today: s
     if (d) for (const [day, n] of d) if (daysBetween(day, today) <= 30) sold30 += n;
     const stockDays = sold30 > 0 ? Math.round((Math.max(0, q) / (sold30 / 30)) * 10) / 10 : null;
     const goodSeller = cls === 'star' || cls === 'regular';
-    const restock = goodSeller && (q <= 0 || (stockDays !== null && stockDays < RESTOCK_DAYS));
+    const restock = goodSeller && (q <= 0 || (stockDays !== null && stockDays < cfg.restockDays));
     return { product: p, cls, qty: q, salesDays: list.length, rhythm, last, since, restock, stockDays };
   });
 }
