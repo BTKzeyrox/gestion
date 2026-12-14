@@ -108,7 +108,9 @@ export const stockMethods = defineMethods({
     if (codeTaken(this.products, v.clean.code, id)) return { success: false, error: 'code_exists' };
     // Favori (C13 / P4) : un brouillon qui n'en parle pas (ancien écran, import…) ne le remet jamais à zéro.
     // Zone : un brouillon qui n'en parle pas garde celle du produit ; vide = retour dans « Accueil » (la clé est enlevée).
-    this.products = this.products.map(x => { if (x.id !== id) return x; const { zone_id: oldZone, zone_order: oldOrder, ...rest } = x; const zone = d.zone_id === undefined ? (oldZone ?? '') : cleanZoneId(d.zone_id); const zoneOrder = d.zone_order === undefined ? cleanOrder(oldOrder) : cleanOrder(d.zone_order); return { ...rest, ...v.clean, ...(zone ? { zone_id: zone } : {}), ...(zoneOrder ? { zone_order: zoneOrder } : {}), favorite: d.favorite === undefined ? x.favorite === true : v.clean.favorite, updated_at: new Date().toISOString() }; });
+    // Zone / numéro EFFACÉS (retour dans « Accueil », numéro vidé) : on garde un marqueur vide (zone_id: '' / zone_order: 0) jusqu'à la prochaine synchro. Le site envoie le produit ENTIER et le serveur GARDE la zone et le numéro enregistrés quand l'envoi n'en parle pas (cleanProduct) : sans ce marqueur, l'effacement ne partirait jamais et l'ancienne zone ou l'ancien numéro reviendrait.
+    const cleared = (old: unknown): boolean => old !== undefined && old !== '' && old !== 0;
+    this.products = this.products.map(x => { if (x.id !== id) return x; const { zone_id: oldZone, zone_order: oldOrder, ...rest } = x; const zone = d.zone_id === undefined ? (oldZone ?? '') : cleanZoneId(d.zone_id); const zoneOrder = d.zone_order === undefined ? cleanOrder(oldOrder) : cleanOrder(d.zone_order); return { ...rest, ...v.clean, ...(zone ? { zone_id: zone } : cleared(oldZone) ? { zone_id: '' } : {}), ...(zoneOrder ? { zone_order: zoneOrder } : cleared(oldOrder) ? { zone_order: 0 } : {}), favorite: d.favorite === undefined ? x.favorite === true : v.clean.favorite, updated_at: new Date().toISOString() }; });
     this.notify();
     return { success: true };
   },

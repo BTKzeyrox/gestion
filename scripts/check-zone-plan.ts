@@ -198,5 +198,32 @@ ok(bad === 0, 'au hasard (3000 suites de 25 actions) : « Accueil » existe touj
   ok(/onAssigned=\{\(\) => \{ void loadProducts\(\); \}\}/.test(seller) && /onAssigned=\{\(\) => \{ void db\.refreshNow\(\); \}\}/.test(adminPage), 'après un changement, la page vendeur et la Caisse du responsable rechargent leurs produits');
 }
 
+// ---- Effacer la zone ou le numéro d'un produit doit AUSSI arriver au serveur (il garde l'enregistré quand l'envoi n'en parle pas) ----
+{
+  const { transformSync } = await import('esbuild');
+  const apiSrc = fs.readFileSync('supabase/functions/df-api/index.ts', 'utf8');
+  const a = apiSrc.indexOf('const STOCK_MAX_QTY'), fnA = apiSrc.indexOf('function cleanProduct('), b = apiSrc.indexOf('\n}\n', fnA) + 3;
+  const { cleanProduct } = new Function(transformSync(`${apiSrc.slice(a, b)}\nreturn { cleanProduct };`, { loader: 'ts', target: 'es2022' }).code)();
+  (db as any).currentUser = { id: 'a1', role: 'admin', name: 'Admin' };
+  const draft = { name: 'Sucre test', sell_price: 100, storage_id: 'main' };
+  const made = db.addProduct({ ...draft, zone_id: 'z1', zone_order: 3 });
+  const rec = (): any => JSON.parse(JSON.stringify(db.getProducts().find(x => x.id === made.id)));
+  let srv: any = cleanProduct(rec(), null, 'a1', 'now').save;
+  ok(srv.zone_id === 'z1' && srv.zone_order === 3, 'serveur : un produit créé avec une zone et un numéro les garde');
+  const push = () => { srv = cleanProduct(rec(), srv, 'a1', 'now').save; return srv; };
+  db.updateProduct(made.id!, { ...draft }); push();
+  ok(srv.zone_id === 'z1' && srv.zone_order === 3, 'serveur : un ancien écran qui n\'en parle pas ne les efface pas');
+  db.updateProduct(made.id!, { ...draft, zone_id: 'z1', zone_order: 0 }); push();
+  ok(srv.zone_id === 'z1' && srv.zone_order === undefined, 'serveur : numéro effacé dans la fiche = effacé aussi sur le serveur (la zone reste)');
+  db.updateProduct(made.id!, { ...draft, zone_id: 'z1', zone_order: 5 }); push();
+  db.updateProduct(made.id!, { ...draft, zone_id: '', zone_order: 5 }); push();
+  ok(srv.zone_id === undefined && srv.zone_order === 5, 'serveur : retour dans « Accueil » = zone effacée aussi sur le serveur (le numéro reste)');
+  db.updateProduct(made.id!, { ...draft, zone_id: '', zone_order: 0 });
+  ok(rec().zone_order === 0 && !('zone_id' in rec()), 'site : le 0 reste noté jusqu\'à la prochaine synchro');
+  push(); db.updateProduct(made.id!, { ...draft, zone_id: '', zone_order: 0 });
+  ok(!('zone_order' in rec()) && !('zone_id' in rec()), 'site : déjà effacé, plus aucun marqueur');
+  ok(db.getProducts().find(x => x.id === made.id)!.zone_order !== 5, 'site : le numéro effacé n\'est plus lu comme un numéro');
+}
+
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 if (fails) process.exit(1);
