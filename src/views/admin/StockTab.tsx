@@ -17,6 +17,7 @@ import { productNavId, STORAGE_FLASH_MS } from '../../utils/storageNav';
 import type { Product, StockMoveType } from '../../types';
 import { SafeImage } from '../../components/SafeImage';
 import { fb } from '../../utils/actionFeedback';
+import { productRoutine, readMuted, type RoutineClass } from '../../utils/productRoutine';
 import { useZoneGrid } from '../../utils/useZoneGrid';
 import { ZoneOrderField, ZonePicker } from '../../components/ZonePicker';
 import { cleanOrder, zonesInOrder } from '../../utils/zonePlan';
@@ -25,7 +26,7 @@ import { cleanOrder, zonesInOrder } from '../../utils/zonePlan';
 // La quantité n'est JAMAIS saisie : on ajoute une entrée, une sortie ou un ajustement, et le total se recalcule.
 interface Props { lang: 'fr' | 'en'; initialFilter?: StockFilter; spaceId?: string }
 interface ProductEditor { id?: string; name: string; category: string; unit: string; buy: string; sell: string; threshold: string; qty: string; photo: string; code: string; favorite: boolean; space: string; zone: string; order: string }
-export type StockFilter = 'all' | 'low' | 'empty';
+export type StockFilter = 'all' | 'low' | 'empty' | 'restock' | 'late' | 'star';
 const NEW_CAT = '__new__';
 const NONE_CAT = '__none__';
 const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -64,6 +65,9 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
   const spaceLabel = (p: Product): string => db.getStockSpaces().find(sp => sp.id === productStorage(p))?.name ?? '';
   const today = todayMada();
   const rows = useMemo(() => stockRows(products, moves), [products, moves]);
+  const routine = useMemo(() => new Map(productRoutine(products, moves, today).map(x => [x.product.id, x])), [products, moves, today]); // rythme de vente de chaque produit (utils/productRoutine.ts)
+  const muted = readMuted();
+  const rcount = (k: 'restock' | 'late' | 'star') => rows.filter(r => { const x = routine.get(r.product.id); return !!x && !muted.has(r.product.id) && (k === 'restock' ? x.restock : k === 'late' ? x.cls === 'late' : x.cls === 'star'); }).length;
   const total = stockValue(rows);
   const sellTotal = stockSellValue(rows), noBuy = withoutBuyPrice(rows);
   const red = rows.filter(r => r.low).length;
@@ -74,9 +78,9 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
   const catValue = pEdit ? (catOptions.find(c => categoryKey(c) === categoryKey(pEdit.category)) ?? '') : '';
   const shown = useMemo(() => {
     const k = norm(query);
-    const list = rows.filter(r => (filter === 'all' || (filter === 'empty' ? r.empty : r.low && !r.empty)) && (!catFilter || (catFilter === NONE_CAT ? !r.product.category.trim() : categoryKey(r.product.category) === categoryKey(catFilter))) && (!k || norm(r.product.name).includes(k) || norm(r.product.category).includes(k) || norm(r.product.code || '').includes(k)));
+    const list = rows.filter(r => (filter === 'all' || (filter === 'empty' ? r.empty : filter === 'low' ? r.low && !r.empty : filter === 'restock' ? !!routine.get(r.product.id)?.restock : filter === 'late' ? routine.get(r.product.id)?.cls === 'late' : routine.get(r.product.id)?.cls === 'star')) && (!catFilter || (catFilter === NONE_CAT ? !r.product.category.trim() : categoryKey(r.product.category) === categoryKey(catFilter))) && (!k || norm(r.product.name).includes(k) || norm(r.product.category).includes(k) || norm(r.product.code || '').includes(k)));
     return sortBy === 'qty' ? [...list].sort((a, b) => a.qty - b.qty || a.product.name.localeCompare(b.product.name)) : list;
-  }, [rows, query, filter, sortBy, catFilter]);
+  }, [rows, query, filter, sortBy, catFilter, routine]);
   const soon = useMemo(() => runOutSoon(rows, moves, today), [rows, moves, today]);
   const ar = (n: number) => formatCurrencyAr(n);
 
@@ -207,7 +211,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
             {catOptions.map(c => <option key={c} value={c}>{c}</option>)}
           </select>
           <div className="flex flex-wrap items-center gap-1.5">
-            <FilterBar label={t('Filtrer', 'Filter')} active={filter} onChange={setFilter} filters={([['all', t('Tous', 'All'), rows.length], ['low', t('Stock bas', 'Low'), lowCount], ['empty', t('Épuisés', 'Out'), emptyCount]] as [StockFilter, string, number][]).map(([id, label, count]) => ({ id, label, count }))} />
+            <FilterBar label={t('Filtrer', 'Filter')} active={filter} onChange={setFilter} filters={([['all', t('Tous', 'All'), rows.length], ['low', t('Stock bas', 'Low'), lowCount], ['empty', t('Épuisés', 'Out'), emptyCount], ['restock', t('À racheter', 'To restock'), rcount('restock')], ['late', t('En retard', 'Late'), rcount('late')], ['star', t('Stars', 'Stars'), rcount('star')]] as [StockFilter, string, number][]).map(([id, label, count]) => ({ id, label, count }))} />
             <button type="button" aria-pressed={sortBy === 'qty'} onClick={() => setSortBy(sortBy === 'name' ? 'qty' : 'name')} className="min-h-[44px] px-3 rounded-lg border border-slate-700 text-slate-300 text-sm ml-auto">{sortBy === 'name' ? t('Tri : nom', 'Sort: name') : t('Tri : moins en stock', 'Sort: lowest first')}</button>
           </div>
         </div>
@@ -233,6 +237,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
                       <div className="text-[11px] text-slate-400 truncate">
                         {p.buy_price_ar > 0 ? `${t('Valeur', 'Value')} ${ar(r.value)}` : `${t('Valeur de vente', 'Sale value')} ${ar(sellValueOf(r))}`}{all ? ` · ${spaceLabel(p)}` : ''}{p.alert_threshold > 0 ? ` · ${t('seuil', 'threshold')} ${num(p.alert_threshold)}` : ''}
                         {r.low && <span className="text-rose-400 font-semibold"> · {r.empty ? t('en rupture', 'out of stock') : t('stock bas', 'low stock')}</span>}
+                        {(() => { const x = routine.get(p.id); if (!x) return null; const lab: Partial<Record<RoutineClass, [string, string, string]>> = { star: ['Star', 'Star', 'text-emerald-300'], late: ['En retard', 'Late', 'text-red-300'], rare: ['Vend rarement', 'Sells rarely', 'text-sky-300'], new: ['Nouveau', 'New', 'text-slate-300'] }; const c = x.restock ? ['À racheter', 'To restock', 'text-amber-300'] : lab[x.cls]; return c ? <span className={`${c[2]} font-semibold`} data-routine-pill> · {t(c[0], c[1])}</span> : null; })()}
                       </div>
                     </div>
                     <div className={`text-sm font-bold whitespace-nowrap ${r.low ? 'text-rose-400' : 'text-white'}`}>{num(r.qty)} <span className="text-[11px] font-normal text-slate-400">{p.unit}</span></div>
