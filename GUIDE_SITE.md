@@ -1027,6 +1027,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `CalendarView.tsx` | Page Calendrier : le responsable voit tous les employés (mois, résumé, détail d'un jour) ; un employé voit son propre calendrier. |
 | `FeedView.tsx` | Page Actualités : fil de publications avec images, fichiers, réactions, commentaires, épinglage, partage et validation des publications. |
 | `GestionApp.tsx` | Application PLEIN ÉCRAN du gestionnaire : Caisse, Ventes, Produits et stock, Graphiques, Réglages (avec sous-menus). Séparée du site : pas de menu du site, pas de messagerie, pas de visite guidée. |
+| `GestionExpenses.tsx` | Page « Dépenses » de l'application plein écran du gestionnaire : la liste DÉTAILLÉE de l'argent qui sort (et de celui qui rentre), avec l'heure, la catégorie, la note et le montant, jour par jour. |
 | `GestionGraphs.tsx` | Graphiques de l'application plein écran du gestionnaire : seulement ce qui touche la Caisse et le stock (Argent : ventes, bénéfice, pertes ; Stock : valeur, produits qui sortent). Pas de graphiques des missions. |
 | `GestionSettings.tsx` | Réglages de l'application plein écran du gestionnaire : un sous-menu (Affichage, Conditions, Compte, Aide), chaque sous-menu sur SA page. Séparé des Réglages du site. |
 | `LoginView.tsx` | Écran de connexion : identifiant et mot de passe, code de sécurité en double étape, demande de compte et mot de passe oublié. |

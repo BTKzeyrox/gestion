@@ -3,7 +3,7 @@
 // Menu : un bouton « trois barres » ouvre un panneau (components/SideMenu.tsx) avec les 5 pages et « Déconnexion » en bas. La Caisse reste montée quand on change de page : le ticket en cours n'est jamais perdu. Sur Caisse et Ventes, le bouton est sur la même ligne que la recherche et la calculatrice (pas d'en-tête, comme la Caisse du vendeur) ; les autres pages ont un petit en-tête. « Retour au site » est dans le menu (et dans Réglages › Compte).
 import { useBackClose } from '../utils/useBackClose';
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { BarChart3, ArrowLeft, Package, Receipt, Settings, ShoppingCart } from 'lucide-react';
+import { BarChart3, ArrowLeft, Package, Receipt, Settings, ShoppingCart, Wallet } from 'lucide-react';
 import { SideMenu, SideMenuButton } from '../components/SideMenu';
 import { askConfirm } from '../components/ConfirmModal';
 import { db } from '../db/store';
@@ -17,6 +17,7 @@ import { canManagePos, readGestionPage, setGestionOn, writeGestionPage, type Ges
 
 const PosPage = lazy(() => import('./admin/PosPage').then(m => ({ default: m.PosPage })));
 const StoragePage = lazy(() => import('./admin/StoragePage').then(m => ({ default: m.StoragePage })));
+const GestionExpenses = lazy(() => import('./GestionExpenses').then(m => ({ default: m.GestionExpenses })));
 const GestionGraphs = lazy(() => import('./GestionGraphs').then(m => ({ default: m.GestionGraphs })));
 const GestionSettings = lazy(() => import('./GestionSettings').then(m => ({ default: m.GestionSettings })));
 
@@ -25,6 +26,7 @@ const NAV: { id: GestionPage; fr: string; en: string; icon: React.ComponentType<
   { id: 'caisse', fr: 'Caisse', en: 'Register', icon: ShoppingCart },
   { id: 'ventes', fr: 'Ventes', en: 'Sales', icon: Receipt },
   { id: 'produits', fr: 'Produits', en: 'Products', icon: Package },
+  { id: 'depenses', fr: 'Dépenses', en: 'Expenses', icon: Wallet },
   { id: 'graphiques', fr: 'Graphiques', en: 'Charts', icon: BarChart3 },
   { id: 'reglages', fr: 'Réglages', en: 'Settings', icon: Settings },
 ];
@@ -51,7 +53,7 @@ export const GestionApp: React.FC = () => {
   const posShown = page === 'caisse' || page === 'ventes';
   const [menuOpen, setMenuOpen] = useState(false);
   useBackClose(page !== 'caisse', () => go('caisse')); // « Retour » du téléphone : Produits / Graphiques / Réglages / Ventes → la Caisse (et seulement ensuite on quitte)
-  const pageItems = NAV.map(x => ({ id: x.id, label: l === 'en' ? x.en : x.fr, icon: x.icon, on: page === x.id, badge: x.id === 'produits' ? pending : 0, onClick: () => go(x.id) }));
+  const pageItems = NAV.filter(x => x.id !== 'depenses' || user?.role === 'admin').map(x => ({ id: x.id, label: l === 'en' ? x.en : x.fr, icon: x.icon, on: page === x.id, badge: x.id === 'produits' ? pending : 0, onClick: () => go(x.id) }));
   const items = [...pageItems, { id: 'back', label: t('Retour au site', 'Back to the site'), icon: ArrowLeft, onClick: () => setGestionOn(false) }];
   const current = pageItems.find(x => x.id === page);
   const menuButton = <SideMenuButton onClick={() => setMenuOpen(true)} open={menuOpen} label={t('Ouvrir le menu', 'Open the menu')} />;
@@ -74,6 +76,7 @@ export const GestionApp: React.FC = () => {
           <Suspense fallback={<div className="p-6 text-sm text-slate-400">{t('Chargement…', 'Loading…')}</div>}>
             {seen.has('caisse') || seen.has('ventes') ? <div hidden={!posShown} data-gestion-page="caisse" className="px-1 sm:px-2"><PosPage forceTab={forceTab} menu={menuButton} /></div> : null}
             {seen.has('produits') && <div hidden={page !== 'produits'} data-gestion-page="produits" className="lg:max-w-6xl lg:mx-auto lg:px-6 lg:pt-4"><StoragePage /></div>}
+            {page === 'depenses' && <div data-gestion-page="depenses" className="lg:max-w-6xl lg:mx-auto lg:px-6 lg:pt-4"><GestionExpenses /></div>}
             {page === 'graphiques' && <div data-gestion-page="graphiques" className="lg:max-w-6xl lg:mx-auto lg:px-6 lg:pt-4"><GestionGraphs /></div>}
             {page === 'reglages' && <div data-gestion-page="reglages" className="lg:max-w-6xl lg:mx-auto lg:px-6 lg:pt-4"><GestionSettings /></div>}
           </Suspense>
