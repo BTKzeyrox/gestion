@@ -1,12 +1,14 @@
 // Réglages de la Caisse → « Zones » : la VUE PLAN (toute la grille d'un coup, un toucher ouvre la zone sur la page de vente) et la MODIFICATION du plan
 // (ajouter ou enlever une ligne ou une colonne ; créer, déplacer, renommer, colorer, bloquer ou supprimer une zone). « Accueil » ne se supprime ni ne se bloque.
 // Chaque changement est enregistré tout de suite par le serveur (route pos-plan-save, avec la version de départ) ; sans réseau ou refusé : rien ne change à l'écran.
-// Règles : utils/zonePlan.ts. Utilisé par : views/PosSellerPage.tsx. Contrôlé par : npm run check:zone-plan.
+// « Produits de la zone » (mode Modifier) : la liste des produits de la zone choisie, avec un numéro dans la zone (les numérotés d'abord, `sortInZone`) et un choix de zone pour les déplacer, un par un ou plusieurs cochés d'un coup (db.posZoneAssign = route pos-zone-assign, tout ou rien ; sans réseau : rien ne change).
+// Règles : utils/zonePlan.ts, utils/zoneView.ts. Utilisé par : views/PosSellerPage.tsx, views/admin/PosPage.tsx. Contrôlé par : npm run check:zone-plan.
 import React, { useEffect, useRef, useState } from 'react';
 import { Lock, Move, Plus, Trash2 } from 'lucide-react';
 import { db } from '../../db/store';
 import { PosSettingsAction, PosSettingsSection } from './PosSettingsPage';
 import { readZoneCache, writeZoneCache } from '../../utils/useZoneGrid';
+import { sortInZone } from '../../utils/zoneView';
 import {
   HOME_ID, ZONE_COLORS, addCol, addRow, addZone, defaultGrid, finishName, moveZone, recolorZone, removeCol, removeRow, removeZone, renameZone, setBlocked, slotOf, zoneById, zoneFor,
   type ZoneGrid,
@@ -16,7 +18,74 @@ type T = (fr: string, en: string) => string;
 const textOn = (hex: string): string => { const n = parseInt(hex.slice(1), 16); const l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; return l > 0.6 ? '#0f172a' : '#ffffff'; };
 const ctl = 'min-h-[44px] px-3 rounded-xl border border-slate-600 bg-slate-900/60 text-sm font-semibold text-slate-100 disabled:opacity-40 flex items-center justify-center gap-1';
 
-export const PosZonePlanEditor: React.FC<{ storageId: string | null; storageName?: string; products: { id: string; zone_id?: string }[]; onOpenZone: (zoneId: string) => void; t: T }> = ({ storageId, storageName, products, onOpenZone, t }) => {
+type PZ = { id: string; name?: string; zone_id?: string; zone_order?: number };
+
+/** La liste des produits d'UNE zone : numéro dans la zone, déplacement vers une autre zone, plusieurs d'un coup. */
+const ZoneProductsPanel: React.FC<{ storageId: string; grid: ZoneGrid; zoneId: string; products: PZ[]; onAssigned: () => void; t: T }> = ({ storageId, grid, zoneId, products, onAssigned, t }) => {
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  useEffect(() => { setPicked(new Set()); setMsg(''); }, [zoneId]);
+  const list = sortInZone(products.filter(p => zoneFor(grid, p.zone_id) === zoneId));
+  const run = async (items: { product_id: string; zone_id?: string | null; order?: number | null }[]): Promise<void> => {
+    if (busy) return;
+    if (items.length > 50) { setMsg(t('50 produits au plus à la fois.', '50 products at most at a time.')); return; }
+    setBusy(true); setMsg('');
+    let ok = false;
+    try { ok = (await db.posZoneAssign(storageId, items)).ok; } catch { ok = false; }
+    setBusy(false);
+    if (!ok) { setMsg(t('Pas enregistré (réseau ou droits) : rien n\'a changé.', 'Not saved (network or rights): nothing changed.')); return; }
+    setPicked(new Set()); onAssigned();
+  };
+  const toggle = (id: string) => setPicked(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const setNumber = (p: PZ, raw: string) => {
+    const v = raw.trim();
+    if (v === '') { if (p.zone_order !== undefined) void run([{ product_id: p.id, order: null }]); return; }
+    const n = Number(v);
+    if (!/^\d{1,4}$/.test(v) || n < 1 || n > 9999) { setMsg(t('Le numéro va de 1 à 9999.', 'The number goes from 1 to 9999.')); return; }
+    if (n !== p.zone_order) void run([{ product_id: p.id, order: n }]);
+  };
+  const zoneSelect = (value: string, onPick: (zoneId: string) => void, label: string, disabled?: boolean) => (
+    <select value={value} disabled={busy || disabled} aria-label={label} onChange={e => { if (e.target.value) onPick(e.target.value); }}
+      className="min-h-[44px] rounded-xl border border-slate-700 bg-slate-900/60 px-2 text-sm text-white max-w-[9rem]">
+      {value === '' && <option value="">{label}</option>}
+      {grid.zones.map(z => <option key={z.id} value={z.id}>{z.name}</option>)}
+    </select>
+  );
+  return (
+    <PosSettingsSection title={t('Produits de la zone', 'Products of the zone')} data="data-pos-zone-products">
+      <PosSettingsAction data="data-pos-zone-products-toggle" onClick={() => setOpen(o => !o)}>{open ? t('Masquer la liste', 'Hide the list') : t(`Voir les ${list.length} produits de la zone`, `Show the zone's ${list.length} products`)}</PosSettingsAction>
+      {open && (
+        <div className="space-y-2">
+          {list.length === 0 && <p className="text-sm text-slate-400">{t('Aucun produit dans cette zone.', 'No product in this zone.')}</p>}
+          {list.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2" data-pos-zone-bulk>
+              <button type="button" onClick={() => setPicked(picked.size === list.length ? new Set() : new Set(list.map(p => p.id)))} className={ctl}>{picked.size === list.length ? t('Tout décocher', 'Untick all') : t('Tout cocher', 'Tick all')}</button>
+              {zoneSelect('', zid => { void run([...picked].map(id => ({ product_id: id, zone_id: zid }))); }, t(`Déplacer les ${picked.size} cochés vers…`, `Move the ${picked.size} ticked to…`), picked.size === 0)}
+            </div>
+          )}
+          <ul className="space-y-1" data-pos-zone-product-list>
+            {list.map(p => (
+              <li key={`${p.id}-${p.zone_order ?? ''}`} className="flex items-center gap-2 rounded-xl bg-slate-900/40 px-2" data-pos-zone-product={p.id}>
+                <input type="checkbox" checked={picked.has(p.id)} onChange={() => toggle(p.id)} aria-label={t(`Cocher ${p.name ?? ''}`, `Tick ${p.name ?? ''}`)} className="w-6 h-6 shrink-0" />
+                <span className="flex-1 min-w-0 truncate text-sm text-white">{p.name ?? p.id}</span>
+                <input defaultValue={p.zone_order ?? ''} inputMode="numeric" maxLength={4} placeholder="—" disabled={busy} aria-label={t(`Numéro de ${p.name ?? ''} dans la zone`, `Number of ${p.name ?? ''} in the zone`)} data-pos-zone-order
+                  onBlur={e => setNumber(p, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+                  className="w-16 min-h-[44px] rounded-xl border border-slate-700 bg-slate-900/60 px-2 text-center text-white" />
+                {zoneSelect(zoneId, zid => { if (zid !== zoneId) void run([{ product_id: p.id, zone_id: zid }]); }, t('Zone', 'Zone'))}
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-slate-400">{t('Les produits numérotés passent en premier (1, 2, 3…), puis les autres par nom. Changer la zone d\'un produit le déplace tout de suite.', 'Numbered products come first (1, 2, 3…), then the others by name. Changing a product\'s zone moves it right away.')}</p>
+        </div>
+      )}
+      {msg && <p role="alert" className="text-sm text-amber-300" data-pos-zone-products-msg>{msg}</p>}
+    </PosSettingsSection>
+  );
+};
+
+export const PosZonePlanEditor: React.FC<{ storageId: string | null; storageName?: string; products: PZ[]; onOpenZone: (zoneId: string) => void; onAssigned?: () => void; t: T }> = ({ storageId, storageName, products, onOpenZone, onAssigned, t }) => {
   const [grid, setGrid] = useState<ZoneGrid>(() => (storageId ? readZoneCache(storageId) : defaultGrid()));
   const [version, setVersion] = useState(0);
   const [loaded, setLoaded] = useState<'loading' | 'ready' | 'offline'>('loading');
@@ -159,6 +228,9 @@ export const PosZonePlanEditor: React.FC<{ storageId: string | null; storageName
             </>
           )}
         </PosSettingsSection>
+      )}
+      {mode === 'edit' && canEdit && storageId && selZone && selId && !moving && (
+        <ZoneProductsPanel storageId={storageId} grid={grid} zoneId={selId} products={products} onAssigned={onAssigned ?? (() => undefined)} t={t} />
       )}
     </div>
   );

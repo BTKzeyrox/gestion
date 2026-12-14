@@ -35,7 +35,7 @@ export const isBlockedProduct = (g: ZoneGrid, p: ZoneProduct | undefined): boole
 export const zoneNameOf = (g: ZoneGrid, p: ZoneProduct): string => zoneById(g, zoneFor(g, p.zone_id))?.name ?? '';
 
 /** Produits à chercher : pendant une recherche, tous ; sinon ceux de la vue. */
-export const productsInView = <P extends ZoneProduct>(g: ZoneGrid, view: string, products: P[], searching: boolean): P[] => (searching ? products : products.filter(p => inView(g, view, p)));
+export const productsInView = <P extends ZoneProduct>(g: ZoneGrid, view: string, products: P[], searching: boolean): P[] => (searching ? products : sortInZone(products.filter(p => inView(g, view, p)))); // dans l'ordre de la zone ; le tri choisi dans la Caisse passe avant
 
 /** Glissement dans la grille : on va vers la zone voisine dans le sens demandé (l = gauche, r = droite, u = haut, d = bas du PLAN). Au bord, vers une case vide ou une zone bloquée : on reste.
  *  « Favoris » n'est plus dans la barre (le header de la Caisse a déjà son bouton Favoris) : à gauche de la première zone, on reste. */

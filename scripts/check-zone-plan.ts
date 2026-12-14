@@ -178,5 +178,16 @@ ok(bad === 0, 'au hasard (3000 suites de 25 actions) : « Accueil » existe touj
   ok(/usePinchPlan\(/.test(page) && /rememberSettingsTab\('zones'\)/.test(page) && /gridStep\(grid, view/.test(page) && /\.\.\.pinch\.bind/.test(page), 'page de vente : le pincement ouvre le plan des zones et le glissement suit la grille');
 }
 
+// ---- « Produits de la zone » (Réglages → Zones → Modifier) et ordre des produits sur les pages de vente ----
+{
+  const g2 = Z.cleanGrid({ cols: 2, rows: 1, slots: ['home', 'a'], zones: [{ id: 'home', name: 'Accueil', color: Z.ZONE_COLORS[0], status: 'active' }, { id: 'a', name: 'Cave', color: Z.ZONE_COLORS[1], status: 'active' }] });
+  const inA = V.productsInView(g2, 'a', [{ id: 'x', name: 'Zinc', zone_id: 'a' }, { id: 'y', name: 'Acier', zone_id: 'a', zone_order: 9 }, { id: 'z', name: 'Autre', zone_id: 'home' }, { id: 'w', name: 'Bois', zone_id: 'a' }, { id: 'v', name: 'Zéro', zone_id: 'a', zone_order: 1 }], false);
+  ok(inA.map(p => p.id).join('') === 'vywx', 'une zone affiche SES produits dans l\'ordre de la zone : les numérotés d\'abord (1, 9), puis les autres par nom');
+  ok(V.productsInView(g2, 'a', [{ id: 'x', name: 'Zinc', zone_id: 'a' }, { id: 'y', name: 'Acier', zone_id: 'home' }], true).map(p => p.id).join('') === 'xy', 'en recherche : tous les produits, toutes zones, sans les trier par zone');
+  const editor = fs.readFileSync('src/components/pos/PosZonePlanEditor.tsx', 'utf8'), seller = fs.readFileSync('src/views/PosSellerPage.tsx', 'utf8'), adminPage = fs.readFileSync('src/views/admin/PosPage.tsx', 'utf8');
+  ok(/<ZoneProductsPanel storageId=\{storageId\}/.test(editor) && /db\.posZoneAssign\(storageId, items\)/.test(editor) && /sortInZone\(products\.filter/.test(editor), '« Produits de la zone » : le panneau est dans l\'éditeur du plan, trie avec sortInZone et envoie par db.posZoneAssign');
+  ok(/onAssigned=\{\(\) => \{ void loadProducts\(\); \}\}/.test(seller) && /onAssigned=\{\(\) => \{ void db\.refreshNow\(\); \}\}/.test(adminPage), 'après un changement, la page vendeur et la Caisse du responsable rechargent leurs produits');
+}
+
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 if (fails) process.exit(1);
