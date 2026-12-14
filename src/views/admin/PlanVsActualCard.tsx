@@ -8,6 +8,7 @@ import { todayMada } from '../../utils/stats';
 import { budgetVsActual, plannedExpenses, PLAN_STATUS_LABEL, type PlanLine, type PlanStatus } from '../../utils/budgetPlan';
 import { FIN_NAV } from '../../utils/financeNav';
 import { fb } from '../../utils/actionFeedback';
+import { MoneyInput } from '../../components/MoneyInput';
 
 const inputCls = 'w-full bg-[#141e2a] border border-slate-600 p-2.5 text-white font-mono text-sm focus:border-emerald-500 focus:outline-none';
 const labelCls = 'block text-slate-300 uppercase text-xs font-mono mb-1';
@@ -61,8 +62,8 @@ export const PlanVsActualCard: React.FC<{ lang: 'fr' | 'en' }> = ({ lang }) => {
       <h2 className="text-sm font-bold text-white">{t('Prévu contre réel', 'Planned vs actual')}</h2>
       <p className="text-[11px] text-slate-400">{t('Le réel est calculé : argent reçu, dépenses payées, salaires des missions validées. Le prévu des dépenses est le total des budgets par catégorie ci-dessus. Règle ici les revenus et la paie prévus chaque mois.', 'The actual is computed: money received, expenses paid, salaries of validated missions. Planned expenses are the total of the category budgets above. Set the planned monthly revenue and payroll here.')}</p>
       <div className="grid grid-cols-2 gap-3">
-        <div><label className={labelCls}>{t('Revenus prévus / mois (Ar)', 'Planned revenue / month (Ar)')}</label><input inputMode="numeric" value={rev} onChange={e => { setRev(e.target.value.replace(/[^\d]/g, '')); setMsg(null); }} className={inputCls} placeholder="0" /></div>
-        <div><label className={labelCls}>{t('Paie prévue / mois (Ar)', 'Planned payroll / month (Ar)')}</label><input inputMode="numeric" value={pay} onChange={e => { setPay(e.target.value.replace(/[^\d]/g, '')); setMsg(null); }} className={inputCls} placeholder="0" /></div>
+        <div><label className={labelCls}>{t('Revenus prévus / mois (Ar)', 'Planned revenue / month (Ar)')}</label><MoneyInput value={rev} onChange={e => { setRev(e.target.value.replace(/[^\d]/g, '')); setMsg(null); }} className={inputCls} placeholder="0" /></div>
+        <div><label className={labelCls}>{t('Paie prévue / mois (Ar)', 'Planned payroll / month (Ar)')}</label><MoneyInput value={pay} onChange={e => { setPay(e.target.value.replace(/[^\d]/g, '')); setMsg(null); }} className={inputCls} placeholder="0" /></div>
       </div>
       <div className="text-xs font-mono text-slate-400">{t('Dépenses prévues / mois (budgets par catégorie)', 'Planned expenses / month (category budgets)')} : {exp > 0 ? ar(exp) : t('aucun budget réglé', 'no budget set')}</div>
       <div className="flex items-center gap-3">

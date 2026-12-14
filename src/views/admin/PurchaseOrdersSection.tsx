@@ -14,6 +14,7 @@ import { todayMada } from '../../utils/stats';
 import { applyReceiptPrices, canCloseShort, isLate, lineTotal, planReceipt, poAbandonedQty, poHasReceipt, poReceivedValue, poTotal, remainingQty } from '../../utils/purchasing';
 import type { PurchaseOrder, PurchaseStatus } from '../../types';
 import { fb } from '../../utils/actionFeedback';
+import { MoneyInput } from '../../components/MoneyInput';
 
 // Section « Bons de commande » de la page Achats (responsable seulement).
 // Brouillon (modifiable) → Commandé (figé) → Reçu (total ou partiel : les entrées de stock et la dépense « Achats » se créent à la réception, après confirmation).
@@ -215,7 +216,7 @@ export const PurchaseOrdersSection: React.FC<{ ver: number }> = ({ ver }) => {
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <input inputMode="decimal" value={l.qty} aria-label={t('Quantité', 'Quantity')} placeholder={t('Quantité', 'Quantity')} onChange={e => setEditor({ ...editor, lines: editor.lines.map((x, j) => j === i ? { ...x, qty: e.target.value } : x) })} className={field} />
-                    <input inputMode="numeric" value={l.cost} aria-label={t('Prix par unité (Ar)', 'Price per unit (Ar)')} placeholder={t('Prix/unité (Ar)', 'Price/unit (Ar)')} onChange={e => setEditor({ ...editor, lines: editor.lines.map((x, j) => j === i ? { ...x, cost: e.target.value } : x) })} className={field} />
+                    <MoneyInput value={l.cost} aria-label={t('Prix par unité (Ar)', 'Price per unit (Ar)')} placeholder={t('Prix/unité (Ar)', 'Price/unit (Ar)')} onChange={e => setEditor({ ...editor, lines: editor.lines.map((x, j) => j === i ? { ...x, cost: e.target.value } : x) })} className={field} />
                   </div>
                 </div>
               ))}
@@ -246,7 +247,7 @@ export const PurchaseOrdersSection: React.FC<{ ver: number }> = ({ ver }) => {
                 <input inputMode="decimal" value={recv.qty[l.product_id] ?? ''} onChange={e => setRecv({ ...recv, qty: { ...recv.qty, [l.product_id]: e.target.value } })} className={`${field} mt-1`} />
                 {l.received_qty === 0 ? (
                   <span className="block mt-1">{t('Prix réel de la livraison (Ar par unité) · prix du bon :', 'Actual delivery price (Ar per unit) · order price:')} {l.unit_cost_ar}
-                    <input inputMode="numeric" value={recv.cost[l.product_id] ?? ''} onChange={e => setRecv({ ...recv, cost: { ...recv.cost, [l.product_id]: e.target.value } })} className={`${field} mt-1`} />
+                    <MoneyInput value={recv.cost[l.product_id] ?? ''} onChange={e => setRecv({ ...recv, cost: { ...recv.cost, [l.product_id]: e.target.value } })} className={`${field} mt-1`} />
                   </span>
                 ) : <span className="block mt-1 text-[11px] text-slate-500">{t('Prix déjà figé à la première réception :', 'Price already fixed at the first receipt:')} {l.unit_cost_ar} Ar</span>}
               </label>

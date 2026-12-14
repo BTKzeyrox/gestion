@@ -26,6 +26,7 @@ import type { Invoice } from '../../types';
 import { QuotesSection } from './QuotesSection';
 import { OnlineOnlyNote, useOnlineOnly } from '../../components/PendingMark';
 import { fb } from '../../utils/actionFeedback';
+import { MoneyInput } from '../../components/MoneyInput';
 
 // Page « Facturation » (responsable seulement) : liste, brouillon, émission, paiement, avoir.
 // Le numéro, le reçu et les totaux définitifs sont toujours posés par le serveur ; l'état (payée, en retard…) se calcule (src/utils/invoices.ts).
@@ -344,7 +345,7 @@ export const InvoicesView: React.FC = () => {
             <div key={i} className="grid grid-cols-12 gap-1.5 items-end">
               <input aria-label={t('Description', 'Description')} placeholder={t('Description', 'Description')} value={l.description} maxLength={200} onChange={e => patch({ lines: editor.lines.map((x, j) => j === i ? { ...x, description: e.target.value } : x) })} className={`${field} col-span-12 sm:col-span-6`} />
               <input aria-label={t('Quantité', 'Quantity')} inputMode="decimal" value={l.qty} onChange={e => patch({ lines: editor.lines.map((x, j) => j === i ? { ...x, qty: e.target.value } : x) })} className={`${field} col-span-3 sm:col-span-2`} />
-              <input aria-label={t('Prix unitaire', 'Unit price')} inputMode="numeric" value={l.price} onChange={e => patch({ lines: editor.lines.map((x, j) => j === i ? { ...x, price: e.target.value } : x) })} className={`${field} col-span-5 sm:col-span-2`} />
+              <MoneyInput aria-label={t('Prix unitaire', 'Unit price')} value={l.price} onChange={e => patch({ lines: editor.lines.map((x, j) => j === i ? { ...x, price: e.target.value } : x) })} className={`${field} col-span-5 sm:col-span-2`} />
               <span className="col-span-3 sm:col-span-1 text-right text-xs text-slate-300 pb-3">{ar(draftLines[i])}</span>
               <button type="button" aria-label={t('Retirer la ligne', 'Remove line')} onClick={fb('remove', () => patch({ lines: editor.lines.filter((_, j) => j !== i) }))} className="col-span-1 min-h-[44px] text-rose-300 cursor-pointer"><Trash2 className="w-4 h-4 mx-auto" /></button>
             </div>
@@ -365,7 +366,7 @@ export const InvoicesView: React.FC = () => {
       {pay && modal(<>
         <div className="flex items-center justify-between"><h2 className="text-base font-bold text-white">{t('Enregistrer un paiement', 'Record a payment')}</h2>{closeBtn(() => setPay(null))}</div>
         <div className="grid grid-cols-2 gap-2">
-          <label className="block text-xs text-slate-400">{t('Montant (Ar)', 'Amount (Ar)')}<input inputMode="numeric" value={pay.amount} onChange={e => setPay({ ...pay, amount: e.target.value })} className={`${field} mt-1`} /></label>
+          <label className="block text-xs text-slate-400">{t('Montant (Ar)', 'Amount (Ar)')}<MoneyInput value={pay.amount} onChange={e => setPay({ ...pay, amount: e.target.value })} className={`${field} mt-1`} /></label>
           <label className="block text-xs text-slate-400">{t('Date', 'Date')}<input type="date" value={pay.date} onChange={e => setPay({ ...pay, date: e.target.value })} className={`${field} mt-1`} /></label>
         </div>
         <label className="block text-xs text-slate-400">{t('Mode de paiement (facultatif)', 'Payment method (optional)')}<input value={pay.method} maxLength={40} placeholder={t('espèces, virement, mobile money…', 'cash, transfer, mobile money…')} onChange={e => setPay({ ...pay, method: e.target.value })} className={`${field} mt-1`} /></label>

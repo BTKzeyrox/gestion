@@ -16,6 +16,7 @@ import { PlanVsActualCard } from './PlanVsActualCard';
 import { FinanceInsights } from './FinanceInsights';
 import { OnlineOnlyNote, useOnlineOnly } from '../../components/PendingMark';
 import { fb } from '../../utils/actionFeedback';
+import { MoneyInput } from '../../components/MoneyInput';
 
 // Onglet « Finances » (responsable seulement) : paiements reçus des clients et dépenses, pour la période choisie en haut de la page.
 // Les salaires viennent des missions validées (calculés, jamais saisis) ; les avances sont des salaires versés d'avance : elles ne s'ajoutent pas.
@@ -163,7 +164,7 @@ export const FinanceTab: React.FC<Props> = ({ range, lang, salariesAr: salariesI
               <button type="button" aria-label={t('Fermer', 'Close')} onClick={() => setEditor(null)} className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>
             </div>
             <label className="block text-xs text-slate-400">{t('Montant (Ar)', 'Amount (Ar)')}
-              <input inputMode="numeric" autoFocus value={editor.amount} onChange={e => setEditor({ ...editor, amount: e.target.value })} className={`${field} mt-1`} placeholder="150 000" />
+              <MoneyInput autoFocus value={editor.amount} onChange={e => setEditor({ ...editor, amount: e.target.value })} className={`${field} mt-1`} placeholder="150 000" />
             </label>
             <label className="block text-xs text-slate-400">{t('Date', 'Date')}
               <input type="date" value={editor.date} onChange={e => setEditor({ ...editor, date: e.target.value })} className={`${field} mt-1`} />

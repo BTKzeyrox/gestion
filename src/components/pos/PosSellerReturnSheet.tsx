@@ -11,6 +11,7 @@ import { allowsDecimal } from '../../utils/pos';
 import { formatCurrencyAr } from '../../utils/formatUtils';
 import { sellerErrorText, type SellerProduct, type SellerSale } from '../../utils/posSeller';
 import { RETURN_REASONS, createOpIdKeeper, exchangeBalance, leftOf, reasonText, refundValue, returnableLines, type ReturnReasonId, type ReturnRule } from '../../utils/posSellerReturn';
+import { MoneyInput } from '../MoneyInput';
 
 type T = (fr: string, en: string) => string;
 const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
@@ -127,7 +128,7 @@ export const PosSellerReturnSheet: React.FC<{ sale: SellerSale; mode: 'return' |
               ? <div className="flex justify-between text-amber-300 text-base"><span>{t('À rendre au client', 'Give back to customer')}</span><b data-pos-return-result>{formatCurrencyAr(bal.back)}</b></div>
               : <div className="flex justify-between text-emerald-300 text-base"><span>{t('Le client paie', 'Customer pays')}</span><b data-pos-return-result>{formatCurrencyAr(bal.pay)}</b></div>)
             : <div className="flex justify-between text-amber-300 text-base"><span>{t('À rendre au client', 'Give back to customer')}</span><b data-pos-return-result>{formatCurrencyAr(refund)}</b></div>}
-          {exchange && bal.pay > 0 && <label className="flex items-center gap-2 pt-1"><span className="text-slate-300 text-xs flex-1">{t('Le client donne', 'Customer hands over')}</span><input value={paidText} onChange={e => setPaidText(e.target.value)} inputMode="numeric" placeholder={String(bal.pay)} aria-label={t('Montant donné par le client', 'Amount handed by the customer')} className="w-32 min-h-[44px] rounded-lg border border-slate-600 bg-slate-900 px-2 text-right text-white" /></label>}
+          {exchange && bal.pay > 0 && <label className="flex items-center gap-2 pt-1"><span className="text-slate-300 text-xs flex-1">{t('Le client donne', 'Customer hands over')}</span><MoneyInput value={paidText} onChange={e => setPaidText(e.target.value)} placeholder={String(bal.pay)} aria-label={t('Montant donné par le client', 'Amount handed by the customer')} className="w-32 min-h-[44px] rounded-lg border border-slate-600 bg-slate-900 px-2 text-right text-white" /></label>}
           {exchange && bal.pay > 0 && paidOk && paid > bal.pay && <div className="flex justify-between text-xs text-slate-300"><span>{t('Monnaie à rendre', 'Change to give')}</span><b>{formatCurrencyAr(paid - bal.pay)}</b></div>}
         </div>
 

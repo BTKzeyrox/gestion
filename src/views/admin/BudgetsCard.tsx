@@ -12,6 +12,7 @@ import { categoriesFor } from '../../utils/finance';
 import { budgetRows, type BudgetStatus } from '../../utils/purchasing';
 import { FIN_NAV } from '../../utils/financeNav';
 import { fb } from '../../utils/actionFeedback';
+import { MoneyInput } from '../../components/MoneyInput';
 
 // Budgets par catégorie (M4.4, responsable seulement) : un plafond mensuel par catégorie de dépense, une barre d'avancement pour le mois en cours
 // (80 % et plus : attention, plus de 100 % : dépassé). L'alerte de l'accueil est calculée dans src/utils/alerts.ts.
@@ -78,7 +79,7 @@ export const BudgetsCard: React.FC<{ lang: 'fr' | 'en' }> = ({ lang }) => {
             <p className="text-[12px] text-slate-400">{t('Plafond par mois, en Ar. Vide ou 0 = pas de plafond pour cette catégorie.', 'Cap per month, in Ar. Empty or 0 = no cap for this category.')}</p>
             {cats.map(c => (
               <label key={c} className="block text-xs text-slate-400">{c}
-                <input inputMode="numeric" value={editor[c] ?? ''} onChange={e => setEditor({ ...editor, [c]: e.target.value })} className={`${field} mt-1`} placeholder="0" />
+                <MoneyInput value={editor[c] ?? ''} onChange={e => setEditor({ ...editor, [c]: e.target.value })} className={`${field} mt-1`} placeholder="0" />
               </label>
             ))}
             {error && <div role="alert" className="text-sm text-rose-300">{error}</div>}

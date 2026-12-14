@@ -1103,6 +1103,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `MessageTools.tsx` | Messagerie S4 (2026-11-09) : « Programmer un message » et « Modèles » (fenêtres du menu « + » du chat). Règles : utils/chatTemplates.ts. Utilisé par : ChatView.tsx. |
 | `MissionGuide.tsx` | Guide d'une mission en quatre étapes avec le justificatif attendu : contenu (MissionGuideContent), bouton d'aide (MissionGuideButton) et liste de contrôle du responsable (AdminChecklist). |
 | `MissionTemplatesSection.tsx` | Section des Réglages pour gérer les modèles de mission : créer, modifier et supprimer, avec le type et le justificatif demandé. |
+| `MoneyInput.tsx` | Champ pour un montant (prix, coût, somme…) : « 12500 » s'écrit « 12 500 » pendant la frappe, le clavier reste numérique, le curseur ne saute pas. |
 | `MyDayCard.tsx` | « Envoyer ma journée » (E5b, TODO_SUIVI_PAIE.md) : l'employé envoie lui-même sa ligne (présence, heures, quantité ou montant vendu) ; elle attend la validation |
 | `MyPayroll.tsx` | Page de l'opérateur pour sa paie : période en cours, fiches de paie détaillées, impression, PDF et Excel, plus le plafond d'avance (useAdvanceRoom, AdvanceRoomInfo). |
 | `MyPerformance.tsx` | Page « Ma performance » de l'opérateur : son score et ses badges avec le pourquoi, jamais ceux des autres. |
@@ -1436,6 +1437,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:pos-undo` | Contrôle de « Annuler cette vente » en un toucher (C11.1) : règle des 10 minutes, ventes déjà annulées ou retournées, crédit, horloge fausse, câblage (page du responsable seulement). Lancer : npm run check:pos-undo |
 | `npm run check:pos-cash` | Contrôle du paiement en ESPÈCES de la Caisse : les vraies coupures de l'Ariary qui s'additionnent, le « reçu » et le « à rendre » seulement. Reprend les exemples de BTK. |
 | `npm run check:routine` | Contrôle : routine des produits (rythme propre à chaque produit). Lancer : npm run check:routine |
+| `npm run check:money-input` | Contrôle : champ de montant avec espacement des milliers. Lancer : npm run check:money-input |
 | `npm run check:pos-calc` | Contrôle de la calculatrice de la Caisse : résultat EN DIRECT (sans « = »), un seul champ fusionné (plus de ligne vide), historique EFFACÉ après 1 h (règles + magasin avec horloge et minuterie simulées). |
 | `npm run check:pos-calc-keys` | Calculatrice de la Caisse : touches du clavier d'ordinateur (chiffres, opérations, Entrée, Retour arrière). Lancer : npm run check:pos-calc-keys |
 | `npm run check:stock-plan-server` | Contrôle du serveur du plan de zones (routes pos-plan et pos-plan-save) : le VRAI code du bloc STOCKPLAN est extrait de df-api et joué avec une fausse base (aucun réseau). |

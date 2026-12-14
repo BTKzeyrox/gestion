@@ -22,6 +22,7 @@ import { productRoutine, readMuted, type RoutineClass } from '../../utils/produc
 import { useZoneGrid } from '../../utils/useZoneGrid';
 import { ZoneOrderSelect, ZonePicker } from '../../components/ZonePicker';
 import { cleanOrder, zonesInOrder } from '../../utils/zonePlan';
+import { MoneyInput } from '../../components/MoneyInput';
 
 // Onglet « Stock » (responsable seulement) : produits, quantités calculées avec les mouvements, voyant rouge sous le seuil.
 // La quantité n'est JAMAIS saisie : on ajoute une entrée, une sortie ou un ajustement, et le total se recalcule.
@@ -328,7 +329,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
             {pEdit.photo && <button type="button" onClick={() => setPEdit({ ...pEdit, photo: '' })} className="min-h-[36px] -mt-1 text-xs text-slate-300 underline" data-pf-photo-remove>{t('Retirer la photo', 'Remove the photo')}</button>}
             <div className={`grid gap-2 ${pEdit.id ? 'grid-cols-1' : 'grid-cols-2'}`}>
               <label className="block text-xs text-slate-400">{t('Prix de vente (Ar)', 'Selling price (Ar)')}
-                <input inputMode="numeric" autoComplete="off" name="df-product-price" enterKeyHint={pEdit.id ? 'done' : 'next'} value={pEdit.sell} onChange={e => setPEdit({ ...pEdit, sell: e.target.value })} onKeyDown={pEdit.id ? undefined : goNext('[data-pf-qty]')} className={`${field} mt-1 text-lg font-bold`} data-pf-sell />
+                <MoneyInput autoComplete="off" name="df-product-price" enterKeyHint={pEdit.id ? 'done' : 'next'} value={pEdit.sell} onChange={e => setPEdit({ ...pEdit, sell: e.target.value })} onKeyDown={pEdit.id ? undefined : goNext('[data-pf-qty]')} className={`${field} mt-1 text-lg font-bold`} data-pf-sell />
               </label>
               {!pEdit.id && (
                 <label className="block text-xs text-slate-400">{t('Quantité en stock', 'Quantity in stock')}
@@ -371,7 +372,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
                   <input value={pEdit.code} maxLength={32} autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder={t('Un scanner peut l\'écrire ici', 'A scanner can type it here')} onChange={e => setPEdit({ ...pEdit, code: e.target.value })} className={`${field} mt-1`} />
                 </label>
                 <label className="block text-xs text-slate-400">{t('Prix d\'achat (Ar)', 'Purchase price (Ar)')}
-                  <input inputMode="numeric" value={pEdit.buy} onChange={e => setPEdit({ ...pEdit, buy: e.target.value })} className={`${field} mt-1`} />
+                  <MoneyInput value={pEdit.buy} onChange={e => setPEdit({ ...pEdit, buy: e.target.value })} className={`${field} mt-1`} />
                 </label>
                 <label className="block text-xs text-slate-400">{t('Seuil d\'alerte (voyant rouge à cette quantité ou moins)', 'Alert threshold (red light at this quantity or less)')}
                   <input inputMode="decimal" value={pEdit.threshold} onChange={e => setPEdit({ ...pEdit, threshold: e.target.value })} className={`${field} mt-1`} placeholder="0" />
@@ -447,7 +448,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
                   </select>
                 </label>
                 {!mEdit.lot && <label className="block text-xs text-slate-400">{t('Prix payé par unité (Ar, facultatif)', 'Price paid per unit (Ar, optional)')}
-                  <input inputMode="numeric" value={mEdit.cost} onChange={e => setMEdit({ ...mEdit, cost: e.target.value })} className={`${field} mt-1`} />
+                  <MoneyInput value={mEdit.cost} onChange={e => setMEdit({ ...mEdit, cost: e.target.value })} className={`${field} mt-1`} />
                 </label>}
                 <div className="text-[11px] text-slate-400">{t('Le prix d\'achat du produit devient la moyenne entre l\'ancien stock et cet arrivage.', 'The product buy price becomes the average of the old stock and this delivery.')}</div>
                 <label className="flex items-start gap-2 text-sm text-slate-200 min-h-[44px]">

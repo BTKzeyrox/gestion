@@ -12,6 +12,7 @@ import { myDayTypes, myDayDates, myDayShows, myDayLine, type MyDayFields } from 
 import { workLineRows } from '../utils/dayDetail';
 import { SHEET_QUEUED_TEXT } from '../utils/sheetOutbox';
 import { SheetOutboxBanner } from './SheetOutboxBanner';
+import { MoneyInput } from './MoneyInput';
 
 const madaToday = () => new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
 const REASON: Record<string, [string, string]> = {
@@ -95,7 +96,7 @@ export const MyDayCard: React.FC = () => {
               <label className="block space-y-1"><span className={label}>{t('Refusées', 'Rejected')}</span><input inputMode="decimal" data-my-day-field="rejected" value={f.rejected || ''} onChange={e => set({ rejected: e.target.value })} className={input} placeholder="0" /></label>
             </div>
           )}
-          {show.sales && <label className="block space-y-1"><span className={label}>{t('Montant vendu (Ar)', 'Amount sold (Ar)')}</span><input inputMode="numeric" data-my-day-field="sales" value={f.sales || ''} onChange={e => set({ sales: e.target.value })} className={input} placeholder="0" /></label>}
+          {show.sales && <label className="block space-y-1"><span className={label}>{t('Montant vendu (Ar)', 'Amount sold (Ar)')}</span><MoneyInput data-my-day-field="sales" value={f.sales || ''} onChange={e => set({ sales: e.target.value })} className={input} placeholder="0" /></label>}
           <button type="button" data-my-day-send disabled={busy} onClick={send} className="min-h-[44px] w-full inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-emerald-600 text-white text-sm font-bold cursor-pointer disabled:opacity-50"><Send className="w-4 h-4" />{busy ? t('Envoi…', 'Sending…') : t('Envoyer', 'Send')}</button>
         </>
       )}
