@@ -281,5 +281,17 @@ ok(byCode('riz').some(h => h.product.id === 'c2' && !h.byCode), 'le nom continue
 ok(P.searchProducts(CODED, cq, 'stylo')[0].product.id === 'c4', 'un produit sans code se cherche toujours par son nom');
 ok(P.searchProducts([{ ...prod('z', 'Zèbre', 100) }], new Map(), '')[0].byCode === undefined, 'recherche vide : pas de byCode');
 
+// ---- numéro du produit dans sa zone : l'ordre habituel de la grille (zones, phase C) ----
+{
+  const zp = (id: string, name: string, order?: number): Product => ({ ...prod(id, name, 100), ...(order ? { zone_order: order } : {}) });
+  const zq = new Map<string, number>([['a', 5], ['b', 5], ['c', 0], ['d', 5], ['e', 5]]); // c est épuisé
+  const ZL = [zp('a', 'Zèbre'), zp('b', 'Abricot', 2), zp('c', 'Mangue', 1), zp('d', 'Banane'), zp('e', 'Citron', 2)];
+  ok(P.searchProducts(ZL, zq, '').map(h => h.product.id).join('') === 'cbeda', 'sans recherche : les produits numérotés d\'abord (1, 2, 2 par nom), même épuisés ; puis le reste par nom');
+  ok(P.searchProducts(ZL.map(({ zone_order, ...x }) => x as Product), zq, '').map(h => h.product.id).join('') === 'bdeac', 'sans aucun numéro : l\'ordre habituel (épuisés en dernier, puis par nom) ne change pas');
+  ok(P.searchProducts(ZL, zq, 'a').map(h => h.product.id).join('') === P.searchProducts(ZL.map(({ zone_order, ...x }) => x as Product), zq, 'a').map(h => h.product.id).join(''), 'avec une recherche : la pertinence garde la main, les numéros ne changent rien');
+  ok(P.searchProducts(ZL, zq, '', 60, [{ key: 'name', desc: false }]).map(h => h.product.id).join('') === 'bdeca', 'un tri choisi par la personne (nom, prix…) passe avant les numéros');
+  ok(P.searchProducts([zp('x', 'X', 10000), zp('y', 'Y', 3)], new Map([['x', 1], ['y', 1]]), '').map(h => h.product.id).join('') === 'yx', 'un faux numéro (10000) est ignoré : le produit passe après les numérotés');
+}
+
 console.log(`\n${n - fails}/${n} contrôles OK`);
 if (fails) { console.log(`${fails} ÉCHEC(S)`); process.exit(1); }

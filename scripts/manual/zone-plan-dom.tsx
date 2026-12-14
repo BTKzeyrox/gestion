@@ -5,6 +5,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { db } from '../../src/db/store';
 import { PosZonePlanEditor } from '../../src/components/pos/PosZonePlanEditor';
+import { ZoneOrderField, ZonePicker } from '../../src/components/ZonePicker';
 import { cleanGrid, defaultGrid, type ZoneGrid } from '../../src/utils/zonePlan';
 
 let fails = 0, n = 0;
@@ -107,6 +108,26 @@ ok(/modifié ailleurs/.test(q('[data-pos-zone-msg]')?.textContent || '') && qa('
 
 // ---- copie sur l'appareil + évènement pour la page de vente ----
 ok(JSON.parse(localStorage.getItem('df-zone-grid:main') || '{}').cols === srvGrid.cols, 'la dernière grille est gardée sur l\'appareil');
+
+// ---- choix de la zone et champ « Ordre » d'un produit ----
+{
+  const g2 = cleanGrid({ cols: 3, rows: 1, slots: ['home', 'zb', 'zc'], zones: [{ id: 'home', name: 'Accueil' }, { id: 'zb', name: 'Cave', order: 2 }, { id: 'zc', name: 'Fond', order: 1 }] });
+  const el2 = document.createElement('div'); document.body.appendChild(el2); const root2 = createRoot(el2);
+  let ord = '', zone = '';
+  const draw = async () => { await act(async () => { root2.render(<div><ZonePicker grid={g2} value={zone} onChange={z => { zone = z; }} t={(fr: string) => fr} /><ZoneOrderField grid={g2} value={ord} onChange={v => { ord = v; }} t={(fr: string) => fr} /></div>); }); };
+  await draw();
+  const opts = Array.from(el2.querySelectorAll('option')).map(o => o.textContent);
+  ok(opts.join() === 'Fond,Cave,Accueil', 'choix de la zone : classé par numéro de zone (1 Fond, 2 Cave), puis les zones sans numéro');
+  const inp = el2.querySelector('[data-zone-order] input') as HTMLInputElement;
+  ok(!!inp && inp.type === 'number' && inp.min === '1' && inp.max === '9999', 'champ « Ordre » : un nombre de 1 à 9999');
+  await act(async () => { Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(inp, '4'); inp.dispatchEvent(new window.Event('input', { bubbles: true })); });
+  ok(ord === '4', 'champ « Ordre » : la valeur remonte');
+  const one = createRoot(document.body.appendChild(document.createElement('div')));
+  const hidden = document.createElement('div'); document.body.appendChild(hidden); const r3 = createRoot(hidden);
+  await act(async () => { r3.render(<div><ZonePicker grid={defaultGrid()} value="" onChange={() => {}} t={(fr: string) => fr} /><ZoneOrderField grid={defaultGrid()} value="" onChange={() => {}} t={(fr: string) => fr} /></div>); });
+  ok(hidden.querySelector('select') === null && hidden.querySelector('input') === null, 'avec « Accueil » seule : ni choix de zone ni champ « Ordre »');
+  one.unmount(); r3.unmount(); root2.unmount();
+}
 
 root.unmount();
 console.log(`\n${n - fails}/${n} contrôles réussis`);

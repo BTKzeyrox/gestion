@@ -18,13 +18,13 @@ import type { Product, StockMoveType } from '../../types';
 import { SafeImage } from '../../components/SafeImage';
 import { fb } from '../../utils/actionFeedback';
 import { useZoneGrid } from '../../utils/useZoneGrid';
-import { ZonePicker } from '../../components/ZonePicker';
-import { zonesInOrder } from '../../utils/zonePlan';
+import { ZoneOrderField, ZonePicker } from '../../components/ZonePicker';
+import { cleanOrder, zonesInOrder } from '../../utils/zonePlan';
 
 // Onglet « Stock » (responsable seulement) : produits, quantités calculées avec les mouvements, voyant rouge sous le seuil.
 // La quantité n'est JAMAIS saisie : on ajoute une entrée, une sortie ou un ajustement, et le total se recalcule.
 interface Props { lang: 'fr' | 'en'; initialFilter?: StockFilter; spaceId?: string }
-interface ProductEditor { id?: string; name: string; category: string; unit: string; buy: string; sell: string; threshold: string; qty: string; photo: string; code: string; favorite: boolean; space: string; zone: string }
+interface ProductEditor { id?: string; name: string; category: string; unit: string; buy: string; sell: string; threshold: string; qty: string; photo: string; code: string; favorite: boolean; space: string; zone: string; order: string }
 export type StockFilter = 'all' | 'low' | 'empty';
 const NEW_CAT = '__new__';
 const NONE_CAT = '__none__';
@@ -91,12 +91,15 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
   };
   const say = (code?: string) => { const m = errors[code || ''] || ['Impossible d\'enregistrer.', 'Could not save.']; return t(m[0], m[1]); };
 
-  const newProduct = () => { setError(''); setAdded(''); setCatMode('list'); setPEdit({ name: '', category: '', unit: '', buy: '', sell: '', threshold: '', qty: '', photo: '', code: '', favorite: false, space: all ? DEFAULT_STORAGE_ID : spaceId, zone: '' }); };
-  const editProduct = (p: Product) => { setError(''); setCatMode('list'); setConfirmId(null); setPEdit({ id: p.id, name: p.name, category: p.category, unit: p.unit, buy: p.buy_price_ar ? String(p.buy_price_ar) : '', sell: p.sell_price_ar ? String(p.sell_price_ar) : '', threshold: p.alert_threshold ? String(p.alert_threshold) : '', qty: '', photo: p.photo_url || '', code: p.code || '', favorite: p.favorite === true, space: productStorage(p), zone: p.zone_id || '' }); };
+  const newProduct = () => { setError(''); setAdded(''); setCatMode('list'); setPEdit({ name: '', category: '', unit: '', buy: '', sell: '', threshold: '', qty: '', photo: '', code: '', favorite: false, space: all ? DEFAULT_STORAGE_ID : spaceId, zone: '', order: '' }); };
+  const editProduct = (p: Product) => { setError(''); setCatMode('list'); setConfirmId(null); setPEdit({ id: p.id, name: p.name, category: p.category, unit: p.unit, buy: p.buy_price_ar ? String(p.buy_price_ar) : '', sell: p.sell_price_ar ? String(p.sell_price_ar) : '', threshold: p.alert_threshold ? String(p.alert_threshold) : '', qty: '', photo: p.photo_url || '', code: p.code || '', favorite: p.favorite === true, space: productStorage(p), zone: p.zone_id || '', order: p.zone_order ? String(p.zone_order) : '' }); };
   const rememberCategory = (raw: string) => { const name = cleanCategoryName(raw); const list = db.getStockCategories(); if (name && list.length < 30 && !list.some(c => categoryKey(c) === categoryKey(name))) db.setStockCategories([...list, name]); };
   const saveProduct = (another = false) => {
     if (!pEdit) return;
-    const draft = { name: pEdit.name, category: pEdit.category, unit: pEdit.unit, buy_price: pEdit.buy, sell_price: pEdit.sell, alert_threshold: pEdit.threshold, photo_url: pEdit.photo, code: pEdit.code, favorite: pEdit.favorite, storage_id: pEdit.id ? (all ? productStorage(products.find(x => x.id === pEdit.id) ?? {}) : spaceId) : pEdit.space, zone_id: zonesInOrder(zoneGrid).length > 1 ? pEdit.zone : undefined }; // la zone n'est envoyée que si le choix était visible : sinon celle du produit reste
+    const showZone = zonesInOrder(zoneGrid).length > 1; // le choix de zone et l'ordre ne sont envoyés que s'ils étaient visibles : sinon ceux du produit restent
+    const ordTxt = pEdit.order.trim();
+    if (showZone && ordTxt !== '' && !cleanOrder(Number(ordTxt))) { setError(t('Ordre : un nombre entier de 1 à 9999 (ou vide).', 'Order: a whole number from 1 to 9999 (or empty).')); return; }
+    const draft = { name: pEdit.name, category: pEdit.category, unit: pEdit.unit, buy_price: pEdit.buy, sell_price: pEdit.sell, alert_threshold: pEdit.threshold, photo_url: pEdit.photo, code: pEdit.code, favorite: pEdit.favorite, storage_id: pEdit.id ? (all ? productStorage(products.find(x => x.id === pEdit.id) ?? {}) : spaceId) : pEdit.space, zone_id: showZone ? pEdit.zone : undefined, zone_order: showZone ? (ordTxt === '' ? 0 : Number(ordTxt)) : undefined };
     if (pEdit.id) {
       const r = db.updateProduct(pEdit.id, draft);
       if (!r.success) { setError(say(r.error)); return; }
@@ -121,7 +124,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
     if (another) {
       const sp = db.getStockSpaces().find(x => x.id === pEdit.space);
       setAdded(pEdit.name.trim() + (pEdit.space !== spaceId && sp ? ` (${t('dans', 'in')} ${sp.name})` : '')); setError('');
-      setPEdit({ name: '', category: pEdit.category, unit: pEdit.unit, buy: '', sell: '', threshold: '', qty: '', photo: '', code: '', favorite: false, space: pEdit.space, zone: pEdit.zone }); // le stockage, la catégorie et la zone restent : on enchaîne
+      setPEdit({ name: '', category: pEdit.category, unit: pEdit.unit, buy: '', sell: '', threshold: '', qty: '', photo: '', code: '', favorite: false, space: pEdit.space, zone: pEdit.zone, order: '' }); // le stockage, la catégorie et la zone restent : on enchaîne (l'ordre est vidé : un numéro est propre à un produit)
       setTimeout(() => nameRef.current?.focus(), 0);
       return;
     }
@@ -316,6 +319,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
               )}
             </div>
             <ZonePicker grid={zoneGrid} value={pEdit.zone} onChange={zone => setPEdit({ ...pEdit, zone })} t={t} />
+            <ZoneOrderField grid={zoneGrid} value={pEdit.order} onChange={order => setPEdit({ ...pEdit, order })} t={t} />
             <div className="flex items-center gap-3">
               {pEdit.photo ? <SafeImage src={pEdit.photo} alt="" className="w-16 h-16 rounded-lg object-cover border border-slate-700" /> : <div aria-hidden="true" className="w-16 h-16 rounded-lg border border-dashed border-slate-700" />}
               <div className="flex-1 flex flex-wrap gap-2">

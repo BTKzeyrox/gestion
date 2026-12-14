@@ -140,6 +140,15 @@ ok(V.sortInZone(ps).map(p => p.id).join('') === 'cbedfa' && ps[0].id === 'a', 'p
 ok(JSON.stringify(Z.cleanAssign([{ product_id: 'p1', zone_id: 'zb', order: 2 }, { product_id: 'p2', zone_id: 'home' }, { product_id: 'p3', order: null }, { product_id: 'p4', zone_id: null }])) === JSON.stringify({ ok: true, items: [{ id: 'p1', zone: 'zb', order: 2 }, { id: 'p2', zone: '' }, { id: 'p3', order: 0 }, { id: 'p4', zone: '' }] }), 'déplacer/numéroter : une zone, un numéro, ou les deux ; « home » ou vide = enlever la zone ; null ou 0 = enlever le numéro');
 ok([[], null, 'x', [{ product_id: 'p1' }], [{ product_id: 'p1', order: 10000 }], [{ product_id: 'a b', order: 1 }], [{ product_id: 'p1', order: 1 }, { product_id: 'p1', order: 2 }], [{ product_id: 'p1', zone_id: 'a b' }]].every(x => !(Z.cleanAssign(x) as any).ok) && (Z.cleanAssign(Array.from({ length: 51 }, (_, i) => ({ product_id: 'p' + i, order: 1 }))) as any).code === 'too_many' && (Z.cleanAssign([{ product_id: 'p1', order: 0.5 }]) as any).code === 'bad_order', 'déplacer/numéroter : demande vide, sans zone ni numéro, faux numéro, faux produit, doublon ou plus de 50 produits = refusée');
 
+// ---- phase C : champ « Ordre » de la fiche produit et ordre de la grille (lecture du code) ----
+const stockTab = fs.readFileSync('src/views/admin/StockTab.tsx', 'utf8');
+const picker = fs.readFileSync('src/components/ZonePicker.tsx', 'utf8');
+ok(/<ZoneOrderField grid=\{zoneGrid\} value=\{pEdit\.order\}/.test(stockTab) && /zone_order: showZone \? \(ordTxt === '' \? 0 : Number\(ordTxt\)\) : undefined/.test(stockTab) && /zone_id: showZone \? pEdit\.zone : undefined/.test(stockTab), 'fiche produit du site : le champ « Ordre » est branché ; zone et ordre ne partent que si le choix était visible (sinon ceux du produit restent)');
+ok(/!cleanOrder\(Number\(ordTxt\)\)\) \{ setError\(/.test(stockTab) && /order: ''/.test(stockTab) && /order: p\.zone_order \? String\(p\.zone_order\) : ''/.test(stockTab), 'fiche produit : un ordre faux est refusé avec un message ; l\'ordre existant est repris à la modification ; vidé quand on enchaîne un autre produit');
+ok(/zonesByNumber\(grid\)/.test(picker) && !/zonesInOrder/.test(picker) && /type=\"number\"/.test(picker) && /min=\{1\} max=\{ORDER_MAX\}/.test(picker), 'le choix de zone est classé par numéro de zone ; le champ « Ordre » est un nombre de 1 à 9999, caché avec une seule zone');
+const posSrc = fs.readFileSync('src/utils/pos.ts', 'utf8');
+ok(/const zoneNo = \(h: PosHit\): number => \(tokens\.length \? 0 : cleanOrder\(h\.product\.zone_order\) \|\| 1e9\);/.test(posSrc) && /a\.rank - b\.rank \|\| zoneNo\(a\) - zoneNo\(b\)/.test(posSrc), 'grille des deux Caisses : l\'ordre habituel met les produits numérotés d\'abord, seulement sans recherche (un seul endroit : utils/pos.ts)');
+
 // ---- au hasard : toujours propre, et propre deux fois = propre une fois ----
 let seed = 777; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 let bad = 0;

@@ -8,6 +8,7 @@ import { MAX_AMOUNT, parseAmount, type CashDraft } from './finance';
 import { payNote, splitPay, storedMethod, type PayParts, type SalePay } from './posPay';
 import { fuzzyNameCost, newBudget } from './posFuzzy';
 import { sortHits, type PosSort } from './posSort';
+import { cleanOrder } from './zonePlan';
 import { MAX_QTY, round2, type MoveDraft } from './stock';
 
 export const SALES_CATEGORY = 'Ventes';
@@ -53,7 +54,9 @@ export function searchProducts(products: Product[], qty: Map<string, number>, qu
       if (cost >= 0) hits.push({ ...base, rank: 4, fuzzy: true, fuzzyCost: cost });
     }
   }
-  hits.sort((a, b) => a.rank - b.rank || Number(a.empty) - Number(b.empty) || (a.fuzzyCost ?? 0) - (b.fuzzyCost ?? 0) || a.product.name.localeCompare(b.product.name));
+  // Ordre habituel (aucun tri choisi) : sans recherche, les produits NUMÉROTÉS dans leur zone d'abord (1, 2, 3… — épuisés compris : un numéro est une place fixe), puis le reste ; avec une recherche, la pertinence garde la main.
+  const zoneNo = (h: PosHit): number => (tokens.length ? 0 : cleanOrder(h.product.zone_order) || 1e9);
+  hits.sort((a, b) => a.rank - b.rank || zoneNo(a) - zoneNo(b) || Number(a.empty) - Number(b.empty) || (a.fuzzyCost ?? 0) - (b.fuzzyCost ?? 0) || a.product.name.localeCompare(b.product.name));
   return (tokens.length ? hits : sortHits(hits, sort)).slice(0, limit); // le tri choisi passe AVANT la coupe à `limit` : « le plus cher » est bien le plus cher de tous
 }
 
