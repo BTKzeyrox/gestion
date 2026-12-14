@@ -206,6 +206,7 @@
     "check:pos-day-chip": "esbuild scripts/check-pos-day-chip.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos-day-chip.mjs && node node_modules/.cache/check-pos-day-chip.mjs",
     "check:pos-undo": "tsx scripts/check-pos-undo.ts",
     "check:pos-cash": "tsx scripts/check-pos-cash.ts",
+    "check:routine": "tsx scripts/check-routine.ts",
     "check:pos-calc": "esbuild scripts/check-pos-calc.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos-calc.mjs && node node_modules/.cache/check-pos-calc.mjs",
     "check:pos-calc-keys": "npx --yes tsx scripts/check-pos-calc-keys.tsx",
     "check:stock-plan-server": "esbuild scripts/check-stock-plan-server.ts --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-stock-plan-server.mjs && node node_modules/.cache/check-stock-plan-server.mjs",

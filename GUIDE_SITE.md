@@ -836,6 +836,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `presenceCount.ts` | « Opérateurs en ligne » de l'accueil : compte seulement les opérateurs ACTIFS (non bloqués) qui ont donné un signe de vie il y a moins de 120 s. |
 | `presenceStatus.ts` | Statut EN DIRECT d'un opérateur : En cours / En ligne / En pause / Hors ligne. Règles pures, sans écran, sans réseau ; contrôlé par `npm run check:live-status`. |
 | `printFormat.ts` | Règles communes des documents imprimés et téléchargés (PDF et pages imprimables) : A4, Times New Roman, taille normale (12 pt). |
+| `productRoutine.ts` | Routine des produits : chaque produit est jugé selon SON PROPRE rythme de vente (un produit vendu tous les 2 ou 4 mois n'est jamais « dormant » à tort). |
 | `proofs.ts` | Règle pure (sans écran, sans serveur) : toutes les preuves d'une session, début puis fin, sans doublon. |
 | `purchasing.ts` | Fournisseurs, bons de commande, inventaire et budgets (module 4) : règles pures, sans écran ni serveur. |
 | `push.ts` | Notifications push côté téléphone/navigateur (M6.4). Aucune dépendance : service worker + API Push du navigateur. |
@@ -1026,6 +1027,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 |---|---|
 | `CalendarView.tsx` | Page Calendrier : le responsable voit tous les employés (mois, résumé, détail d'un jour) ; un employé voit son propre calendrier. |
 | `FeedView.tsx` | Page Actualités : fil de publications avec images, fichiers, réactions, commentaires, épinglage, partage et validation des publications. |
+| `GestionAnalyse.tsx` | Page « Analyse » de l'application plein écran du gestionnaire : la routine de chaque produit (à racheter, stars, en retard, vend rarement), avec son PROPRE rythme de vente. |
 | `GestionApp.tsx` | Application PLEIN ÉCRAN du gestionnaire : Caisse, Ventes, Produits et stock, Graphiques, Réglages (avec sous-menus). Séparée du site : pas de menu du site, pas de messagerie, pas de visite guidée. |
 | `GestionExpenses.tsx` | Page « Dépenses » de l'application plein écran du gestionnaire : la liste DÉTAILLÉE de l'argent qui sort (et de celui qui rentre), avec l'heure, la catégorie, la note et le montant, jour par jour. |
 | `GestionGraphs.tsx` | Graphiques de l'application plein écran du gestionnaire : seulement ce qui touche la Caisse et le stock (Argent : ventes, bénéfice, pertes ; Stock : valeur, produits qui sortent). Pas de graphiques des missions. |
@@ -1432,6 +1434,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:pos-day-chip` | Contrôle de la pastille « Aujourd'hui · N ventes · X Ar » (C11.5) : règles (net des retours, annulées non comptées, jamais de marge), texte FR/EN, rendu, câblage dans les deux écrans. Lancer : npm run check:pos-day-chip |
 | `npm run check:pos-undo` | Contrôle de « Annuler cette vente » en un toucher (C11.1) : règle des 10 minutes, ventes déjà annulées ou retournées, crédit, horloge fausse, câblage (page du responsable seulement). Lancer : npm run check:pos-undo |
 | `npm run check:pos-cash` | Contrôle du paiement en ESPÈCES de la Caisse : les vraies coupures de l'Ariary qui s'additionnent, le « reçu » et le « à rendre » seulement. Reprend les exemples de BTK. |
+| `npm run check:routine` | Contrôle : routine des produits (rythme propre à chaque produit). Lancer : npm run check:routine |
 | `npm run check:pos-calc` | Contrôle de la calculatrice de la Caisse : résultat EN DIRECT (sans « = »), un seul champ fusionné (plus de ligne vide), historique EFFACÉ après 1 h (règles + magasin avec horloge et minuterie simulées). |
 | `npm run check:pos-calc-keys` | Calculatrice de la Caisse : touches du clavier d'ordinateur (chiffres, opérations, Entrée, Retour arrière). Lancer : npm run check:pos-calc-keys |
 | `npm run check:stock-plan-server` | Contrôle du serveur du plan de zones (routes pos-plan et pos-plan-save) : le VRAI code du bloc STOCKPLAN est extrait de df-api et joué avec une fausse base (aucun réseau). |

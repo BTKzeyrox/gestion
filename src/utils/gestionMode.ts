@@ -6,7 +6,7 @@ export interface ManagerUser { role?: unknown; can_manage_pos?: unknown; entry_o
 
 export const canManagePos = (u: ManagerUser | null | undefined): boolean => !!u && u.entry_only !== true && (u.role === 'admin' || (u.role === 'team_lead' && u.can_manage_pos === true));
 
-export const GESTION_PAGES = ['caisse', 'ventes', 'produits', 'depenses', 'graphiques', 'reglages'] as const; // « depenses » : liste détaillée de l'argent, responsable seulement
+export const GESTION_PAGES = ['caisse', 'ventes', 'produits', 'analyse', 'depenses', 'graphiques', 'reglages'] as const; // « depenses » : liste détaillée de l'argent, responsable seulement
 export type GestionPage = typeof GESTION_PAGES[number];
 export const isGestionPage = (v: unknown): v is GestionPage => typeof v === 'string' && (GESTION_PAGES as readonly string[]).includes(v);
 

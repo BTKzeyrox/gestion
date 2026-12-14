@@ -17,7 +17,7 @@ ok(!canManagePos(null) && !canManagePos(undefined) && !canManagePos({ role: 'tea
 ok(JSON.stringify(managerViews({ role: 'admin' })) === '[]' && JSON.stringify(managerViews({ role: 'team_lead', can_manage_pos: true })) === '["pos","storage"]' && managerViews({ role: 'team_lead' }).length === 0, 'pages en plus du site : seulement pour le chef autorisé (Caisse et Stockage)');
 
 // ---- pages et sous-menus ----
-ok(JSON.stringify([...GESTION_PAGES]) === '["caisse","ventes","produits","depenses","graphiques","reglages"]' && isGestionPage('produits') && !isGestionPage('finance') && !isGestionPage(3), 'six pages : Caisse, Ventes, Produits, Dépenses, Graphiques, Réglages');
+ok(JSON.stringify([...GESTION_PAGES]) === '["caisse","ventes","produits","analyse","depenses","graphiques","reglages"]' && isGestionPage('produits') && !isGestionPage('finance') && !isGestionPage(3), 'sept pages : Caisse, Ventes, Produits, Analyse, Dépenses, Graphiques, Réglages');
 { const ex = fs.readFileSync('src/views/GestionExpenses.tsx', 'utf8'), ga = fs.readFileSync('src/views/GestionApp.tsx', 'utf8'); ok(/data-expense-time/.test(ex) && /data-expense-amount/.test(ex) && /getCashNet/.test(ex) && /role === 'admin'/.test(ex) && /x\.id !== 'depenses' \|\| user\?\.role === 'admin'/.test(ga), 'page Dépenses : heure, catégorie, montant, jour par jour ; responsable seulement'); }
 ok(JSON.stringify(settingPagesFor({ role: 'admin' })) === '["affichage","conditions","compte","aide"]', 'réglages du responsable : Affichage, Conditions, Compte, Aide');
 ok(JSON.stringify(settingPagesFor({ role: 'team_lead', can_manage_pos: true })) === '["affichage","compte","aide"]', 'réglages du chef : sans « Conditions » (les règles de la Caisse restent au responsable)');

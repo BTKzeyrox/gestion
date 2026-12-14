@@ -15,6 +15,7 @@ import type { Invoice } from '../types';
 import { canonicalClientName, clientMissionsFromPosts, clientReceived, summarizeClients, type ClientRecord } from './clients';
 import { clientBadgeAlert, clientsToWatch, computeClientBadges } from './clientBadges';
 import { FIN_NAV } from './financeNav';
+import { productRoutine, readMuted } from './productRoutine';
 
 export type AlertLevel = 'danger' | 'warn';
 export interface AlertItem {
@@ -90,6 +91,19 @@ export function computeAlerts(i: AlertInput): AlertItem[] {
     out.push({ id: multi ? `stock-low-${sp.id}` : 'stock-low', level: lowRows.some(r => r.empty) ? 'danger' : 'warn', go: 'storage',
       storage: { space: sp.id, filter: first.empty ? 'empty' : 'low', product: first.product.id },
       fr: `${multi ? `${sp.name} : s` : 'S'}tock bas : ${lowRows.length} produit${lowRows.length > 1 ? 's' : ''} (${list(names)}).`, en: `${multi ? `${sp.name}: l` : 'L'}ow stock: ${lowRows.length} product${lowRows.length > 1 ? 's' : ''} (${list(names)}).` });
+  }
+
+  // 4b. Routine des produits : « à racheter » (se vend bien, presque plus de stock) et « en retard » (plus de vente depuis plus de 2 fois son rythme). Un produit marqué « ne plus alerter » est ignoré.
+  {
+    const muted = readMuted();
+    const rr = productRoutine(i.products, i.moves, i.today).filter(r => !muted.has(r.product.id));
+    const buy = rr.filter(r => r.restock), lateP = rr.filter(r => r.cls === 'late');
+    if (buy.length) out.push({ id: 'routine-restock', level: buy.some(r => r.qty <= 0) ? 'danger' : 'warn', go: 'storage',
+      fr: `À racheter : ${buy.length} produit${buy.length > 1 ? 's' : ''} qui se vend${buy.length > 1 ? 'ent' : ''} bien (${list(buy.slice(0, 3).map(r => r.product.name))}).`,
+      en: `To restock: ${buy.length} fast-selling product${buy.length > 1 ? 's' : ''} (${list(buy.slice(0, 3).map(r => r.product.name))}).` });
+    if (lateP.length) out.push({ id: 'routine-late', level: 'warn', go: 'storage',
+      fr: `Ne se vend${lateP.length > 1 ? 'ent' : ''} plus : ${lateP.length} produit${lateP.length > 1 ? 's' : ''} en retard sur leur rythme (${list(lateP.slice(0, 3).map(r => r.product.name))}).`,
+      en: `Stopped selling: ${lateP.length} product${lateP.length > 1 ? 's' : ''} behind their pace (${list(lateP.slice(0, 3).map(r => r.product.name))}).` });
   }
 
   // 5. Avance trop grosse : une avance en attente plus grande que ce que la personne a gagné ce mois-ci
