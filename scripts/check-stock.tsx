@@ -179,8 +179,8 @@ ok(db.updateProduct(zA.id!, { name: 'Zone A2', zone_id: 'zb' }).success && zOf(z
 const zN = db.addProduct({ name: 'Zone N', zone_id: 'zcave', zone_order: 4 }), zN2 = db.addProduct({ name: 'Zone N2', zone_order: 0 });
 const nOf = (id?: string) => db.getProducts().find(x => x.id === id)?.zone_order;
 ok(nOf(zN.id) === 4 && nOf(zN2.id) === undefined && !('zone_order' in db.getProducts().find(x => x.id === zN2.id)!), 'numéro dans la zone : à l\'ajout, un numéro valide est gardé ; 0 ou rien = aucune clé');
-ok(db.updateProduct(zN.id!, { name: 'Zone N' }).success && nOf(zN.id) === 4 && db.updateProduct(zN.id!, { name: 'Zone N', zone_order: 9 }).success && nOf(zN.id) === 9 && db.updateProduct(zN.id!, { name: 'Zone N', zone_order: 0 }).success && nOf(zN.id) === undefined, 'numéro dans la zone : une modification qui n\'en parle pas le garde ; un autre numéro le remplace ; 0 l\'enlève');
-ok(db.updateProduct(zA.id!, { name: 'Zone A2', zone_id: '' }).success && zOf(zA.id) === undefined && !('zone_id' in db.getProducts().find(x => x.id === zA.id)!), 'zone : vide = retour dans « Accueil » (la clé est enlevée)');
+ok(db.updateProduct(zN.id!, { name: 'Zone N' }).success && nOf(zN.id) === 4 && db.updateProduct(zN.id!, { name: 'Zone N', zone_order: 9 }).success && nOf(zN.id) === 9 && db.updateProduct(zN.id!, { name: 'Zone N', zone_order: 0 }).success && !nOf(zN.id), 'numéro dans la zone : une modification qui n\'en parle pas le garde ; un autre numéro le remplace ; 0 l\'enlève');
+ok(db.updateProduct(zA.id!, { name: 'Zone A2', zone_id: '' }).success && !zOf(zA.id) && (db.getProducts().find(x => x.id === zA.id)!.zone_id ?? '') === '', 'zone : vide = retour dans « Accueil » (la zone est vide ; un marqueur vide part au serveur pour qu\'il efface aussi)');
 const c1 = db.addProduct({ name: 'Avec code', code: ' ZX-9 ' });
 ok(c1.success && db.getProducts().find(p => p.id === c1.id)?.code === 'ZX-9', 'site : produit créé avec son code (espaces retirés)');
 ok(db.addProduct({ name: 'Doublon', code: 'zx-9' }).error === 'code_exists', 'site : même code (majuscules ignorées) refusé : code_exists');
