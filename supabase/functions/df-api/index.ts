@@ -4588,8 +4588,10 @@ async function posProductAddRoute(req: any, res: any, me: any) {
   const sid = (await posMySpace(me)) || "main";
   const key = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
   if (rows.some((p: any) => p && p.archived !== true && key(String(p.name || "")) === key(name) && posStorageOf(p) === sid)) return posFail(res, "name_taken");
+  const order = b.zone_order === undefined || b.zone_order === null || b.zone_order === 0 ? 0 : b.zone_order; // numéro dans la zone : 1 à 9999, rien ou 0 = aucun ; un faux numéro est refusé (pas ignoré en silence)
+  if (order !== 0 && !(typeof order === "number" && Number.isInteger(order) && order >= 1 && order <= 9999)) return posFail(res, "bad_order");
   const now = new Date().toISOString();
-  const c = cleanProduct({ id: b.product_id, name, sell_price_ar: price, buy_price_ar: 0, photo_url: typeof b.photo_url === "string" ? b.photo_url : "", storage_id: sid, zone_id: typeof b.zone_id === "string" ? b.zone_id : undefined }, null, me.id, now);
+  const c = cleanProduct({ id: b.product_id, name, sell_price_ar: price, buy_price_ar: 0, photo_url: typeof b.photo_url === "string" ? b.photo_url : "", storage_id: sid, zone_id: typeof b.zone_id === "string" ? b.zone_id : undefined, zone_order: order || undefined }, null, me.id, now);
   if (!c.ok) return posFail(res, c.reason === "photo" ? "bad_photo" : "bad_name");
   const up: any = await sb.from(T.products).upsert({ id: b.product_id, data: c.save, updated_at: now });
   if (up && up.error) return posFail(res, "internal");

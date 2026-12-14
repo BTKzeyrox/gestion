@@ -25,7 +25,7 @@ let focused: Element | null = null; const origFocus = HTMLElement.prototype.focu
 const scrolled: Element[] = []; (HTMLElement.prototype as any).scrollIntoView = function () { scrolled.push(this); };
 
 const el = document.createElement('div'); document.body.appendChild(el); const root = createRoot(el);
-await act(async () => { root.render(<PosSellerAddProduct spaceName="Stockage 1" storageId="main" onAdded={() => {}} onClose={() => {}} t={(fr: string) => fr} />); });
+await act(async () => { root.render(<PosSellerAddProduct spaceName="Stockage 1" storageId="main" zoneProducts={[{ name: 'Sucre', zone_id: 'zb', zone_order: 2 }, { name: 'Sel', zone_id: 'zb', zone_order: 2 }, { name: 'Café', zone_id: 'zb' }, { name: 'Thé' }, { name: 'Huile', zone_id: 'zb', zone_order: 5 }]} onAdded={() => {}} onClose={() => {}} t={(fr: string) => fr} />); });
 const flush = async () => { for (let i = 0; i < 4; i++) await act(async () => { await new Promise(r => setTimeout(r, 5)); }); };
 await flush();
 const q = (s: string) => el.querySelector(s) as HTMLElement | null;
@@ -61,9 +61,17 @@ const set = async (e: HTMLInputElement, v: string) => { await act(async () => { 
 await set(q('[data-pos-add-name]') as HTMLInputElement, 'Riz'); await set(price, '2500'); await set(q('[data-pos-add-qty]') as HTMLInputElement, '12');
 const sel = q('[data-zone-picker] select') as HTMLSelectElement;
 ok(!!sel, 'le champ « Zone » est là (deux zones)');
+const ordSel = q('[data-zone-order-select] select') as HTMLSelectElement;
+ok(!!ordSel && !!q('[data-pos-add-zone-row]')?.contains(ordSel) && !!q('[data-pos-add-zone-row]')?.contains(sel), 'le choix du numéro est à côté de « Zone », sur la même rangée');
+ok(Array.from(ordSel.options).map(o => o.textContent).join('|') === 'À la fin|1|2' && ordSel.value === '', 'numéros de la zone « Accueil » (1 produit) : « À la fin » choisi au départ, puis 1 et 2 (nombre de produits + 1)');
+await act(async () => { Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')!.set!.call(ordSel, '2'); ordSel.dispatchEvent(new window.Event('change', { bubbles: true })); });
+ok(ordSel.value === '2', 'choisir un numéro');
 await act(async () => { Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')!.set!.call(sel, 'zb'); sel.dispatchEvent(new window.Event('change', { bubbles: true })); });
+ok((q('[data-zone-order-select] select') as HTMLSelectElement).value === '' && Array.from((q('[data-zone-order-select] select') as HTMLSelectElement).options).map(o => o.textContent).join('|') === 'À la fin|1|2 · Sucre +1|3|4|5 · Huile', 'changer de zone : le numéro revient à « À la fin » et la liste est celle de la nouvelle zone (4 produits, numéros pris 2, 2 et 5 : on va jusqu\'à 5, le numéro 2 montre « Sucre » et +1 autre)');
+await act(async () => { const o = q('[data-zone-order-select] select') as HTMLSelectElement; Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')!.set!.call(o, '1'); o.dispatchEvent(new window.Event('change', { bubbles: true })); });
 await act(async () => { (q('[data-pos-add-another]') as HTMLElement).dispatchEvent(new window.MouseEvent('click', { bubbles: true })); }); await flush();
-ok(sent.length === 1 && sent[0].name === 'Riz' && sent[0].sell_price_ar === 2500 && sent[0].qty === 12 && sent[0].zone_id === 'zb', 'enregistrer : le produit part avec son prix, sa quantité et sa zone');
+ok(sent.length === 1 && sent[0].name === 'Riz' && sent[0].sell_price_ar === 2500 && sent[0].qty === 12 && sent[0].zone_id === 'zb' && sent[0].zone_order === 1, 'enregistrer : le produit part avec son prix, sa quantité, sa zone et son numéro');
+ok((q('[data-zone-order-select] select') as HTMLSelectElement).value === '' && (q('[data-zone-picker] select') as HTMLSelectElement).value === 'zb', '« Enregistrer et ajouter un autre » : la zone reste, le numéro revient à « À la fin »');
 ok(focused === null && (q('[data-pos-add-name]') as HTMLInputElement).value === '', '« Enregistrer et ajouter un autre » : champs vidés, le clavier ne se rouvre pas tout seul sur téléphone');
 
 // le clavier se ferme

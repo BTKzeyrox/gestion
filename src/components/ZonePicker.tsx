@@ -28,3 +28,23 @@ export const ZoneOrderField: React.FC<{ grid: ZoneGrid; value: string; onChange:
     </label>
   );
 };
+
+/** Choix du NUMÉRO du produit dans sa zone (liste à choisir : le clavier ne s'ouvre pas). « À la fin » = sans numéro. Les numéros vont de 1 à (nombre de produits de la zone + 1), ou plus haut si un produit a déjà un numéro plus grand (200 au plus ici).
+ *  Un numéro déjà pris montre son produit (« 2 · Riz local ») : on peut le choisir quand même, à numéro égal le classement se fait par nom ; aucun autre produit n'est changé. */
+export const ZoneOrderSelect: React.FC<{ grid: ZoneGrid; zone: string; products: { name?: string; zone_id?: string; zone_order?: number }[]; value: string; onChange: (v: string) => void; t: (fr: string, en: string) => string; className?: string }> = ({ grid, zone, products, value, onChange, t, className }) => {
+  if (zonesByNumber(grid).length < 2) return null;
+  const here = products.filter(p => zoneFor(grid, p.zone_id) === zoneFor(grid, zone));
+  const taken = new Map<number, string[]>();
+  for (const p of here) { const n = p.zone_order; if (typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= ORDER_MAX) taken.set(n, [...(taken.get(n) || []), String(p.name || '')]); }
+  const top = Math.min(200, Math.max(here.length + 1, ...Array.from(taken.keys())));
+  const nums = Array.from({ length: top }, (_, i) => i + 1);
+  return (
+    <label className="block text-xs text-slate-400" data-zone-order-select>
+      {t('N° dans la zone', 'No. in the zone')}
+      <select value={value} onChange={e => onChange(e.target.value)} className={className || 'w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-900/60 px-3 text-sm text-white mt-1'}>
+        <option value="">{t('À la fin', 'At the end')}</option>
+        {nums.map(n => { const who = taken.get(n); return <option key={n} value={String(n)}>{who ? `${n} · ${who[0]}${who.length > 1 ? ` +${who.length - 1}` : ''}` : n}</option>; })}
+      </select>
+    </label>
+  );
+};

@@ -13,14 +13,16 @@ import { checkAddDraft, newProductId } from '../../utils/posSellerAdd';
 import { finePointer } from '../../utils/finePointer';
 import { useZoneGrid } from '../../utils/useZoneGrid';
 import { useVisualViewportBox } from '../../utils/useVisualViewport';
-import { ZonePicker } from '../ZonePicker';
+import { ZoneOrderSelect, ZonePicker } from '../ZonePicker';
+import { zonesByNumber } from '../../utils/zonePlan';
 
 type T = (fr: string, en: string) => string;
 
-export const PosSellerAddProduct: React.FC<{ spaceName?: string; storageId?: string | null; onAdded: () => void; onClose: () => void; t: T }> = ({ spaceName, storageId, onAdded, onClose, t }) => {
+export const PosSellerAddProduct: React.FC<{ spaceName?: string; storageId?: string | null; zoneProducts?: { name?: string; zone_id?: string; zone_order?: number }[]; onAdded: () => void; onClose: () => void; t: T }> = ({ spaceName, storageId, zoneProducts, onAdded, onClose, t }) => {
   const box = useVisualViewportBox(); // zone visible au-dessus du clavier
   const grid = useZoneGrid(storageId || 'main'); // les zones du stockage du vendeur ; hors ligne : « Accueil » seule, le choix reste caché
   const [zone, setZone] = useState(''); // vide = « Accueil »
+  const [order, setOrder] = useState(''); // numéro dans la zone ; vide = « À la fin » (sans numéro)
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [qty, setQty] = useState('');
@@ -55,13 +57,13 @@ export const PosSellerAddProduct: React.FC<{ spaceName?: string; storageId?: str
       return;
     }
     setBusy(true);
-    const r = await db.posProductAdd({ product_id: idRef.current, name: v.clean.name, sell_price_ar: v.clean.sell_price_ar, qty: v.clean.qty, photo_url: photo, zone_id: zone });
+    const r = await db.posProductAdd({ product_id: idRef.current, name: v.clean.name, sell_price_ar: v.clean.sell_price_ar, qty: v.clean.qty, photo_url: photo, zone_id: zone, zone_order: order ? Number(order) : undefined });
     setBusy(false);
     if (!r.ok) { setError(r.status === 0 ? t('Pas de réseau : rien n\'est parti. Vos champs sont gardés, réessayez.', 'No network: nothing was sent. Your fields are kept, try again.') : (r.error || t('Ajout impossible.', 'Could not add.'))); return; }
     onAdded();
     if (another) {
       idRef.current = newProductId();
-      setName(''); setPrice(''); setQty(''); setPhoto('');
+      setName(''); setPrice(''); setQty(''); setPhoto(''); setOrder(''); // la zone reste, le numéro revient à « À la fin »
       setDone(`✓ ${v.clean.name} ${t('ajouté', 'added')}`);
       if (finePointer()) setTimeout(() => nameRef.current?.focus(), 0); // tablette : le clavier ne remonte pas tout seul, on touche « Nom » quand on veut
     } else onClose();
@@ -102,7 +104,12 @@ export const PosSellerAddProduct: React.FC<{ spaceName?: string; storageId?: str
           </div>
         </div>
 
-        <ZonePicker grid={grid} value={zone} onChange={setZone} t={t} className="w-full min-h-[48px] rounded-xl border border-slate-700 bg-slate-900/60 px-3 text-white mt-1" />
+        {zonesByNumber(grid).length > 1 && (
+          <div className="grid grid-cols-2 gap-3" data-pos-add-zone-row>
+            <ZonePicker grid={grid} value={zone} onChange={z => { setZone(z); setOrder(''); }} t={t} className="w-full min-h-[48px] rounded-xl border border-slate-700 bg-slate-900/60 px-3 text-white mt-1" />
+            <ZoneOrderSelect grid={grid} zone={zone} products={zoneProducts ?? []} value={order} onChange={setOrder} t={t} className="w-full min-h-[48px] rounded-xl border border-slate-700 bg-slate-900/60 px-3 text-white mt-1" />
+          </div>
+        )}
 
         {error && <p role="alert" className="text-sm text-red-300" data-pos-add-error>{error}</p>}
         {done && !error && <p role="status" className="text-sm text-emerald-300" data-pos-add-done>{done}</p>}

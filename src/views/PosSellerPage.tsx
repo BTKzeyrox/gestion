@@ -418,7 +418,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
       )}
       {holdId && products.find(p => p.id === holdId) && <PosHoldQuantity product={products.find(p => p.id === holdId)!} stock={qty.get(holdId) ?? 0} inCart={inCart(holdId)} onStep={d => step(holdId, d)} onSetQty={v => setQty(holdId, v)} onRemove={() => remove(holdId)} onClose={() => setHoldId(null)} t={t} />}
       {paying && <PosPaySheet upPct={discountCfg.up_max_pct} lines={cart.flatMap(l => { const pr = products.find(x => x.id === l.product_id); return pr ? [{ product_id: l.product_id, name: pr.name, qty: l.qty, price: pr.sell_price_ar }] : []; })} total={total} busy={busy} error={payError} onClose={() => setPaying(false)} discountOn={discountCfg.on} maxPct={discountCfg.max_pct} onConfirm={(r, _pay, d) => { void confirmSale(r, d); }} t={t} />}
-      {addOpen && canAdd && <PosSellerAddProduct spaceName={mySpace ? spaceNames[mySpace] : undefined} storageId={mySpace} onAdded={() => { void loadProducts(); }} onClose={() => setAddOpen(false)} t={t} />}
+      {addOpen && canAdd && <PosSellerAddProduct spaceName={mySpace ? spaceNames[mySpace] : undefined} storageId={mySpace} zoneProducts={products} onAdded={() => { void loadProducts(); }} onClose={() => setAddOpen(false)} t={t} />}
       {retSheet && <PosSellerReturnSheet sale={retSheet.sale} mode={retSheet.mode} products={list} rule={returnRule} onClose={() => setRetSheet(null)} onDone={msg => { setRetSheet(null); showToast(msg, 'success'); void loadSales(); void loadProducts(); }} t={t} />}
     </div>
   );

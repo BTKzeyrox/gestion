@@ -149,6 +149,12 @@ ok(/zonesByNumber\(grid\)/.test(picker) && !/zonesInOrder/.test(picker) && /type
 const posSrc = fs.readFileSync('src/utils/pos.ts', 'utf8');
 ok(/const zoneNo = \(h: PosHit\): number => \(tokens\.length \? 0 : cleanOrder\(h\.product\.zone_order\) \|\| 1e9\);/.test(posSrc) && /a\.rank - b\.rank \|\| zoneNo\(a\) - zoneNo\(b\)/.test(posSrc), 'grille des deux Caisses : l\'ordre habituel met les produits numérotés d\'abord, seulement sans recherche (un seul endroit : utils/pos.ts)');
 
+// ---- « Nouveau produit » : choix du numéro dans la zone, à côté de « Zone » ----
+const addForm = fs.readFileSync('src/components/pos/PosSellerAddProduct.tsx', 'utf8');
+ok(/zoneProducts=\{products\}/.test(page) && /data-pos-add-zone-row/.test(addForm) && /<ZoneOrderSelect grid=\{grid\} zone=\{zone\} products=\{zoneProducts \?\? \[\]\}/.test(addForm) && /zone_order: order \? Number\(order\) : undefined/.test(addForm), 'Nouveau produit : le choix du numéro est à côté de « Zone » et part avec le produit');
+ok(/onChange=\{z => \{ setZone\(z\); setOrder\(''\); \}\}/.test(addForm) && /setPhoto\(''\); setOrder\(''\);/.test(addForm), 'Nouveau produit : changer de zone ou enchaîner un autre produit remet « À la fin »');
+ok(/zonesByNumber\(grid\)\.length > 1 &&/.test(addForm) && /<option value=\"\">\{t\('À la fin'/.test(picker) && !/<input/.test(picker.slice(picker.indexOf('export const ZoneOrderSelect'))), 'le choix du numéro est une liste (pas de clavier), caché avec une seule zone, « À la fin » en premier');
+
 // ---- au hasard : toujours propre, et propre deux fois = propre une fois ----
 let seed = 777; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 let bad = 0;
