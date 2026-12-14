@@ -310,7 +310,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
       {pEdit && createPortal(
         <div className="fixed left-0 right-0 z-[100] box-border bg-black/60 flex items-start sm:items-center justify-center sm:p-4" style={{ top: box.top, height: box.height, paddingTop: 'env(safe-area-inset-top, 0px)' }} role="dialog" aria-modal="true" onClick={() => setPEdit(null)} data-pf-sheet {...(lang === 'en' ? { 'data-notranslate': '' } : {})}>
           <div className="w-full sm:max-w-md max-h-full min-h-0 flex flex-col rounded-b-2xl sm:rounded-2xl bg-[#0f1722] border border-slate-700" onClick={e => e.stopPropagation()}>
-            <div className="shrink-0 flex items-center justify-between px-4 pt-3" data-pf-head>
+            <div className="shrink-0 flex items-center justify-between px-4 pt-1" data-pf-head>
               <h2 className="text-base font-bold text-white">{pEdit.id ? t('Modifier le produit', 'Edit product') : t('Nouveau produit', 'New product')}{!pEdit.id && spacesList.length > 1 && <span className="text-xs font-normal text-slate-400" data-pf-space-name> · {spacesList.find(sp => sp.id === pEdit.space)?.name || ''}</span>}</h2>
               <button type="button" aria-label={t('Fermer', 'Close')} onClick={() => setPEdit(null)} className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>
             </div>
@@ -380,12 +380,12 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
             </details>
             {error && <div role="alert" className="text-sm text-rose-300">{error}</div>}
             </div>
-            <div className="shrink-0 space-y-2 border-t border-slate-700 bg-[#0f1722] rounded-b-2xl" style={{ padding: "12px 16px calc(12px + env(safe-area-inset-bottom, 0px))" }} data-pf-actions>
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => setPEdit(null)} className="min-h-[44px] rounded-lg border border-slate-500 bg-slate-800 text-white text-sm font-semibold" data-pf-cancel>{t('Annuler', 'Cancel')}</button>
+            <div className="shrink-0 border-t border-slate-700 bg-[#0f1722] rounded-b-2xl" style={{ padding: "8px 12px calc(8px + env(safe-area-inset-bottom, 0px))" }} data-pf-actions>
+              <div className={`grid gap-2 ${pEdit.id ? 'grid-cols-2' : 'grid-cols-[auto_1fr_1fr]'}`}>
+                <button type="button" onClick={() => setPEdit(null)} className="min-h-[44px] px-3 rounded-lg border border-slate-500 bg-slate-800 text-white text-sm font-semibold" data-pf-cancel>{t('Annuler', 'Cancel')}</button>
                 <button type="button" onClick={fb('save', () => saveProduct(false))} className="min-h-[44px] rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-semibold">{t('Enregistrer', 'Save')}</button>
+                {!pEdit.id && <button type="button" onClick={fb('save', () => saveProduct(true))} title={t('Enregistrer et ajouter un autre', 'Save and add another')} className="min-h-[44px] rounded-lg border border-emerald-600 text-emerald-300 text-sm font-semibold leading-tight" data-pf-another>{t('Enreg. + autre', 'Save + next')}</button>}
               </div>
-              {!pEdit.id && <button type="button" onClick={fb('save', () => saveProduct(true))} className="w-full min-h-[44px] rounded-lg border border-emerald-600 text-emerald-300 text-sm font-semibold">{t('Enregistrer et ajouter un autre', 'Save and add another')}</button>}
             </div>
           </div>
         </div>,
