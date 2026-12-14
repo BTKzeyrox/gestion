@@ -20,7 +20,7 @@ import { SafeImage } from '../../components/SafeImage';
 import { fb } from '../../utils/actionFeedback';
 import { productRoutine, readMuted, type RoutineClass } from '../../utils/productRoutine';
 import { useZoneGrid } from '../../utils/useZoneGrid';
-import { ZoneOrderField, ZonePicker } from '../../components/ZonePicker';
+import { ZoneOrderSelect, ZonePicker } from '../../components/ZonePicker';
 import { cleanOrder, zonesInOrder } from '../../utils/zonePlan';
 
 // Onglet « Stock » (responsable seulement) : produits, quantités calculées avec les mouvements, voyant rouge sous le seuil.
@@ -316,9 +316,16 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2 space-y-3" data-pf-scroll onFocusCapture={e => { const el = e.target as HTMLElement; setTimeout(() => el.scrollIntoView?.({ block: 'center', behavior: 'smooth' }), 250); }}>
             {added && !pEdit.id && <div role="status" className="text-sm text-emerald-300">{t(`✓ « ${added} » ajouté. Suivant :`, `✓ “${added}” added. Next:`)}</div>}
-            <label className="block text-xs text-slate-400">{t('Nom', 'Name')}
+            <div className="flex items-end gap-3" data-pf-namerow>
+              <label className="relative shrink-0 w-[72px] h-[72px] rounded-xl border border-dashed border-slate-500 bg-slate-900/60 flex items-center justify-center overflow-hidden cursor-pointer" data-pf-photo aria-label={t('Photo du produit', 'Product photo')}>
+                {pEdit.photo ? <SafeImage src={pEdit.photo} alt="" className="w-full h-full object-cover" /> : <span className={`text-2xl ${photoBusy ? 'animate-pulse' : ''}`} aria-hidden="true">📷</span>}
+                <input type="file" accept="image/*" className="absolute inset-0 opacity-0 cursor-pointer" disabled={photoBusy} onChange={e => { void pickPhoto(e.target.files?.[0]); e.target.value = ''; }} />
+              </label>
+              <label className="block min-w-0 flex-1 text-xs text-slate-400">{t('Nom', 'Name')}
               <input ref={nameRef} autoFocus autoComplete="off" autoCorrect="off" name="df-product-name" enterKeyHint="next" value={pEdit.name} maxLength={80} onChange={e => setPEdit({ ...pEdit, name: e.target.value })} onKeyDown={goNext('[data-pf-sell]')} className={`${field} mt-1`} data-pf-name />
-            </label>
+              </label>
+            </div>
+            {pEdit.photo && <button type="button" onClick={() => setPEdit({ ...pEdit, photo: '' })} className="min-h-[36px] -mt-1 text-xs text-slate-300 underline" data-pf-photo-remove>{t('Retirer la photo', 'Remove the photo')}</button>}
             <div className={`grid gap-2 ${pEdit.id ? 'grid-cols-1' : 'grid-cols-2'}`}>
               <label className="block text-xs text-slate-400">{t('Prix de vente (Ar)', 'Selling price (Ar)')}
                 <input inputMode="numeric" autoComplete="off" name="df-product-price" enterKeyHint={pEdit.id ? 'done' : 'next'} value={pEdit.sell} onChange={e => setPEdit({ ...pEdit, sell: e.target.value })} onKeyDown={pEdit.id ? undefined : goNext('[data-pf-qty]')} className={`${field} mt-1 text-lg font-bold`} data-pf-sell />
@@ -329,13 +336,9 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
                 </label>
               )}
             </div>
-            <ZonePicker grid={zoneGrid} value={pEdit.zone} onChange={zone => setPEdit({ ...pEdit, zone })} t={t} />
-            <ZoneOrderField grid={zoneGrid} value={pEdit.order} onChange={order => setPEdit({ ...pEdit, order })} t={t} />
-            <div className="flex items-center gap-3">
-              {pEdit.photo ? <SafeImage src={pEdit.photo} alt="" className="w-16 h-16 rounded-lg object-cover border border-slate-700" /> : <div aria-hidden="true" className="w-16 h-16 rounded-lg border border-dashed border-slate-700" />}
-              <div className="flex-1 flex flex-wrap gap-2">
-                {pEdit.photo && <button type="button" onClick={() => setPEdit({ ...pEdit, photo: '' })} className="min-h-[44px] px-3 rounded-lg border border-slate-700 text-slate-300 text-sm">{t('Retirer', 'Remove')}</button>}
-              </div>
+            <div className="grid grid-cols-2 gap-2" data-pf-zone-row>
+              <ZonePicker grid={zoneGrid} value={pEdit.zone} onChange={zone => setPEdit({ ...pEdit, zone, order: '' })} t={t} />
+              <ZoneOrderSelect grid={zoneGrid} zone={pEdit.zone} products={db.getProducts().filter(x => productStorage(x) === pEdit.space && x.id !== pEdit.id)} value={pEdit.order} onChange={order => setPEdit({ ...pEdit, order })} t={t} />
             </div>
             <details open={!!pEdit.id} className="rounded-lg border border-slate-800 p-2">
               <summary className="min-h-[44px] flex flex-wrap items-center gap-x-2 text-sm text-slate-300 cursor-pointer">{t('Plus de détails (catégorie, unité, prix d\'achat, alerte)', 'More details (category, unit, purchase price, alert)')}<span className="text-xs text-slate-500" data-pf-summary>{pEdit.category ? `${pEdit.category} · ` : ''}{pEdit.unit || t('unité', 'unit')} · {t('alerte', 'alert')} {pEdit.threshold || 0}</span></summary>
@@ -378,11 +381,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
             {error && <div role="alert" className="text-sm text-rose-300">{error}</div>}
             </div>
             <div className="shrink-0 space-y-2 border-t border-slate-700 bg-[#0f1722] rounded-b-2xl" style={{ padding: "12px 16px calc(12px + env(safe-area-inset-bottom, 0px))" }} data-pf-actions>
-              <div className="grid grid-cols-[auto_1fr_1fr] gap-2">
-                <label className={`min-h-[44px] px-3 rounded-lg border border-sky-500 text-sky-200 text-sm font-semibold flex items-center justify-center cursor-pointer whitespace-nowrap ${photoBusy ? 'opacity-50 pointer-events-none' : ''}`}>
-                  {photoBusy ? t('Envoi…', 'Sending…') : <>📷 {t('Photo', 'Photo')}</>}
-                  <input type="file" accept="image/*" className="sr-only" disabled={photoBusy} onChange={e => { void pickPhoto(e.target.files?.[0]); e.target.value = ''; }} />
-                </label>
+              <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => setPEdit(null)} className="min-h-[44px] rounded-lg border border-slate-500 bg-slate-800 text-white text-sm font-semibold" data-pf-cancel>{t('Annuler', 'Cancel')}</button>
                 <button type="button" onClick={fb('save', () => saveProduct(false))} className="min-h-[44px] rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-semibold">{t('Enregistrer', 'Save')}</button>
               </div>
