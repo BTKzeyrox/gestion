@@ -826,6 +826,7 @@ export const EmployeesManagement: React.FC<EmployeesManagementProps> = ({
                 >
                   {CREATABLE_ROLES.map(r => <option key={r} value={r}>{ROLE_NAMES[r][0]}</option>)}
                 </select>
+                {newRole === 'cashier' && <p data-cashier-role-hint className="text-[11px] text-slate-400 mt-1">Le Gestionnaire de Caisse arrive seulement sur la gestion de la Caisse (caisse, ventes, produits, analyse, graphiques) : jamais le site, ni les messages, ni la paie, ni les comptes.</p>}
                 {newRole === 'seller' && <p data-seller-role-hint className="text-[11px] text-slate-400 mt-1">Le Vendeur ne voit que la Caisse, en plein écran : ni menu, ni argent, ni stock, ni messages. Il vend et voit ses ventes d'aujourd'hui.</p>}
               </div>
               </section>

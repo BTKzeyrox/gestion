@@ -4,7 +4,9 @@
 import type { User } from '../types';
 export interface ManagerUser { role?: unknown; can_manage_pos?: unknown; entry_only?: unknown }
 
-export const canManagePos = (u: ManagerUser | null | undefined): boolean => !!u && u.entry_only !== true && (u.role === 'admin' || (u.role === 'team_lead' && u.can_manage_pos === true));
+export const canManagePos = (u: ManagerUser | null | undefined): boolean => !!u && u.entry_only !== true && (u.role === 'admin' || u.role === 'cashier' || (u.role === 'team_lead' && u.can_manage_pos === true));
+/** Vrai rôle « Gestionnaire de Caisse » : il arrive TOUJOURS dans l'appli plein écran et n'a ni le site ni « Retour au site ». */
+export const isCashierRole = (u: ManagerUser | null | undefined): boolean => !!u && u.role === 'cashier';
 
 export const GESTION_PAGES = ['caisse', 'ventes', 'produits', 'analyse', 'depenses', 'graphiques', 'reglages'] as const; // « depenses » : liste détaillée de l'argent, responsable seulement
 export type GestionPage = typeof GESTION_PAGES[number];
@@ -24,7 +26,7 @@ const put = (k: string, v: string | null): void => { try { if (v === null) local
 /** Ouvre l'application plein écran sur une page (bouton « Caisse » ou « Stockage » du site). */
 export const openGestionAt = (p: GestionPage): void => { writeGestionPage(p); setGestionOn(true); };
 /** Pages du site que le gestionnaire autorisé (chef d'équipe) reçoit en plus : elles ne font qu'OUVRIR l'application plein écran. */
-export const managerViews = (u: ManagerUser | null | undefined): string[] => (u && u.role !== 'admin' && canManagePos(u) ? ['pos', 'storage'] : []);
+export const managerViews = (u: ManagerUser | null | undefined): string[] => (u && u.role !== 'admin' && u.role !== 'cashier' && canManagePos(u) ? ['pos', 'storage'] : []);
 
 /** L'appareil est-il en mode « plein écran gestionnaire » ? (gardé sur l'appareil, pas sur le compte) */
 export const isGestionOn = (): boolean => get(MODE_KEY) === '1';

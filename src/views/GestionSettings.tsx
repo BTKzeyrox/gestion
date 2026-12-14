@@ -50,8 +50,8 @@ export const GestionSettings: React.FC = () => {
     conditions: <div data-gestion-conditions><PosSettingsSection /></div>,
     compte: (<>
       <Card title={t('Compte', 'Account')}>
-        <p className="text-sm text-slate-300">{user?.name || '—'} · {user?.role === 'admin' ? t('Responsable', 'Manager') : t('Chef d\'équipe (gestionnaire de Caisse)', 'Team lead (register manager)')}</p>
-        <button type="button" data-gestion-back-site onClick={() => setGestionOn(false)} className="w-full min-h-[52px] px-4 rounded-xl border border-slate-600 text-sm font-semibold flex items-center gap-2"><ArrowLeft className="w-5 h-5" aria-hidden="true" />{t('Retour au site', 'Back to the site')}</button>
+        <p className="text-sm text-slate-300">{user?.name || '—'} · {user?.role === 'admin' ? t('Responsable', 'Manager') : user?.role === 'cashier' ? t('Gestionnaire de Caisse', 'Register manager') : t('Chef d\'équipe (gestionnaire de Caisse)', 'Team lead (register manager)')}</p>
+        {user?.role !== 'cashier' && <button type="button" data-gestion-back-site onClick={() => setGestionOn(false)} className="w-full min-h-[52px] px-4 rounded-xl border border-slate-600 text-sm font-semibold flex items-center gap-2"><ArrowLeft className="w-5 h-5" aria-hidden="true" />{t('Retour au site', 'Back to the site')}</button>}
       </Card>
     </>),
     aide: (<Card title={t('Aide', 'Help')}>

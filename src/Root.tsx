@@ -6,7 +6,7 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import App from './App.tsx';
 import { db } from './db/store';
 import { isSellerRole } from './utils/posSeller';
-import { canManagePos, GESTION_EVENT, isGestionOn } from './utils/gestionMode';
+import { canManagePos, GESTION_EVENT, isCashierRole, isGestionOn } from './utils/gestionMode';
 import { ActingPill } from './components/ActingBar'; // changer de compte (admin) : pastille « Revenir à mon compte admin » (l'écran plein du Vendeur a sa barre dans la page)
 
 const GestionApp = lazy(() => import('./views/GestionApp').then(m => ({ default: m.GestionApp }))); // application plein écran du gestionnaire (admin, ou chef d'équipe autorisé)
@@ -16,7 +16,7 @@ export const Root: React.FC = () => {
   const [mode, setMode] = useState<'wait' | 'seller' | 'gestion' | 'app'>('wait');
   useEffect(() => {
     let alive = true;
-    const pick = (): 'seller' | 'gestion' | 'app' => { const u = db.getCurrentUser(); return isSellerRole(u) ? 'seller' : canManagePos(u) && isGestionOn() ? 'gestion' : 'app'; };
+    const pick = (): 'seller' | 'gestion' | 'app' => { const u = db.getCurrentUser(); return isSellerRole(u) ? 'seller' : canManagePos(u) && (isCashierRole(u) || isGestionOn()) ? 'gestion' : 'app'; };
     void db.whenReady().then(() => { if (alive) setMode(pick()); });
     const again = () => { const next = pick(); setMode(m => (m === 'wait' || m === next ? m : next)); };
     const off = db.subscribe(again);

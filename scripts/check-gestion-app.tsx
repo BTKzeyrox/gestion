@@ -2,7 +2,7 @@
 // Lancer : npm run check:gestion-app
 import fs from 'node:fs';
 import { transformSync } from 'esbuild';
-import { canManagePos, GESTION_PAGES, isGestionPage, isSettingPage, managerViews, settingPagesFor } from '../src/utils/gestionMode';
+import { canManagePos, isCashierRole, GESTION_PAGES, isGestionPage, isSettingPage, managerViews, settingPagesFor } from '../src/utils/gestionMode';
 
 let fails = 0, n = 0;
 const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.log(`ECHEC ${m}`); } else console.log(`OK    ${m}`); };
@@ -10,6 +10,8 @@ const src = (p: string) => fs.readFileSync(p, 'utf8');
 
 // ---- qui entre ----
 ok(canManagePos({ role: 'admin' }), 'le responsable entre');
+ok(canManagePos({ role: 'cashier' }) && isCashierRole({ role: 'cashier' }) && !isCashierRole({ role: 'admin' }) && !isCashierRole({ role: 'team_lead', can_manage_pos: true }), 'le Gestionnaire de Caisse (rôle dédié) entre toujours, sans interrupteur');
+ok(managerViews({ role: 'cashier' }).length === 0, 'le Gestionnaire de Caisse ne reçoit aucune page du site');
 ok(canManagePos({ role: 'team_lead', can_manage_pos: true }), 'un chef d\'équipe autorisé par le responsable entre');
 ok(!canManagePos({ role: 'team_lead' }) && !canManagePos({ role: 'team_lead', can_manage_pos: false }) && !canManagePos({ role: 'team_lead', can_manage_pos: 'true' }), 'un chef d\'équipe non autorisé n\'entre pas (seulement « vrai » compte)');
 ok(!canManagePos({ role: 'accountant', can_manage_pos: true }) && !canManagePos({ role: 'employee', can_manage_pos: true }) && !canManagePos({ role: 'seller', can_manage_pos: true }), 'comptable, opérateur et vendeur n\'entrent jamais, même avec le champ');
@@ -25,7 +27,7 @@ ok(isSettingPage('aide') && !isSettingPage('stock'), 'sous-menu inconnu refusé'
 
 // ---- câblage ----
 const root = src('src/Root.tsx'), app = src('src/App.tsx'), gest = src('src/views/GestionApp.tsx'), side = src('src/components/Sidebar.tsx'), gs = src('src/views/GestionSettings.tsx'), gg = src('src/views/GestionGraphs.tsx');
-ok(/canManagePos\(u\) && isGestionOn\(\) \? 'gestion'/.test(root) && /<GestionApp \/>/.test(root) && /addEventListener\(GESTION_EVENT/.test(root), 'Root : monte GestionApp seulement si le droit ET le mode plein écran sont là');
+ok(/canManagePos\(u\) && \(isCashierRole\(u\) || isGestionOn\(\)\) \? 'gestion'/.test(root) && /<GestionApp \/>/.test(root) && /addEventListener\(GESTION_EVENT/.test(root), 'Root : monte GestionApp seulement si le droit ET le mode plein écran sont là (le Gestionnaire de Caisse y est toujours)');
 ok((app.match(/<OpenGestion page=/g) || []).length === 3 && /canManagePos\(viewUser\) \? <OpenGestion/.test(app), 'site : « Caisse » et « Stockage » ouvrent l\'appli plein écran (responsable) ; le chef autorisé aussi');
 ok(/managerViews\(viewUser\)/.test(app) && /canManagePos\(currentUser\)/.test(side), 'site : le chef autorisé reçoit les entrées Caisse et Stockage dans son menu');
 ok(!/<(Sidebar|TopBar|BottomNav|TourGuide|ChatView)/.test(gest) && /<ConfirmHost \/>/.test(gest) && /<ToastHost \/>/.test(gest), 'appli plein écran : ni menu du site, ni messagerie, ni visite guidée');

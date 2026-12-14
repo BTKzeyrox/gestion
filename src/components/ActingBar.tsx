@@ -11,7 +11,7 @@ function useActing() {
   useEffect(() => db.subscribe(() => force(n => n + 1)), []);
   return db.getActing();
 }
-const roleName = (r: string, en: boolean): string => ({ seller: en ? 'seller' : 'vendeur', employee: en ? 'operator' : 'opérateur', team_lead: en ? 'team lead' : "chef d'équipe", accountant: en ? 'accountant' : 'comptable' } as Record<string, string>)[r] || r;
+const roleName = (r: string, en: boolean): string => ({ seller: en ? 'seller' : 'vendeur', employee: en ? 'operator' : 'opérateur', team_lead: en ? 'team lead' : "chef d'équipe", accountant: en ? 'accountant' : 'comptable', cashier: en ? 'register manager' : 'gestionnaire de caisse' } as Record<string, string>)[r] || r;
 
 export const ActingBar: React.FC = () => {
   const { lang } = useApp();

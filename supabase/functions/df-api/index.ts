@@ -33,8 +33,8 @@ type Col = keyof typeof T;
 const COLS = Object.keys(T) as Col[];
 
 // ===== BEGIN ROLES (rôles : admin, Comptable, Chef d'équipe, opérateur, Vendeur ; ce bloc est contrôlé par scripts/check-roles.ts) =====
-const ROLES = ["admin", "accountant", "team_lead", "employee", "seller"];
-const CREATABLE_ROLES = ["employee", "accountant", "team_lead", "seller"];
+const ROLES = ["admin", "accountant", "team_lead", "employee", "seller", "cashier"];
+const CREATABLE_ROLES = ["employee", "accountant", "team_lead", "seller", "cashier"];
 const MONEY_COLS: string[] = ["cash", "products", "stock", "clients", "suppliers", "purchases", "invoices", "quotes", "entries"];
 const READ_ADMIN_COLS: string[] = ["securityLogs", ...MONEY_COLS];
 const isRole = (v: unknown): boolean => typeof v === "string" && ROLES.includes(v);
@@ -42,16 +42,18 @@ const isCreatableRole = (v: unknown): boolean => typeof v === "string" && CREATA
 const roleOf = (v: unknown): string => (isRole(v) ? (v as string) : "employee");
 const isMoneyRole = (role: unknown): boolean => role === "admin" || role === "accountant";
 const isOperator = (role: unknown): boolean => roleOf(role) === "employee";
-const canReadCol = (role: unknown, col: string): boolean => role === "admin" || (role !== "seller" && (isMoneyRole(role) ? MONEY_COLS.includes(col) || !READ_ADMIN_COLS.includes(col) : !READ_ADMIN_COLS.includes(col)));
+const CASHIER_COLS: string[] = ["users", "settings"]; // Gestionnaire de Caisse (rôle « cashier ») : sa fiche et les réglages ; produits, stock, caisse et clients lui viennent par `posCanManage` (POS_COLS)
+const canReadCol = (role: unknown, col: string): boolean => role === "admin" || (role === "cashier" ? CASHIER_COLS.includes(col) : role !== "seller" && (isMoneyRole(role) ? MONEY_COLS.includes(col) || !READ_ADMIN_COLS.includes(col) : !READ_ADMIN_COLS.includes(col)));
 const canWriteMoneyCol = (role: unknown, col: string): boolean => !MONEY_COLS.includes(col) || isMoneyRole(role);
 const seesClientPrice = (role: unknown): boolean => isMoneyRole(role);
 // Gestionnaire de Caisse : le responsable, ou un chef d'équipe que le responsable a autorisé (`can_manage_pos` sur sa fiche). COPIE EXACTE de `canManagePos` (src/utils/gestionMode.ts). Il reçoit seulement ces 4 collections : jamais fournisseurs, achats, factures, devis, écritures ni journal de sécurité.
 const POS_COLS: string[] = ["products", "stock", "cash", "clients"];
-const posCanManage = (me: any): boolean => !!me && me.entry_only !== true && (me.role === "admin" || (me.role === "team_lead" && me.can_manage_pos === true));
+const posCanManage = (me: any): boolean => !!me && me.entry_only !== true && (me.role === "admin" || me.role === "cashier" || (me.role === "team_lead" && me.can_manage_pos === true));
 const canMoneyCol = (me: any, col: string): boolean => (!!me && isMoneyRole(me.role) && MONEY_COLS.includes(col)) || (posCanManage(me) && POS_COLS.includes(col));
 const MONEY_ROUTES = ["invoice-issue", "invoice-cancel", "invoice-pay", "invoice-void-payment", "accounting-sync", "accounting-post"];
 const SELLER_ROUTES = ["state", "pos-products", "pos-sales", "pos-sale", "pos-plan", "pos-plan-save", "pos-zone-assign", "pos-return", "pos-exchange", "pos-space-request", "pos-product-add", "pos-upload", "logout"];
-const canRoute = (role: unknown, action: string): boolean => (role === "seller" ? SELLER_ROUTES.includes(action) : !MONEY_ROUTES.includes(action) || isMoneyRole(role));
+const CASHIER_ROUTES = [...SELLER_ROUTES, "sync", "prefs", "prefs-set", "set-password", "pos-space-decision"]; // Gestionnaire de Caisse : la Caisse et sa gestion, jamais le reste du site
+const canRoute = (role: unknown, action: string): boolean => (role === "seller" ? SELLER_ROUTES.includes(action) : role === "cashier" ? CASHIER_ROUTES.includes(action) : !MONEY_ROUTES.includes(action) || isMoneyRole(role));
 const cleanTeam = (v: unknown): string => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
 const sameTeam = (a: any, b: any): boolean => { const x = cleanTeam(a && a.team).toLowerCase(), y = cleanTeam(b && b.team).toLowerCase(); return !!x && x === y; };
 const canDecidePost = (me: any, owner: any): boolean => !!me && !!owner && (me.role === "admin" || (me.role === "team_lead" && isOperator(owner.role) && owner.id !== me.id && sameTeam(me, owner)));
@@ -4012,6 +4014,12 @@ async function sync(req: any, res: any, me: any) {
       continue;
     }
 
+    if (me.role === 'cashier' && !POS_COLS.includes(col)) { // Gestionnaire de Caisse : il n'écrit QUE produits, stock, caisse et clients
+      for (const r of upserts) rejected.push({ col, id: String((r && r.id) || ''), reason: 'forbidden' });
+      for (const id of deletes) rejected.push({ col, id: String(id), reason: 'forbidden' });
+      continue;
+    }
+
     if (!admin && ADMIN_ONLY_WRITE.includes(col) && !canWriteMoneyCol(me.role, col) && !(posCanManage(me) && POS_COLS.includes(col))) {
       // Finances : un employé ne peut rien écrire ni supprimer, quoi qu'il envoie
       for (const r of upserts) rejected.push({ col, id: String((r && r.id) || ''), reason: 'forbidden' });
@@ -7450,7 +7458,7 @@ Deno.serve(async (request: Request) => {
     if (action === "report-due" && req.method === "POST") return await reportDue(request, res);
     const me = await authenticate(req);
     if (!me) return res.status(401).json({ error: "Session expirée. Reconnectez-vous." });
-    if (me.role === "seller" && !canRoute(me.role, action)) return res.status(403).json({ error: "Ce compte ne peut faire que des ventes.", code: "forbidden" }); // Vendeur : seulement SELLER_ROUTES (state, pos-*, logout) ; tout le reste est refusé ici, avant toute route
+    if ((me.role === "seller" || me.role === "cashier") && !canRoute(me.role, action)) return res.status(403).json({ error: "Ce compte ne peut faire que la Caisse.", code: "forbidden" }); // Vendeur : seulement SELLER_ROUTES (state, pos-*, logout) ; tout le reste est refusé ici, avant toute route
     if (action !== "logout" && !impBy.has(me)) { // un compte emprunté par un admin n'est arrêté ni par la maintenance, ni par une déconnexion forcée, ni par les horaires : c'est l'admin qui agit
       const mm = await maintenanceMessage(me);
       if (mm) return res.status(503).json({ error: mm, code: 'maintenance' });

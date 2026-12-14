@@ -141,7 +141,7 @@ export interface ProfileChangeRequest {
   note?: string; // description facultative du opérateur
 }
 
-export type UserRole = 'admin' | 'employee' | 'accountant' | 'team_lead' | 'seller';
+export type UserRole = 'admin' | 'employee' | 'accountant' | 'team_lead' | 'seller' | 'cashier';
 export type UserStatus = 'active' | 'blocked';
 export type ShiftType = 'day' | 'night';
 

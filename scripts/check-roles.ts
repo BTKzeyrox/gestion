@@ -31,6 +31,11 @@ for (const r of roles) {
 // ---- Ce que chaque rôle peut faire ----
 const read = (role: string) => cols.filter(c => R.canReadCol(role, c));
 eq(cols.every(c => R.canReadCol('admin', c)), true, 'admin lit tout');
+// ---- Gestionnaire de Caisse (cashier) : la Caisse et rien d'autre ----
+eq(cols.filter(c => R.canReadCol('cashier', c)), ['users', 'settings'], 'Gestionnaire de Caisse : reçoit seulement sa fiche et les réglages (produits, stock, caisse, clients par le bloc Caisse)');
+eq(['sync', 'pos-sale', 'pos-return', 'state', 'logout'].every(a => R.canRoute('cashier', a)), true, 'Gestionnaire de Caisse : routes de la Caisse permises');
+eq(['chat-send', 'invoice-pay', 'create-user', 'news-delete', 'push-subscribe'].some(a => R.canRoute('cashier', a)), false, 'Gestionnaire de Caisse : aucune route du site, de l\'argent ni des comptes');
+eq(R.isCreatableRole('cashier') && R.roleOf('cashier') === 'cashier', true, 'Gestionnaire de Caisse : rôle créable et reconnu');
 eq(R.READ_ADMIN_COLS.every(c => !R.canReadCol('employee', c)), true, 'opérateur : ni argent ni journal de sécurité');
 eq(R.READ_ADMIN_COLS.every(c => !R.canReadCol('team_lead', c)), true, 'Chef d\'équipe : ni argent ni journal de sécurité');
 eq(R.READ_ADMIN_COLS.every(c => !R.canReadCol('inconnu', c)), true, 'rôle inconnu : ni argent ni journal de sécurité');

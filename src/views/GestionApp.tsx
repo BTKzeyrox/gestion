@@ -63,7 +63,7 @@ export const GestionApp: React.FC = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   useBackClose(page !== 'caisse', () => go('caisse')); // « Retour » du téléphone : Produits / Graphiques / Réglages / Ventes → la Caisse (et seulement ensuite on quitte)
   const pageItems = NAV.filter(x => x.id !== 'depenses' || user?.role === 'admin').map(x => ({ id: x.id, label: l === 'en' ? x.en : x.fr, icon: x.icon, on: page === x.id, badge: x.id === 'produits' ? pending : x.id === 'analyse' ? routineTodo : 0, onClick: () => go(x.id) }));
-  const items = [...pageItems, { id: 'back', label: t('Retour au site', 'Back to the site'), icon: ArrowLeft, onClick: () => setGestionOn(false) }];
+  const items = user?.role === 'cashier' ? pageItems : [...pageItems, { id: 'back', label: t('Retour au site', 'Back to the site'), icon: ArrowLeft, onClick: () => setGestionOn(false) }]; // le Gestionnaire de Caisse n'a pas de site à retrouver
   const current = pageItems.find(x => x.id === page);
   const menuButton = <SideMenuButton onClick={() => setMenuOpen(true)} open={menuOpen} label={t('Ouvrir le menu', 'Open the menu')} />;
   const logout = () => askConfirm({
