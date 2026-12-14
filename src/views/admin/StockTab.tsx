@@ -2,7 +2,8 @@
 // Utilisé par : StockDashboard.tsx et StoragePage.tsx. Contrôlé par : npm run check:import-page et npm run check:stock.
 // Pour modifier : la quantité n'est JAMAIS saisie : on ajoute une entrée, une sortie ou un ajustement et le total se recalcule (src/utils/stock.ts). Un seul stockage à la fois (prop spaceId). Responsable seulement ; textes FR/EN avec t(fr, en).
 import { FilterBar } from '../../components/FilterBar';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useVisualViewportBox } from '../../utils/useVisualViewport';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, FileSpreadsheet, History, Pencil, Plus, Search, Tag, Trash2, X } from 'lucide-react';
 import { ImportDialog } from '../../components/ImportDialog';
@@ -42,6 +43,10 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
   const [pEdit, setPEdit] = useState<ProductEditor | null>(null);
   const zoneGrid = useZoneGrid(pEdit ? pEdit.space : null); // les zones du stockage du produit (« Accueil » seule = pas de choix)
   const nameRef = useRef<HTMLInputElement>(null);
+  const relayRef = useRef<HTMLInputElement | null>(null); // iPhone : le clavier ne s'ouvre que si le focus part DANS le toucher ; ce champ-relais le prend, puis « Nom » le reçoit
+  const box = useVisualViewportBox(); // zone visible au-dessus du clavier : la fenêtre s'y place, en haut
+  const creating = !!pEdit && !pEdit.id;
+  useEffect(() => { if (creating) nameRef.current?.focus(); const r = relayRef.current; if (r) { relayRef.current = null; setTimeout(() => r.remove(), 300); } }, [creating]);
   const goNext = (sel: string) => (e: React.KeyboardEvent) => { if (e.key !== 'Enter') return; e.preventDefault(); (document.querySelector(sel) as HTMLElement | null)?.focus(); };
   const [importing, setImporting] = useState(false);
   const [mEdit, setMEdit] = useState<MoveEditor | null>(null);
@@ -95,7 +100,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
   };
   const say = (code?: string) => { const m = errors[code || ''] || ['Impossible d\'enregistrer.', 'Could not save.']; return t(m[0], m[1]); };
 
-  const newProduct = () => { setError(''); setAdded(''); setCatMode('list'); setPEdit({ name: '', category: '', unit: '', buy: '', sell: '', threshold: '', qty: '', photo: '', code: '', favorite: false, space: all ? DEFAULT_STORAGE_ID : spaceId, zone: '', order: '' }); };
+  const newProduct = () => { try { const r = document.createElement('input'); r.setAttribute('aria-hidden', 'true'); r.tabIndex = -1; r.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none'; document.body.appendChild(r); r.focus(); relayRef.current = r; } catch { /* sans relais : autoFocus seul */ } setError(''); setAdded(''); setCatMode('list'); setPEdit({ name: '', category: '', unit: '', buy: '', sell: '', threshold: '', qty: '', photo: '', code: '', favorite: false, space: all ? DEFAULT_STORAGE_ID : spaceId, zone: '', order: '' }); };
   const editProduct = (p: Product) => { setError(''); setCatMode('list'); setConfirmId(null); setPEdit({ id: p.id, name: p.name, category: p.category, unit: p.unit, buy: p.buy_price_ar ? String(p.buy_price_ar) : '', sell: p.sell_price_ar ? String(p.sell_price_ar) : '', threshold: p.alert_threshold ? String(p.alert_threshold) : '', qty: '', photo: p.photo_url || '', code: p.code || '', favorite: p.favorite === true, space: productStorage(p), zone: p.zone_id || '', order: p.zone_order ? String(p.zone_order) : '' }); };
   const rememberCategory = (raw: string) => { const name = cleanCategoryName(raw); const list = db.getStockCategories(); if (name && list.length < 30 && !list.some(c => categoryKey(c) === categoryKey(name))) db.setStockCategories([...list, name]); };
   const saveProduct = (another = false) => {
@@ -303,12 +308,13 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
       {catOpen && <StockCategoriesDialog lang={lang} onClose={() => setCatOpen(false)} />}
 
       {pEdit && createPortal(
-        <div className="fixed inset-0 z-[100] bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" onClick={() => setPEdit(null)} {...(lang === 'en' ? { 'data-notranslate': '' } : {})}>
-          <div className="w-full sm:max-w-md max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-[#0f1722] border border-slate-700 p-4 space-y-3" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
+        <div className="fixed left-0 right-0 z-[100] box-border bg-black/60 flex items-start sm:items-center justify-center sm:p-4" style={{ top: box.top, height: box.height, paddingTop: 'env(safe-area-inset-top, 0px)' }} role="dialog" aria-modal="true" onClick={() => setPEdit(null)} data-pf-sheet {...(lang === 'en' ? { 'data-notranslate': '' } : {})}>
+          <div className="w-full sm:max-w-md max-h-full min-h-0 flex flex-col rounded-b-2xl sm:rounded-2xl bg-[#0f1722] border border-slate-700" onClick={e => e.stopPropagation()}>
+            <div className="shrink-0 flex items-center justify-between px-4 pt-3" data-pf-head>
               <h2 className="text-base font-bold text-white">{pEdit.id ? t('Modifier le produit', 'Edit product') : t('Nouveau produit', 'New product')}{!pEdit.id && spacesList.length > 1 && <span className="text-xs font-normal text-slate-400" data-pf-space-name> · {spacesList.find(sp => sp.id === pEdit.space)?.name || ''}</span>}</h2>
               <button type="button" aria-label={t('Fermer', 'Close')} onClick={() => setPEdit(null)} className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>
             </div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2 space-y-3" data-pf-scroll onFocusCapture={e => { const el = e.target as HTMLElement; setTimeout(() => el.scrollIntoView?.({ block: 'center', behavior: 'smooth' }), 250); }}>
             {added && !pEdit.id && <div role="status" className="text-sm text-emerald-300">{t(`✓ « ${added} » ajouté. Suivant :`, `✓ “${added}” added. Next:`)}</div>}
             <label className="block text-xs text-slate-400">{t('Nom', 'Name')}
               <input ref={nameRef} autoFocus autoComplete="off" autoCorrect="off" name="df-product-name" enterKeyHint="next" value={pEdit.name} maxLength={80} onChange={e => setPEdit({ ...pEdit, name: e.target.value })} onKeyDown={goNext('[data-pf-sell]')} className={`${field} mt-1`} data-pf-name />
@@ -370,13 +376,14 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
               </div>
             </details>
             {error && <div role="alert" className="text-sm text-rose-300">{error}</div>}
-            <div className="space-y-2" data-form-actions>
+            </div>
+            <div className="shrink-0 space-y-2 border-t border-slate-700 bg-[#0f1722] rounded-b-2xl" style={{ padding: "12px 16px calc(12px + env(safe-area-inset-bottom, 0px))" }} data-pf-actions>
               <div className="grid grid-cols-[auto_1fr_1fr] gap-2">
                 <label className={`min-h-[44px] px-3 rounded-lg border border-sky-500 text-sky-200 text-sm font-semibold flex items-center justify-center cursor-pointer whitespace-nowrap ${photoBusy ? 'opacity-50 pointer-events-none' : ''}`}>
                   {photoBusy ? t('Envoi…', 'Sending…') : <>📷 {t('Photo', 'Photo')}</>}
                   <input type="file" accept="image/*" className="sr-only" disabled={photoBusy} onChange={e => { void pickPhoto(e.target.files?.[0]); e.target.value = ''; }} />
                 </label>
-                <button type="button" onClick={() => setPEdit(null)} className="min-h-[44px] rounded-lg border border-slate-700 text-slate-200 text-sm font-semibold">{t('Annuler', 'Cancel')}</button>
+                <button type="button" onClick={() => setPEdit(null)} className="min-h-[44px] rounded-lg border border-slate-500 bg-slate-800 text-white text-sm font-semibold" data-pf-cancel>{t('Annuler', 'Cancel')}</button>
                 <button type="button" onClick={fb('save', () => saveProduct(false))} className="min-h-[44px] rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-semibold">{t('Enregistrer', 'Save')}</button>
               </div>
               {!pEdit.id && <button type="button" onClick={fb('save', () => saveProduct(true))} className="w-full min-h-[44px] rounded-lg border border-emerald-600 text-emerald-300 text-sm font-semibold">{t('Enregistrer et ajouter un autre', 'Save and add another')}</button>}
