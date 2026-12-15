@@ -13,14 +13,23 @@ ok(JSON.stringify(sv) === JSON.stringify(R.SUPER_ROUTES), 'SUPER_ROUTES identiqu
 ok(has(/const SUPER_ID = "u-superadmin"/) && R.SUPER_ID === 'u-superadmin', 'même numéro de compte');
 ok(R.isSuperUser({ id: 'u-superadmin', role: 'superadmin' }) && !R.isSuperUser({ id: 'x', role: 'superadmin' }) && !R.isSuperUser({ id: 'u-superadmin', role: 'admin' }), 'isSuperUser : rôle ET numéro');
 
-// Le Maître de contrôle ne répond QUE sur ses routes
-for (const a of ['sync', 'pos-sale', 'pos-products', 'backup-now', 'errors', 'audit-list', 'switch-account', 'invoice-issue', 'prefs']) ok(!R.canRoute('superadmin', a), `superadmin refusé sur ${a}`);
-for (const a of R.SUPER_ROUTES) ok(R.canRoute('superadmin', a), `superadmin accepté sur ${a}`);
+// Le Maître de contrôle agit partout comme un responsable
+for (const a of ['sync', 'pos-sale', 'pos-products', 'backup-now', 'switch-account', 'prefs']) ok(R.canRoute('superadmin', a), `superadmin accepté sur ${a}`);
+ok(has(/isSuperUser\(me\) && !action\.startsWith\("super-"\) && action !== "logout" && action !== "set-password"\) me = \{ \.\.\.me, role: "admin", super: true \}/), 'serveur : droits de responsable, vraie fiche jamais réécrite (logout et set-password gardent le vrai rôle)');
+ok(has(/role: 'admin', super: true \}/), 'connexion : se présente comme responsable avec super:true');
+ok(has(/\(adm\.role !== 'admin' && !isSuperUser\(adm\)\)/), 'changer de compte possible depuis le Maître de contrôle');
+// Pages fermées
+ok(has(/me\.role === "seller" && ac\.seller === false/) && has(/me\.role === "cashier" && ac\.gestion === false/) && has(/ac\.site === false/), 'pages fermées : vendeur, gestionnaire de caisse, site refusés par le serveur');
+ok(has(/code: "closed"/) && has(/closed: await superClosed\(\)/), 'serveur : réponse « closed » et liste envoyée au site');
+ok(!has(/if \(isSuperUser\(me\)\) \{[^}]*closed/), 'le Maître de contrôle n\'est jamais bloqué');
+const root = readFileSync('src/Root.tsx', 'utf8');
+ok(/u\?\.super/.test(root) && /data-super-switch/.test(root) && /data-page-closed/.test(root), 'Root : barre de pages du Maître de contrôle et écran « Page fermée »');
+ok(/!!me && !isSuper && \(db\.serverClosed/.test(root), 'Root : « Page fermée » jamais pour le Maître de contrôle');
 // Les autres rôles n'ont rien de « super-* » (le serveur répond 404 avant tout)
 ok(has(/action\.startsWith\("super-"\) && !isSuperUser\(me\)\) return res\.status\(404\)/), 'routes super-* : 404 pour tout autre compte (admin compris)');
-ok(has(/\(me\.role === "seller" \|\| me\.role === "cashier" \|\| me\.role === "superadmin"\) && !canRoute/), 'porte des routes : superadmin limité à SUPER_ROUTES');
+ok(has(/\(me\.role === "seller" \|\| me\.role === "cashier"\) && !canRoute/), 'porte des routes : vendeur et gestionnaire restent limités');
 // Aucune donnée de la Caisse pour lui, compte invisible et intouchable pour les autres
-ok(has(/me\.role === 'superadmin'\) return res\.json\(\{ collections: \{\}/), 'state : aucune collection pour le Maître de contrôle');
+ok(!has(/me\.role === 'superadmin'\) return res\.json\(\{ collections/), 'state : plus de réponse vide pour le Maître de contrôle (il voit tout)');
 ok(has(/r\.data\?\.role !== 'superadmin'\); ids = \(ids \|\| \[\]\)\.filter\(\(r: any\) => r\.id !== SUPER_ID\)/), 'liste des comptes : le compte est caché');
 ok(has(/rec\.id === SUPER_ID \|\| rec\.role === 'superadmin' \|\| existing\?\.role === 'superadmin'\)/), 'synchro : personne ne crée ni ne change ce compte');
 ok(has(/id === SUPER_ID \|\| u\?\.role === 'superadmin'\) \{ rejected\.push/), 'synchro : personne ne supprime ce compte');

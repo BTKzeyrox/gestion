@@ -34,8 +34,8 @@ export const SELLER_ROUTES = ['state', 'pos-products', 'pos-sales', 'pos-sale', 
 export const CASHIER_ROUTES = [...SELLER_ROUTES, 'sync', 'prefs', 'prefs-set', 'set-password', 'pos-space-decision'];
 export const SUPER_ID = 'u-superadmin'; // Maître de contrôle : UN seul compte, créé à la main dans la base, jamais depuis le site
 export const isSuperUser = (u: { id?: string; role?: string } | null | undefined): boolean => !!u && u.role === 'superadmin' && u.id === SUPER_ID;
-export const SUPER_ROUTES = ['state', 'logout', 'set-password', 'super-accounts', 'super-account-save', 'super-password', 'super-backups', 'super-backup-get', 'super-backup-now', 'super-errors', 'super-error-update', 'super-audit', 'super-health']; // ne répond QUE ici
-export const canRoute = (role: unknown, action: string): boolean => (role === 'superadmin' ? SUPER_ROUTES.includes(action) : role === 'seller' ? SELLER_ROUTES.includes(action) : role === 'cashier' ? CASHIER_ROUTES.includes(action) : !MONEY_ROUTES.includes(action) || isMoneyRole(role));
+export const SUPER_ROUTES = ['state', 'logout', 'set-password', 'super-accounts', 'super-account-save', 'super-password', 'super-backups', 'super-backup-get', 'super-backup-now', 'super-errors', 'super-error-update', 'super-audit', 'super-health', 'super-access', 'super-access-save']; // routes réservées au Maître de contrôle (les autres comptes : 404)
+export const canRoute = (role: unknown, action: string): boolean => (role === 'superadmin' ? true : role === 'seller' ? SELLER_ROUTES.includes(action) : role === 'cashier' ? CASHIER_ROUTES.includes(action) : !MONEY_ROUTES.includes(action) || isMoneyRole(role));
 /** Nom d'équipe : texte court, sans retour à la ligne ; vide = pas d'équipe. */
 export const cleanTeam = (v: unknown): string => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
 /** Même équipe : les deux ont une équipe et c'est la même (sans tenir compte des majuscules). Sans équipe, jamais. */
