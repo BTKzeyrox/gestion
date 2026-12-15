@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { db } from '../../../db/store';
 import { formatCurrencyAr } from '../../../utils/formatUtils';
 import { supplierRanking, topPurchased } from '../../../utils/purchasing';
+import { mergedScope } from '../../../utils/stockLink';
 import { ALL_SPACES, categoryKey, inSpace, stockRows, topUsed, valueByMonth } from '../../../utils/stock';
 import { BarChart, LineChart, RankBars, compactNumber } from '../../../components/charts/Charts';
 import { monthTitle } from '../../../utils/chartData';
@@ -14,11 +15,14 @@ import { upGain, lossSummary, marginSummary, productResults, profitSummary, sale
 import { StorageTotalsTable } from '../../../components/StorageTotalsTable';
 
 const num = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
-interface Props { range: { start: string; end: string }; today: string; lang: 'fr' | 'en'; spaceId: string; show: (id: string) => boolean }
+interface Props { range: { start: string; end: string }; today: string; lang: 'fr' | 'en'; spaceId: string; /** Stockages reliés (liste à cocher) : un seul résultat, produits de même nom fusionnés. Absent = `spaceId`. */ spaceIds?: string[] | null; show: (id: string) => boolean }
 
-export const GraphsStock: React.FC<Props> = ({ range, today, lang, spaceId, show }) => {
+export const GraphsStock: React.FC<Props> = ({ range, today, lang, spaceId, spaceIds, show }) => {
   const t = (fr: string, en: string) => (lang === 'en' ? en : fr);
-  const { products, moves } = inSpace(db.getProducts(), db.getStockMoves(), spaceId);
+  const linked = spaceIds !== undefined; // liste à cocher : produits de même nom fusionnés (pas de doublon)
+  const scoped = linked ? mergedScope(db.getProducts(), db.getStockMoves(), spaceIds) : { ...inSpace(db.getProducts(), db.getStockMoves(), spaceId), merged: new Set<string>() };
+  const { products, moves, merged } = scoped;
+  const many = linked ? (spaceIds === null || spaceIds.length > 1) : spaceId === ALL_SPACES;
   const end = range.end > today ? today : range.end; // pas de futur : les jours qui ne sont pas arrivés n'ont rien
   const months = useMemo(() => valueByMonth(products, moves, today, 12), [products, moves, today]);
   const used = useMemo(() => topUsed(products, moves, range.start, end, 5), [products, moves, range.start, end]);
@@ -38,7 +42,7 @@ export const GraphsStock: React.FC<Props> = ({ range, today, lang, spaceId, show
   const [salesSpan, setSalesSpan] = useState<'7' | '30'>('7');
   const days = useMemo(() => salesPerDay(db.getCashNet(), today, salesSpan === '7' ? 7 : 30), [today, salesSpan, moves]); // eslint-disable-line react-hooks/exhaustive-deps
   const daysTotal = sumDays(days);
-  const sold = useMemo(() => soldProducts(listSales(db.getStockMoves()), products, range.start, end), [products, moves, range.start, end]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sold = useMemo(() => soldProducts(listSales(linked ? moves : db.getStockMoves()), products, range.start, end), [products, moves, range.start, end]); // eslint-disable-line react-hooks/exhaustive-deps
   const topSellers = topSold(sold, 5);
   const unsold = useMemo(() => unsoldProducts(stockRows(products, moves), sold, 5), [products, moves, sold]);
   const margin = marginSummary(sold);
@@ -51,7 +55,7 @@ export const GraphsStock: React.FC<Props> = ({ range, today, lang, spaceId, show
   const spaces = db.getStockSpaces();
   const spaceName = (id: string) => spaces.find(sp => sp.id === id)?.name ?? '';
   const totals = storageTotals(db.getProducts(), db.getStockMoves(), spaces); // « Par stockage » montre toujours tous les stockages, quel que soit le choix du haut
-  const scope = spaceId === ALL_SPACES ? t('Tous les stockages ensemble.', 'All storages together.') : t('Stockage choisi seulement.', 'Chosen storage only.');
+  const scope = linked ? (spaceIds === null ? t('Tous les stockages ensemble, sans doublon.', 'All storages together, no duplicates.') : t('Stockages choisis ensemble, sans doublon.', 'Chosen storages together, no duplicates.')) : spaceId === ALL_SPACES ? t('Tous les stockages ensemble.', 'All storages together.') : t('Stockage choisi seulement.', 'Chosen storage only.');
   const salesNone = t('Aucune vente sur cette période.', 'No sales in this period.');
   const none = (fr: string, en: string) => <div className="text-sm text-slate-400">{t(fr, en)}</div>;
   return (
@@ -164,7 +168,7 @@ export const GraphsStock: React.FC<Props> = ({ range, today, lang, spaceId, show
               {results.slice(0, 10).map(x => (
                 <li key={x.product.id} className="rounded-lg border border-slate-700 bg-slate-900/60 p-2 text-xs" data-product-result>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-white truncate min-w-0 flex-1">{x.product.name}{spaceId === ALL_SPACES && spaces.length > 1 ? <span className="text-slate-500"> · {spaceName(x.storage)}</span> : null}</span>
+                    <span className="text-sm text-white truncate min-w-0 flex-1">{x.product.name}{many && spaces.length > 1 && !merged.has(x.product.id) ? <span className="text-slate-500"> · {spaceName(x.storage)}</span> : null}</span>
                     <span className={`font-bold whitespace-nowrap ${x.net === null ? 'text-slate-400' : x.net < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>{x.net === null ? t('sans prix d\'achat', 'no purchase price') : ar(x.net)}</span>
                   </div>
                   <div className="text-slate-400">{t('vendu', 'sold')} {num(x.qtySold)} {x.product.unit} · {ar(x.amount)} · {t('perdu', 'lost')} {num(x.lossQty)} · {t('reste', 'left')} {num(x.stockQty)}</div>

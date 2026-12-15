@@ -6,6 +6,7 @@ import { db } from '../db/store';
 import { useApp } from '../context/AppContext';
 import { comparableRanges, periodLabel, shiftAnchor, todayMada, type StatsGranularity } from '../utils/stats';
 import { ALL_SPACES, DEFAULT_STORAGE_ID } from '../utils/stock';
+import { cleanSpaceChoice } from '../utils/stockLink';
 import { visibleCards, type GraphFilter } from '../utils/graphsPage';
 import { GraphsMoney } from './admin/graphs/GraphsMoney';
 import { GraphsStock } from './admin/graphs/GraphsStock';
@@ -30,9 +31,13 @@ export const GestionGraphs: React.FC = () => {
   const [g, setG] = useState<StatsGranularity>(() => { const v = read('df_gestion_graph_gran'); return v === 'week' || v === 'year' || v === 'month' ? v : 'month'; });
   const [anchor, setAnchor] = useState(today);
   const spaces = db.getStockSpaces();
-  const [pickedSpace, setPickedSpace] = useState('');
+  const [picked, setPicked] = useState<string[] | null>(() => { try { return cleanSpaceChoice(JSON.parse(localStorage.getItem('df_gestion_graph_spaces') || 'null'), db.getStockSpaces().map(s => s.id)); } catch { return null; } }); // stockages reliés (null = tous)
   const grp: 'all' | 'money' | 'stock' = isAdmin ? group : 'stock'; // un chef d'équipe : Stock seulement
-  const spaceId = spaces.length > 1 ? (spaces.some(s => s.id === pickedSpace) ? pickedSpace : ALL_SPACES) : spaces[0]?.id || DEFAULT_STORAGE_ID;
+  const spaceIds = spaces.length > 1 ? cleanSpaceChoice(picked, spaces.map(s => s.id)) : null;
+  const spaceId = spaces.length > 1 ? (spaceIds && spaceIds.length === 1 ? spaceIds[0] : ALL_SPACES) : spaces[0]?.id || DEFAULT_STORAGE_ID;
+  const choose = (next: string[] | null) => { const c = cleanSpaceChoice(next, spaces.map(s => s.id)); setPicked(c); write('df_gestion_graph_spaces', JSON.stringify(c)); };
+  const isOn = (id: string) => spaceIds === null || spaceIds.includes(id);
+  const toggle = (id: string) => { const cur = spaceIds === null ? spaces.map(s => s.id) : spaceIds; const next = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]; if (next.length === 0) return; choose(next); }; // au moins un stockage reste coché
   const ranges = comparableRanges(g, anchor, today), range = ranges.cur;
   const atPresent = today >= range.start && today <= range.end || ranges.isFuture;
   const filters: GraphFilter[] = grp === 'all' ? ['money', 'stock'] : [grp];
@@ -44,6 +49,7 @@ export const GestionGraphs: React.FC = () => {
   const allIds = [...ids];
   const fold = { open: (id: string) => openIds.includes(id), toggle: (id: string) => saveOpen(openIds.includes(id) ? openIds.filter(x => x !== id) : [...openIds, id]) };
   const allOpen = allIds.length > 0 && allIds.every(id => openIds.includes(id));
+  const chip = (on: boolean) => `min-h-[40px] px-3 rounded-lg border text-sm font-semibold ${on ? 'bg-sky-700 border-sky-600 text-white' : 'bg-slate-900/60 border-slate-600 text-slate-200'}`;
   const GROUPS: { id: 'all' | 'money' | 'stock'; fr: string; en: string }[] = [{ id: 'all', fr: 'Tout', en: 'All' }, { id: 'money', fr: 'Argent', en: 'Money' }, { id: 'stock', fr: 'Stock', en: 'Stock' }];
   return (
     <div className="max-w-7xl mx-auto px-2 sm:px-3 py-3 space-y-3" data-gestion-graphs>
@@ -63,12 +69,14 @@ export const GestionGraphs: React.FC = () => {
         </div>
         <button type="button" onClick={() => setAnchor(today)} disabled={range.start <= today && today <= range.end} className="w-full min-h-[40px] rounded-lg border border-slate-700 bg-slate-900/60 text-slate-200 text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-40"><CalendarDays className="w-4 h-4" /> {t('Aujourd\'hui', 'Today')}</button>
         {spaces.length > 1 && (
-          <label className="flex items-center gap-2 text-sm text-slate-300">{t('Stockage', 'Storage')}
-            <select value={spaceId} onChange={e => setPickedSpace(e.target.value)} className="min-h-[44px] flex-1 rounded-lg border border-slate-700 bg-slate-900/60 text-white px-2">
-              <option value={ALL_SPACES}>{t('Tous les stockages', 'All storages')}</option>
-              {spaces.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
-          </label>
+          <div className="space-y-1.5" role="group" aria-label={t('Stockages reliés', 'Linked storages')} data-graph-spaces>
+            <div className="text-sm text-slate-300">{t('Stockages réunis dans les graphiques', 'Storages combined in the charts')}</div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => choose(null)} aria-pressed={spaceIds === null} data-graph-space-all className={chip(spaceIds === null)}>{t('Tous', 'All')}</button>
+              {spaces.map(s => <button key={s.id} type="button" onClick={() => toggle(s.id)} aria-pressed={isOn(s.id)} data-graph-space={s.id} className={chip(isOn(s.id))}>{isOn(s.id) ? '✓ ' : ''}{s.name}</button>)}
+            </div>
+            <p className="text-[11px] text-slate-500">{t('Un produit qui porte le même nom dans deux stockages compte une seule fois.', 'A product with the same name in two storages counts once.')}</p>
+          </div>
         )}
       </div>
       <div className="flex justify-end">
@@ -77,7 +85,7 @@ export const GestionGraphs: React.FC = () => {
       <GraphFoldContext.Provider value={fold}>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
         {isAdmin && <GraphsMoney g={g} range={range} anchor={anchor} today={today} lang={l} show={show} />}
-        <GraphsStock range={range} today={today} lang={l} spaceId={spaceId} show={show} />
+        <GraphsStock range={range} today={today} lang={l} spaceId={spaceId} spaceIds={spaces.length > 1 ? spaceIds : undefined} show={show} />
       </div>
       </GraphFoldContext.Provider>
     </div>

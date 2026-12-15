@@ -887,6 +887,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `stats.ts` | Règles pures (sans écran, sans serveur) des périodes jour, semaine, mois, année et des chiffres de la page Statistiques. |
 | `statsNav.ts` | Onglet de la page Statistiques gardé d'une visite à l'autre (et réglable depuis l'accueil : un clic sur une alerte ouvre le bon onglet). |
 | `stock.ts` | Stock : règles pures (sans écran, sans serveur). Utilisées par l'onglet « Stock » et par le contrôle `npm run check:stock`. |
+| `stockLink.ts` | Stockages RELIÉS pour les Graphiques : on coche un ou plusieurs stockages et on obtient UN seul résultat, sans doublons. |
 | `stockTransfer.ts` | Transfert d'un produit d'un stockage à un autre (dépôt → stockage qui vend). RÈGLE PURE : aucun réseau, aucune donnée. |
 | `storageNav.ts` | « Va exactement au bon endroit du Stockage » : une alerte ou une notification dit QUEL stockage, QUEL filtre et QUEL produit. |
 | `stories.ts` | Stories (24 h) des Actualités : type, couleurs de fond, durée d'une story et regroupement par auteur. |
@@ -1441,6 +1442,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:routine` | Contrôle : routine des produits (rythme propre à chaque produit). Lancer : npm run check:routine |
 | `npm run check:money-input` | Contrôle : champ de montant avec espacement des milliers. Lancer : npm run check:money-input |
 | `npm run check:stock-transfer` | Contrôle : transfert entre stockages (dépôt → stockage qui vend). Lancer : npm run check:stock-transfer |
+| `npm run check:stock-link` | Contrôle : stockages reliés dans les Graphiques (un seul résultat, sans doublons). Lancer : npm run check:stock-link |
 | `npm run check:pos-calc` | Contrôle de la calculatrice de la Caisse : résultat EN DIRECT (sans « = »), un seul champ fusionné (plus de ligne vide), historique EFFACÉ après 1 h (règles + magasin avec horloge et minuterie simulées). |
 | `npm run check:pos-calc-keys` | Calculatrice de la Caisse : touches du clavier d'ordinateur (chiffres, opérations, Entrée, Retour arrière). Lancer : npm run check:pos-calc-keys |
 | `npm run check:stock-plan-server` | Contrôle du serveur du plan de zones (routes pos-plan et pos-plan-save) : le VRAI code du bloc STOCKPLAN est extrait de df-api et joué avec une fausse base (aucun réseau). |

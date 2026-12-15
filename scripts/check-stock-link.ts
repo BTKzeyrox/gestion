@@ -1,0 +1,28 @@
+// Contrôle : stockages reliés dans les Graphiques (un seul résultat, sans doublons). Lancer : npm run check:stock-link
+import fs from 'node:fs';
+import { cleanSpaceChoice, mergedScope } from '../src/utils/stockLink';
+import { stockRows } from '../src/utils/stock';
+import { transferNote } from '../src/utils/stockTransfer';
+import type { Product, StockMove } from '../src/types';
+let fails = 0;
+const ok = (c: boolean, m: string) => { if (!c) fails++; console.log(`${c ? 'OK  ' : 'ECHEC'} ${m}`); };
+const P = (id: string, name: string, st: string): Product => ({ id, name, category: 'C', unit: 'pièce', buy_price_ar: 1000, sell_price_ar: 2000, alert_threshold: 1, storage_id: st, created_at: '' } as Product);
+const M = (id: string, pid: string, type: 'in' | 'out', qty: number, note = ''): StockMove => ({ id, product_id: pid, type, qty, date: '2026-12-01', note } as StockMove);
+const products = [P('d1', 'Thermos', 'dep'), P('m1', 'thermos ', 'main'), P('d2', 'Bol', 'dep'), P('x1', 'Autre', 'third')];
+const moves = [M('1', 'd1', 'in', 20), M('2', 'm1', 'in', 5), M('3', 'd2', 'in', 10), M('4', 'x1', 'in', 7), M('5', 'd1', 'out', 6, transferNote('Tabcd', 'out', 'Boutique')), M('6', 'm1', 'in', 6, transferNote('Tabcd', 'in', 'Dépôt'))];
+const all = mergedScope(products, moves);
+ok(all.products.length === 3 && all.merged.has('d1'), 'tous les stockages : « Thermos » et « thermos » ne font qu\'une ligne');
+const qty = (r: { products: Product[]; moves: StockMove[] }, id: string) => stockRows(r.products, r.moves).find(x => x.product.id === id)?.qty;
+ok(qty(all, 'd1') === 25, 'les quantités s\'additionnent (20 + 5) et le transfert 6 → 6 ne change rien');
+const two = mergedScope(products, moves, ['dep', 'main']);
+ok(two.products.length === 2 && !two.products.some(p => p.id === 'x1') && two.moves.every(m => m.product_id !== 'x1'), 'deux stockages choisis : le troisième n\'est pas compté');
+const one = mergedScope(products, moves, ['dep']);
+ok(one.products.length === 2 && qty(one, 'd1') === 14 && one.merged.size === 0, 'un seul stockage : ses produits tels quels (le transfert sortant compte)');
+ok(mergedScope(products, moves, []).products.length === 3 && mergedScope(products, moves, null).moves.length === moves.length, 'aucun choix = tous');
+const before = JSON.stringify(moves); mergedScope(products, moves, ['dep', 'main']); ok(JSON.stringify(moves) === before, 'les données de départ ne sont jamais modifiées');
+ok(cleanSpaceChoice(['dep', 'ghost'], ['dep', 'main']) ?.join() === 'dep' && cleanSpaceChoice(['dep', 'main'], ['dep', 'main']) === null && cleanSpaceChoice([], ['dep']) === null && cleanSpaceChoice('x', ['dep']) === null, 'le choix gardé : un stockage disparu est oublié ; tout coché ou rien = « tous »');
+const g = fs.readFileSync('src/views/GestionGraphs.tsx', 'utf8'), gs = fs.readFileSync('src/views/admin/graphs/GraphsStock.tsx', 'utf8');
+ok(/data-graph-space-all/.test(g) && /data-graph-space=\{s\.id\}/.test(g) && /df_gestion_graph_spaces/.test(g) && /spaceIds=\{/.test(g), 'Graphiques : liste à cocher des stockages, choix gardé sur l\'appareil');
+ok(/mergedScope\(/.test(gs) && /linked \? moves : db\.getStockMoves\(\)/.test(gs), 'GraphsStock : calcule sur l\'ensemble fusionné (ventes comprises)');
+console.log(fails ? `\n${fails} échec(s)` : '\nTout est bon.');
+process.exit(fails ? 1 : 0);
