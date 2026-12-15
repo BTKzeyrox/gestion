@@ -7,6 +7,7 @@ import { cartTotal, changeDue, lineTotal, type Cart } from './pos';
 import { DEFAULT_STORAGE_ID, productStorage } from './stock';
 
 import { cleanOrder, cleanZoneId } from './zonePlan';
+import { cleanShopPhoto } from './shopPhoto';
 
 export interface SellerUser { role?: unknown; can_sell?: unknown; entry_only?: unknown }
 
@@ -57,6 +58,17 @@ export function cleanSpaceNames(raw: unknown): Record<string, string> {
     const id = x && typeof (x as any).id === 'string' ? (x as any).id : '';
     const name = x && typeof (x as any).name === 'string' ? (x as any).name.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
     if (/^[a-z0-9_-]{1,32}$/.test(id) && name) out[id] = name;
+  }
+  return out;
+}
+/** Photos des stockages reçues du serveur (id → photo) : on ne garde que les photos valables (utils/shopPhoto.ts), rien d'autre. */
+export function cleanSpacePhotos(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!Array.isArray(raw)) return out;
+  for (const x of raw.slice(0, 50)) {
+    const id = x && typeof (x as any).id === 'string' ? (x as any).id : '';
+    const photo = x ? cleanShopPhoto((x as any).photo_url) : '';
+    if (/^[a-z0-9_-]{1,32}$/.test(id) && photo) out[id] = photo;
   }
   return out;
 }

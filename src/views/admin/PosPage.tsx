@@ -43,6 +43,7 @@ import { useZoneGrid } from '../../utils/useZoneGrid';
 import { PosZonePlanEditor } from '../../components/pos/PosZonePlanEditor';
 import { useSwipe } from '../../utils/useSwipe';
 import { usePinchPlan } from '../../utils/usePinchPlan';
+import { ShopBanner } from '../../components/pos/ShopBanner';
 import { FAV_VIEW, gridStep, isBlockedProduct, productsInView, resolveView, showZoneBar, zoneNameOf } from '../../utils/zoneView';
 import { HOME_ID, zoneById } from '../../utils/zonePlan';
 
@@ -267,6 +268,7 @@ export const PosPage: React.FC<{ forceTab?: { tab: 'sell' | 'sales' | 'credits';
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-4 lg:items-stretch lg:overflow-hidden lg:h-[calc(100svh-3rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]" data-pos-split>
         <section className="space-y-3 min-w-0 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
           {topBar(true)}
+          <ShopBanner name={current.name} photo={current.photo_url} />
           {blockedView && <p role="status" className="text-sm text-amber-300" data-pos-zone-blocked>{t('Zone bloquée : ses produits ne se vendent pas.', 'Blocked zone: its products cannot be sold.')}</p>}
           {msg && <p role="alert" className="text-sm text-amber-300">{msg}</p>}
           <div className="touch-pan-y min-h-[40vh]" data-pos-zone-area {...(zoneBarOn && !searching ? swipe : {})}>

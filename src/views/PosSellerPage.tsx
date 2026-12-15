@@ -41,6 +41,8 @@ import { PosZonePlanEditor } from '../components/pos/PosZonePlanEditor';
 import { useSwipe } from '../utils/useSwipe';
 import { FAV_VIEW, gridStep, isBlockedProduct, productsInView, resolveView, showZoneBar, zoneNameOf } from '../utils/zoneView';
 import { usePinchPlan } from '../utils/usePinchPlan';
+import { ShopBanner } from '../components/pos/ShopBanner';
+import { readCachedShopPhoto, writeCachedShopPhoto } from '../utils/shopPhoto';
 import { HOME_ID, zoneById } from '../utils/zonePlan';
 import { cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type Cart } from '../utils/pos';
 import { cleanSellerProducts, createSaleIdKeeper, sellerAsProducts, sellerErrorText, sellerReceiptText, sellerInSpace, sellerQty, sellerSpaces, type SellerProduct, type SellerSale } from '../utils/posSeller';
@@ -109,6 +111,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   // Un seul stockage vend à la fois (comme la Caisse du responsable) : liste, recherche, stock et ticket ne montrent que ce stockage.
   const [spaceId, setSpaceId] = useState<string>(() => loadPosSpace());
   const [spaceNames, setSpaceNames] = useState<Record<string, string>>({}); // vrais noms des stockages, donnés par le serveur avec la liste des produits
+  const [spacePhotos, setSpacePhotos] = useState<Record<string, string>>({}); // photos des boutiques (facultatives), reçues avec la liste des produits et gardées sur l'appareil
   const [mySpace, setMySpace] = useState<string | null>(null); // stockage fixé par le responsable : le vendeur ne le change pas seul, il peut le DEMANDER
   const [spaceReq, setSpaceReq] = useState<{ to: string; at: string } | null>(null);
   const [askOpen, setAskOpen] = useState(false);
@@ -119,6 +122,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   useBackClose(addOpen, () => setAddOpen(false));
   const spaces = useMemo(() => sellerSpaces(list, spaceNames), [list, spaceNames]);
   const current = spaces.find(s => s.id === (mySpace ?? spaceId)) ?? spaces[0]; // inconnu ou disparu = le premier
+  const shopPhoto = useMemo(() => spacePhotos[current?.id ?? ''] || readCachedShopPhoto(current?.id), [spacePhotos, current?.id]); // sans réseau : la photo gardée sur l'appareil
   const shown = useMemo(() => (current ? sellerInSpace(list, current.id) : list), [list, current]);
   const pickSpace = (id: string) => { if (cart.length > 0 || !current || id === current.id) return; setSpaceId(id); savePosSpace(id); setQuery(''); setZoneView(HOME_ID); };
   const products = useMemo(() => sellerAsProducts(shown), [shown]);
@@ -143,7 +147,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   const loadProducts = useCallback(async () => {
     setLoading(true);
     const r = await db.posSellerProducts();
-    if (r.ok) { setList(r.products); setLoadError(''); setNetDown(false); setCachedAt(''); if (r.discount) setDiscountCfg(r.discount); if (r.returns) setReturnRule(r.returns); if (r.spaces) setSpaceNames(r.spaces); setMySpace(r.mySpace ?? null); setSpaceReq(r.spaceRequest ?? null); setCanAdd(r.canAdd === true); off.cacheProducts(r.products, r.discount, r.spaces, r.mySpace); }
+    if (r.ok) { setList(r.products); setLoadError(''); setNetDown(false); setCachedAt(''); if (r.discount) setDiscountCfg(r.discount); if (r.returns) setReturnRule(r.returns); if (r.spaces) { setSpaceNames(r.spaces); setSpacePhotos(r.spacePhotos ?? {}); for (const sid of Object.keys(r.spaces)) writeCachedShopPhoto(sid, r.spacePhotos?.[sid] ?? ''); } setMySpace(r.mySpace ?? null); setSpaceReq(r.spaceRequest ?? null); setCanAdd(r.canAdd === true); off.cacheProducts(r.products, r.discount, r.spaces, r.mySpace); }
     else if ((r.status === 0 || r.status >= 500) && off.cachedProducts()?.list.length) { const c = off.cachedProducts()!; setNetDown(true); setList(c.list); if (c.discount) setDiscountCfg(c.discount); if (c.spaces) setSpaceNames(c.spaces); setMySpace(c.my_space ?? null); setCachedAt(c.at); setLoadError(''); } // sans réseau : la dernière liste connue, avec le réglage des remises connu (C14)
     else setLoadError(r.status === 0 ? t('Pas de réseau : la liste des produits n\'a pas pu être chargée. Connectez-vous une fois pour la garder sur cet appareil.', 'No network: the product list could not be loaded. Connect once to keep it on this device.') : r.status === 403 ? t('Vous n\'avez pas (ou plus) le droit de vendre. Prévenez le responsable.', 'You are not (or no longer) allowed to sell. Tell the manager.') : t('La liste des produits n\'a pas pu être chargée.', 'The product list could not be loaded.'));
     setLoading(false);
@@ -362,6 +366,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
           <section className={`space-y-3 min-w-0 ${fullscreen ? 'lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain' : ''}`}>
             {topBar(true)}
             <>
+            <ShopBanner name={current?.name} photo={shopPhoto} />
             {blockedView && <p role="status" className="text-sm text-amber-300" data-pos-zone-blocked>{t('Zone bloquée : ses produits ne se vendent pas.', 'Blocked zone: its products cannot be sold.')}</p>}
             {msg && <p role="alert" className="text-sm text-amber-300">{msg}</p>}
             {loadError && <p role="alert" className="text-sm text-amber-300" data-pos-seller-error>{loadError}</p>}

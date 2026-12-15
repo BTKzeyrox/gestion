@@ -1,6 +1,7 @@
 // Stock : règles pures (sans écran, sans serveur). Utilisées par l'onglet « Stock » et par le contrôle `npm run check:stock`.
 // Elles reprennent les mêmes règles que le serveur (`cleanProduct` et `cleanStockMove` dans df-api) : le serveur revérifie toujours.
 import { isTransferMove } from './stockTransfer';
+import { cleanShopPhoto } from './shopPhoto';
 import type { Product, StockMove, StockMoveType } from '../types';
 import { parseAmount, MAX_AMOUNT } from './finance';
 
@@ -233,7 +234,7 @@ export function categoryOptions(list: string[], products: { category: string }[]
 }
 
 // ---------- Stockages (Stockage 1, 2…) : chaque produit est dans UN seul stockage, jamais mélangés ----------
-export interface StockSpace { id: string; name: string }
+export interface StockSpace { id: string; name: string; photo_url?: string } // photo_url : la photo de la boutique (facultative, utils/shopPhoto.ts)
 export const DEFAULT_STORAGE_ID = 'main';
 export const DEFAULT_STOCK_SPACES: StockSpace[] = [{ id: DEFAULT_STORAGE_ID, name: 'Stockage 1' }];
 export const STOCK_SPACE_MAX = 10;
@@ -252,12 +253,13 @@ export function cleanSpaceList(raw: unknown): StockSpace[] | null {
   const out: StockSpace[] = [];
   for (const x of raw) {
     if (!x || typeof x !== 'object') continue;
-    const { id, name: rawName } = x as { id?: unknown; name?: unknown };
+    const { id, name: rawName, photo_url: rawPhoto } = x as { id?: unknown; name?: unknown; photo_url?: unknown };
     if (!isStorageId(id) || typeof rawName !== 'string' || ids.has(id)) continue;
     const name = cleanCategoryName(rawName);
     const key = categoryKey(name);
     if (!name || names.has(key)) continue;
-    ids.add(id); names.add(key); out.push({ id, name });
+    const photo = cleanShopPhoto(rawPhoto);
+    ids.add(id); names.add(key); out.push(photo ? { id, name, photo_url: photo } : { id, name });
     if (out.length >= STOCK_SPACE_MAX) break;
   }
   return out.length ? out : null;

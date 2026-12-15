@@ -42,7 +42,8 @@ const sb = {
   },
 };
 const cleanPosSettings = (v: any) => ({ ...(v && v.discounts === true ? { discounts: true } : {}), ...(v && Number.isInteger(v.discount_max_pct) ? { discount_max_pct: v.discount_max_pct } : {}), ...(v && v.seller_returns === true ? { seller_returns: true } : {}), ...(v && Number.isInteger(v.seller_return_max_ar) ? { seller_return_max_ar: v.seller_return_max_ar } : {}), ...(v && Number.isInteger(v.seller_return_hours) ? { seller_return_hours: v.seller_return_hours } : {}) });
-const cleanStockSpaces = (raw: any) => (Array.isArray(raw) ? raw.filter((x: any) => x && typeof x.id === 'string' && typeof x.name === 'string' && /^[a-z0-9_-]{1,32}$/.test(x.id)).map((x: any) => ({ id: x.id, name: x.name.replace(/\s+/g, ' ').trim().slice(0, 40) })) : null); // copie simple de celle du serveur
+// le VRAI `cleanStockSpaces` du serveur (bloc STOCK_SPACES), pas une copie : photos de boutique comprises
+const cleanStockSpaces = new Function(`${transformSync(/\/\/ ===== BEGIN STOCK_SPACES[^\n]*\n([\s\S]*?)\/\/ ===== END STOCK_SPACES =====/.exec(src)![1], { loader: 'ts' }).code}\nreturn cleanStockSpaces;`)() as (raw: any) => any;
 // copie simple de `cleanProduct` du serveur (nom, prix, photo de chez nous seulement)
 const cleanProduct = (rec: any, existing: any, meId: string, now: string) => { const name = String(rec?.name || '').trim().slice(0, 80); if (!name) return { ok: false, reason: 'name' }; const photo = typeof rec.photo_url === 'string' ? rec.photo_url.trim() : ''; if (photo && !photo.startsWith('https://res.cloudinary.com/ok/')) return { ok: false, reason: 'photo' }; return { ok: true, save: { id: rec.id, name, photo_url: photo, sell_price_ar: Math.round(Number(rec.sell_price_ar)), buy_price_ar: 0, storage_id: rec.storage_id, ...(typeof rec.zone_id === 'string' && rec.zone_id ? { zone_id: rec.zone_id } : {}), ...(typeof rec.zone_order === 'number' && rec.zone_order ? { zone_order: rec.zone_order } : {}), created_by: meId, created_at: now, updated_at: now } }; };
 const mk = new Function('sb', 'invTodayMada', 'auditLog', 'auditLabelOf', 'T', 'cleanPosSettings', 'cleanStockSpaces', 'getUserRow', 'cleanProduct', js);
@@ -278,6 +279,17 @@ ok(parseSaleNote('Vente V-20261129-001 · prix 3500')?.price === 3500, 'les note
   ok(JSON.stringify(r.body.spaces) === JSON.stringify([{ id: 'main', name: 'Stockage 1' }]), 'stockages : sans réglage, un seul « Stockage 1 »');
   reset(); tables = { df_settings: [{ stock_spaces: [{ id: 'main', name: 'Boutique' }, { id: 's2', name: '  Réserve   du fond ', secret: 'x' }] }], df_products: [{ id: 'p1', name: 'A', sell_price_ar: 1000, unit: 'unité' }] }; r = res(); await R.posProductsRoute({}, r, seller);
   ok(JSON.stringify(r.body.spaces) === JSON.stringify([{ id: 'main', name: 'Boutique' }, { id: 's2', name: 'Réserve du fond' }]), 'stockages : les vrais noms (propres), rien d\'autre');
+  // photos des boutiques : seulement des photos valables ; un vendeur à stockage fixé ne reçoit que SA photo (elles pèsent)
+  {
+    const jpg = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', png = 'data:image/png;base64,iVBORw0KGgo=';
+    const photoTables = () => ({ df_settings: [{ stock_spaces: [{ id: 'main', name: 'Boutique', photo_url: jpg }, { id: 's2', name: 'Réserve', photo_url: png }, { id: 's3', name: 'Piège', photo_url: 'javascript:alert(1)' }] }], df_products: [{ id: 'p1', name: 'A', sell_price_ar: 1000, unit: 'unité', storage_id: 's2' }] });
+    reset(); tables = photoTables(); r = res(); await R.posProductsRoute({}, r, seller);
+    ok(JSON.stringify(r.body.spaces) === JSON.stringify([{ id: 'main', name: 'Boutique', photo_url: jpg }, { id: 's2', name: 'Réserve' }, { id: 's3', name: 'Piège' }]), 'photos : un vendeur sans stockage choisi vend dans le principal : il ne reçoit que sa photo (une photo piégée n\'arrive jamais)');
+    reset(); tables = photoTables(); r = res(); await R.posProductsRoute({}, r, { id: 'a1', role: 'admin' });
+    ok(JSON.stringify(r.body.spaces) === JSON.stringify([{ id: 'main', name: 'Boutique', photo_url: jpg }, { id: 's2', name: 'Réserve', photo_url: png }, { id: 's3', name: 'Piège' }]), 'photos : le responsable reçoit toutes les photos valables (une photo piégée est enlevée)');
+    reset(); tables = photoTables(); r = res(); await R.posProductsRoute({}, r, { id: 's1', role: 'employee', can_sell: true, sell_space: 's2' });
+    ok(JSON.stringify(r.body.spaces) === JSON.stringify([{ id: 'main', name: 'Boutique' }, { id: 's2', name: 'Réserve', photo_url: png }, { id: 's3', name: 'Piège' }]), 'photos : un vendeur dont le stockage est fixé ne reçoit que la photo du sien (les autres : le nom seulement)');
+  }
   // stockage fixé par le responsable : le vendeur ne vend et ne voit que ce stockage ; il peut seulement DEMANDER, le responsable décide
   const sp2 = { id: 's1', role: 'employee', can_sell: true, sell_space: 's2' };
   const spaceTables = () => ({ df_settings: [{ stock_spaces: [{ id: 'main', name: 'Boutique' }, { id: 's2', name: 'Réserve' }] }], df_products: [{ id: 'p1', name: 'A', sell_price_ar: 1000, unit: 'unité', storage_id: 's2' }, { id: 'p3', name: 'C', sell_price_ar: 500, unit: 'unité' }], df_stock_moves: [], df_users: [{ ...sp2 }, { id: 'a1', role: 'admin' }] });

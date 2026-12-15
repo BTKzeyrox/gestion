@@ -68,3 +68,10 @@ Décidé avec BTK le 11/12/2026. L'ancien plan (étages, cubes, boîtes) est ret
 - Correction (`updateProduct`, `src/db/parts/stock.ts`) : un effacement laisse un marqueur vide sur le produit (`zone_id: ''`, `zone_order: 0`) jusqu'à la prochaine synchro. Le serveur lit « vide ou 0 » comme « plus de zone / plus de numéro ». Plus aucun marqueur quand il n'y avait déjà plus rien.
 - Contrôlé par : `npm run check:zone-plan` (simule le site ET le vrai `cleanProduct` du serveur ; il échoue sans la correction).
 - Aide du site (`siteKnowledge.ts`) et `GUIDE_SITE.md` : « Vue plan », glissement dans la grille, pincement, « Ordre dans la zone », « Produits de la zone ».
+
+## Photo de la boutique (2026-12-15)
+- Chaque stockage (boutique) peut avoir une **photo**, facultative, réglée par le responsable dans la fenêtre « Stockages » (« Photo de la boutique », « Changer la photo », « Retirer »). Le vendeur et le responsable la voient en **bandeau** (`ShopBanner`) en haut de la Caisse, avec le nom du stockage : la Caisse ressemble à une boutique. Sans photo : rien.
+- Règle (`src/utils/shopPhoto.ts`, identique sur le serveur, bloc STOCK_SPACES de `df-api`) : JPEG, PNG ou WebP en `data:` de 120 000 caractères au plus, ou adresse `https` de 500 caractères au plus ; tout le reste = pas de photo. Le site réduit la photo choisie (960 px puis moins) jusqu'à ce qu'elle tienne.
+- Le serveur GARDE la photo enregistrée quand un envoi n'en parle pas (ancien écran, simple renommage) ; seul `photo_url: ''` l'enlève.
+- Le vendeur reçoit la photo avec `pos-products` (champ `spaces`), la garde sur l'appareil (`df-shop-photo-<id>`) et l'affiche sans réseau ; elle disparaît si le responsable l'enlève.
+- Contrôlé par : `npm run check:shop-photo`, `npm run check:stock-spaces`.

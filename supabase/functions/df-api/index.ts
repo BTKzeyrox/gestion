@@ -2042,18 +2042,26 @@ function applyStockCategories(saved: any, rec: any, existing: any): any {
 }
 // ===== END STOCK_CATEGORIES =====
 // ===== BEGIN STOCK_SPACES (les stockages : admin seulement ; ce bloc est contrôlé par scripts/check-stock-spaces.ts) =====
-function cleanStockSpaces(raw: any): { id: string; name: string }[] | null {
+// Photo de la boutique (facultative) : JPEG, PNG ou WebP en « data: » (120 000 caractères au plus) ou adresse https (500 au plus) ; tout le reste = pas de photo. Même règle que src/utils/shopPhoto.ts.
+function cleanSpacePhoto(v: unknown): string {
+  if (typeof v !== "string") return "";
+  const s = v.trim();
+  if (/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s)) return s.length <= 120000 ? s : "";
+  return /^https:\/\/[^\s"'<>]{1,490}$/.test(s) ? s : "";
+}
+function cleanStockSpaces(raw: any): { id: string; name: string; photo_url?: string }[] | null {
   if (!Array.isArray(raw)) return null;
   const ids = new Set<string>();
   const names = new Set<string>();
-  const out: { id: string; name: string }[] = [];
+  const out: { id: string; name: string; photo_url?: string }[] = [];
   for (const x of raw) {
     if (!x || typeof x !== "object" || typeof x.id !== "string" || typeof x.name !== "string") continue;
     if (!/^[a-z0-9_-]{1,32}$/.test(x.id) || ids.has(x.id)) continue;
     const name = x.name.replace(/\s+/g, " ").trim().slice(0, 40);
     const key = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     if (!name || names.has(key)) continue;
-    ids.add(x.id); names.add(key); out.push({ id: x.id, name });
+    const photo = cleanSpacePhoto(x.photo_url);
+    ids.add(x.id); names.add(key); out.push(photo ? { id: x.id, name, photo_url: photo } : { id: x.id, name });
     if (out.length >= 10) break;
   }
   return out.length ? out : null;
@@ -2062,7 +2070,13 @@ function cleanStockSpaces(raw: any): { id: string; name: string }[] | null {
 function applyStockSpaces(saved: any, rec: any, existing: any): any {
   const out = { ...saved };
   const sent = rec ? cleanStockSpaces(rec.stock_spaces) : null;
-  const list = sent !== null ? sent : cleanStockSpaces(existing && existing.stock_spaces);
+  let list = sent !== null ? sent : cleanStockSpaces(existing && existing.stock_spaces);
+  // Un envoi qui ne parle PAS de la photo d'un stockage (ancienne version du site) garde la photo enregistrée ; « photo_url: '' » (ou une photo fausse) l'enlève.
+  if (sent !== null && list) {
+    const talked = new Set<string>((rec.stock_spaces as any[]).filter(x => x && typeof x === "object" && x.photo_url !== undefined).map(x => x.id));
+    const prev = new Map<string, string>((cleanStockSpaces(existing && existing.stock_spaces) || []).filter(s => s.photo_url).map(s => [s.id, s.photo_url as string]));
+    list = list.map(s => (s.photo_url || talked.has(s.id) || !prev.has(s.id) ? s : { ...s, photo_url: prev.get(s.id) }));
+  }
   if (list) out.stock_spaces = list; else delete out.stock_spaces;
   return out;
 }
@@ -4828,9 +4842,11 @@ async function posProductsRoute(_req: any, res: any, me: any) {
   const rule = await posDiscountRule(); // le vendeur apprend seulement : remise permise ou non, et le plafond en % (rien d'autre des réglages)
   const spaces = await posSpaceNames();
   const rr = await posReturnRule(); // idem pour les retours et échanges : permis ou non, plafond en Ar, durée en heures
-  const mine = await posMySpace(me); // stockage du vendeur (choisi par le responsable, sinon le principal) : il ne reçoit que ses produits
+  const mine = await posMySpace(me);
+  // Les photos pèsent : un vendeur dont le stockage est fixé ne reçoit que SA photo (les autres stockages gardent leur nom, sans photo).
+  const spacesOut = mine ? spaces.map((s: any) => (s.id === mine ? s : { id: s.id, name: s.name })) : spaces; // stockage du vendeur (choisi par le responsable, sinon le principal) : il ne reçoit que ses produits
   const rq = me.space_request && typeof me.space_request.to === "string" ? { to: me.space_request.to, at: String(me.space_request.at || "") } : null;
-  return res.json({ my_space: mine, space_request: rq, can_add: posCanAdd(me), products: products.filter((p: any) => p && p.id && p.archived !== true && Number(p.sell_price_ar) > 0 && (!mine || posStorageOf(p) === mine)).map((p: any) => posSellerProduct(p, q.get(String(p.id)) || 0)), discount: { on: rule.on, max_pct: rule.max_pct, ...(rule.up_max_pct ? { up_max_pct: rule.up_max_pct } : {}) }, spaces, returns: { on: rr.on, max_ar: rr.max_ar, hours: rr.hours } });
+  return res.json({ my_space: mine, space_request: rq, can_add: posCanAdd(me), products: products.filter((p: any) => p && p.id && p.archived !== true && Number(p.sell_price_ar) > 0 && (!mine || posStorageOf(p) === mine)).map((p: any) => posSellerProduct(p, q.get(String(p.id)) || 0)), discount: { on: rule.on, max_pct: rule.max_pct, ...(rule.up_max_pct ? { up_max_pct: rule.up_max_pct } : {}) }, spaces: spacesOut, returns: { on: rr.on, max_ar: rr.max_ar, hours: rr.hours } });
 }
 /** Ventes d'un jour : le vendeur voit les siennes, aujourd'hui seulement ; le responsable voit tout, le jour de son choix. */
 async function posSalesRoute(req: any, res: any, me: any) {

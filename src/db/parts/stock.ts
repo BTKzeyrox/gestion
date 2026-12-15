@@ -1,6 +1,7 @@
 // Magasin de données : Stock : produits, mouvements, stockages, catégories (admin).
 // Ces méthodes sont ajoutées à la classe AppStore (db/store.ts) ; `this` est le magasin.
 // Utilisé par : db/store.ts. Pour modifier : changer ici ; une nouvelle méthode s'ajoute dans ce fichier, rien d'autre à toucher.
+import { cleanShopPhoto } from '../../utils/shopPhoto';
 import type { AppStore } from '../store';
 import { defineMethods } from './define';
 import { categoryKey, categoryOptions, checkMoveDraft, checkProductDraft, codeTaken, cleanCategoryList, cleanCategoryName, cleanSpaceList, DEFAULT_STOCK_CATEGORIES, DEFAULT_STOCK_SPACES, newSpaceId, productStorage, purchaseAmount, quantities, STOCK_SPACE_MAX, weightedBuyPrice, type MoveDraft, type ProductDraft, type StockSpace } from '../../utils/stock';
@@ -8,7 +9,7 @@ import { isMoneyRole } from '../../utils/roles';
 import { workStockMove, findWorkTypeById } from '../../utils/workStock';
 import { allowsDecimal, buildReturn, buildSale, cartTotal, listSales, nextSaleNumber, type Cart, type CartLine } from '../../utils/pos';
 import { computeDiscount, DEFAULT_MAX_PCT, DEFAULT_UP_PCT, totalCap, type DiscountInput } from '../../utils/posDiscount';
-import { cleanSellerProducts, cleanSpaceNames, cleanSellerSales, sellerSaleBody, type SellerProduct, type SellerSale } from '../../utils/posSeller';
+import { cleanSellerProducts, cleanSpaceNames, cleanSellerSales, sellerSaleBody, type SellerProduct, type SellerSale, cleanSpacePhotos } from '../../utils/posSeller';
 import { cleanReturnRule, exchangeBody, returnBody, type ReturnRule } from '../../utils/posSellerReturn';
 import { refundMethodFor } from '../../utils/posClosing';
 import { cleanGrid, cleanOrder, cleanVersion, cleanZoneId, defaultGrid, type ZoneGrid } from '../../utils/zonePlan';
@@ -41,6 +42,17 @@ export const stockMethods = defineMethods({
     if (!clean) return { success: false, error: 'space_name' };
     if (list.some(s => s.id !== id && categoryKey(s.name) === categoryKey(clean))) return { success: false, error: 'space_exists' };
     this.updateSettings({ stock_spaces: list.map(s => (s.id === id ? { ...s, name: clean } : s)) });
+    return { success: true };
+  },
+  /** Photo de la boutique (un stockage) : « » l'enlève. Le serveur la revérifie ; le vendeur la reçoit avec ses produits. */
+  setStockSpacePhoto(id: string, photo: string): { success: boolean; error?: string } {
+    if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };
+    const list = this.getStockSpaces();
+    if (!list.some(s => s.id === id)) return { success: false, error: 'missing' };
+    const clean = photo === '' ? '' : cleanShopPhoto(photo);
+    if (photo !== '' && !clean) return { success: false, error: 'space_photo' };
+    // Enlevée = « photo_url: '' » ENVOYÉ (le serveur garde la photo enregistrée quand l'envoi n'en parle pas : un ancien écran ne l'efface jamais par oubli).
+    this.updateSettings({ stock_spaces: list.map(s => (s.id !== id ? s : clean ? { ...s, photo_url: clean } : { id: s.id, name: s.name, photo_url: '' })) });
     return { success: true };
   },
   /** Supprime un stockage VIDE seulement (il en reste toujours au moins un) : jamais de produit perdu ni déplacé en cachette. */
@@ -365,10 +377,10 @@ export const stockMethods = defineMethods({
 
   // ---------- Caisse du vendeur (C8, côté site) : produits, vente et ventes du jour passent par le SERVEUR (routes pos-*), jamais par la copie locale ----------
   /** Produits vendables avec leur stock, sans prix d'achat (le vendeur ne reçoit jamais la collection « products »). */
-  async posSellerProducts(): Promise<{ ok: boolean; status: number; products: SellerProduct[]; discount?: { on: boolean; max_pct: number; up_max_pct?: number }; spaces?: Record<string, string>; mySpace?: string | null; spaceRequest?: { to: string; at: string } | null; canAdd?: boolean; returns?: ReturnRule; error?: string }> {
+  async posSellerProducts(): Promise<{ ok: boolean; status: number; products: SellerProduct[]; discount?: { on: boolean; max_pct: number; up_max_pct?: number }; spaces?: Record<string, string>; spacePhotos?: Record<string, string>; mySpace?: string | null; spaceRequest?: { to: string; at: string } | null; canAdd?: boolean; returns?: ReturnRule; error?: string }> {
     const r = await this.api('pos-products');
     const dc = r.data?.discount;
-    return r.ok ? { ok: true, status: r.status, products: cleanSellerProducts(r.data?.products), spaces: cleanSpaceNames(r.data?.spaces), mySpace: typeof r.data?.my_space === 'string' && r.data.my_space ? r.data.my_space : null, canAdd: r.data?.can_add === true, spaceRequest: r.data?.space_request && typeof r.data.space_request.to === 'string' ? { to: r.data.space_request.to, at: String(r.data.space_request.at || '') } : null, returns: cleanReturnRule(r.data?.returns), discount: { on: dc?.on === true, max_pct: typeof dc?.max_pct === 'number' && dc.max_pct >= 1 && dc.max_pct <= 100 ? dc.max_pct : 20, ...(typeof dc?.up_max_pct === 'number' && dc.up_max_pct >= 1 && dc.up_max_pct <= 500 ? { up_max_pct: dc.up_max_pct } : {}) } } : { ok: false, status: r.status, products: [], error: typeof r.data?.error === 'string' ? r.data.error : 'Erreur.' };
+    return r.ok ? { ok: true, status: r.status, products: cleanSellerProducts(r.data?.products), spaces: cleanSpaceNames(r.data?.spaces), spacePhotos: cleanSpacePhotos(r.data?.spaces), mySpace: typeof r.data?.my_space === 'string' && r.data.my_space ? r.data.my_space : null, canAdd: r.data?.can_add === true, spaceRequest: r.data?.space_request && typeof r.data.space_request.to === 'string' ? { to: r.data.space_request.to, at: String(r.data.space_request.at || '') } : null, returns: cleanReturnRule(r.data?.returns), discount: { on: dc?.on === true, max_pct: typeof dc?.max_pct === 'number' && dc.max_pct >= 1 && dc.max_pct <= 100 ? dc.max_pct : 20, ...(typeof dc?.up_max_pct === 'number' && dc.up_max_pct >= 1 && dc.up_max_pct <= 500 ? { up_max_pct: dc.up_max_pct } : {}) } } : { ok: false, status: r.status, products: [], error: typeof r.data?.error === 'string' ? r.data.error : 'Erreur.' };
   },
   /** Le vendeur autorisé ajoute un produit (nom, prix de vente, quantité de départ, photo) ; le serveur le met dans SON stockage. */
   async posProductAdd(b: { product_id: string; name: string; sell_price_ar: number; qty: number; photo_url: string; zone_id?: string; zone_order?: number }): Promise<{ ok: boolean; status: number; error?: string; duplicate?: boolean }> {

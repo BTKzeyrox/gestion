@@ -49,5 +49,29 @@ ok(productStorage({}) === 'main' && productStorage({ storage_id: '' }) === 'main
   ok(J(two.products.map(p => p.id)) === J(['b']) && two.moves.length === 2, 'inSpace : l\'autre stockage voit les siens, jamais ceux du premier');
   ok(inSpace(ps, ms, 'inconnu').products.length === 0, 'inSpace : un stockage inconnu est vide');
 }
+// ---- photo de la boutique : site = serveur ----
+{
+  const jpg = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', png = 'data:image/png;base64,iVBORw0KGgo=', webp = 'data:image/webp;base64,UklGRg==';
+  const P = (id: string, name: string, photo_url: unknown) => ({ id, name, photo_url });
+  const photoCases: [string, unknown][] = [
+    ['photo JPEG', [P('main', 'Gargotte', jpg)]], ['photo PNG et WebP', [P('main', 'A', png), P('s2', 'B', webp)]], ['adresse https', [P('main', 'A', 'https://exemple.mg/boutique.jpg')]],
+    ['http (pas https)', [P('main', 'A', 'http://exemple.mg/a.jpg')]], ['javascript:', [P('main', 'A', 'javascript:alert(1)')]], ['SVG (interdit)', [P('main', 'A', 'data:image/svg+xml;base64,PHN2Zz4=')]],
+    ['data: sans base64', [P('main', 'A', 'data:image/jpeg,abc')]], ['data: avec un faux caractère', [P('main', 'A', 'data:image/jpeg;base64,abc"onerror=')]], ['adresse avec espace', [P('main', 'A', 'https://a.mg/x y.jpg')]],
+    ['adresse avec guillemet', [P('main', 'A', 'https://a.mg/x"y')]], ['adresse trop longue', [P('main', 'A', 'https://a.mg/' + 'x'.repeat(500))]], ['photo de 120 000 caractères pile', [P('main', 'A', 'data:image/jpeg;base64,' + 'A'.repeat(120000 - 23))]],
+    ['photo de 120 001 caractères', [P('main', 'A', 'data:image/jpeg;base64,' + 'A'.repeat(120001 - 23))]], ['photo pas du bon type', [P('main', 'A', 42), P('s2', 'B', null), P('s3', 'C', {}), P('s4', 'D', ['x'])]], ['photo avec espaces autour', [P('main', 'A', `  ${jpg}  `)]], ['photo vide', [P('main', 'A', '')]],
+  ];
+  for (const [name, v] of photoCases) ok(J(cleanSpaceList(v)) === J(srv.cleanStockSpaces(v)), `photo : site = serveur : ${name}`);
+  ok(cleanSpaceList([P('main', 'A', jpg)])![0].photo_url === jpg && !('photo_url' in cleanSpaceList([P('main', 'A', 'http://x')])![0]), 'photo : une photo valable est gardée, une fausse est enlevée (jamais de photo piégée)');
+  // le serveur ne perd jamais une photo par oubli
+  const ex = { stock_spaces: [P('main', 'Gargotte', jpg), P('s2', 'Dépôt', png)] };
+  const names = (r: any) => J(r.stock_spaces.map((x: any) => [x.id, x.name, x.photo_url ?? null]));
+  ok(names(srv.applyStockSpaces({}, { stock_spaces: [S('main', 'Gargotte'), S('s2', 'Dépôt')] }, ex)) === J([['main', 'Gargotte', jpg], ['s2', 'Dépôt', png]]), 'photo : un ancien écran qui n\'en parle pas ne l\'efface pas');
+  ok(names(srv.applyStockSpaces({}, { stock_spaces: [S('main', 'Renommée'), S('s2', 'Dépôt')] }, ex)) === J([['main', 'Renommée', jpg], ['s2', 'Dépôt', png]]), 'photo : renommer sans parler de la photo la garde');
+  ok(names(srv.applyStockSpaces({}, { stock_spaces: [P('main', 'Gargotte', ''), P('s2', 'Dépôt', png)] }, ex)) === J([['main', 'Gargotte', null], ['s2', 'Dépôt', png]]), 'photo : « photo_url: \'\' » l\'enlève (et seulement celle-là)');
+  ok(names(srv.applyStockSpaces({}, { stock_spaces: [P('main', 'Gargotte', 'http://faux'), S('s2', 'Dépôt')] }, ex)) === J([['main', 'Gargotte', null], ['s2', 'Dépôt', png]]), 'photo : une photo fausse envoyée l\'enlève, elle n\'est jamais gardée telle quelle');
+  ok(names(srv.applyStockSpaces({}, { stock_spaces: [P('main', 'Gargotte', webp), S('s2', 'Dépôt')] }, ex)) === J([['main', 'Gargotte', webp], ['s2', 'Dépôt', png]]), 'photo : une nouvelle photo remplace l\'ancienne');
+  ok(names(srv.applyStockSpaces({}, { stock_spaces: [S('s3', 'Nouvelle')] }, ex)) === J([['s3', 'Nouvelle', null]]), 'photo : un stockage supprimé et recréé ne reprend pas l\'ancienne photo d\'un autre');
+}
+
 console.log(`\n${n - fails}/${n} contrôles réussis`);
 process.exit(fails ? 1 : 0);

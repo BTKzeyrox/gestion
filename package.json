@@ -359,7 +359,8 @@
     "check:assistant-extras": "npx --yes tsx scripts/check-assistant-extras.ts",
     "check:poll": "npx --yes tsx scripts/check-poll.ts",
     "test:dom:pinch-plan": "npm i --no-save --no-audit --no-fund jsdom && node scripts/manual/run-dom.mjs pinch-plan-dom",
-    "test:dom:zone-products": "npm i --no-save --no-audit --no-fund jsdom && node scripts/manual/run-dom.mjs zone-products-dom"
+    "test:dom:zone-products": "npm i --no-save --no-audit --no-fund jsdom && node scripts/manual/run-dom.mjs zone-products-dom",
+    "check:shop-photo": "esbuild scripts/check-shop-photo.ts --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-shop-photo.mjs && node node_modules/.cache/check-shop-photo.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

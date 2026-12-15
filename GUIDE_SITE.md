@@ -221,6 +221,7 @@ Chaque fiche ci-dessous est la même que celle que l'assistant du site utilise (
   - On ne vend jamais plus que le stock, et un produit sans prix de vente ne se vend pas (ajouter le prix dans Stockage).
   - Quantité décimale (1,5) seulement pour kg, litre, mètre… ; une boîte ou une unité reste entière.
   - Plusieurs stockages : un seul vend à la fois (choix gardé sur l'appareil), changeable seulement ticket vide.
+  - Photo de la boutique : dans la fenêtre « Stockages » (responsable), chaque stockage peut avoir une photo (« Photo de la boutique », puis « Changer la photo » ou « Retirer »). Elle s'affiche en bandeau, avec le nom du stockage, en haut de la Caisse du vendeur et du responsable, pour que la Caisse ressemble à une boutique ; sans photo, rien ne s'affiche. Le vendeur la garde sur son appareil, même sans réseau.
   - Calculatrice : 0 à 9, virgule, + − × ÷, %, C, ⌫, =. Chaque opération part tout de suite (2 + 3 × 4 = 20). Elle ne touche jamais au stock.
   - Un seul champ : l'expression à gauche, le résultat à droite. Le résultat s'affiche EN DIRECT, sans toucher « = » : 2 + 3 × 4 montre déjà 20.
   - Historique : chaque calcul fini avec « = » est gardé, puis effacé tout seul après 1 h (même site fermé). Toucher une ligne reprend son résultat ; « Vider l'historique » l'efface.
@@ -874,6 +875,8 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `sheets.ts` | « Mes tableaux » (module 12) : règles pures d'un tableau (colonnes, lignes, corbeille, calcul, contrôle de saisie, tri/filtre, totaux, graphique, modèles, annuler/rétablir). |
 | `sheetsStore.ts` | « Mes tableaux » : ancien rangement sur l'appareil (avant le serveur). Sert seulement à REPRENDRE une fois les tableaux déjà saisis, puis la copie est retirée. Jamais d'accès sans try/catch. |
 | `shiftMode.ts` | Mode des horaires (Réglages) : « normal » = un seul horaire pour tous, « day » / « night » = une seule vacation, « both » = jour et nuit. |
+| `shopPhoto.ts` | Photo de la boutique (un stockage) : facultative, une par stockage, réglée par le responsable dans la fenêtre « Stockages ». Le vendeur la voit en bandeau en haut de sa Caisse. |
+| `shopPhotoFile.ts` | Choisir une photo de boutique : on la réduit (bandeau large) jusqu'à ce qu'elle tienne dans SHOP_PHOTO_MAX. Utilisé par : views/admin/StockSpacesDialog.tsx. |
 | `shortcutEvents.ts` | Message interne « va dans la recherche » (raccourci / ou Ctrl+K) : envoyé par App.tsx, reçu par TopBar.tsx. |
 | `shortcuts.ts` | Raccourcis clavier de l'ordinateur (BTK, 2026-11-08) : logique pure, sans écran. Utilisé par App.tsx (écoute), ShortcutsHelp.tsx (liste affichée) et check:shortcuts. |
 | `siteConfig.ts` | Réglages des comptes du site (Supabase, Cloudinary, GitHub) : règles pures, sans écran, sans réseau (2026-11-19). |
@@ -1571,6 +1574,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:assistant-mission` | Assistant : créer une mission depuis une phrase (étape C3, point 1) : aperçu d'abord, confirmation ensuite, rien d'inventé. |
 | `npm run check:assistant-extras` | Assistant : résumé de la journée / semaine, fichier à télécharger, modèles de messages (étape C3, points 3, 2 et 4). Lecture seule. |
 | `npm run check:poll` | Sondage dans les Actualités (étape C2) : règles, vue selon la personne (anonymat), copie serveur identique, routes, écran, assistant. |
+| `npm run check:shop-photo` | Contrôle de la photo de la boutique : règle commune, réglage par le responsable (db), réception par le vendeur, bandeau branché dans les deux Caisses. Sans réseau. Lancer : npm run check:shop-photo |
 <!-- /AUTO:checks -->
 
 ---
