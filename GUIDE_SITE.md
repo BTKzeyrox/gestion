@@ -887,6 +887,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `stats.ts` | Règles pures (sans écran, sans serveur) des périodes jour, semaine, mois, année et des chiffres de la page Statistiques. |
 | `statsNav.ts` | Onglet de la page Statistiques gardé d'une visite à l'autre (et réglable depuis l'accueil : un clic sur une alerte ouvre le bon onglet). |
 | `stock.ts` | Stock : règles pures (sans écran, sans serveur). Utilisées par l'onglet « Stock » et par le contrôle `npm run check:stock`. |
+| `stockTransfer.ts` | Transfert d'un produit d'un stockage à un autre (dépôt → stockage qui vend). RÈGLE PURE : aucun réseau, aucune donnée. |
 | `storageNav.ts` | « Va exactement au bon endroit du Stockage » : une alerte ou une notification dit QUEL stockage, QUEL filtre et QUEL produit. |
 | `stories.ts` | Stories (24 h) des Actualités : type, couleurs de fond, durée d'une story et regroupement par auteur. |
 | `swRules.ts` | Règles du service worker « l'appli s'ouvre sans réseau » (module 13, M13.4). Pures, sans navigateur. |
@@ -1154,6 +1155,7 @@ Versions du serveur en ligne : voir `AI_STUDIO.md` (chaque déploiement note la 
 | `SpaceRequestsCard.tsx` | Demandes de changement de stockage des vendeurs, à accepter ou refuser par le responsable : un bouton fermé (avec le nombre), qui s'ouvre sur une liste avec recherche et filtre par stockage. |
 | `StartAssistant.tsx` | Assistant de départ (E6, TODO_SUIVI_PAIE.md) : une carte en haut du tableau de bord de l'admin, tant qu'aucun métier n'est choisi. 4 questions, une par écran, |
 | `StatCard.tsx` | Carte de chiffre clé : libellé, valeur, unité, variation en pourcentage et mini-courbe. |
+| `StockTransferDialog.tsx` | Fenêtre « Transférer » : on choisit DE quel stockage, VERS lequel, puis la quantité de chaque produit (ou « Tout »). Un seul bouton fait tout (voir db.transferStock). |
 | `StorageTotalsTable.tsx` | Tableau « Par stockage » : nombre de produits, valeur au prix d'achat, valeur au prix de vente et bénéfice possible de chaque stockage, avec le total général. |
 | `Stories.tsx` | Stories (24 h) en haut des Actualités : rangée de ronds, lecteur plein écran, création (photo ou texte sur fond de couleur). |
 | `SwitchAccountCard.tsx` | Réglages (admin) : carte « Changer de compte » : un clic sur un compte (vendeur, opérateur, chef d'équipe, comptable) = on y est, sans se déconnecter ni mot de passe ; « Revenir à mon compte admin » ramène. |
@@ -1438,6 +1440,7 @@ Un fichier nouveau ou changé de rôle met son en-tête à jour dans le même co
 | `npm run check:pos-cash` | Contrôle du paiement en ESPÈCES de la Caisse : les vraies coupures de l'Ariary qui s'additionnent, le « reçu » et le « à rendre » seulement. Reprend les exemples de BTK. |
 | `npm run check:routine` | Contrôle : routine des produits (rythme propre à chaque produit). Lancer : npm run check:routine |
 | `npm run check:money-input` | Contrôle : champ de montant avec espacement des milliers. Lancer : npm run check:money-input |
+| `npm run check:stock-transfer` | Contrôle : transfert entre stockages (dépôt → stockage qui vend). Lancer : npm run check:stock-transfer |
 | `npm run check:pos-calc` | Contrôle de la calculatrice de la Caisse : résultat EN DIRECT (sans « = »), un seul champ fusionné (plus de ligne vide), historique EFFACÉ après 1 h (règles + magasin avec horloge et minuterie simulées). |
 | `npm run check:pos-calc-keys` | Calculatrice de la Caisse : touches du clavier d'ordinateur (chiffres, opérations, Entrée, Retour arrière). Lancer : npm run check:pos-calc-keys |
 | `npm run check:stock-plan-server` | Contrôle du serveur du plan de zones (routes pos-plan et pos-plan-save) : le VRAI code du bloc STOCKPLAN est extrait de df-api et joué avec une fausse base (aucun réseau). |

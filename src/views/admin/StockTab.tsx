@@ -5,7 +5,7 @@ import { FilterBar } from '../../components/FilterBar';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useVisualViewportBox } from '../../utils/useVisualViewport';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, FileSpreadsheet, History, Pencil, Plus, Search, Tag, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, FileSpreadsheet, History, Pencil, Plus, Search, Tag, Trash2, X } from 'lucide-react';
 import { ImportDialog } from '../../components/ImportDialog';
 import { db } from '../../db/store';
 import { useLockBodyScroll } from '../../utils/useLockBodyScroll';
@@ -23,6 +23,7 @@ import { useZoneGrid } from '../../utils/useZoneGrid';
 import { ZoneOrderSelect, ZonePicker } from '../../components/ZonePicker';
 import { cleanOrder, zonesInOrder } from '../../utils/zonePlan';
 import { MoneyInput } from '../../components/MoneyInput';
+import { StockTransferDialog } from '../../components/StockTransferDialog';
 
 // Onglet « Stock » (responsable seulement) : produits, quantités calculées avec les mouvements, voyant rouge sous le seuil.
 // La quantité n'est JAMAIS saisie : on ajoute une entrée, une sortie ou un ajustement, et le total se recalcule.
@@ -50,6 +51,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
   useEffect(() => { if (creating) nameRef.current?.focus(); const r = relayRef.current; if (r) { relayRef.current = null; setTimeout(() => r.remove(), 300); } }, [creating]);
   const goNext = (sel: string) => (e: React.KeyboardEvent) => { if (e.key !== 'Enter') return; e.preventDefault(); (document.querySelector(sel) as HTMLElement | null)?.focus(); };
   const [importing, setImporting] = useState(false);
+  const [transfer, setTransfer] = useState<{ productId?: string } | null>(null); // fenêtre « Transférer » (dépôt → stockage qui vend)
   const [mEdit, setMEdit] = useState<MoveEditor | null>(null);
   const [error, setError] = useState('');
   const [confirmId, setConfirmId] = useState<string | null>(null); // produit à supprimer
@@ -193,6 +195,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
         <div className="flex flex-col sm:flex-row gap-2">
           {!all && <button type="button" onClick={newProduct} className="w-full min-h-[44px] rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-semibold flex items-center justify-center gap-1.5"><Plus className="w-4 h-4" />{t('Nouveau produit', 'New product')}</button>}
           {!all && <button type="button" onClick={() => setImporting(true)} className="w-full sm:w-auto sm:px-4 min-h-[44px] rounded-lg border border-slate-700 text-slate-200 text-sm flex items-center justify-center gap-1.5 whitespace-nowrap"><FileSpreadsheet className="w-4 h-4" />{t('Importer (Excel, CSV)', 'Import (Excel, CSV)')}</button>}
+          {db.getStockSpaces().length > 1 && <button type="button" onClick={() => setTransfer({})} data-transfer-open className="w-full sm:w-auto sm:px-4 min-h-[44px] rounded-lg border border-slate-700 text-slate-200 text-sm flex items-center justify-center gap-1.5 whitespace-nowrap"><ArrowLeftRight className="w-4 h-4" />{t('Transférer', 'Transfer')}</button>}
           <button type="button" onClick={() => setCatOpen(true)} className="w-full sm:w-auto sm:px-4 min-h-[44px] rounded-lg border border-slate-700 text-slate-200 text-sm flex items-center justify-center gap-1.5 whitespace-nowrap"><Tag className="w-4 h-4" />{t('Catégories', 'Categories')}</button>
         </div>
       </div>
@@ -252,6 +255,7 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
                     <button type="button" aria-label={t(`Retirer 1 ${p.unit}`, `Remove 1 ${p.unit}`)} onClick={fb('remove', () => quickMove(p, 'out'))} className="min-h-[44px] min-w-[44px] rounded-lg border border-rose-700 text-rose-300 text-base font-bold flex items-center justify-center">−1</button>
                     <button type="button" aria-label={t(`Ajouter 1 ${p.unit}`, `Add 1 ${p.unit}`)} onClick={fb('add', () => quickMove(p, 'in'))} className="min-h-[44px] min-w-[44px] rounded-lg border border-emerald-600 text-emerald-300 text-base font-bold flex items-center justify-center">+1</button>
                     <button type="button" onClick={() => newMove(p, 'in')} className="min-h-[44px] px-3 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-semibold flex items-center gap-1"><Plus className="w-4 h-4" />{t('Entrée', 'Entry')}</button>
+                    {db.getStockSpaces().length > 1 && <button type="button" onClick={() => setTransfer({ productId: p.id })} aria-label={t('Transférer ce produit', 'Transfer this product')} data-transfer-product className="min-h-[44px] min-w-[44px] px-3 rounded-lg border border-slate-600 text-slate-200 flex items-center justify-center"><ArrowLeftRight className="w-4 h-4" /></button>}
                     <button type="button" onClick={() => newMove(p, 'out')} className="min-h-[44px] px-3 rounded-lg bg-rose-700 hover:bg-rose-600 text-white text-sm font-semibold flex items-center gap-1"><Plus className="w-4 h-4" />{t('Sortie', 'Exit')}</button>
                     <button type="button" aria-label={t('Historique', 'History')} aria-pressed={openHistory === p.id} onClick={() => setOpenHistory(openHistory === p.id ? null : p.id)} className="min-h-[44px] min-w-[44px] rounded-lg border border-slate-700 text-slate-300 flex items-center justify-center"><History className="w-4 h-4" /></button>
                     <button type="button" aria-label={t('Modifier', 'Edit')} onClick={() => editProduct(p)} className="min-h-[44px] min-w-[44px] rounded-lg border border-slate-700 text-slate-300 flex items-center justify-center"><Pencil className="w-4 h-4" /></button>
@@ -392,6 +396,8 @@ export const StockTab: React.FC<Props> = ({ lang, initialFilter, spaceId = DEFAU
         </div>,
         document.body,
       )}
+
+      {transfer && <StockTransferDialog t={t} from={(transfer.productId && db.getProducts().find(x => x.id === transfer.productId) ? productStorage(db.getProducts().find(x => x.id === transfer.productId) as Product) : (spaceId === ALL_SPACES ? db.getStockSpaces()[0].id : spaceId))} productId={transfer.productId} onClose={() => setTransfer(null)} />}
 
       {mEdit && createPortal(
         <div className="fixed inset-0 z-[100] bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" onClick={() => setMEdit(null)} {...(lang === 'en' ? { 'data-notranslate': '' } : {})}>

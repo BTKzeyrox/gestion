@@ -17,6 +17,7 @@ import { buildClientPayment, buildPayment, clientDebts, creditSales, paymentsOf,
 import { todayMada } from '../../utils/stats';
 import { Product, StockMove } from '../../types';
 import { canUsePosData } from '../../utils/gestionMode';
+import { newTransferId, sameNameKey, transferNote } from '../../utils/stockTransfer';
 
 export const stockMethods = defineMethods({
   getProducts(): Product[] { return [...this.products]; },
@@ -98,6 +99,48 @@ export const stockMethods = defineMethods({
     this.products = [{ id, ...v.clean, storage_id, ...(zone ? { zone_id: zone } : {}), ...(zoneOrder ? { zone_order: zoneOrder } : {}), created_by: this.currentUser.id, created_at: now, updated_at: now }, ...this.products];
     this.notify();
     return { success: true, id };
+  },
+
+  /**
+   * Transfert (dépôt → stockage qui vend, ou l'inverse) : pour chaque produit, une SORTIE dans son stockage et une ENTRÉE dans la destination (note « Transfert T… »).
+   * Le même produit (même nom) est cherché dans la destination ; sinon il y est créé (mêmes nom, catégorie, unité, prix, photo ; sans code, un code est unique). Le prix d'achat de la destination devient la moyenne pondérée.
+   * Tout ou rien : si une ligne est refusée, tout est annulé. Refus : 'admin' | 'space' | 'empty' | 'product' | 'same' | 'qty' | 'stock' | autre erreur du produit.
+   */
+  transferStock(items: { product_id: string; qty: number }[], toSpace: string, opts: { zone_id?: string } = {}): { success: boolean; error?: string; moved?: number; created?: number; id?: string; name?: string } {
+    if (!canUsePosData(this.currentUser)) return { success: false, error: 'admin' };
+    const spaces = this.getStockSpaces();
+    const dest = spaces.find(s => s.id === toSpace);
+    if (!dest) return { success: false, error: 'space' };
+    if (!Array.isArray(items) || items.length === 0 || items.length > 100) return { success: false, error: 'empty' };
+    const savedP = this.products, savedM = this.stockMoves;
+    const undo = (error: string, name?: string) => { this.products = savedP; this.stockMoves = savedM; this.notify(); return { success: false, error, ...(name ? { name } : {}) }; };
+    const tid = newTransferId(), date = todayMada();
+    let created = 0;
+    const seen = new Set<string>();
+    for (const it of items) {
+      const p = this.products.find(x => x.id === it.product_id);
+      if (!p || seen.has(p.id)) return undo('product');
+      seen.add(p.id);
+      if (productStorage(p) === toSpace) return undo('same', p.name);
+      const qty = Math.round(Number(it.qty) * 100) / 100;
+      if (!Number.isFinite(qty) || qty <= 0 || (!allowsDecimal(p.unit) && !Number.isInteger(qty))) return undo('qty', p.name);
+      const have = quantities([p], this.stockMoves).get(p.id) || 0;
+      if (qty > have) return undo('stock', p.name);
+      let target = this.products.find(x => productStorage(x) === toSpace && sameNameKey(x.name) === sameNameKey(p.name));
+      if (!target) {
+        const r = this.addProduct({ name: p.name, category: p.category, unit: p.unit, buy_price: p.buy_price_ar, sell_price: p.sell_price_ar, alert_threshold: p.alert_threshold, photo_url: p.photo_url, storage_id: toSpace, ...(opts.zone_id ? { zone_id: opts.zone_id } : {}) });
+        if (!r.success || !r.id) return undo(r.error || 'error', p.name);
+        created++;
+        target = this.products.find(x => x.id === r.id);
+        if (!target) return undo('error', p.name);
+      }
+      const srcName = spaces.find(s => s.id === productStorage(p))?.name || '';
+      const out = this.addStockMove({ product_id: p.id, type: 'out', qty, date, note: transferNote(tid, 'out', dest.name) });
+      if (!out.success) return undo(out.error || 'error', p.name);
+      const inn = this.addStockMove({ product_id: target.id, type: 'in', qty, date, note: transferNote(tid, 'in', srcName), unit_cost: p.buy_price_ar }, { avgPrice: true });
+      if (!inn.success) return undo(inn.error || 'error', p.name);
+    }
+    return { success: true, moved: items.length, created, id: tid };
   },
 
   updateProduct(id: string, d: ProductDraft): { success: boolean; error?: string } {

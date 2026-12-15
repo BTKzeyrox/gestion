@@ -2,6 +2,7 @@
 // Source : les ventes de la Caisse (utils/pos.ts : listSales, dayClosing). Les ventes par jour se lisent dans l'ARGENT (comme la clôture du jour) ; les classements se lisent dans les ventes reconstruites ; les deux donnent le même total (contrôlé).
 // Utilisé par : views/admin/graphs/GraphsStock.tsx. Contrôlé par : npm run check:pos-stats.
 // Pour modifier : un retour compte pour le jour où l'argent a été rendu (par jour) et pour le jour de la vente (par produit) ; sur une période qui contient les deux, les totaux sont égaux.
+import { isTransferMove } from './stockTransfer';
 import type { CashEntry, Product, StockMove } from '../types';
 import { dayClosing, isItemSale, lineTotal, parseSaleNote, type DayClosing, type SaleView } from './pos';
 import { shiftDate } from './posSales';
@@ -121,7 +122,7 @@ export function lossSummary(moves: StockMove[], products: Product[], start: stri
   const acc = new Map<string, number>();
   const why = new Map<string, { qty: number; cost: number }>();
   for (const m of moves) {
-    if (m.date < start || m.date > end || !byId.has(m.product_id) || m.work_post_id || parseSaleNote(m.note)) continue;
+    if (m.date < start || m.date > end || !byId.has(m.product_id) || m.work_post_id || parseSaleNote(m.note) || isTransferMove(m)) continue; // un transfert n'est pas une perte
     const q = m.type === 'out' ? Math.abs(m.qty) : m.type === 'adjust' && m.qty < 0 ? Math.abs(m.qty) : 0;
     if (q > 0) {
       acc.set(m.product_id, round2((acc.get(m.product_id) ?? 0) + q));

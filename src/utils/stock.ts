@@ -1,5 +1,6 @@
 // Stock : règles pures (sans écran, sans serveur). Utilisées par l'onglet « Stock » et par le contrôle `npm run check:stock`.
 // Elles reprennent les mêmes règles que le serveur (`cleanProduct` et `cleanStockMove` dans df-api) : le serveur revérifie toujours.
+import { isTransferMove } from './stockTransfer';
 import type { Product, StockMove, StockMoveType } from '../types';
 import { parseAmount, MAX_AMOUNT } from './finance';
 
@@ -123,7 +124,7 @@ export function valueByMonth(products: Product[], moves: StockMove[], today: str
 /** Quantité sortie par produit sur la période (bornes comprises). */
 export function usedInRange(moves: StockMove[], start: string, end: string): Map<string, number> {
   const u = new Map<string, number>();
-  for (const m of moves) if (m.type === 'out' && m.date >= start && m.date <= end) u.set(m.product_id, round2((u.get(m.product_id) || 0) + Math.abs(m.qty)));
+  for (const m of moves) if (m.type === 'out' && m.date >= start && m.date <= end && !isTransferMove(m)) u.set(m.product_id, round2((u.get(m.product_id) || 0) + Math.abs(m.qty)));
   return u;
 }
 
@@ -152,7 +153,7 @@ export function stockPeriod(products: Product[], moves: StockMove[], start: stri
   const price = new Map(products.map(p => [p.id, p.sell_price_ar]));
   const r: StockPeriod = { entries: 0, exits: 0, qtyIn: 0, qtyOut: 0, soldAr: 0 };
   for (const m of moves) {
-    if (m.date < start || m.date > end) continue;
+    if (m.date < start || m.date > end || isTransferMove(m)) continue; // un transfert n'est ni une entrée ni une sortie du stock total
     if (m.type === 'in') { r.entries++; r.qtyIn = round2(r.qtyIn + m.qty); }
     if (m.type === 'out') { r.exits++; r.qtyOut = round2(r.qtyOut + m.qty); r.soldAr += Math.round(m.qty * (price.get(m.product_id) || 0)); }
   }

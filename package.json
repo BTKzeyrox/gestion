@@ -208,6 +208,7 @@
     "check:pos-cash": "tsx scripts/check-pos-cash.ts",
     "check:routine": "tsx scripts/check-routine.ts",
     "check:money-input": "tsx scripts/check-money-input.ts",
+    "check:stock-transfer": "tsx scripts/check-stock-transfer.ts",
     "check:pos-calc": "esbuild scripts/check-pos-calc.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-pos-calc.mjs && node node_modules/.cache/check-pos-calc.mjs",
     "check:pos-calc-keys": "npx --yes tsx scripts/check-pos-calc-keys.tsx",
     "check:stock-plan-server": "esbuild scripts/check-stock-plan-server.ts --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-stock-plan-server.mjs && node node_modules/.cache/check-stock-plan-server.mjs",

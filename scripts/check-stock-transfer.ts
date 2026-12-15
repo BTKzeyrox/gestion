@@ -1,0 +1,28 @@
+// Contrôle : transfert entre stockages (dépôt → stockage qui vend). Lancer : npm run check:stock-transfer
+import fs from 'node:fs';
+import { isTransferMove, isTransferNote, newTransferId, sameNameKey, transferIdOf, transferNote } from '../src/utils/stockTransfer';
+import { stockPeriod, usedInRange } from '../src/utils/stock';
+import { lossSummary } from '../src/utils/posStats';
+import type { Product, StockMove } from '../src/types';
+let fails = 0;
+const ok = (c: boolean, m: string) => { if (!c) fails++; console.log(`${c ? 'OK  ' : 'ECHEC'} ${m}`); };
+const id = newTransferId();
+const out = transferNote(id, 'out', 'Boutique'), inn = transferNote(id, 'in', 'Dépôt');
+ok(isTransferNote(out) && isTransferNote(inn) && transferIdOf(out) === id && transferIdOf(inn) === id, 'les deux côtés d\'un transfert portent la même marque');
+ok(!isTransferNote('Vente V-20261201-001') && !isTransferNote('Casse') && !isTransferNote('Transfert de fonds') && !isTransferNote(undefined), 'une vente, une perte ou un texte ressemblant n\'est pas un transfert');
+ok(out.endsWith('vers Boutique') && inn.endsWith('depuis Dépôt') && out.length <= 300, 'la note dit où va / d\'où vient le stock (300 lettres au plus)');
+ok(sameNameKey(' Thermos  ') === sameNameKey('thermos') && sameNameKey('Théière') === sameNameKey('theiere') && sameNameKey('Bol') !== sameNameKey('Bols'), 'le même nom est reconnu sans majuscules, accents ni espaces en trop');
+const P = { id: 'p', name: 'Thermos', category: 'C', unit: 'pièce', buy_price_ar: 1000, sell_price_ar: 2000, alert_threshold: 1, created_at: '' } as Product;
+const mv = (type: 'in' | 'out', qty: number, note: string): StockMove => ({ id: Math.random().toString(36), product_id: 'p', type, qty, date: '2026-12-01', note } as StockMove);
+const moves = [mv('in', 20, ''), mv('out', 6, out), mv('in', 6, inn), mv('out', 2, 'Casse')];
+const u = usedInRange(moves, '2026-12-01', '2026-12-31');
+ok(u.get('p') === 2, '« les plus utilisés » : le transfert n\'est pas compté (seulement la casse de 2)');
+const per = stockPeriod([P], moves, '2026-12-01', '2026-12-31');
+ok(per.entries === 1 && per.exits === 1 && per.qtyIn === 20 && per.qtyOut === 2, 'résumé de la période : le transfert n\'est ni une entrée ni une sortie');
+const loss = lossSummary(moves, [P], '2026-12-01', '2026-12-31');
+ok(loss.rows.length === 1 && loss.rows[0].qty === 2, 'pertes : seule la casse compte, pas le transfert');
+const db = fs.readFileSync('src/db/parts/stock.ts', 'utf8'), tab = fs.readFileSync('src/views/admin/StockTab.tsx', 'utf8');
+ok(/transferStock\(items/.test(db) && /transferNote\(tid, 'out'/.test(db) && /transferNote\(tid, 'in'/.test(db) && /avgPrice: true/.test(db) && /return undo\(/.test(db), 'db.transferStock : une sortie + une entrée, prix moyen, tout annulé si une ligne est refusée');
+ok(/<StockTransferDialog/.test(tab) && /data-transfer-open/.test(tab) && /data-transfer-product/.test(tab), 'le Stockage a le bouton « Transférer » (liste) et un bouton sur chaque produit');
+console.log(fails ? `\n${fails} échec(s)` : '\nTout est bon.');
+process.exit(fails ? 1 : 0);
