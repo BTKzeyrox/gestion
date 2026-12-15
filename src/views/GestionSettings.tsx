@@ -1,7 +1,7 @@
 // Réglages de l'application plein écran du gestionnaire : un sous-menu (Affichage, Conditions, Compte, Aide), chaque sous-menu sur SA page. Séparé des Réglages du site.
 // Utilisé par : views/GestionApp.tsx. « Conditions » (remises, hausse, retours, sons…) = le réglage de la Caisse déjà existant (components/PosSettingsSection) ; seulement le responsable.
 // Affichage : thème, tri et colonnes de la grille de la Caisse (gardés sur l'appareil ; la Caisse les relit tout de suite grâce à l'événement df-pos-view).
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Moon, Sun, ArrowLeft } from 'lucide-react';
 import { db } from '../db/store';
 import { useApp } from '../context/AppContext';
@@ -13,6 +13,7 @@ import { PosColsPicker } from '../components/pos/PosColsPicker';
 import { readPosSort, writePosSort } from '../utils/posSort';
 import { readPosCols, writePosCols } from '../utils/posCols';
 import { readSettingPage, settingPagesFor, setGestionOn, writeSettingPage, type SettingPage } from '../utils/gestionMode';
+import { ShopCard } from '../components/pos/ShopCard';
 
 export const POS_VIEW_EVENT = 'df-pos-view';
 const LABEL: Record<SettingPage, [string, string]> = { affichage: ['Affichage', 'Display'], conditions: ['Conditions de la Caisse', 'Register rules'], compte: ['Compte', 'Account'], aide: ['Aide', 'Help'] };
@@ -41,6 +42,8 @@ export const GestionSettings: React.FC = () => {
   const l = lang === 'en' ? 'en' : 'fr';
   const t = (fr: string, en: string) => (l === 'en' ? en : fr);
   const user = db.getCurrentUser();
+  const [, force] = useState(0);
+  useEffect(() => db.subscribe(() => force(n => n + 1)), []);
   const pages = settingPagesFor(user);
   const [sel, setSel] = useState<SettingPage>(readSettingPage);
   const cur: SettingPage = pages.includes(sel) ? sel : pages[0];
@@ -60,7 +63,9 @@ export const GestionSettings: React.FC = () => {
     </Card>),
   };
   return (
-    <div className="max-w-4xl mx-auto px-2 sm:px-3 py-3 md:flex md:gap-4" data-gestion-settings>
+    <div className="max-w-4xl mx-auto px-2 sm:px-3 py-3 space-y-3" data-gestion-settings>
+      <ShopCard t={t} force={() => force(n => n + 1)} />
+      <div className="md:flex md:gap-4">
       <div role="tablist" aria-label={t('Rubriques des réglages', 'Settings sections')} data-gestion-settings-menu className="flex md:flex-col gap-2 overflow-x-auto md:overflow-visible md:w-56 shrink-0 pb-2 md:pb-0">
         {pages.map(p => (
           <button key={p} type="button" role="tab" aria-selected={cur === p} data-gestion-sub={p} onClick={() => pick(p)}
@@ -69,6 +74,7 @@ export const GestionSettings: React.FC = () => {
         ))}
       </div>
       <div className="flex-1 min-w-0 space-y-3" role="tabpanel" data-gestion-settings-page={cur}>{body[cur]}</div>
+      </div>
     </div>
   );
 };

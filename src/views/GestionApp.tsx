@@ -16,6 +16,7 @@ import { hideSplash } from '../utils/splash';
 import { productRoutine, readMuted } from '../utils/productRoutine';
 import { todayMada } from '../utils/stats';
 import { canManagePos, readGestionPage, setGestionOn, writeGestionPage, type GestionPage } from '../utils/gestionMode';
+import { ShopBadge } from '../components/pos/ShopBadge';
 
 const PosPage = lazy(() => import('./admin/PosPage').then(m => ({ default: m.PosPage })));
 const StoragePage = lazy(() => import('./admin/StoragePage').then(m => ({ default: m.StoragePage })));
@@ -70,15 +71,19 @@ export const GestionApp: React.FC = () => {
     title: t('Se déconnecter ?', 'Log out?'), message: t('Vous devrez vous reconnecter avec votre pseudo et votre mot de passe.', 'You will need to sign in again.'),
     confirmLabel: t('Se déconnecter', 'Log out'), onConfirm: () => { setGestionOn(false); db.logout(); },
   });
+  const shopTop = (db.getPosSettings().shop_photo || db.getPosSettings().shop_name) ? (
+    <div className="flex items-center gap-3 px-3 py-3 border-b border-slate-700" data-shop-menu-top><ShopBadge size={56} /><div className="min-w-0"><p className="text-sm font-bold truncate">{db.getPosSettings().shop_name || ''}</p><p className="text-xs text-slate-400 truncate">{t('Gestion de la Caisse', 'Register management')}</p></div></div>
+  ) : undefined;
   return (
     <div data-gestion-app style={{ '--hdr': `${posShown ? 0 : HEADER}px` } as React.CSSProperties} className={`df-bg-app min-h-screen font-sans ${isLight ? 'text-slate-900' : 'text-slate-100'}`}>
       {!posShown && (
         <header className="fixed top-0 inset-x-0 z-30 border-b border-slate-700 bg-[#0b1220] text-slate-100 flex items-center gap-2 px-2 sm:px-3 lg:px-6" style={{ height: HEADER, paddingTop: 'env(safe-area-inset-top)' }} data-gestion-header>
           {menuButton}
+          <ShopBadge size={32} />
           <h1 className="text-sm sm:text-base font-bold truncate flex-1" data-gestion-title>{current?.label || t('Gestion de la Caisse', 'Register management')}<span className="hidden sm:inline text-xs font-normal text-slate-400"> · {user?.name || ''}</span></h1>
         </header>
       )}
-      <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)} title={t('Gestion de la Caisse', 'Register management')} items={items} closeLabel={t('Fermer le menu', 'Close the menu')} logoutLabel={t('Déconnexion', 'Log out')} onLogout={logout} />
+      <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)} title={db.getPosSettings().shop_name || t('Gestion de la Caisse', 'Register management')} top={shopTop} items={items} closeLabel={t('Fermer le menu', 'Close the menu')} logoutLabel={t('Déconnexion', 'Log out')} onLogout={logout} />
       <main className="pb-4" style={{ paddingTop: posShown ? 'calc(env(safe-area-inset-top) + 0.75rem)' : HEADER }} data-gestion-main>
         {routineTodo > 0 && !bannerOff && !posShown && page !== 'analyse' && (
           <div className="mx-2 sm:mx-3 lg:max-w-6xl lg:mx-auto lg:px-6 mb-2 rounded-xl border border-amber-600/60 bg-amber-900/30 text-amber-100 px-3 py-2 flex items-center gap-2" role="status" data-routine-banner>

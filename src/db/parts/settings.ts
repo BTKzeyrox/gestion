@@ -83,6 +83,17 @@ export const settingsMethods = defineMethods({
     return { success: true };
   },
 
+  /** Nom et photo de la boutique (la Caisse a les siens, séparés du logo de l'entreprise du site). Vide = retiré. Admin seulement. */
+  setShop(name: string, photo: string): { success: boolean; error?: string } {
+    if (this.currentUser?.role !== 'admin') return { success: false, error: 'Réservé au responsable.' };
+    const n = (name || '').trim(), ph = (photo || '').trim();
+    if (n.length > 60) return { success: false, error: 'Nom : 60 lettres au plus.' };
+    if (ph && !/^https:\/\/[^\s"'<>]{1,500}$/.test(ph)) return { success: false, error: 'Photo non valide.' };
+    const { shop_name: _a, shop_photo: _b, ...rest } = this.getPosSettings();
+    this.updateSettings({ pos: { ...rest, ...(n ? { shop_name: n } : {}), ...(ph ? { shop_photo: ph } : {}) } } as any);
+    return { success: true };
+  },
+
   /** Allume ou éteint un réglage de la Caisse. Admin seulement. */
   setPosFlag(flag: PosFlag, on: boolean): { success: boolean; error?: string } {
     if (this.currentUser?.role !== 'admin') return { success: false, error: 'Réservé au responsable.' };

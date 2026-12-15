@@ -6,6 +6,10 @@ let fails = 0;
 const ok = (c: boolean, m: string) => { if (!c) { fails++; console.log('ECHEC', m); } else console.log('OK   ', m); };
 const eq = (a: unknown, b: unknown, m: string) => ok(JSON.stringify(a) === JSON.stringify(b), m + (JSON.stringify(a) === JSON.stringify(b) ? '' : ` (obtenu ${JSON.stringify(a)}, attendu ${JSON.stringify(b)})`));
 
+// 0) nom et photo de la boutique
+eq(cleanPosSettings({ shop_name: '  Ma boutique ', shop_photo: 'https://x.test/a.jpg' }), { shop_name: 'Ma boutique', shop_photo: 'https://x.test/a.jpg' }, 'boutique : nom nettoyé, photo en https gardée');
+eq(cleanPosSettings({ shop_name: 'x'.repeat(61), shop_photo: 'http://x.test/a.jpg' }), {}, 'boutique : nom trop long et photo non https ignorés');
+eq(cleanPosSettings({ shop_photo: 'https://x.test/a b.jpg' }), {}, 'boutique : un lien avec espace est ignoré');
 // 1) règles
 eq(cleanPosSettings(undefined), {}, 'rien de réglé = tout éteint');
 eq(cleanPosSettings(null), {}, 'null = tout éteint');

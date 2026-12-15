@@ -2637,7 +2637,7 @@ const withoutClientPrice = (rec: any, me: any) => {
 // ===== BEGIN POSSETTINGS (réglages de la Caisse, C6 : copie exacte de src/utils/posSettings.ts ; contrôlée par scripts/check-pos-settings.ts) =====
 const POS_KEYS = ["below_zero", "sound", "server_sales", "scanner", "payments", "discounts", "receipt", "client_link", "round_50", "seller_returns", "price_up", "discount_free"] as const;
 type PosFlag = (typeof POS_KEYS)[number];
-type PosSettings = Partial<Record<PosFlag, boolean>> & { discount_max_pct?: number; price_up_max_pct?: number; seller_return_max_ar?: number; seller_return_hours?: number };
+type PosSettings = Partial<Record<PosFlag, boolean>> & { discount_max_pct?: number; price_up_max_pct?: number; seller_return_max_ar?: number; seller_return_hours?: number; shop_name?: string; shop_photo?: string };
 /** Seules les clés connues, seulement des vrais/faux. Jamais d'erreur : ce qui est faux est ignoré ; vrai est gardé, le reste = éteint. */
 function cleanPosSettings(v: unknown): PosSettings {
   const out: PosSettings = {};
@@ -2651,6 +2651,10 @@ function cleanPosSettings(v: unknown): PosSettings {
   if (typeof maxAr === "number" && Number.isInteger(maxAr) && maxAr >= 1 && maxAr <= 10000000) out.seller_return_max_ar = maxAr; // plafond d'un retour ou échange fait par un vendeur, en Ar
   const hrs = Object.prototype.hasOwnProperty.call(v, "seller_return_hours") ? (v as Record<string, unknown>).seller_return_hours : undefined;
   if (typeof hrs === "number" && Number.isInteger(hrs) && hrs >= 1 && hrs <= 720) out.seller_return_hours = hrs; // durée maximale après la vente, en heures
+  const shopName = Object.prototype.hasOwnProperty.call(v, "shop_name") ? (v as Record<string, unknown>).shop_name : undefined;
+  if (typeof shopName === "string" && shopName.trim() && shopName.trim().length <= 60) out.shop_name = shopName.trim(); // nom de la boutique, affiché dans la gestion de la Caisse
+  const shopPhoto = Object.prototype.hasOwnProperty.call(v, "shop_photo") ? (v as Record<string, unknown>).shop_photo : undefined;
+  if (typeof shopPhoto === "string" && /^https:\/\/[^\s"'<>]{1,500}$/.test(shopPhoto)) out.shop_photo = shopPhoto; // photo de la boutique (lien https d'une image envoyée), comme une photo de profil
   return out;
 }
 // ===== END POSSETTINGS =====
