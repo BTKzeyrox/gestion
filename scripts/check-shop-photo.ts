@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import { cleanShopPhoto, readCachedShopPhoto, writeCachedShopPhoto, SHOP_PHOTO_MAX } from '../src/utils/shopPhoto';
 import { cleanSpacePhotos } from '../src/utils/posSeller';
+import { shopBanner } from '../src/utils/shopBanner';
 import { db } from '../src/db/store';
 
 let fails = 0, n = 0;
@@ -46,11 +47,21 @@ ok(sent2.photo_url === '' && sent2.name === 'Dépôt central', 'responsable : re
 (db as any).currentUser = { id: 'e1', role: 'employee', name: 'E' };
 ok(db.setStockSpacePhoto(made.id!, jpg).error === 'admin', 'un salarié ne peut pas changer la photo');
 
+// ---- quelle photo pour le bandeau : celle du stockage, sinon « Ma boutique » ----
+{
+  const a = 'https://exemple.mg/stockage.jpg', b = 'https://exemple.mg/boutique.jpg';
+  ok(JSON.stringify(shopBanner({ name: 'Gargotte', photo: a }, { name: 'Chez Mada', photo: b })) === JSON.stringify({ name: 'Gargotte', photo: a }), 'bandeau : la photo du stockage passe d\'abord, avec le nom du stockage');
+  ok(JSON.stringify(shopBanner({ name: 'Gargotte' }, { name: 'Chez Mada', photo: b })) === JSON.stringify({ name: 'Chez Mada', photo: b }), 'bandeau : sans photo de stockage, celle de « Ma boutique » et son nom');
+  ok(JSON.stringify(shopBanner({ name: 'Gargotte' }, { photo: b })) === JSON.stringify({ name: 'Gargotte', photo: b }), 'bandeau : « Ma boutique » sans nom : le nom du stockage');
+  ok(shopBanner({ name: 'Gargotte' }, { name: 'Chez Mada' }).photo === '' && shopBanner({}, {}).photo === '', 'bandeau : aucune photo nulle part = pas de bandeau');
+  ok(JSON.stringify(shopBanner({ photo: a }, {})) === JSON.stringify({ name: '', photo: a }), 'bandeau : photo de stockage sans aucun nom : bandeau sans texte');
+}
+
 // ---- l'écran ----
 const read = (p: string) => fs.readFileSync(p, 'utf8');
 const seller = read('src/views/PosSellerPage.tsx'), admin = read('src/views/admin/PosPage.tsx'), dialog = read('src/views/admin/StockSpacesDialog.tsx'), banner = read('src/components/pos/ShopBanner.tsx');
-ok(/<ShopBanner name=\{current\?\.name\} photo=\{shopPhoto\} \/>/.test(seller) && /readCachedShopPhoto\(current\?\.id\)/.test(seller) && /writeCachedShopPhoto\(sid, r\.spacePhotos\?\.\[sid\] \?\? ''\)/.test(seller), 'Caisse du vendeur : le bandeau est affiché, la photo reste sans réseau et disparaît si le responsable l\'enlève');
-ok(/<ShopBanner name=\{current\.name\} photo=\{current\.photo_url\} \/>/.test(admin), 'Caisse du responsable : le bandeau est affiché');
+ok(/<ShopBanner name=\{banner\.name\} photo=\{banner\.photo\} \/>/.test(seller) && /shopBanner\(\{ name: current\?\.name, photo: shopPhoto \}, useShop\(\)\)/.test(seller) && /readCachedShopPhoto\(current\?\.id\)/.test(seller) && /writeCachedShopPhoto\(sid, r\.spacePhotos\?\.\[sid\] \?\? ''\)/.test(seller), 'Caisse du vendeur : le bandeau est affiché, la photo reste sans réseau et disparaît si le responsable l\'enlève');
+ok(/<ShopBanner name=\{banner\.name\} photo=\{banner\.photo\} \/>/.test(admin) && /shopBanner\(\{ name: current\.name, photo: current\.photo_url \}, useShop\(\)\)/.test(admin), 'Caisse du responsable : le bandeau est affiché (photo du stockage, sinon « Ma boutique »)');
 ok(/db\.setStockSpacePhoto\(id, url\)/.test(dialog) && /data-space-photo-input/.test(dialog) && /removePhoto\(s\.id\)/.test(dialog) && /shopPhotoFromFile/.test(dialog), 'fenêtre Stockages : choisir, changer et retirer la photo');
 ok(/if \(!photo\) return null;/.test(banner) && /alt=""/.test(banner) && /data-pos-shop-banner/.test(banner), 'bandeau : rien sans photo ; l\'image est décorative (le nom est écrit à côté)');
 const api = read('supabase/functions/df-api/index.ts');

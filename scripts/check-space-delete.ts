@@ -12,7 +12,7 @@ const src = fs.readFileSync('supabase/functions/df-api/index.ts', 'utf8');
 // ---- extraction du vrai code ----
 const fnSrc = (head: RegExp): string => { const m = head.exec(src); if (!m) throw new Error('introuvable : ' + head); const i = m.index; const e = src.indexOf('\n}\n', i); return src.slice(i, e + 3); };
 const lineSrc = (head: RegExp): string => { const m = head.exec(src); if (!m) throw new Error('introuvable : ' + head); return src.slice(m.index, src.indexOf('\n', m.index) + 1); };
-const code = [lineSrc(/^const spaceNameKey = /m), fnSrc(/^function cleanStockSpaces\(/m), fnSrc(/^async function posAllRows\(/m), lineSrc(/^const posStorageOf = /m), fnSrc(/^async function stockSpaceDelete\(/m)].join('\n');
+const code = [lineSrc(/^const spaceNameKey = /m), fnSrc(/^function cleanSpacePhoto\(/m), fnSrc(/^function cleanStockSpaces\(/m), fnSrc(/^async function posAllRows\(/m), lineSrc(/^const posStorageOf = /m), fnSrc(/^async function stockSpaceDelete\(/m)].join('\n');
 const js = transformSync(`${code}\nreturn { stockSpaceDelete, spaceNameKey };`.replace(/^return /m, 'export const __r = '), { loader: 'ts' }).code.replace('export const __r = ', 'return ');
 
 // ---- fausse base ----
@@ -150,7 +150,7 @@ ok(r.code === 200 && space() === 's2' && !ids('df_products').split(',').includes
 
 // ---- même règle de nom que le site, route branchée, journal déclaré ----
 const names: [string, string][] = [['Réserve', 'réserve'], [' Réserve  ', 'Réserve'], ['Re  serve', 'Re serve'], ['RÉSERVE', 'réserve'], ['Réserve', 'Reserve'], ['', ''], ['  ', ' '], ['a', 'A'], ['Dépôt 2', 'dépôt  2']];
-ok(names.every(([a, b]) => fn.stockSpaceDelete && (spaceNameKey(a) === spaceNameKey(b)) === (sameSpaceName(a, b) || (spaceNameKey(a) === '' && spaceNameKey(b) === ''))), 'la règle du nom est la même sur le site et sur le serveur');
+ok(names.every(([a, b]) => typeof fn.stockSpaceDelete === 'function' && (spaceNameKey(a) === spaceNameKey(b)) === (sameSpaceName(a, b) || (spaceNameKey(a) === '' && spaceNameKey(b) === ''))), 'la règle du nom est la même sur le site et sur le serveur');
 ok(src.includes('if (action === "stock-space-delete" && req.method === "POST") return await stockSpaceDelete(req, res, me);') && /\"space_delete\"\];/.test(src), 'la route est branchée en POST ; « space_delete » est déclaré dans le journal');
 ok(!/"stock-space-delete"/.test(src.slice(src.indexOf('const SELLER_ROUTES'), src.indexOf('const SELLER_ROUTES') + 600)), 'la route n\'est PAS dans la liste des routes du Vendeur');
 

@@ -69,9 +69,9 @@ Décidé avec BTK le 11/12/2026. L'ancien plan (étages, cubes, boîtes) est ret
 - Contrôlé par : `npm run check:zone-plan` (simule le site ET le vrai `cleanProduct` du serveur ; il échoue sans la correction).
 - Aide du site (`siteKnowledge.ts`) et `GUIDE_SITE.md` : « Vue plan », glissement dans la grille, pincement, « Ordre dans la zone », « Produits de la zone ».
 
-## Photo de la boutique (2026-12-15)
-- Chaque stockage (boutique) peut avoir une **photo**, facultative, réglée par le responsable dans la fenêtre « Stockages » (« Photo de la boutique », « Changer la photo », « Retirer »). Le vendeur et le responsable la voient en **bandeau** (`ShopBanner`) en haut de la Caisse, avec le nom du stockage : la Caisse ressemble à une boutique. Sans photo : rien.
-- Règle (`src/utils/shopPhoto.ts`, identique sur le serveur, bloc STOCK_SPACES de `df-api`) : JPEG, PNG ou WebP en `data:` de 120 000 caractères au plus, ou adresse `https` de 500 caractères au plus ; tout le reste = pas de photo. Le site réduit la photo choisie (960 px puis moins) jusqu'à ce qu'elle tienne.
-- Le serveur GARDE la photo enregistrée quand un envoi n'en parle pas (ancien écran, simple renommage) ; seul `photo_url: ''` l'enlève.
-- Le vendeur reçoit la photo avec `pos-products` (champ `spaces`), la garde sur l'appareil (`df-shop-photo-<id>`) et l'affiche sans réseau ; elle disparaît si le responsable l'enlève.
-- Contrôlé par : `npm run check:shop-photo`, `npm run check:stock-spaces`.
+## Photo de la boutique : bandeau de la Caisse (2026-12-15)
+- La Caisse du vendeur et celle du responsable ont un **bandeau** (`ShopBanner`) en haut : la photo et le nom, pour que la Caisse ressemble à une boutique. Sans photo nulle part : rien.
+- **Quelle photo** (`src/utils/shopBanner.ts`) : la photo **propre au stockage** si elle existe (fenêtre « Stockages » → « Photo de ce stockage » / « Changer la photo du stockage » / « Retirer », avec le nom du stockage), sinon celle de **« Ma boutique »** (Réglages ; `shop_photo` / `shop_name` du réglage `pos`, avec le nom de la boutique), sinon aucun bandeau.
+- Règle de la photo d'un stockage (`src/utils/shopPhoto.ts`, identique sur le serveur, bloc STOCK_SPACES de `df-api`) : JPEG, PNG ou WebP en `data:` de 120 000 caractères au plus, ou adresse `https` de 500 caractères au plus ; tout le reste = pas de photo. Le site réduit la photo choisie (960 px puis moins) jusqu'à ce qu'elle tienne. Le serveur GARDE la photo enregistrée quand un envoi n'en parle pas (ancien écran, simple renommage) ; seul `photo_url: ''` l'enlève.
+- Le vendeur reçoit la photo avec `pos-products` (champ `spaces`) : **seulement celle de son stockage** quand le sien est fixé (elles pèsent), la garde sur l'appareil (`df-shop-photo-<id>`) et l'affiche sans réseau ; elle disparaît si le responsable l'enlève.
+- Contrôlé par : `npm run check:shop-photo`, `npm run check:stock-spaces`, `npm run check:pos-server`.

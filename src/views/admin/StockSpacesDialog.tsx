@@ -1,6 +1,6 @@
 // Fenêtre Stockages : créer, renommer ou supprimer un stockage ; chaque stockage a ses propres produits et ne se mélange jamais aux autres.
 // Utilisé par : StoragePage.tsx.
-// Photo de la boutique (facultative) : le vendeur la voit en bandeau en haut de sa Caisse (components/pos/ShopBanner.tsx ; règle : utils/shopPhoto.ts).
+// Photo de ce stockage (facultative) : le vendeur la voit en bandeau en haut de sa Caisse, à la place de la photo de « Ma boutique » (Réglages) ; components/pos/ShopBanner.tsx, utils/shopBanner.ts ; règle : utils/shopPhoto.ts.
 // Pour modifier : un stockage ne se supprime que s'il est vide et il faut en garder au moins un ; limite STOCK_SPACE_MAX dans src/utils/stock.ts. Écriture par db.addStockSpace, renameStockSpace et deleteStockSpace. Textes FR/EN avec t(fr, en).
 import React, { useState } from 'react';
 import { ImagePlus, Pencil, Plus, Trash2, X } from 'lucide-react';
@@ -93,7 +93,7 @@ export const StockSpacesDialog: React.FC<Props> = ({ lang, onClose, onSelect }) 
                     ? <img src={s.photo_url} alt={t(`Photo de ${s.name}`, `Photo of ${s.name}`)} className="w-16 h-11 rounded-lg object-cover border border-slate-700" />
                     : <span className="w-16 h-11 rounded-lg border border-dashed border-slate-700 flex items-center justify-center text-slate-500"><ImagePlus className="w-4 h-4" aria-hidden="true" /></span>}
                   <label className={`min-h-[44px] px-3 rounded-lg border border-slate-700 text-slate-200 text-sm flex items-center cursor-pointer ${photoBusy === s.id ? 'opacity-60' : ''}`}>
-                    {photoBusy === s.id ? t('Envoi…', 'Sending…') : s.photo_url ? t('Changer la photo', 'Change photo') : t('Photo de la boutique', 'Shop photo')}
+                    {photoBusy === s.id ? t('Envoi…', 'Sending…') : s.photo_url ? t('Changer la photo du stockage', 'Change the storage photo') : t('Photo de ce stockage', 'Photo of this storage')}
                     <input type="file" accept="image/*" className="sr-only" disabled={photoBusy === s.id} data-space-photo-input={s.id} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void pickPhoto(s.id, f); }} />
                   </label>
                   {s.photo_url && <button type="button" onClick={() => removePhoto(s.id)} className="min-h-[44px] px-3 rounded-lg border border-slate-700 text-slate-300 text-sm">{t('Retirer', 'Remove')}</button>}

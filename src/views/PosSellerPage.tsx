@@ -43,6 +43,8 @@ import { FAV_VIEW, gridStep, isBlockedProduct, productsInView, resolveView, show
 import { usePinchPlan } from '../utils/usePinchPlan';
 import { ShopBanner } from '../components/pos/ShopBanner';
 import { readCachedShopPhoto, writeCachedShopPhoto } from '../utils/shopPhoto';
+import { shopBanner } from '../utils/shopBanner';
+import { useShop } from '../components/pos/ShopBadge';
 import { HOME_ID, zoneById } from '../utils/zonePlan';
 import { cartAdd, cartCount, cartRemove, cartSetQty, cartStep, cartTotal, createSaleLock, searchProducts, stockProblems, type Cart } from '../utils/pos';
 import { cleanSellerProducts, createSaleIdKeeper, sellerAsProducts, sellerErrorText, sellerReceiptText, sellerInSpace, sellerQty, sellerSpaces, type SellerProduct, type SellerSale } from '../utils/posSeller';
@@ -122,7 +124,8 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
   useBackClose(addOpen, () => setAddOpen(false));
   const spaces = useMemo(() => sellerSpaces(list, spaceNames), [list, spaceNames]);
   const current = spaces.find(s => s.id === (mySpace ?? spaceId)) ?? spaces[0]; // inconnu ou disparu = le premier
-  const shopPhoto = useMemo(() => spacePhotos[current?.id ?? ''] || readCachedShopPhoto(current?.id), [spacePhotos, current?.id]); // sans réseau : la photo gardée sur l'appareil
+  const shopPhoto = useMemo(() => spacePhotos[current?.id ?? ''] || readCachedShopPhoto(current?.id), [spacePhotos, current?.id]); // photo propre au stockage ; sans réseau : celle gardée sur l'appareil
+  const banner = shopBanner({ name: current?.name, photo: shopPhoto }, useShop()); // sinon la photo de « Ma boutique » (Réglages)
   const shown = useMemo(() => (current ? sellerInSpace(list, current.id) : list), [list, current]);
   const pickSpace = (id: string) => { if (cart.length > 0 || !current || id === current.id) return; setSpaceId(id); savePosSpace(id); setQuery(''); setZoneView(HOME_ID); };
   const products = useMemo(() => sellerAsProducts(shown), [shown]);
@@ -366,7 +369,7 @@ export const PosSellerPage: React.FC<{ fullscreen?: boolean; userName?: string; 
           <section className={`space-y-3 min-w-0 ${fullscreen ? 'lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain' : ''}`}>
             {topBar(true)}
             <>
-            <ShopBanner name={current?.name} photo={shopPhoto} />
+            <ShopBanner name={banner.name} photo={banner.photo} />
             {blockedView && <p role="status" className="text-sm text-amber-300" data-pos-zone-blocked>{t('Zone bloquée : ses produits ne se vendent pas.', 'Blocked zone: its products cannot be sold.')}</p>}
             {msg && <p role="alert" className="text-sm text-amber-300">{msg}</p>}
             {loadError && <p role="alert" className="text-sm text-amber-300" data-pos-seller-error>{loadError}</p>}
