@@ -333,6 +333,7 @@
     "check:totp-page": "esbuild scripts/check-totp-page.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-totp-page.mjs && node node_modules/.cache/check-totp-page.mjs",
     "check:module3": "npm run check:badges --silent && npm run check:performance-config --silent && npm run check:performance-page --silent && npm run check:client-badges --silent && npm run check:recognition --silent && npm run check:performance-export --silent",
     "check:roles": "npx --yes tsx scripts/check-roles.ts",
+    "check:super": "npx --yes tsx scripts/check-super.ts",
     "check:backup-restore": "npx --yes tsx scripts/check-backup-restore.ts",
     "check:push": "npx --yes tsx scripts/check-push.ts",
     "check:push-store": "esbuild scripts/check-push-store.tsx --bundle --platform=node --format=esm --packages=external --target=node20 --define:import.meta.env={} --log-level=error --outfile=node_modules/.cache/check-push-store.mjs && node node_modules/.cache/check-push-store.mjs",

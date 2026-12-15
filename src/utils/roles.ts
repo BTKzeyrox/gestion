@@ -2,7 +2,7 @@
 // admin = responsable (tout). accountant = Comptable : factures et argent, pas de comptes ni de réglages ni de paie.
 // team_lead = Chef d'équipe : valide les missions de SON équipe, sans paie ni réglages ni argent. employee = opérateur.
 // seller = Vendeur (Caisse, C10) : une seule page (la Caisse du vendeur), en plein écran ; le serveur ne lui répond QUE sur ses routes de vente (SELLER_ROUTES), jamais sur le reste.
-export const ROLES = ['admin', 'accountant', 'team_lead', 'employee', 'seller', 'cashier'] as const;
+export const ROLES = ['admin', 'accountant', 'team_lead', 'employee', 'seller', 'cashier', 'superadmin'] as const;
 export type Role = typeof ROLES[number];
 /** Rôles qu'un admin peut donner en créant un compte (jamais « admin » : un seul responsable). */
 export const CREATABLE_ROLES = ['employee', 'accountant', 'team_lead', 'seller', 'cashier'] as const;
@@ -32,7 +32,10 @@ export const MONEY_ROUTES = ['invoice-issue', 'invoice-cancel', 'invoice-pay', '
 /** Routes du Vendeur : lire sa fiche (`state`), les produits et ses ventes de la Caisse, vendre, rendre ou échanger, lire et modifier le plan de zones (`pos-plan`, `pos-plan-save`), déplacer et numéroter les produits dans les zones (`pos-zone-assign`) (`pos-return`, `pos-exchange` : le serveur les refuse tant que le réglage « Retours par le vendeur » est éteint, et limite à SES ventes, raison, plafond, durée), se déconnecter. RIEN d'autre : le serveur refuse (403) tout le reste à ce rôle. */
 export const SELLER_ROUTES = ['state', 'pos-products', 'pos-sales', 'pos-sale', 'pos-plan', 'pos-plan-save', 'pos-zone-assign', 'pos-return', 'pos-exchange', 'pos-space-request', 'pos-product-add', 'pos-upload', 'logout'];
 export const CASHIER_ROUTES = [...SELLER_ROUTES, 'sync', 'prefs', 'prefs-set', 'set-password', 'pos-space-decision'];
-export const canRoute = (role: unknown, action: string): boolean => (role === 'seller' ? SELLER_ROUTES.includes(action) : role === 'cashier' ? CASHIER_ROUTES.includes(action) : !MONEY_ROUTES.includes(action) || isMoneyRole(role));
+export const SUPER_ID = 'u-superadmin'; // Maître de contrôle : UN seul compte, créé à la main dans la base, jamais depuis le site
+export const isSuperUser = (u: { id?: string; role?: string } | null | undefined): boolean => !!u && u.role === 'superadmin' && u.id === SUPER_ID;
+export const SUPER_ROUTES = ['state', 'logout', 'set-password', 'super-accounts', 'super-account-save', 'super-password', 'super-backups', 'super-backup-get', 'super-backup-now', 'super-errors', 'super-error-update', 'super-audit', 'super-health']; // ne répond QUE ici
+export const canRoute = (role: unknown, action: string): boolean => (role === 'superadmin' ? SUPER_ROUTES.includes(action) : role === 'seller' ? SELLER_ROUTES.includes(action) : role === 'cashier' ? CASHIER_ROUTES.includes(action) : !MONEY_ROUTES.includes(action) || isMoneyRole(role));
 /** Nom d'équipe : texte court, sans retour à la ligne ; vide = pas d'équipe. */
 export const cleanTeam = (v: unknown): string => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
 /** Même équipe : les deux ont une équipe et c'est la même (sans tenir compte des majuscules). Sans équipe, jamais. */
@@ -50,5 +53,5 @@ export const viewAllowedFor = (role: unknown, view: string): boolean => role ===
 /** « Voir comme » du responsable : l'écran d'un type de compte (affichage seulement). */
 export type ViewAs = Role;
 export const ROLE_NAMES: Record<Role, [string, string]> = {
-  admin: ['Responsable', 'Manager'], accountant: ['Comptable', 'Accountant'], team_lead: ["Chef d'équipe", 'Team lead'], employee: ['Opérateur', 'Operator'], seller: ['Vendeur', 'Seller'], cashier: ['Gestionnaire de Caisse', 'Register manager'],
+  admin: ['Responsable', 'Manager'], accountant: ['Comptable', 'Accountant'], team_lead: ["Chef d'équipe", 'Team lead'], employee: ['Opérateur', 'Operator'], seller: ['Vendeur', 'Seller'], cashier: ['Gestionnaire de Caisse', 'Register manager'], superadmin: ['Maître de contrôle', 'Control master'],
 };

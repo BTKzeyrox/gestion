@@ -33,7 +33,7 @@ type Col = keyof typeof T;
 const COLS = Object.keys(T) as Col[];
 
 // ===== BEGIN ROLES (rôles : admin, Comptable, Chef d'équipe, opérateur, Vendeur ; ce bloc est contrôlé par scripts/check-roles.ts) =====
-const ROLES = ["admin", "accountant", "team_lead", "employee", "seller", "cashier"];
+const ROLES = ["admin", "accountant", "team_lead", "employee", "seller", "cashier", "superadmin"];
 const CREATABLE_ROLES = ["employee", "accountant", "team_lead", "seller", "cashier"];
 const MONEY_COLS: string[] = ["cash", "products", "stock", "clients", "suppliers", "purchases", "invoices", "quotes", "entries"];
 const READ_ADMIN_COLS: string[] = ["securityLogs", ...MONEY_COLS];
@@ -53,7 +53,10 @@ const canMoneyCol = (me: any, col: string): boolean => (!!me && isMoneyRole(me.r
 const MONEY_ROUTES = ["invoice-issue", "invoice-cancel", "invoice-pay", "invoice-void-payment", "accounting-sync", "accounting-post"];
 const SELLER_ROUTES = ["state", "pos-products", "pos-sales", "pos-sale", "pos-plan", "pos-plan-save", "pos-zone-assign", "pos-return", "pos-exchange", "pos-space-request", "pos-product-add", "pos-upload", "logout"];
 const CASHIER_ROUTES = [...SELLER_ROUTES, "sync", "prefs", "prefs-set", "set-password", "pos-space-decision"]; // Gestionnaire de Caisse : la Caisse et sa gestion, jamais le reste du site
-const canRoute = (role: unknown, action: string): boolean => (role === "seller" ? SELLER_ROUTES.includes(action) : role === "cashier" ? CASHIER_ROUTES.includes(action) : !MONEY_ROUTES.includes(action) || isMoneyRole(role));
+const SUPER_ID = "u-superadmin"; // Maître de contrôle : UN seul compte, créé à la main dans la base, jamais depuis le site
+const isSuperUser = (u: any): boolean => !!u && u.role === "superadmin" && u.id === SUPER_ID;
+const SUPER_ROUTES = ["state", "logout", "set-password", "super-accounts", "super-account-save", "super-password", "super-backups", "super-backup-get", "super-backup-now", "super-errors", "super-error-update", "super-audit", "super-health"]; // le Maître de contrôle ne répond QUE ici : ni vente, ni synchro, ni données de la Caisse
+const canRoute = (role: unknown, action: string): boolean => (role === "superadmin" ? SUPER_ROUTES.includes(action) : role === "seller" ? SELLER_ROUTES.includes(action) : role === "cashier" ? CASHIER_ROUTES.includes(action) : !MONEY_ROUTES.includes(action) || isMoneyRole(role));
 const cleanTeam = (v: unknown): string => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
 const sameTeam = (a: any, b: any): boolean => { const x = cleanTeam(a && a.team).toLowerCase(), y = cleanTeam(b && b.team).toLowerCase(); return !!x && x === y; };
 const canDecidePost = (me: any, owner: any): boolean => !!me && !!owner && (me.role === "admin" || (me.role === "team_lead" && isOperator(owner.role) && owner.id !== me.id && sameTeam(me, owner)));
@@ -2798,7 +2801,7 @@ const cleanSettingsRecord = (rec, existing, me, now) => {
 // ===== END COMPANY =====
 
 // ===== BEGIN AUDIT (journal d'audit : qui a fait quoi et quand ; lecture réservée à l'administrateur ; ce bloc est contrôlé par scripts/check-audit.ts) =====
-const AUDIT_ACTIONS = ["invoice_issue", "invoice_cancel", "invoice_pay", "delete", "tariff_change", "settings_change", "company_change", "cash_change", "invoice_void_payment", "user_create", "user_password", "signup_decision", "profile_decision", "reset_decision", "payroll_close", "payroll_reopen", "payroll_pay", "backup_now", "backup_restore", "mission_decision", "login_locked", "totp_on", "totp_off", "totp_reset", "backup_import", "pos_return", "pos_exchange", "pos_product_add", "accounting_sync", "accounting_post", "accounting_reverse", "accounting_close", "accounting_reopen", "access_request", "access_approved", "access_refused", "access_changed", "force_logout", "account_switch", "chat_mark", "chat_ephemeral"];
+const AUDIT_ACTIONS = ["invoice_issue", "invoice_cancel", "invoice_pay", "delete", "tariff_change", "settings_change", "company_change", "cash_change", "invoice_void_payment", "user_create", "user_password", "signup_decision", "profile_decision", "reset_decision", "payroll_close", "payroll_reopen", "payroll_pay", "backup_now", "backup_restore", "mission_decision", "login_locked", "totp_on", "totp_off", "totp_reset", "backup_import", "pos_return", "pos_exchange", "pos_product_add", "accounting_sync", "accounting_post", "accounting_reverse", "accounting_close", "accounting_reopen", "access_request", "access_approved", "access_refused", "access_changed", "force_logout", "account_switch", "chat_mark", "chat_ephemeral", "super_password", "super_rename", "super_block", "super_backup"];
 const AUDIT_KEEP_DAYS = 365;
 const AUDIT_TARIFF_KEYS = ["price_per_million", "client_price_default_ar", "client_prices_by_type"];
 const AUDIT_SETTINGS_SKIP = ["company", "company_log", "budgets", "mission_templates", "health_acks", "stock_categories", "stock_spaces"];
@@ -3337,7 +3340,7 @@ async function totpReset(req: any, res: any, me: any) {
   const id = String(req.body?.userId || "");
   if (!id || id === me.id) return res.status(400).json({ error: "Choisis un autre compte." });
   const u = await getUserRow(id);
-  if (!u) return res.status(404).json({ error: "Compte introuvable." });
+  if (!u || u.role === "superadmin") return res.status(404).json({ error: "Compte introuvable." });
   await sb.from(TOTP_TABLE).delete().eq("id", id);
   await auditLog(me, "totp_reset", { type: "users", id, label: auditLabelOf(u) }, "Double étape remise à zéro par le responsable");
   return res.json({ ok: true });
@@ -3674,7 +3677,7 @@ async function checkMessage(rec: any, existing: any, me: any, admin: boolean, no
     } else {
       if (rid === me.id) return { ok: false };
       const t = await getUserRow(rid);
-      if (!t || t.status === 'blocked') return { ok: false };
+      if (!t || t.status === 'blocked' || t.role === 'superadmin') return { ok: false };
     }
   }
   if (!admin && rec.attachment_url && !isBucketUrl(rec.attachment_url)) return { ok: false };
@@ -3872,6 +3875,7 @@ async function state(req: any, res: any, me: any) {
   const serverTime = new Date(Date.now() - 3000).toISOString();
   const out: Record<string, { changed: any[]; ids: string[] }> = {};
   const admin = me.role === 'admin';
+  if (me.role === 'superadmin') return res.json({ collections: {}, serverTime, me }); // Maître de contrôle : aucune donnée de la Caisse, seulement sa propre fiche
   if (me.role === 'seller') return res.json(posSellerState(COLS as unknown as string[], me, serverTime, (u: any) => stripUser(u, me))); // Vendeur (Caisse) : sa fiche seulement, aucune autre donnée
   if (isTrackedRole(me.role)) await touchPresence(me); // opérateur, chef d'équipe, comptable : arrivée, départ, en ligne (la file d'attente et les vacations restent aux opérateurs : `waiting_since` n'est posé que par la route `queue`)
 
@@ -3936,6 +3940,7 @@ async function state(req: any, res: any, me: any) {
         ids = (ids || []).filter((r: any) => !hide.has(String(r.id)));
       }
     }
+    if (col === 'users') { changed = (changed || []).filter((r: any) => r.data?.role !== 'superadmin'); ids = (ids || []).filter((r: any) => r.id !== SUPER_ID); } // le compte Maître de contrôle n'existe pour personne d'autre
     let recs = (changed || []).map((r: any) => r.data);
     if (col === 'users') recs = recs.map((u: any) => stripUser(u, me));
     if (col === 'news' && !admin) recs = recs.map((r: any) => viewNews(r, me)); // sondage : comptes et son vote seulement
@@ -4036,6 +4041,7 @@ async function sync(req: any, res: any, me: any) {
       const { data: row } = await sb.from(T[col]).select('data').eq('id', rec.id).maybeSingle();
       const existing = row?.data as any | undefined;
       let toSave: any = rec;
+      if (col === 'users' && (rec.id === SUPER_ID || rec.role === 'superadmin' || existing?.role === 'superadmin')) { rejected.push({ col, id: rec.id, reason: 'forbidden' }); continue; } // personne ne crée, change ni copie le Maître de contrôle depuis le site
 
       if (col === 'sheets') {
         // Tableaux (M12.4) : l'opérateur écrit ses tableaux ; l'admin (lecture seule) et les autres rôles sont refusés
@@ -4419,6 +4425,7 @@ async function sync(req: any, res: any, me: any) {
       }
       if (col === 'users') {
         const u = await getUserRow(id);
+        if (id === SUPER_ID || u?.role === 'superadmin') { rejected.push({ col, id, reason: 'forbidden' }); continue; }
         if (u?.role === 'admin') { rejected.push({ col, id, reason: 'admin' }); continue; }
         await purgeEmployee(id); // efface aussi toutes ses données (missions, messages, publications, fichiers…)
         await sb.from('df_credentials').delete().eq('user_id', id);
@@ -4945,6 +4952,7 @@ function switchRefusal(target: any, me: any): { status: number; code: string; er
   if (!me || me.role !== "admin") return { status: 403, code: "forbidden", error: "Réservé à l'administrateur." };
   if (!target || typeof target.id !== "string") return { status: 404, code: "not_found", error: "Compte introuvable." };
   if (target.id === me.id) return { status: 400, code: "same", error: "C'est déjà ton compte." };
+  if (target.role === "superadmin") return { status: 403, code: "forbidden", error: "Compte introuvable." };
   if (target.role === "admin") return { status: 403, code: "admin", error: "Pas de passage sur le compte d'un autre administrateur." };
   if (target.status === "blocked") return { status: 403, code: "blocked", error: "Ce compte est bloqué." };
   if (target.entry_only === true) return { status: 403, code: "entry_only", error: "Ce compte est suivi par saisie : il ne se connecte pas." };
@@ -5127,12 +5135,14 @@ async function setPassword(req: any, res: any, me: any) {
   const { userId, password, currentPassword } = req.body || {};
   if (typeof password !== 'string' || password.length < 6) return res.status(400).json({ error: 'Mot de passe : 6 caractères minimum.' });
   const target = me.role === 'admin' && userId ? userId : me.id;
+  if (target === SUPER_ID && me.id !== SUPER_ID) return res.status(403).json({ error: 'Compte introuvable.' });
   if (isEntryOnly(await getUserRow(target))) return res.status(400).json({ error: 'Cet employé est suivi par saisie : pas de mot de passe.' });
   if (me.role !== 'admin') {
     const { data: c } = await sb.from('df_credentials').select('password_hash').eq('user_id', me.id).maybeSingle();
     if (!c || !checkPw(String(currentPassword || ''), c.password_hash)) return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
   }
   await sb.from('df_credentials').update({ password_hash: hashPw(password), updated_at: new Date().toISOString() }).eq('user_id', target);
+  if (target === me.id && me.must_change) { const { must_change: _m, ...rest } = me; await sb.from(T.users).upsert({ id: me.id, data: rest, updated_at: new Date().toISOString() }); } // mot de passe provisoire remplacé
   await auditLog(me, 'user_password', { type: 'users', id: target, label: auditLabelOf(await getUserRow(target)) }, target === me.id ? 'Son propre mot de passe' : 'Changé par l\'admin');
   return res.json({ ok: true });
 }
@@ -6002,6 +6012,62 @@ async function errorUpdate(req: any, res: any, me: any) {
   else return res.status(400).json({ error: 'Statut invalide.' });
   return res.json({ ok: true });
 }
+
+// ===== BEGIN SUPER (Maître de contrôle : un seul compte, créé à la main ; ne voit ni ne touche la Caisse) =====
+const superOneTimePw = (): string => { const A = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const b = randomBytes(12); let o = ""; for (let i = 0; i < 12; i++) o += A[b[i] % A.length]; return o; }; // 12 signes lisibles, jamais écrits dans le code
+async function superAccounts(res: any) {
+  const [{ data: us }, { data: cr }] = await Promise.all([sb.from(T.users).select("id, data"), sb.from("df_credentials").select("user_id, username")]);
+  const names = new Map<string, string>((cr || []).map((c: any) => [String(c.user_id), String(c.username)]));
+  const rows = (us || []).map((r: any) => r.data).filter((u: any) => u && u.role !== "superadmin").map((u: any) => ({ id: u.id, name: u.name || "", username: names.get(String(u.id)) || u.username || "", role: u.role, status: u.status === "blocked" ? "blocked" : "active", entry_only: u.entry_only === true }));
+  return res.json({ rows });
+}
+async function superTarget(res: any, id: unknown) {
+  const uid = typeof id === "string" ? id.slice(0, 80) : "";
+  const u = uid && uid !== SUPER_ID ? await getUserRow(uid) : null;
+  if (!u || u.role === "superadmin") { res.status(404).json({ error: "Compte introuvable." }); return null; }
+  return u;
+}
+async function superAccountSave(req: any, res: any, me: any) {
+  const u = await superTarget(res, req.body?.id); if (!u) return;
+  const b = req.body || {};
+  const next: any = { ...u };
+  const now = new Date().toISOString();
+  if (typeof b.username === "string") {
+    const uname = b.username.trim().toLowerCase();
+    if (!/^[a-z0-9_.-]{3,30}$/.test(uname)) return res.status(400).json({ error: "Identifiant invalide (3 à 30 lettres ou chiffres)." });
+    const { data: dup } = await sb.from("df_credentials").select("user_id").eq("username", uname).maybeSingle();
+    if (dup && String(dup.user_id) !== String(u.id)) return res.status(409).json({ error: "Cet identifiant existe déjà." });
+    if (isEntryOnly(u)) return res.status(400).json({ error: "Ce compte est suivi par saisie : pas d'identifiant." });
+    await sb.from("df_credentials").update({ username: uname, updated_at: now }).eq("user_id", u.id);
+    next.username = uname;
+    await auditLog(me, "super_rename", { type: "users", id: u.id, label: auditLabelOf(u) }, `Nouvel identifiant : ${uname}`);
+  }
+  if (b.status === "blocked" || b.status === "active") {
+    if (b.status === "blocked") next.status = "blocked"; else delete next.status;
+    await auditLog(me, "super_block", { type: "users", id: u.id, label: auditLabelOf(u) }, b.status === "blocked" ? "Compte bloqué" : "Compte débloqué");
+  }
+  await sb.from(T.users).upsert({ id: u.id, data: next, updated_at: now });
+  return res.json({ ok: true });
+}
+async function superPassword(req: any, res: any, me: any) {
+  const u = await superTarget(res, req.body?.id); if (!u) return;
+  if (isEntryOnly(u)) return res.status(400).json({ error: "Ce compte est suivi par saisie : pas de mot de passe." });
+  const pw = superOneTimePw();
+  await sb.from("df_credentials").update({ password_hash: hashPw(pw), updated_at: new Date().toISOString() }).eq("user_id", u.id);
+  await auditLog(me, "super_password", { type: "users", id: u.id, label: auditLabelOf(u) }, "Mot de passe provisoire créé");
+  return res.json({ ok: true, password: pw }); // montré UNE fois, jamais gardé en clair
+}
+async function superHealth(res: any) {
+  const cnt = async (t: string) => { const { count } = await sb.from(t).select("id", { count: "exact", head: true }); return count ?? 0; };
+  const last = async (t: string, col: string) => { const { data } = await sb.from(t).select(col).order(col, { ascending: false }).limit(1).maybeSingle(); return (data as any)?.[col] || null; };
+  const [users, products, moves, errOpen, lastBackup, lastMove] = await Promise.all([
+    cnt(T.users), cnt(T.products), cnt(T.stock),
+    sb.from(ERRORS).select("id", { count: "exact", head: true }).eq("status", "open").then((r: any) => r.count ?? 0),
+    last("df_backups", "taken_at"), last(T.stock, "updated_at"),
+  ]);
+  return res.json({ users: Math.max(0, users - 1), products, moves, errors_open: errOpen, last_backup: lastBackup, last_activity: lastMove, server_time: new Date().toISOString() });
+}
+// ===== END SUPER =====
 
 // ---------- fil d'actualité : « J'adore », commentaires, partages (actions atomiques) ----------
 const NEWS_MAX_TEXT = 2000;
@@ -7464,7 +7530,7 @@ Deno.serve(async (request: Request) => {
     if (action === "report-due" && req.method === "POST") return await reportDue(request, res);
     const me = await authenticate(req);
     if (!me) return res.status(401).json({ error: "Session expirée. Reconnectez-vous." });
-    if ((me.role === "seller" || me.role === "cashier") && !canRoute(me.role, action)) return res.status(403).json({ error: "Ce compte ne peut faire que la Caisse.", code: "forbidden" }); // Vendeur : seulement SELLER_ROUTES (state, pos-*, logout) ; tout le reste est refusé ici, avant toute route
+    if ((me.role === "seller" || me.role === "cashier" || me.role === "superadmin") && !canRoute(me.role, action)) return res.status(403).json({ error: "Ce compte ne peut faire que la Caisse.", code: "forbidden" }); // Vendeur : seulement SELLER_ROUTES (state, pos-*, logout) ; tout le reste est refusé ici, avant toute route
     if (action !== "logout" && !impBy.has(me)) { // un compte emprunté par un admin n'est arrêté ni par la maintenance, ni par une déconnexion forcée, ni par les horaires : c'est l'admin qui agit
       const mm = await maintenanceMessage(me);
       if (mm) return res.status(503).json({ error: mm, code: 'maintenance' });
@@ -7479,6 +7545,17 @@ Deno.serve(async (request: Request) => {
     if (req.method === "POST" && req.headers.actionId && ONCE_ROUTES.includes(action)) return await onceRoute(action, req, res, me); // même numéro = même réponse, jamais deux fois
     if (action === "state" && req.method === "GET") return await state(req, res, me);
     if (action === "attendance" && req.method === "GET") return await attendanceRoute(req, res, me);
+    if (action.startsWith("super-") && !isSuperUser(me)) return res.status(404).json({ error: "Introuvable." }); // ni l'admin ni personne d'autre : la route n'existe pas pour eux
+    if (action === "super-accounts" && req.method === "GET") return await superAccounts(res);
+    if (action === "super-account-save" && req.method === "POST") return await superAccountSave(req, res, me);
+    if (action === "super-password" && req.method === "POST") return await superPassword(req, res, me);
+    if (action === "super-backups" && req.method === "GET") return await backupsList(req, res, { ...me, role: "admin" });
+    if (action === "super-backup-get" && req.method === "GET") return await backupGet(req, res, { ...me, role: "admin" });
+    if (action === "super-backup-now" && req.method === "POST") return await backupNow(req, res, { ...me, role: "admin" });
+    if (action === "super-errors" && req.method === "GET") return await errorsList(req, res, { ...me, role: "admin" });
+    if (action === "super-error-update" && req.method === "POST") return await errorUpdate(req, res, { ...me, role: "admin" });
+    if (action === "super-audit" && req.method === "GET") return await auditList(req, res, { ...me, role: "admin" });
+    if (action === "super-health" && req.method === "GET") return await superHealth(res);
     if (action === "errors" && req.method === "GET") return await errorsList(req, res, me);
     if (action === "error-update" && req.method === "POST") return await errorUpdate(req, res, me);
     if (action === "backups" && req.method === "GET") return await backupsList(req, res, me);

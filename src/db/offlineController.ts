@@ -261,7 +261,7 @@ export class OfflineController {
       role, can_offline: can, has_vault: !!this.vault || this.locked, encrypted: this.enc || this.locked, needs_code: can && this.noVault && !this.vault && !this.locked && !this.problem, wait_seconds: wait,
     };
   }
-  private role(): Role | null { return this.user?.role ?? this.lastUser?.role ?? this.host.currentRole?.() ?? null; }
+  private role(): Role | null { const r = this.user?.role ?? this.lastUser?.role ?? this.host.currentRole?.() ?? null; return r === 'superadmin' ? null : r; } // le Maître de contrôle n'a pas de copie hors ligne
 
   /**
    * Ce qui a été modifié sur cet appareil et n'est pas encore reçu par le serveur (comparaison « mes données / dernière version du serveur »).
