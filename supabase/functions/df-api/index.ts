@@ -55,8 +55,8 @@ const SELLER_ROUTES = ["state", "pos-products", "pos-sales", "pos-sale", "pos-pl
 const CASHIER_ROUTES = [...SELLER_ROUTES, "sync", "prefs", "prefs-set", "set-password", "pos-space-decision"]; // Gestionnaire de Caisse : la Caisse et sa gestion, jamais le reste du site
 const SUPER_ID = "u-superadmin"; // Maître de contrôle : UN seul compte, créé à la main dans la base, jamais depuis le site
 const isSuperUser = (u: any): boolean => !!u && u.role === "superadmin" && u.id === SUPER_ID;
-const SUPER_ROUTES = ["state", "logout", "set-password", "super-accounts", "super-account-save", "super-password", "super-backups", "super-backup-get", "super-backup-now", "super-errors", "super-error-update", "super-audit", "super-health"]; // le Maître de contrôle ne répond QUE ici : ni vente, ni synchro, ni données de la Caisse
-const canRoute = (role: unknown, action: string): boolean => (role === "superadmin" ? SUPER_ROUTES.includes(action) : role === "seller" ? SELLER_ROUTES.includes(action) : role === "cashier" ? CASHIER_ROUTES.includes(action) : !MONEY_ROUTES.includes(action) || isMoneyRole(role));
+const SUPER_ROUTES = ["state", "logout", "set-password", "super-accounts", "super-account-save", "super-password", "super-backups", "super-backup-get", "super-backup-now", "super-errors", "super-error-update", "super-audit", "super-health", "super-access", "super-access-save"]; // routes réservées au Maître de contrôle (les autres comptes : 404). Lui-même agit comme un responsable partout ailleurs
+const canRoute = (role: unknown, action: string): boolean => (role === "superadmin" ? true : role === "seller" ? SELLER_ROUTES.includes(action) : role === "cashier" ? CASHIER_ROUTES.includes(action) : !MONEY_ROUTES.includes(action) || isMoneyRole(role));
 const cleanTeam = (v: unknown): string => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
 const sameTeam = (a: any, b: any): boolean => { const x = cleanTeam(a && a.team).toLowerCase(), y = cleanTeam(b && b.team).toLowerCase(); return !!x && x === y; };
 const canDecidePost = (me: any, owner: any): boolean => !!me && !!owner && (me.role === "admin" || (me.role === "team_lead" && isOperator(owner.role) && owner.id !== me.id && sameTeam(me, owner)));
@@ -2920,7 +2920,7 @@ const authenticate = async (req: any) => {
   if (typeof p.by === 'string' && p.by) {
     // Un jeton emprunté ne vaut que si l'admin qui l'a demandé existe encore, est toujours admin et n'est pas bloqué (rôle retiré = emprunt fini)
     const adm = await getUserRow(p.by);
-    if (!adm || adm.role !== 'admin' || adm.status === 'blocked') return null;
+    if (!adm || (adm.role !== 'admin' && !isSuperUser(adm)) || adm.status === 'blocked') return null;
     impBy.set(user, p.by);
   }
   return user as any;
@@ -3494,7 +3494,7 @@ async function login(req: any, res: any) {
   await sb.from(T.users).upsert({ id: user.id, data: user, updated_at: new Date().toISOString() });
   if (isTrackedRole(user.role)) await touchPresence(user);
   const token = sign({ uid: user.id, exp: Date.now() + 30 * 24 * 3600 * 1000 });
-  return res.json({ token, user });
+  return res.json({ token, user: isSuperUser(user) ? { ...user, role: 'admin', super: true } : user }); // le Maître de contrôle se présente comme un responsable ; `super` ouvre sa barre de pages
 }
 
 // ---------- messagerie : groupes, discussions 1 à 1, règles comme WhatsApp ----------
@@ -3875,7 +3875,6 @@ async function state(req: any, res: any, me: any) {
   const serverTime = new Date(Date.now() - 3000).toISOString();
   const out: Record<string, { changed: any[]; ids: string[] }> = {};
   const admin = me.role === 'admin';
-  if (me.role === 'superadmin') return res.json({ collections: {}, serverTime, me }); // Maître de contrôle : aucune donnée de la Caisse, seulement sa propre fiche
   if (me.role === 'seller') return res.json(posSellerState(COLS as unknown as string[], me, serverTime, (u: any) => stripUser(u, me))); // Vendeur (Caisse) : sa fiche seulement, aucune autre donnée
   if (isTrackedRole(me.role)) await touchPresence(me); // opérateur, chef d'équipe, comptable : arrivée, départ, en ligne (la file d'attente et les vacations restent aux opérateurs : `waiting_since` n'est posé que par la route `queue`)
 
@@ -3979,7 +3978,7 @@ async function state(req: any, res: any, me: any) {
   if (!admin) readsQ = readsQ.in('thread', [me.id, ...myGroupIds]);
   const { data: readRows } = await readsQ;
   const reads = (readRows || []).map((r: any) => ({ user_id: r.user_id, thread: r.thread, ms: Number(r.ms) }));
-  return res.json({ serverTime, me, collections: out, reads, resets, accessRequests, signups, profileRequests, presence: admin ? pres : undefined, queue: admin ? undefined : queueOf(pres, me.id) });
+  return res.json({ serverTime, closed: await superClosed(), me, collections: out, reads, resets, accessRequests, signups, profileRequests, presence: admin ? pres : undefined, queue: admin ? undefined : queueOf(pres, me.id) });
 }
 
 // ---------- « est en train d'écrire… » : signe très court (6 s), lu toutes les 2-3 s par la messagerie ouverte ----------
@@ -6138,6 +6137,27 @@ async function superPassword(req: any, res: any, me: any) {
   await auditLog(me, "super_password", { type: "users", id: u.id, label: auditLabelOf(u) }, "Mot de passe provisoire créé");
   return res.json({ ok: true, password: pw }); // montré UNE fois, jamais gardé en clair
 }
+let superAcCache: { at: number; v: any } | null = null;
+async function superAccess(): Promise<{ site?: boolean; gestion?: boolean; seller?: boolean }> {
+  if (superAcCache && Date.now() - superAcCache.at < 10_000) return superAcCache.v;
+  const u = await getUserRow(SUPER_ID);
+  const a = u && u.access && typeof u.access === "object" ? u.access : {};
+  const v = { site: a.site !== false, gestion: a.gestion !== false, seller: a.seller !== false };
+  superAcCache = { at: Date.now(), v };
+  return v;
+}
+const superClosed = async () => { const a = await superAccess(); return { site: a.site === false, gestion: a.gestion === false, seller: a.seller === false }; };
+async function superAccessSave(req: any, res: any, me: any) {
+  const u = await getUserRow(SUPER_ID);
+  if (!u) return res.status(404).json({ error: "Introuvable." });
+  const cur = await superAccess();
+  const b = req.body || {};
+  const next = { site: typeof b.site === "boolean" ? b.site : cur.site !== false, gestion: typeof b.gestion === "boolean" ? b.gestion : cur.gestion !== false, seller: typeof b.seller === "boolean" ? b.seller : cur.seller !== false };
+  await sb.from(T.users).upsert({ id: SUPER_ID, data: { ...u, access: next }, updated_at: new Date().toISOString() });
+  superAcCache = null;
+  await auditLog(me, "super_block", { type: "pages", id: "access", label: "Accès aux pages" }, `Site ${next.site ? "ouvert" : "fermé"} · Caisse ${next.gestion ? "ouverte" : "fermée"} · Vendeur ${next.seller ? "ouvert" : "fermé"}`);
+  return res.json({ ok: true, access: next });
+}
 async function superHealth(res: any) {
   const cnt = async (t: string) => { const { count } = await sb.from(t).select("id", { count: "exact", head: true }); return count ?? 0; };
   const last = async (t: string, col: string) => { const { data } = await sb.from(t).select(col).order(col, { ascending: false }).limit(1).maybeSingle(); return (data as any)?.[col] || null; };
@@ -7609,9 +7629,15 @@ Deno.serve(async (request: Request) => {
     if (action === "recurring-due" && req.method === "POST") return await recurringDue(request, res);
     if (action === "reminders-due" && req.method === "POST") return await remindersDue(request, res);
     if (action === "report-due" && req.method === "POST") return await reportDue(request, res);
-    const me = await authenticate(req);
+    let me = await authenticate(req);
     if (!me) return res.status(401).json({ error: "Session expirée. Reconnectez-vous." });
-    if ((me.role === "seller" || me.role === "cashier" || me.role === "superadmin") && !canRoute(me.role, action)) return res.status(403).json({ error: "Ce compte ne peut faire que la Caisse.", code: "forbidden" }); // Vendeur : seulement SELLER_ROUTES (state, pos-*, logout) ; tout le reste est refusé ici, avant toute route
+    if (isSuperUser(me) && !action.startsWith("super-") && action !== "logout" && action !== "set-password") me = { ...me, role: "admin", super: true }; // Maître de contrôle : tous les droits d'un responsable sur toutes les pages (sa vraie fiche n'est jamais réécrite : logout et set-password gardent le vrai rôle)
+    else if (!isSuperUser(me) && action !== "logout") { // page fermée par le Maître de contrôle
+      const ac = await superAccess();
+      const shut = (me.role === "seller" && ac.seller === false) || (me.role === "cashier" && ac.gestion === false) || (["employee", "accountant", "team_lead"].includes(me.role) && ac.site === false) || (ac.gestion === false && action.startsWith("pos-"));
+      if (shut) return res.status(403).json({ error: "Page fermée par le contrôle.", code: "closed" });
+    }
+    if ((me.role === "seller" || me.role === "cashier") && !canRoute(me.role, action)) return res.status(403).json({ error: "Ce compte ne peut faire que la Caisse.", code: "forbidden" }); // Vendeur : seulement SELLER_ROUTES (state, pos-*, logout) ; tout le reste est refusé ici, avant toute route
     if (action !== "logout" && !impBy.has(me)) { // un compte emprunté par un admin n'est arrêté ni par la maintenance, ni par une déconnexion forcée, ni par les horaires : c'est l'admin qui agit
       const mm = await maintenanceMessage(me);
       if (mm) return res.status(503).json({ error: mm, code: 'maintenance' });
@@ -7637,6 +7663,8 @@ Deno.serve(async (request: Request) => {
     if (action === "super-error-update" && req.method === "POST") return await errorUpdate(req, res, { ...me, role: "admin" });
     if (action === "super-audit" && req.method === "GET") return await auditList(req, res, { ...me, role: "admin" });
     if (action === "super-health" && req.method === "GET") return await superHealth(res);
+    if (action === "super-access" && req.method === "GET") return res.json({ access: await superAccess() });
+    if (action === "super-access-save" && req.method === "POST") return await superAccessSave(req, res, me);
     if (action === "errors" && req.method === "GET") return await errorsList(req, res, me);
     if (action === "error-update" && req.method === "POST") return await errorUpdate(req, res, me);
     if (action === "backups" && req.method === "GET") return await backupsList(req, res, me);

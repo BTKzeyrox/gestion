@@ -10,7 +10,7 @@ import { ConfirmHost } from '../../components/ConfirmModal';
 import { hideSplash } from '../../utils/splash';
 import { ROLE_NAMES, isRole } from '../../utils/roles';
 
-type Tab = 'accounts' | 'backups' | 'bugs' | 'health';
+type Tab = 'accounts' | 'access' | 'backups' | 'bugs' | 'health';
 type Acc = { id: string; name: string; username: string; role: string; status: 'active' | 'blocked'; entry_only: boolean };
 
 const card = 'rounded-xl border border-slate-500/30 p-3';
@@ -59,6 +59,28 @@ const Accounts: React.FC = () => {
         </div>
       ))}
       {rows.length === 0 && <p className="text-sm opacity-70">Aucun compte.</p>}
+    </div>
+  );
+};
+
+const Access: React.FC = () => {
+  const [a, setA] = useState<{ site: boolean; gestion: boolean; seller: boolean } | null>(null);
+  useEffect(() => { void db.api('super-access').then(r => { if (r.ok) setA(r.data.access); }); }, []);
+  const set = async (k: 'site' | 'gestion' | 'seller', v: boolean) => {
+    const r = await db.api('super-access-save', { method: 'POST', body: JSON.stringify({ [k]: v }) });
+    if (r.ok) { setA(r.data.access); showToast(v ? 'Page ouverte.' : 'Page fermée.', 'success'); } else showToast(r.data?.error || 'Erreur.', 'error');
+  };
+  if (!a) return <p className="text-sm opacity-70">Chargement…</p>;
+  const rows: ['site' | 'gestion' | 'seller', string, string][] = [['gestion', 'Caisse', 'Gestionnaire de caisse et responsable'], ['site', 'Site', 'Opérateurs, comptables, chefs d\'équipe'], ['seller', 'Page vendeur', 'Les vendeurs']];
+  return (
+    <div className="space-y-2" data-super-access>
+      <p className="text-xs opacity-70">Une page fermée affiche « Page fermée par le contrôle ». Toi, tu entres toujours partout.</p>
+      {rows.map(([k, l, d]) => (
+        <div key={k} className={`${card} flex items-center justify-between gap-2`}>
+          <div><p className="font-semibold">{l}</p><p className="text-xs opacity-70">{d}</p></div>
+          <button className={`${btn} ${a[k] ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-red-700 text-white border-red-700'}`} data-super-access-toggle={k} onClick={() => void set(k, !a[k])}>{a[k] ? 'Ouverte' : 'Fermée'}</button>
+        </div>
+      ))}
     </div>
   );
 };
@@ -140,7 +162,7 @@ const MustChange: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const go = async () => {
     if (pw.length < 8) { showToast('8 caractères minimum.', 'error'); return; }
     const r = await db.api('set-password', { method: 'POST', body: JSON.stringify({ password: pw, currentPassword: cur }) });
-    if (r.ok) { showToast('Mot de passe changé.', 'success'); onDone(); } else showToast(r.data?.error || 'Erreur.', 'error');
+    if (r.ok) { showToast('Mot de passe changé.', 'success'); void db.pull(true); onDone(); } else showToast(r.data?.error || 'Erreur.', 'error');
   };
   const inp = 'w-full min-h-[44px] px-3 rounded-lg border border-slate-500/40 bg-transparent';
   return (
@@ -158,7 +180,7 @@ export const ControlView: React.FC = () => {
   const [tab, setTab] = useState<Tab>('accounts');
   const [must, setMust] = useState<boolean>(() => !!(db.getCurrentUser() as any)?.must_change);
   useEffect(() => { hideSplash(); }, []);
-  const tabs: [Tab, string][] = [['accounts', 'Comptes'], ['backups', 'Sauvegardes'], ['bugs', 'Bugs & activité'], ['health', 'Santé']];
+  const tabs: [Tab, string][] = [['accounts', 'Comptes'], ['access', 'Accès'], ['backups', 'Sauvegardes'], ['bugs', 'Bugs & activité'], ['health', 'Santé']];
   return (
     <div data-super-app className="df-bg-app min-h-screen font-sans">
       <main className="w-full max-w-2xl mx-auto px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] space-y-3">
@@ -171,7 +193,7 @@ export const ControlView: React.FC = () => {
             <nav className="flex gap-1 overflow-x-auto" role="tablist">
               {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} data-super-tab={k} onClick={() => setTab(k)} className={`${btn} whitespace-nowrap ${tab === k ? 'bg-emerald-600 text-white border-emerald-600' : ''}`}>{l}</button>)}
             </nav>
-            {tab === 'accounts' && <Accounts />}{tab === 'backups' && <Backups />}{tab === 'bugs' && <Bugs />}{tab === 'health' && <Health />}
+            {tab === 'accounts' && <Accounts />}{tab === 'access' && <Access />}{tab === 'backups' && <Backups />}{tab === 'bugs' && <Bugs />}{tab === 'health' && <Health />}
           </>
         )}
       </main>

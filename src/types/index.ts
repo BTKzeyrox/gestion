@@ -146,6 +146,8 @@ export type UserStatus = 'active' | 'blocked';
 export type ShiftType = 'day' | 'night';
 
 export interface User {
+  super?: boolean; // Maître de contrôle : se présente comme responsable partout, avec la barre de pages
+  must_change?: boolean; // mot de passe provisoire à remplacer
   id: string;
   username: string;
   name: string;

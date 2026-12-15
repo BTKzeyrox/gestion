@@ -188,7 +188,12 @@ export class AppStore {
     }
   }
 
+  /** Pages fermées par le Maître de contrôle (envoyé par le serveur à chaque rechargement) ; `serverClosed` : le serveur a refusé ce compte (« closed »). */
+  accessClosed: { site: boolean; gestion: boolean; seller: boolean } = { site: false, gestion: false, seller: false };
+  serverClosed = false;
   resetLocal() {
+    this.serverClosed = false;
+    this.accessClosed = { site: false, gestion: false, seller: false };
     COLS.forEach(c => this.setArr(c, []));
     this.synced = this.emptySynced();
     this.pendingDecisions.clear(); // déconnexion : plus aucun affichage immédiat d'une décision
@@ -262,6 +267,7 @@ export class AppStore {
       const maintenance = res.status === 503 && data?.code === 'maintenance';
       this.setConn(res.status >= 500 && !maintenance);
       if (res.status >= 500 && !maintenance && this.serverErrorHook) this.serverErrorHook(path.split('?')[0], res.status);
+      if (res.status === 403 && data?.code === 'closed' && !this.serverClosed) { this.serverClosed = true; this.emit(); } // page fermée par le contrôle
       if (maintenance && this.token && path !== 'login') {
         // Maintenance décidée par l'admin : on déconnecte et on garde son message pour la page de connexion
         try { sessionStorage.setItem('df_login_notice', `Maintenance : ${String(data.error || '')}`); } catch { /* ignore */ }
@@ -434,6 +440,8 @@ export class AppStore {
       }
     }
     this.since = r.data.serverTime || this.since;
+    if (r.data.closed && typeof r.data.closed === 'object') { const c = r.data.closed; const n = { site: !!c.site, gestion: !!c.gestion, seller: !!c.seller }; if (JSON.stringify(n) !== JSON.stringify(this.accessClosed)) { this.accessClosed = n; changedAny = true; } }
+    this.serverClosed = false;
     setServerClock(r.data.serverTime); // écart serveur - appareil : les statuts « En ligne » se comparent à l'heure du serveur, pas à celle du PC ou du téléphone
 
     // Demandes de modification de profil (admin : toutes ; opérateur : la sienne)
