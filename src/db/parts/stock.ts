@@ -53,6 +53,15 @@ export const stockMethods = defineMethods({
     this.updateSettings({ stock_spaces: list.filter(s => s.id !== id) });
     return { success: true };
   },
+  /** Supprime un stockage MÊME avec des produits (admin seulement). Le SERVEUR vérifie le nom écrit ET le mot de passe de l'admin, fait une sauvegarde avant, supprime les produits jamais vendus et archive les autres. Ensuite on relit tout. */
+  async deleteStockSpaceForced(id: string, name: string, password: string): Promise<{ ok: boolean; status: number; code?: string; error?: string; retryAfter?: number; deleted: number; archived: number; backupId?: number }> {
+    if (!this.currentUser || this.currentUser.role !== 'admin') return { ok: false, status: 403, code: 'admin', deleted: 0, archived: 0 };
+    const r = await this.api('stock-space-delete', { method: 'POST', body: JSON.stringify({ space_id: id, name, password }) });
+    const d = r.data || {};
+    if (!r.ok) return { ok: false, status: r.status, code: typeof d.code === 'string' ? d.code : undefined, error: typeof d.error === 'string' ? d.error : undefined, retryAfter: Number.isFinite(d.retry_after) ? d.retry_after : undefined, deleted: Number(d.deleted) || 0, archived: Number(d.archived) || 0, backupId: Number.isInteger(d.backup_id) ? d.backup_id : undefined };
+    try { await this.refreshNow(); } catch { /* l'écran se remettra à jour à la prochaine synchro */ }
+    return { ok: true, status: r.status, deleted: Number(d.deleted) || 0, archived: Number(d.archived) || 0, backupId: Number.isInteger(d.backup_id) ? d.backup_id : undefined };
+  },
   getStockCategories(): string[] { return cleanCategoryList(this.getSettings().stock_categories) ?? [...DEFAULT_STOCK_CATEGORIES]; },
   setStockCategories(list: string[]): { success: boolean; error?: string } {
     if (!this.currentUser || !isMoneyRole(this.currentUser.role)) return { success: false, error: 'admin' };

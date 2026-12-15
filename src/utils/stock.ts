@@ -241,6 +241,9 @@ export const STOCK_SPACE_MAX = 10;
 export const ALL_SPACES = '__all__';
 export const isStorageId = (s: unknown): s is string => typeof s === 'string' && /^[a-z0-9_-]{1,32}$/.test(s);
 /** Le stockage d'un produit ; un produit sans stockage (ancien) est dans le premier. */
+/** Le nom écrit est-il celui du stockage ? Sans tenir compte des majuscules ni des espaces en trop. Même règle que le serveur (`spaceNameKey`, route stock-space-delete). */
+export const spaceNameKey = (s: string): string => String(s ?? '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
+export const sameSpaceName = (typed: string, name: string): boolean => spaceNameKey(typed) !== '' && spaceNameKey(typed) === spaceNameKey(name);
 export const productStorage = (p: { storage_id?: string }): string => p.storage_id || DEFAULT_STORAGE_ID;
 /** Nettoie la liste des stockages (même règle que le serveur). Pas une liste ou vide = null (on garde alors celle qui existe, ou la liste par défaut). */
 export function cleanSpaceList(raw: unknown): StockSpace[] | null {

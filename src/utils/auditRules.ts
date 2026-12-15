@@ -4,7 +4,7 @@ export const AUDIT_ACTIONS = [
   'user_create', 'user_password', 'signup_decision', 'profile_decision', 'reset_decision',
   'payroll_close', 'payroll_reopen', 'payroll_pay', 'backup_now', 'backup_restore', 'mission_decision', 'login_locked', 'totp_on', 'totp_off', 'totp_reset', 'backup_import', 'pos_return', 'pos_exchange', 'pos_product_add',
   'accounting_sync', 'accounting_post', 'accounting_reverse', 'accounting_close', 'accounting_reopen',
-  'access_request', 'access_approved', 'access_refused', 'access_changed', 'force_logout', 'account_switch', 'chat_mark', 'chat_ephemeral',
+  'access_request', 'access_approved', 'access_refused', 'access_changed', 'force_logout', 'account_switch', 'chat_mark', 'chat_ephemeral', 'space_delete',
 ] as const;
 export type AuditAction = typeof AUDIT_ACTIONS[number];
 export interface AuditEntry { id: string; at: string; by: string; by_name: string; action: AuditAction; target_type: string; target_id: string; target_label: string; detail: string }
@@ -65,6 +65,7 @@ const LABELS: Record<AuditAction, [string, string]> = {
   pos_return: ['Caisse : retour ou annulation de vente', 'Register: sale return or cancellation'],
   pos_exchange: ['Caisse : échange de produit', 'Register: product exchange'],
   pos_product_add: ['Caisse : produit ajouté par un vendeur', 'Register: product added by a seller'],
+  space_delete: ['Stockage supprimé (avec ses produits)', 'Storage deleted (with its products)'],
   account_switch: ['Passage sur un autre compte (admin)', 'Admin switched to another account'],
   chat_mark: ['Chat : message important ou épinglé pour tous', 'Chat: message marked important or pinned for all'], chat_ephemeral: ['Chat : messages éphémères réglés', 'Chat: disappearing messages set'],
   access_request: ['Demande de connexion hors horaires', 'Out-of-hours login request'], access_approved: ['Connexion hors horaires autorisée', 'Out-of-hours login approved'], access_refused: ['Connexion hors horaires refusée', 'Out-of-hours login refused'], access_changed: ['Fin d\'autorisation modifiée', 'Authorization end changed'], force_logout: ['Déconnexion forcée', 'Forced disconnect'],

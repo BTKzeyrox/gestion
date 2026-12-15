@@ -6,6 +6,7 @@ import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import { db } from '../../db/store';
 import { inSpace, STOCK_SPACE_MAX } from '../../utils/stock';
 import { fb } from '../../utils/actionFeedback';
+import { StockSpaceDangerDelete } from './StockSpaceDangerDelete';
 
 // Fenêtre « Stockages » (responsable seulement) : créer, renommer, supprimer (un stockage VIDE seulement). Les stockages ne se mélangent jamais.
 interface Props { lang: 'fr' | 'en'; onClose: () => void; onSelect: (id: string) => void }
@@ -26,7 +27,7 @@ export const StockSpacesDialog: React.FC<Props> = ({ lang, onClose, onSelect }) 
     space_exists: ['Ce nom existe déjà.', 'This name already exists.'],
     space_max: [`${STOCK_SPACE_MAX} stockages au plus.`, `${STOCK_SPACE_MAX} storages at most.`],
     space_last: ['Il faut garder au moins un stockage.', 'Keep at least one storage.'],
-    space_not_empty: ['Ce stockage contient des produits : supprime-les d\'abord (ils ne sont jamais déplacés en cachette).', 'This storage holds products: delete them first (they are never moved behind your back).'],
+    space_not_empty: ['Ce stockage contient des produits : seul l\'admin peut le supprimer avec ses produits (nom du stockage + mot de passe).', 'This storage holds products: only the admin can delete it with its products (storage name + password).'],
   };
   const say = (code?: string) => { const m = errors[code || ''] || ['Impossible d\'enregistrer.', 'Could not save.']; return t(m[0], m[1]); };
 
@@ -46,7 +47,7 @@ export const StockSpacesDialog: React.FC<Props> = ({ lang, onClose, onSelect }) 
           <h2 className="text-base font-bold text-white">{t('Stockages', 'Storages')}</h2>
           <button type="button" onClick={onClose} aria-label={t('Fermer', 'Close')} className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-300"><X className="w-5 h-5" /></button>
         </div>
-        <p className="text-[11px] text-slate-400">{t('Chaque stockage a ses propres produits, quantités, alertes et graphiques : ils ne se mélangent jamais. Un stockage ne se supprime que s\'il est vide.', 'Each storage has its own products, quantities, alerts and charts: they never mix. A storage can only be deleted when empty.')}</p>
+        <p className="text-[11px] text-slate-400">{t('Chaque stockage a ses propres produits, quantités, alertes et graphiques : ils ne se mélangent jamais. Un stockage vide se supprime d\'un toucher ; avec des produits, seul l\'admin peut le supprimer, avec le nom du stockage et son mot de passe.', 'Each storage has its own products, quantities, alerts and charts: they never mix. A storage can only be deleted when empty.')}</p>
 
         <ul>
           {spaces.map(s => (
@@ -57,6 +58,8 @@ export const StockSpacesDialog: React.FC<Props> = ({ lang, onClose, onSelect }) 
                   <button type="button" onClick={() => rename(s.id)} className="min-h-[44px] px-3 rounded-lg bg-emerald-700 text-white text-sm font-semibold">{t('OK', 'OK')}</button>
                   <button type="button" onClick={() => setEditing(null)} className="min-h-[44px] px-3 rounded-lg border border-slate-700 text-slate-300 text-sm">{t('Annuler', 'Cancel')}</button>
                 </div>
+              ) : confirmDel === s.id && count(s.id) > 0 && db.getCurrentUser()?.role === 'admin' && spaces.length > 1 ? (
+                <StockSpaceDangerDelete lang={lang} space={{ id: s.id, name: s.name }} productCount={count(s.id)} onCancel={() => setConfirmDel(null)} onDone={() => { setConfirmDel(null); onClose(); }} />
               ) : confirmDel === s.id ? (
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="text-rose-300 flex-1">{t(`Supprimer « ${s.name} » ?`, `Delete “${s.name}”?`)}</span>

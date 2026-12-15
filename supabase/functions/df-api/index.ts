@@ -2801,7 +2801,7 @@ const cleanSettingsRecord = (rec, existing, me, now) => {
 // ===== END COMPANY =====
 
 // ===== BEGIN AUDIT (journal d'audit : qui a fait quoi et quand ; lecture réservée à l'administrateur ; ce bloc est contrôlé par scripts/check-audit.ts) =====
-const AUDIT_ACTIONS = ["invoice_issue", "invoice_cancel", "invoice_pay", "delete", "tariff_change", "settings_change", "company_change", "cash_change", "invoice_void_payment", "user_create", "user_password", "signup_decision", "profile_decision", "reset_decision", "payroll_close", "payroll_reopen", "payroll_pay", "backup_now", "backup_restore", "mission_decision", "login_locked", "totp_on", "totp_off", "totp_reset", "backup_import", "pos_return", "pos_exchange", "pos_product_add", "accounting_sync", "accounting_post", "accounting_reverse", "accounting_close", "accounting_reopen", "access_request", "access_approved", "access_refused", "access_changed", "force_logout", "account_switch", "chat_mark", "chat_ephemeral", "super_password", "super_rename", "super_block", "super_backup"];
+const AUDIT_ACTIONS = ["invoice_issue", "invoice_cancel", "invoice_pay", "delete", "tariff_change", "settings_change", "company_change", "cash_change", "invoice_void_payment", "user_create", "user_password", "signup_decision", "profile_decision", "reset_decision", "payroll_close", "payroll_reopen", "payroll_pay", "backup_now", "backup_restore", "mission_decision", "login_locked", "totp_on", "totp_off", "totp_reset", "backup_import", "pos_return", "pos_exchange", "pos_product_add", "accounting_sync", "accounting_post", "accounting_reverse", "accounting_close", "accounting_reopen", "access_request", "access_approved", "access_refused", "access_changed", "force_logout", "account_switch", "chat_mark", "chat_ephemeral", "super_password", "super_rename", "super_block", "super_backup", "space_delete"];
 const AUDIT_KEEP_DAYS = 365;
 const AUDIT_TARIFF_KEYS = ["price_per_million", "client_price_default_ar", "client_prices_by_type"];
 const AUDIT_SETTINGS_SKIP = ["company", "company_log", "budgets", "mission_templates", "health_acks", "stock_categories", "stock_spaces"];
@@ -6003,6 +6003,87 @@ async function backupNow(_req: any, res: any, me: any) {
   await auditLog(me, 'backup_now', { type: 'backups', id: String(data ?? ''), label: 'Sauvegarde' }, '');
   return res.json({ ok: true, id: data });
 }
+/** Même règle que le site (src/utils/stock.ts, `sameSpaceName`) : le nom écrit = le nom du stockage, sans tenir compte des majuscules ni des espaces en trop. */
+const spaceNameKey = (s: string): string => s.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+/** Supprimer un stockage MÊME s'il contient des produits (choix du responsable). Réservé à l'ADMIN, avec DEUX validations vérifiées ICI, jamais crues du navigateur :
+ *  1) le nom écrit du stockage ; 2) le mot de passe du compte connecté (avec le même blocage après trop d'essais ratés que la connexion).
+ *  Ordre : sauvegarde AVANT (si elle échoue, rien n'est supprimé) → produits (jamais vendus et hors bon en cours = supprimés avec leurs mouvements ; sinon ARCHIVÉS, leur historique reste)
+ *  → vendeurs réglés sur ce stockage passent sur un autre → le stockage quitte la liste → ligne dans le journal. Le plan de zones du stockage reste en base, invisible (la sauvegarde le contient). */
+async function stockSpaceDelete(req: any, res: any, me: any) {
+  if (me.role !== "admin") return res.status(403).json({ error: "Réservé à l'administrateur." });
+  const b = req.body || {};
+  const spaceId = typeof b.space_id === "string" ? b.space_id : "";
+  if (!/^[A-Za-z0-9_-]{1,40}$/.test(spaceId)) return res.status(400).json({ error: "Stockage invalide.", code: "bad_space" });
+  const typed = typeof b.name === "string" ? b.name : "", password = typeof b.password === "string" ? b.password : "";
+  if (!typed.trim() || !password) return res.status(400).json({ error: "Écris le nom du stockage et ton mot de passe.", code: "missing" });
+  const { data: srow, error: serr } = await sb.from(T.settings).select("data").eq("id", "general").maybeSingle();
+  if (serr) return res.status(500).json({ error: "Réglages illisibles : rien n'a été supprimé.", code: "internal" });
+  const spaces = cleanStockSpaces(srow && srow.data && srow.data.stock_spaces) || [{ id: "main", name: "Stockage 1" }];
+  const space = spaces.find((x) => x.id === spaceId);
+  if (!space) return res.status(404).json({ error: "Ce stockage n'existe pas.", code: "no_space" });
+  if (spaces.length <= 1) return res.status(409).json({ error: "C'est le dernier stockage : il en faut toujours un.", code: "space_last" });
+  if (spaceNameKey(typed) !== spaceNameKey(space.name)) return res.status(422).json({ error: "Le nom écrit n'est pas celui du stockage.", code: "name_mismatch" });
+  // validation 2 : le mot de passe de l'admin connecté
+  const { data: cred } = await sb.from("df_credentials").select("*").eq("user_id", me.id).maybeSingle();
+  if (!cred) return res.status(403).json({ error: "Mot de passe impossible à vérifier pour ce compte.", code: "no_password" });
+  const ip = String(req.headers?.ip || "");
+  const gd = await guardCheck(cred.username, ip);
+  if (gd.blocked) return res.status(429).json({ error: retryMessage(gd.waitSec), code: "locked", retry_after: gd.waitSec });
+  if (!checkPw(password, cred.password_hash)) {
+    await sleep(500);
+    await guardFail(cred.username, ip, true);
+    return res.status(401).json({ error: "Mot de passe incorrect.", code: "bad_password" });
+  }
+  await guardClear(cred.username);
+  // sauvegarde AVANT toute suppression
+  const bk: any = await sb.rpc("df_take_backup");
+  if (!bk || bk.error) return res.status(500).json({ error: "La sauvegarde a échoué : rien n'a été supprimé.", code: "backup_failed" });
+  const backupId = bk.data;
+  let deleted = 0, archived = 0, moved = 0;
+  try {
+    const mine = (await posAllRows(T.products)).filter((p: any) => p && typeof p.id === "string" && posStorageOf(p) === spaceId && p.archived !== true);
+    const keep = new Set<string>(); // produits à ARCHIVER : déjà vendus, ou cités par un bon d'achat en cours
+    for (let i = 0; i < mine.length; i += 20) {
+      await Promise.all(mine.slice(i, i + 20).map(async (p: any) => {
+        const lines = JSON.stringify([{ product_id: p.id }]);
+        const { data: sold } = await sb.from(POS_SALES).select("id").filter("data->lines", "cs", lines).limit(1);
+        if (sold && sold.length) { keep.add(p.id); return; }
+        const { data: inPo } = await sb.from(T.purchases).select("id").in("data->>status", ["draft", "ordered"]).filter("data->lines", "cs", lines).limit(1);
+        if (inPo && inPo.length) keep.add(p.id);
+      }));
+    }
+    const at = new Date().toISOString();
+    const toArchive = mine.filter((p: any) => keep.has(p.id)).map((p: any) => ({ id: p.id, data: { ...p, archived: true, archived_at: at }, updated_at: at }));
+    if (toArchive.length) { const up: any = await sb.from(T.products).upsert(toArchive); if (up && up.error) throw up.error; archived = toArchive.length; ARCH_CACHE = null; }
+    const toDelete = mine.filter((p: any) => !keep.has(p.id)).map((p: any) => p.id as string);
+    for (let i = 0; i < toDelete.length; i += 100) {
+      const ids = toDelete.slice(i, i + 100);
+      const m: any = await sb.from(T.stock).delete().in("data->>product_id", ids); if (m && m.error) throw m.error;
+      const d: any = await sb.from(T.products).delete().in("id", ids); if (d && d.error) throw d.error;
+      deleted += ids.length;
+    }
+    // les vendeurs réglés sur ce stockage passent sur un autre (jamais « sans limite » par accident)
+    const fallback = (spaces.find((x) => x.id !== spaceId) as { id: string }).id;
+    const { data: urows } = await sb.from(T.users).select("id, data").eq("data->>sell_space", spaceId);
+    for (const r of urows || []) {
+      const next: any = { ...(r.data as any), sell_space: fallback };
+      if (next.space_request && next.space_request.to === spaceId) delete next.space_request;
+      const up: any = await sb.from(T.users).upsert({ id: r.id, data: next, updated_at: at }); if (up && up.error) throw up.error;
+      moved++;
+    }
+    // une demande de changement vers ce stockage n'a plus d'objet
+    const { data: reqs } = await sb.from(T.users).select("id, data").eq("data->space_request->>to", spaceId);
+    for (const r of reqs || []) { const next: any = { ...(r.data as any) }; delete next.space_request; const up: any = await sb.from(T.users).upsert({ id: r.id, data: next, updated_at: at }); if (up && up.error) throw up.error; }
+    // le stockage quitte la liste (en dernier : si quelque chose a échoué avant, il est encore là et on peut recommencer)
+    const sd: any = await sb.from(T.settings).upsert({ id: "general", data: { ...(srow && srow.data ? srow.data : {}), stock_spaces: spaces.filter((x) => x.id !== spaceId) }, updated_at: at });
+    if (sd && sd.error) throw sd.error;
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ error: `La suppression s'est arrêtée au milieu. Rien n'est perdu : la sauvegarde n° ${backupId} a été faite juste avant. Réessaie, ou dis-le au support.`, code: "partial", backup_id: backupId, deleted, archived });
+  }
+  await auditLog(me, "space_delete", { type: "settings", id: spaceId, label: space.name }, `Stockage « ${space.name} » supprimé : ${deleted} produit(s) supprimé(s), ${archived} archivé(s) (déjà vendus ou dans un bon en cours), ${moved} vendeur(s) déplacé(s) ; sauvegarde n° ${backupId}`);
+  return res.json({ ok: true, backup_id: backupId, deleted, archived, sellers_moved: moved });
+}
 async function errorUpdate(req: any, res: any, me: any) {
   if (me.role !== 'admin') return res.status(403).json({ error: 'Réservé à l\'administrateur.' });
   const { id, status, remove } = req.body || {};
@@ -7562,6 +7643,7 @@ Deno.serve(async (request: Request) => {
     if (action === "backup-get" && req.method === "GET") return await backupGet(req, res, me);
     if (action === "backup-import" && req.method === "POST") return await backupImport(req, res, me);
     if (action === "backup-now" && req.method === "POST") return await backupNow(req, res, me);
+    if (action === "stock-space-delete" && req.method === "POST") return await stockSpaceDelete(req, res, me);
     if (action === "audit-list" && req.method === "GET") return await auditList(req, res, me);
     if (action === "switch-account" && req.method === "POST") return await switchAccountRoute(req, res, me);
     if (action === "report-list" && req.method === "POST") return await reportList(req, res, me);
